@@ -1,0 +1,43 @@
+slam_toolbox:
+  ros__parameters:
+    # ---- 坐标系 ----
+    odom_frame: odom
+    map_frame: map
+    base_frame: base_footprint
+    scan_topic: /scan
+
+    # ---- 模式 ----
+    mode: mapping
+
+    # ---- 分辨率与范围 ----
+    # max_laser_range 对齐雷达实际量程；map_update_interval 是 RViz 里地图的
+    # 刷新周期（节点默认 10s，看着像卡死）
+    resolution: 0.05
+    max_laser_range: 10.0
+    map_update_interval: 5.0
+    minimum_time_interval: 0.2
+
+    # ---- 扫描匹配 ----
+    use_scan_matching: true
+    use_scan_barycenter: true
+    minimum_travel_distance: 0.2
+    minimum_travel_heading: 0.2
+    scan_buffer_size: 10
+    scan_buffer_maximum_scan_distance: 10.0
+
+    # ---- 闭环检测 ----
+    do_loop_closing: true
+    loop_search_maximum_distance: 3.0
+    loop_match_minimum_chain_size: 10
+    loop_match_maximum_variance_coarse: 3.0
+    loop_match_minimum_response_coarse: 0.35
+    loop_match_minimum_response_fine: 0.45
+
+    # ---- 相关性搜索 ----
+    correlation_search_space_dimension: 0.5
+    correlation_search_space_resolution: 0.01
+    correlation_search_space_smear_deviation: 0.1
+
+    # ---- 纠正阈值 ----
+    correction_angle_epsilon: 0.1
+    correction_distance_epsilon: 0.05

@@ -1,0 +1,624 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Site BuildName="(empty)"
+	BuildStamp="20261002-1108-Experimental"
+	Name="orangepiaipro"
+	Generator="ctest-3.22.1"
+	CompilerName="/usr/bin/c++"
+	CompilerVersion="11.4.0"
+	OSName="Linux"
+	Hostname="orangepiaipro"
+	OSRelease="5.10.0+"
+	OSVersion="#32 SMP Thu Sep 25 17:54:23 CST 2025"
+	OSPlatform="aarch64"
+	Is64Bits="1"
+	VendorString=""
+	VendorID="Unknown Manufacturer"
+	FamilyID="8"
+	ModelID="0"
+	ProcessorCacheSize="0"
+	NumberOfLogicalCPU="4"
+	NumberOfPhysicalCPU="1"
+	TotalVirtualMemory="0"
+	TotalPhysicalMemory="15610"
+	LogicalProcessorsPerPhysical="4"
+	ProcessorClockFrequency="0"
+	>
+	<Testing>
+		<StartDateTime>Oct 02 19:08 CST</StartDateTime>
+		<StartTestTime>1790939313</StartTestTime>
+		<TestList>
+			<Test>./copyright</Test>
+			<Test>./cppcheck</Test>
+			<Test>./cpplint</Test>
+			<Test>./flake8</Test>
+			<Test>./lint_cmake</Test>
+			<Test>./pep257</Test>
+			<Test>./uncrustify</Test>
+			<Test>./xmllint</Test>
+		</TestList>
+		<Test Status="failed">
+			<Name>copyright</Name>
+			<Path>.</Path>
+			<FullName>./copyright</FullName>
+			<FullCommandLine>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/copyright.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_copyright/copyright.txt" "--command" "/opt/ros/humble/bin/ament_copyright" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/copyright.xunit.xml"</FullCommandLine>
+			<Results>
+				<NamedMeasurement type="text/string" name="Exit Code">
+					<Value>Failed</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Exit Value">
+					<Value>1</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="numeric/double" name="Execution Time">
+					<Value>0.978414</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="numeric/double" name="Processors">
+					<Value>1</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Completion Status">
+					<Value>Completed</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Command Line">
+					<Value>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/copyright.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_copyright/copyright.txt" "--command" "/opt/ros/humble/bin/ament_copyright" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/copyright.xunit.xml"</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Environment">
+					<Value>#CTEST_RESOURCE_GROUP_COUNT=</Value>
+				</NamedMeasurement>
+				<Measurement>
+					<Value>-- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':
+ - /opt/ros/humble/bin/ament_copyright --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/copyright.xunit.xml
+CONTRIBUTING.md: file not found
+LICENSE: file not found
+launch/ydlidar.py: could not find copyright notice
+src/ydlidar_ros2_driver_client.cpp: could not find copyright notice
+src/ydlidar_ros2_driver_node.cpp: could not find copyright notice
+5 errors, checked 7 files
+-- run_test.py: return code 1
+-- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/copyright.xunit.xml'
+</Value>
+				</Measurement>
+			</Results>
+			<Labels>
+				<Label>copyright</Label>
+				<Label>linter</Label>
+			</Labels>
+		</Test>
+		<Test Status="passed">
+			<Name>cppcheck</Name>
+			<Path>.</Path>
+			<FullName>./cppcheck</FullName>
+			<FullCommandLine>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cppcheck.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_cppcheck/cppcheck.txt" "--command" "/opt/ros/humble/bin/ament_cppcheck" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cppcheck.xunit.xml" "--include_dirs" "/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src"</FullCommandLine>
+			<Results>
+				<NamedMeasurement type="numeric/double" name="Execution Time">
+					<Value>0.989903</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="numeric/double" name="Processors">
+					<Value>1</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Completion Status">
+					<Value>Completed</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Command Line">
+					<Value>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cppcheck.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_cppcheck/cppcheck.txt" "--command" "/opt/ros/humble/bin/ament_cppcheck" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cppcheck.xunit.xml" "--include_dirs" "/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src"</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Environment">
+					<Value>#CTEST_RESOURCE_GROUP_COUNT=</Value>
+				</NamedMeasurement>
+				<Measurement>
+					<Value>-- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':
+ - /opt/ros/humble/bin/ament_cppcheck --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cppcheck.xunit.xml --include_dirs /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src
+cppcheck 2.7 has known performance issues and therefore will not be used, set the AMENT_CPPCHECK_ALLOW_SLOW_VERSIONS environment variable to override this.
+-- run_test.py: return code 0
+-- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cppcheck.xunit.xml'
+</Value>
+				</Measurement>
+			</Results>
+			<Labels>
+				<Label>cppcheck</Label>
+				<Label>linter</Label>
+			</Labels>
+		</Test>
+		<Test Status="failed">
+			<Name>cpplint</Name>
+			<Path>.</Path>
+			<FullName>./cpplint</FullName>
+			<FullCommandLine>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cpplint.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_cpplint/cpplint.txt" "--command" "/opt/ros/humble/bin/ament_cpplint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cpplint.xunit.xml"</FullCommandLine>
+			<Results>
+				<NamedMeasurement type="text/string" name="Exit Code">
+					<Value>Failed</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Exit Value">
+					<Value>1</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="numeric/double" name="Execution Time">
+					<Value>0.906507</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="numeric/double" name="Processors">
+					<Value>1</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Completion Status">
+					<Value>Completed</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Command Line">
+					<Value>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cpplint.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_cpplint/cpplint.txt" "--command" "/opt/ros/humble/bin/ament_cpplint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cpplint.xunit.xml"</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Environment">
+					<Value>#CTEST_RESOURCE_GROUP_COUNT=</Value>
+				</NamedMeasurement>
+				<Measurement>
+					<Value>-- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':
+ - /opt/ros/humble/bin/ament_cpplint --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cpplint.xunit.xml
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_client.cpp:12:  Found C system header after other header. Should be: ydlidar_ros2_driver_client.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:1:  Complex multi-line /*...*/-style comment found. Lint may give bogus warnings.  Consider replacing these with //-style comments, with #if 0...#endif, or with more clearly structured multi-line comments.  [readability/multiline_comment] [5]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:6:  At least two spaces is best between code and comments  [whitespace/comments] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:6:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:17:  Found C system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:18:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:19:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:20:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:27:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:28:  "iostream" already included at /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:19  [build/include] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:29:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:30:  Found C system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:40:  Lines should be &lt;= 100 characters long  [whitespace/line_length] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:46:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:49:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:59:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:91:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:92:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:135:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:141:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:172:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:174:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:187:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:189:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:190:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:190:  An else should appear on the same line as the preceding }  [whitespace/newline] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:194:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:195:  Lines should be &lt;= 100 characters long  [whitespace/line_length] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:196:  Lines should be &lt;= 100 characters long  [whitespace/line_length] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:197:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:206:  Missing space after ,  [whitespace/comma] [3]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:216:  Missing space after ,  [whitespace/comma] [3]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:221:  Redundant blank line at the start of a code block should be deleted.  [whitespace/blank_line] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:222:  At least two spaces is best between code and comments  [whitespace/comments] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:225:  Redundant blank line at the start of a code block should be deleted.  [whitespace/blank_line] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:240:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:251:  Missing spaces around =  [whitespace/operators] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:252:  Lines should be &lt;= 100 characters long  [whitespace/line_length] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:254:  Tab found; better to use spaces  [whitespace/tab] [1]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:257:  Tab found; better to use spaces  [whitespace/tab] [1]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:260:  Tab found; better to use spaces  [whitespace/tab] [1]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:270:  Redundant blank line at the end of a code block should be deleted.  [whitespace/blank_line] [3]
+Category 'build/include' errors found: 1
+Category 'build/include_order' errors found: 8
+Category 'readability/multiline_comment' errors found: 1
+Category 'whitespace/blank_line' errors found: 3
+Category 'whitespace/comma' errors found: 2
+Category 'whitespace/comments' errors found: 11
+Category 'whitespace/end_of_line' errors found: 7
+Category 'whitespace/line_length' errors found: 4
+Category 'whitespace/newline' errors found: 1
+Category 'whitespace/operators' errors found: 1
+Category 'whitespace/tab' errors found: 3
+Total errors found: 42
+Using '--root=/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src' argument
+
+Done processing /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_client.cpp
+
+Done processing /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp
+
+-- run_test.py: return code 1
+-- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cpplint.xunit.xml'
+</Value>
+				</Measurement>
+			</Results>
+			<Labels>
+				<Label>cpplint</Label>
+				<Label>linter</Label>
+			</Labels>
+		</Test>
+		<Test Status="failed">
+			<Name>flake8</Name>
+			<Path>.</Path>
+			<FullName>./flake8</FullName>
+			<FullCommandLine>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/flake8.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_flake8/flake8.txt" "--command" "/opt/ros/humble/bin/ament_flake8" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/flake8.xunit.xml"</FullCommandLine>
+			<Results>
+				<NamedMeasurement type="text/string" name="Exit Code">
+					<Value>Failed</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Exit Value">
+					<Value>1</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="numeric/double" name="Execution Time">
+					<Value>0.684707</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="numeric/double" name="Processors">
+					<Value>1</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Completion Status">
+					<Value>Completed</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Command Line">
+					<Value>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/flake8.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_flake8/flake8.txt" "--command" "/opt/ros/humble/bin/ament_flake8" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/flake8.xunit.xml"</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Environment">
+					<Value>#CTEST_RESOURCE_GROUP_COUNT=</Value>
+				</NamedMeasurement>
+				<Measurement>
+					<Value>-- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':
+ - /opt/ros/humble/bin/ament_flake8 --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/flake8.xunit.xml
+from launch.actions import LogInfo
+^
+import lifecycle_msgs.msg
+^
+    rviz_config_file = os.path.join(share_dir, 'config','ydlidar.rviz')
+                                                       ^
+    node_name = 'ydlidar_ros2_driver_node'
+    ^
+                    executable='rviz2',
+                    ^
+                    name='rviz2',
+                    ^
+                    arguments=['-d', rviz_config_file],
+                    ^
+                    )
+                    ^
+from launch_ros.actions import Node
+^
+from launch.actions import LogInfo
+^
+import lifecycle_msgs.msg
+^
+    node_name = 'ydlidar_ros2_driver_node'
+    ^
+from launch.exit_handler import ignore_exit_handler, restart_exit_handler
+^
+        cmd=[get_executable_path(package_name=package, executable_name='ydlidar_ros2_driver_node')],
+                                                                                                   ^
+1     E124 closing bracket does not match visual indentation
+3     E128 continuation line under-indented for visual indent
+1     E231 missing whitespace after ','
+1     E501 line too long (100 &gt; 99 characters)
+6     F401 'launch.exit_handler.ignore_exit_handler' imported but unused
+2     F841 local variable 'node_name' is assigned to but never used
+
+./launch/ydlidar_launch_view.py:22:1: F401 'launch.actions.LogInfo' imported but unused
+
+./launch/ydlidar_launch_view.py:24:1: F401 'lifecycle_msgs.msg' imported but unused
+
+./launch/ydlidar_launch_view.py:30:56: E231 missing whitespace after ','
+
+./launch/ydlidar_launch_view.py:32:5: F841 local variable 'node_name' is assigned to but never used
+
+./launch/ydlidar_launch_view.py:55:21: E128 continuation line under-indented for visual indent
+
+./launch/ydlidar_launch_view.py:56:21: E128 continuation line under-indented for visual indent
+
+./launch/ydlidar_launch_view.py:57:21: E128 continuation line under-indented for visual indent
+
+./launch/ydlidar_launch_view.py:58:21: E124 closing bracket does not match visual indentation
+
+./launch/ydlidar_launch.py:19:1: F401 'launch_ros.actions.Node' imported but unused
+
+./launch/ydlidar_launch.py:22:1: F401 'launch.actions.LogInfo' imported but unused
+
+./launch/ydlidar_launch.py:24:1: F401 'lifecycle_msgs.msg' imported but unused
+
+./launch/ydlidar_launch.py:31:5: F841 local variable 'node_name' is assigned to but never used
+
+./launch/ydlidar.py:1:1: F401 'launch.exit_handler.ignore_exit_handler' imported but unused
+
+./launch/ydlidar.py:9:100: E501 line too long (100 &gt; 99 characters)
+
+
+3 files checked
+14 errors
+
+'E'-type errors: 6
+'F'-type errors: 8
+
+Checked files:
+
+* ./launch/ydlidar_launch_view.py
+* ./launch/ydlidar_launch.py
+* ./launch/ydlidar.py
+-- run_test.py: return code 1
+-- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/flake8.xunit.xml'
+</Value>
+				</Measurement>
+			</Results>
+			<Labels>
+				<Label>flake8</Label>
+				<Label>linter</Label>
+			</Labels>
+		</Test>
+		<Test Status="failed">
+			<Name>lint_cmake</Name>
+			<Path>.</Path>
+			<FullName>./lint_cmake</FullName>
+			<FullCommandLine>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/lint_cmake.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_lint_cmake/lint_cmake.txt" "--command" "/opt/ros/humble/bin/ament_lint_cmake" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/lint_cmake.xunit.xml"</FullCommandLine>
+			<Results>
+				<NamedMeasurement type="text/string" name="Exit Code">
+					<Value>Failed</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Exit Value">
+					<Value>1</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="numeric/double" name="Execution Time">
+					<Value>0.37626</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="numeric/double" name="Processors">
+					<Value>1</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Completion Status">
+					<Value>Completed</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Command Line">
+					<Value>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/lint_cmake.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_lint_cmake/lint_cmake.txt" "--command" "/opt/ros/humble/bin/ament_lint_cmake" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/lint_cmake.xunit.xml"</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Environment">
+					<Value>#CTEST_RESOURCE_GROUP_COUNT=</Value>
+				</NamedMeasurement>
+				<Measurement>
+					<Value>-- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':
+ - /opt/ros/humble/bin/ament_lint_cmake --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/lint_cmake.xunit.xml
+CMakeLists.txt:45: Mismatching spaces inside () after command [whitespace/mismatch]
+CMakeLists.txt:64: Mismatching spaces inside () after command [whitespace/mismatch]
+
+
+2 errors
+-- run_test.py: return code 1
+-- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/lint_cmake.xunit.xml'
+</Value>
+				</Measurement>
+			</Results>
+			<Labels>
+				<Label>lint_cmake</Label>
+				<Label>linter</Label>
+			</Labels>
+		</Test>
+		<Test Status="passed">
+			<Name>pep257</Name>
+			<Path>.</Path>
+			<FullName>./pep257</FullName>
+			<FullCommandLine>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/pep257.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_pep257/pep257.txt" "--command" "/opt/ros/humble/bin/ament_pep257" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/pep257.xunit.xml"</FullCommandLine>
+			<Results>
+				<NamedMeasurement type="numeric/double" name="Execution Time">
+					<Value>0.54284</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="numeric/double" name="Processors">
+					<Value>1</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Completion Status">
+					<Value>Completed</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Command Line">
+					<Value>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/pep257.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_pep257/pep257.txt" "--command" "/opt/ros/humble/bin/ament_pep257" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/pep257.xunit.xml"</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Environment">
+					<Value>#CTEST_RESOURCE_GROUP_COUNT=</Value>
+				</NamedMeasurement>
+				<Measurement>
+					<Value>-- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':
+ - /opt/ros/humble/bin/ament_pep257 --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/pep257.xunit.xml
+checking ./launch/ydlidar.py
+checking ./launch/ydlidar_launch.py
+checking ./launch/ydlidar_launch_view.py
+No problems found
+-- run_test.py: return code 0
+-- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/pep257.xunit.xml'
+</Value>
+				</Measurement>
+			</Results>
+			<Labels>
+				<Label>linter</Label>
+				<Label>pep257</Label>
+			</Labels>
+		</Test>
+		<Test Status="failed">
+			<Name>uncrustify</Name>
+			<Path>.</Path>
+			<FullName>./uncrustify</FullName>
+			<FullCommandLine>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/uncrustify.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_uncrustify/uncrustify.txt" "--command" "/opt/ros/humble/bin/ament_uncrustify" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/uncrustify.xunit.xml"</FullCommandLine>
+			<Results>
+				<NamedMeasurement type="text/string" name="Exit Code">
+					<Value>Failed</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Exit Value">
+					<Value>1</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="numeric/double" name="Execution Time">
+					<Value>0.47239</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="numeric/double" name="Processors">
+					<Value>1</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Completion Status">
+					<Value>Completed</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Command Line">
+					<Value>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/uncrustify.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_uncrustify/uncrustify.txt" "--command" "/opt/ros/humble/bin/ament_uncrustify" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/uncrustify.xunit.xml"</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Environment">
+					<Value>#CTEST_RESOURCE_GROUP_COUNT=</Value>
+				</NamedMeasurement>
+				<Measurement>
+					<Value>-- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':
+ - /opt/ros/humble/bin/ament_uncrustify --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/uncrustify.xunit.xml
+Code style divergence in file 'src/ydlidar_ros2_driver_client.cpp':
+
+--- src/ydlidar_ros2_driver_client.cpp
++++ src/ydlidar_ros2_driver_client.cpp.uncrustify
+@@ -14 +14 @@
+-#define RAD2DEG(x) ((x)*180./M_PI)
++#define RAD2DEG(x) ((x) * 180. / M_PI)
+@@ -16 +16,2 @@
+-static void scanCb(sensor_msgs::msg::LaserScan::SharedPtr scan) {
++static void scanCb(sensor_msgs::msg::LaserScan::SharedPtr scan)
++{
+@@ -19,2 +20,3 @@
+-  printf("[YDLIDAR INFO]: angle_range : [%f, %f]\n", RAD2DEG(scan-&gt;angle_min),
+-         RAD2DEG(scan-&gt;angle_max));
++  printf(
++    "[YDLIDAR INFO]: angle_range : [%f, %f]\n", RAD2DEG(scan-&gt;angle_min),
++    RAD2DEG(scan-&gt;angle_max));
+@@ -28 +30,2 @@
+-int main(int argc, char **argv) {
++int main(int argc, char ** argv)
++{
+@@ -34 +37 @@
+-                        "scan", rclcpp::SensorDataQoS(), scanCb);
++    "scan", rclcpp::SensorDataQoS(), scanCb);
+
+Code style divergence in file 'src/ydlidar_ros2_driver_node.cpp':
+
+--- src/ydlidar_ros2_driver_node.cpp
++++ src/ydlidar_ros2_driver_node.cpp.uncrustify
+@@ -35 +35,2 @@
+-int main(int argc, char *argv[]) {
++int main(int argc, char * argv[])
++{
+@@ -40 +41,3 @@
+-  RCLCPP_INFO(node-&gt;get_logger(), "[YDLIDAR INFO] Current ROS Driver Version: %s\n", ((std::string)ROS2Verision).c_str());
++  RCLCPP_INFO(
++    node-&gt;get_logger(), "[YDLIDAR INFO] Current ROS Driver Version: %s\n",
++    ((std::string)ROS2Verision).c_str());
+@@ -91 +94 @@
+-     
++
+@@ -172,2 +175 @@
+-  if (ret) 
+-  {
++  if (ret) {
+@@ -189,3 +191 @@
+-  } 
+-  else 
+-  {
++  } else {
+@@ -194,4 +194,8 @@
+-  
+-  auto laser_pub = node-&gt;create_publisher&lt;sensor_msgs::msg::LaserScan&gt;("scan", rclcpp::SensorDataQoS());
+-  auto pc_pub = node-&gt;create_publisher&lt;sensor_msgs::msg::PointCloud&gt;("point_cloud", rclcpp::SensorDataQoS());
+-  
++
++  auto laser_pub = node-&gt;create_publisher&lt;sensor_msgs::msg::LaserScan&gt;(
++    "scan",
++    rclcpp::SensorDataQoS());
++  auto pc_pub = node-&gt;create_publisher&lt;sensor_msgs::msg::PointCloud&gt;(
++    "point_cloud",
++    rclcpp::SensorDataQoS());
++
+@@ -200,7 +204,7 @@
+-  const std::shared_ptr&lt;std_srvs::srv::Empty::Request&gt; req,
+-  std::shared_ptr&lt;std_srvs::srv::Empty::Response&gt; response) -&gt; bool
+-  {
+-    return laser.turnOff();
+-  };
+-
+-  auto stop_service = node-&gt;create_service&lt;std_srvs::srv::Empty&gt;("stop_scan",stop_scan_service);
++      const std::shared_ptr&lt;std_srvs::srv::Empty::Request&gt; req,
++      std::shared_ptr&lt;std_srvs::srv::Empty::Response&gt; response) -&gt; bool
++    {
++      return laser.turnOff();
++    };
++
++  auto stop_service = node-&gt;create_service&lt;std_srvs::srv::Empty&gt;("stop_scan", stop_scan_service);
+@@ -210,7 +214,7 @@
+-  const std::shared_ptr&lt;std_srvs::srv::Empty::Request&gt; req,
+-  std::shared_ptr&lt;std_srvs::srv::Empty::Response&gt; response) -&gt; bool
+-  {
+-    return laser.turnOn();
+-  };
+-
+-  auto start_service = node-&gt;create_service&lt;std_srvs::srv::Empty&gt;("start_scan",start_scan_service);
++      const std::shared_ptr&lt;std_srvs::srv::Empty::Request&gt; req,
++      std::shared_ptr&lt;std_srvs::srv::Empty::Response&gt; response) -&gt; bool
++    {
++      return laser.turnOn();
++    };
++
++  auto start_service = node-&gt;create_service&lt;std_srvs::srv::Empty&gt;("start_scan", start_scan_service);
+@@ -230 +234 @@
+-      scan_msg-&gt;header.stamp.nanosec =  scan.stamp - RCL_S_TO_NS(scan_msg-&gt;header.stamp.sec);
++      scan_msg-&gt;header.stamp.nanosec = scan.stamp - RCL_S_TO_NS(scan_msg-&gt;header.stamp.sec);
+@@ -240,2 +244,2 @@
+-      
+-      int size = (scan.config.max_angle - scan.config.min_angle)/ scan.config.angle_increment + 1;
++
++      int size = (scan.config.max_angle - scan.config.min_angle) / scan.config.angle_increment + 1;
+@@ -251,4 +255,5 @@
+-      for(size_t i=0; i &lt; scan.points.size(); i++) {
+-        int index = std::ceil((scan.points[i].angle - scan.config.min_angle)/scan.config.angle_increment);
+-        if(index &gt;=0 &amp;&amp; index &lt; size) {
+-	  if (scan.points[i].range &gt;= scan.config.min_range) {
++      for (size_t i = 0; i &lt; scan.points.size(); i++) {
++        int index = std::ceil(
++          (scan.points[i].angle - scan.config.min_angle) / scan.config.angle_increment);
++        if (index &gt;= 0 &amp;&amp; index &lt; size) {
++          if (scan.points[i].range &gt;= scan.config.min_range) {
+@@ -257 +262 @@
+-	  }
++          }
+@@ -260,2 +265,3 @@
+-	if (scan.points[i].range &gt;= scan.config.min_range &amp;&amp;
+-             scan.points[i].range &lt;= scan.config.max_range) {
++        if (scan.points[i].range &gt;= scan.config.min_range &amp;&amp;
++          scan.points[i].range &lt;= scan.config.max_range)
++        {
+@@ -279 +285 @@
+-    if(!rclcpp::ok()) {
++    if (!rclcpp::ok()) {
+
+2 files with code style divergence
+-- run_test.py: return code 1
+-- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/uncrustify.xunit.xml'
+</Value>
+				</Measurement>
+			</Results>
+			<Labels>
+				<Label>linter</Label>
+				<Label>uncrustify</Label>
+			</Labels>
+		</Test>
+		<Test Status="passed">
+			<Name>xmllint</Name>
+			<Path>.</Path>
+			<FullName>./xmllint</FullName>
+			<FullCommandLine>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/xmllint.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_xmllint/xmllint.txt" "--command" "/opt/ros/humble/bin/ament_xmllint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/xmllint.xunit.xml"</FullCommandLine>
+			<Results>
+				<NamedMeasurement type="numeric/double" name="Execution Time">
+					<Value>1.07491</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="numeric/double" name="Processors">
+					<Value>1</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Completion Status">
+					<Value>Completed</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Command Line">
+					<Value>/usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/xmllint.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_xmllint/xmllint.txt" "--command" "/opt/ros/humble/bin/ament_xmllint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/xmllint.xunit.xml"</Value>
+				</NamedMeasurement>
+				<NamedMeasurement type="text/string" name="Environment">
+					<Value>#CTEST_RESOURCE_GROUP_COUNT=</Value>
+				</NamedMeasurement>
+				<Measurement>
+					<Value>-- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':
+ - /opt/ros/humble/bin/ament_xmllint --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/xmllint.xunit.xml
+File 'package.xml' is valid
+
+No problems found
+-- run_test.py: return code 0
+-- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/xmllint.xunit.xml'
+</Value>
+				</Measurement>
+			</Results>
+			<Labels>
+				<Label>linter</Label>
+				<Label>xmllint</Label>
+			</Labels>
+		</Test>
+		<EndDateTime>Oct 02 19:08 CST</EndDateTime>
+		<EndTestTime>1790939319</EndTestTime>
+		<ElapsedMinutes>0</ElapsedMinutes>
+	</Testing>
+</Site>

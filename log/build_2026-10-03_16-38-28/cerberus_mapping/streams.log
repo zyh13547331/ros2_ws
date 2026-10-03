@@ -1,0 +1,25 @@
+[0.838s] Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/home/HwHiAiUser/ros2_ws/install/cerberus_vision:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_mapping -- -j3 -l3
+[0.958s] Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/home/HwHiAiUser/ros2_ws/install/cerberus_vision:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_mapping -- -j3 -l3
+[0.991s] Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/home/HwHiAiUser/ros2_ws/install/cerberus_vision:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_mapping
+[1.023s] -- Install configuration: ""
+[1.023s] -- Execute custom install script
+[1.023s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/launch/__pycache__/mapping.launch.cpython-310.pyc
+[1.023s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/launch/mapping.launch.py
+[1.023s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/config/slam_params.yaml
+[1.024s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/rviz/mapping.rviz
+[1.025s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/ament_index/resource_index/package_run_dependencies/cerberus_mapping
+[1.025s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/ament_index/resource_index/parent_prefix_path/cerberus_mapping
+[1.025s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/environment/ament_prefix_path.sh
+[1.025s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/environment/ament_prefix_path.dsv
+[1.026s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/environment/path.sh
+[1.026s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/environment/path.dsv
+[1.026s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/local_setup.bash
+[1.026s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/local_setup.sh
+[1.026s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/local_setup.zsh
+[1.026s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/local_setup.dsv
+[1.027s] -- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/package.dsv
+[1.074s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/ament_index/resource_index/packages/cerberus_mapping
+[1.075s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/cmake/cerberus_mappingConfig.cmake
+[1.075s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/cmake/cerberus_mappingConfig-version.cmake
+[1.076s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/package.xml
+[1.180s] Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/home/HwHiAiUser/ros2_ws/install/cerberus_vision:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_mapping

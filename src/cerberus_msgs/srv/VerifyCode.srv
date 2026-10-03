@@ -1,0 +1,9 @@
+# 待验证的取货码
+string code
+# 对应的订单编号
+string order_id
+---
+# 验证是否通过
+bool success
+# 验证结果说明
+string message

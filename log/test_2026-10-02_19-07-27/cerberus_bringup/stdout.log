@@ -1,0 +1,174 @@
+UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/CTestConfiguration.ini
+Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/CTestConfiguration.ini
+   Site: orangepiaipro
+   Build name: (empty)
+ Add coverage exclude regular expressions.
+Create new tag: 20261002-1107 - Experimental
+UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/CTestConfiguration.ini
+Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/CTestConfiguration.ini
+Test project /home/HwHiAiUser/ros2_ws/build/cerberus_bringup
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: flake8
+
+1: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/flake8.xunit.xml" "--package-name" "cerberus_bringup" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/ament_flake8/flake8.txt" "--command" "/opt/ros/humble/bin/ament_flake8" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/flake8.xunit.xml"
+1: Test timeout computed to be: 60
+1: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_bringup':
+1:  - /opt/ros/humble/bin/ament_flake8 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/flake8.xunit.xml
+1: def generate_launch_description():
+1: ^
+1:     bringup_dir = get_package_share_directory('cerberus_bringup')
+1:     ^
+1:     #硬件驱动启动
+1:     ^
+1:     #SLAM(延迟3秒启动)
+1:     ^
+1:         period = 3.0, #延迟三秒
+1:               ^
+1:         period = 3.0, #延迟三秒
+1:                 ^
+1:         period = 3.0, #延迟三秒
+1:                      ^
+1:         period = 3.0, #延迟三秒
+1:                       ^
+1:         actions = [mapping]
+1:                ^
+1:         actions = [mapping]
+1:                  ^
+1:     #rviz(延迟5秒启动)
+1:     ^
+1:         package= 'rviz2',
+1:                 ^
+1:         executable= 'rviz2',
+1:                    ^
+1:         output = 'screen'
+1:               ^
+1:         output = 'screen'
+1:                 ^
+1:         period = 5.0,
+1:               ^
+1:         period = 5.0,
+1:                 ^
+1:         actions = [rviz]
+1:                ^
+1:         actions = [rviz]
+1:                  ^
+1:     ])      ^
+1: 12    E251 unexpected spaces around keyword / parameter equals
+1: 1     E261 at least two spaces before inline comment
+1: 1     E262 inline comment should start with '# '
+1: 3     E265 block comment should start with '# '
+1: 1     E302 expected 2 blank lines, found 1
+1: 1     F841 local variable 'bringup_dir' is assigned to but never used
+1: 1     W292 no newline at end of file
+1: 
+1: ./launch/bringup.launch.py:8:1: E302 expected 2 blank lines, found 1
+1: 
+1: ./launch/bringup.launch.py:9:5: F841 local variable 'bringup_dir' is assigned to but never used
+1: 
+1: ./launch/bringup.launch.py:15:5: E265 block comment should start with '# '
+1: 
+1: ./launch/bringup.launch.py:49:5: E265 block comment should start with '# '
+1: 
+1: ./launch/bringup.launch.py:63:15: E251 unexpected spaces around keyword / parameter equals
+1: 
+1: ./launch/bringup.launch.py:63:17: E251 unexpected spaces around keyword / parameter equals
+1: 
+1: ./launch/bringup.launch.py:63:22: E261 at least two spaces before inline comment
+1: 
+1: ./launch/bringup.launch.py:63:23: E262 inline comment should start with '# '
+1: 
+1: ./launch/bringup.launch.py:64:16: E251 unexpected spaces around keyword / parameter equals
+1: 
+1: ./launch/bringup.launch.py:64:18: E251 unexpected spaces around keyword / parameter equals
+1: 
+1: ./launch/bringup.launch.py:67:5: E265 block comment should start with '# '
+1: 
+1: ./launch/bringup.launch.py:72:17: E251 unexpected spaces around keyword / parameter equals
+1: 
+1: ./launch/bringup.launch.py:73:20: E251 unexpected spaces around keyword / parameter equals
+1: 
+1: ./launch/bringup.launch.py:75:15: E251 unexpected spaces around keyword / parameter equals
+1: 
+1: ./launch/bringup.launch.py:75:17: E251 unexpected spaces around keyword / parameter equals
+1: 
+1: ./launch/bringup.launch.py:79:15: E251 unexpected spaces around keyword / parameter equals
+1: 
+1: ./launch/bringup.launch.py:79:17: E251 unexpected spaces around keyword / parameter equals
+1: 
+1: ./launch/bringup.launch.py:80:16: E251 unexpected spaces around keyword / parameter equals
+1: 
+1: ./launch/bringup.launch.py:80:18: E251 unexpected spaces around keyword / parameter equals
+1: 
+1: ./launch/bringup.launch.py:91:7: W292 no newline at end of file
+1: 
+1: 
+1: 1 files checked
+1: 20 errors
+1: 
+1: 'E'-type errors: 18
+1: 'F'-type errors: 1
+1: 'W'-type errors: 1
+1: 
+1: Checked files:
+1: 
+1: * ./launch/bringup.launch.py
+1: -- run_test.py: return code 1
+1: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/flake8.xunit.xml'
+1/4 Test #1: flake8 ...........................***Failed    0.65 sec
+test 2
+    Start 2: lint_cmake
+
+2: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/lint_cmake.xunit.xml" "--package-name" "cerberus_bringup" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/ament_lint_cmake/lint_cmake.txt" "--command" "/opt/ros/humble/bin/ament_lint_cmake" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/lint_cmake.xunit.xml"
+2: Test timeout computed to be: 60
+2: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_bringup':
+2:  - /opt/ros/humble/bin/ament_lint_cmake --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/lint_cmake.xunit.xml
+2: 
+2: No problems found
+2: -- run_test.py: return code 0
+2: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/lint_cmake.xunit.xml'
+2/4 Test #2: lint_cmake .......................   Passed    0.37 sec
+test 3
+    Start 3: pep257
+
+3: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/pep257.xunit.xml" "--package-name" "cerberus_bringup" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/ament_pep257/pep257.txt" "--command" "/opt/ros/humble/bin/ament_pep257" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/pep257.xunit.xml"
+3: Test timeout computed to be: 60
+3: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_bringup':
+3:  - /opt/ros/humble/bin/ament_pep257 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/pep257.xunit.xml
+3: checking ./launch/bringup.launch.py
+3: No problems found
+3: -- run_test.py: return code 0
+3: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/pep257.xunit.xml'
+3/4 Test #3: pep257 ...........................   Passed    0.52 sec
+test 4
+    Start 4: xmllint
+
+4: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/xmllint.xunit.xml" "--package-name" "cerberus_bringup" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/ament_xmllint/xmllint.txt" "--command" "/opt/ros/humble/bin/ament_xmllint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/xmllint.xunit.xml"
+4: Test timeout computed to be: 60
+4: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_bringup':
+4:  - /opt/ros/humble/bin/ament_xmllint --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/xmllint.xunit.xml
+4: File 'package.xml' is valid
+4: 
+4: No problems found
+4: -- run_test.py: return code 0
+4: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/xmllint.xunit.xml'
+4/4 Test #4: xmllint ..........................   Passed    1.08 sec
+
+75% tests passed, 1 tests failed out of 4
+
+Label Time Summary:
+flake8        =   0.65 sec*proc (1 test)
+lint_cmake    =   0.37 sec*proc (1 test)
+linter        =   2.63 sec*proc (4 tests)
+pep257        =   0.52 sec*proc (1 test)
+xmllint       =   1.08 sec*proc (1 test)
+
+Total Test time (real) =   2.63 sec
+
+The following tests FAILED:
+	  1 - flake8 (Failed)

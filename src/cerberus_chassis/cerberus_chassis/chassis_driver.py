@@ -1,0 +1,215 @@
+import os
+
+import rclpy
+from rclpy.node import Node
+from geometry_msgs.msg import Twist
+from std_srvs.srv import SetBool, Trigger
+from tf2_ros import TransformBroadcaster
+
+from cerberus_chassis.serial_link import SerialLink
+from cerberus_chassis.odom_integrator import OdomIntegrator
+from cerberus_chassis.publishers import Publishers
+from cerberus_chassis.safety import SafetyManager
+from cerberus_chassis.velocity_intent import VelocityIntent
+from cerberus_chassis.diagnostics import ChassisDiagnostics
+from cerberus_chassis.seq_recovery import StaleSeqRecovery
+from cerberus_chassis.x5_protocol import CHASSIS_MAX_WHEEL_MMPS
+
+
+class ChassisDriver(Node):
+    """底盘驱动节点：串口收发、里程计、传感器发布、看门狗与安全/诊断。
+
+    对外接口：
+      订阅 cmd_vel；发布 odom、imu、gps/fix、ultrasonic/*、diagnostics
+      发布 TF odom -> base_link
+      服务 chassis/estop (SetBool)、chassis/clear_fault (Trigger)
+    """
+
+    def __init__(self):
+        super().__init__('chassis_driver')
+
+        # 串口参数
+        # port 必须是 /dev/ttyAMA2（40pin 脚 7/29 = UART7）。别用：
+        #   /dev/ttyAMA0  脚 8/10 也能通，但它是内核 console：printk 会灌进底盘 RX，
+        #                 且权限会被 logind 改回 tty，需额外打补丁
+        #   /dev/ttyAMA1  UART2 未引到排针
+        #   /dev/ttyS0~3  serial8250 占位节点，打不开
+        #   /dev/ttyUSB0  那是激光雷达的口
+        # 接线必须交叉：STM32 TX -> 脚 29(URXD7)，STM32 RX -> 脚 7(UTXD7)。
+        # 接成 TX->TX 会完全静默（0 字节），容易误判成“没接好”
+        self.declare_parameter('port', '/dev/ttyAMA2')
+        self.declare_parameter('baud', 115200)
+        self.declare_parameter('track_mm', 113)
+        # cmd_vel 看门狗超时(s)，0=关闭。判定与恢复见 velocity_intent.py
+        self.declare_parameter('cmd_timeout', 0.5)
+        # 下行序号落盘文件。固件有跨会话重放保护，序号必须续上（见 down_seq.py）
+        self.declare_parameter('seq_file', '~/.ros/cerberus_chassis_seq')
+
+        # 模块初始化
+        self.serial = SerialLink(
+            self.get_parameter('port').value,
+            self.get_parameter('baud').value,
+            seq_file=os.path.expanduser(self.get_parameter('seq_file').value),
+        )
+        # 序号落盘失败会让重启后出现“底盘不响应”的盲区，必须告警
+        if self.serial.seq_.persist_error is not None:
+            self.get_logger().warn(
+                f'下行序号落盘失败({self.serial.seq_.persist_error})，'
+                f'重启后可能出现底盘不响应的盲区，见 down_seq.py')
+        self.odom = OdomIntegrator(self.get_parameter('track_mm').value)
+        self._spike_drops_seen = 0   # 只为在尖峰丢弃计数变化时打一条节流日志
+        self.pubs = Publishers(self)
+        self.safety = SafetyManager()
+        self.tf_broadcaster = TransformBroadcaster(self)
+        self.track_mm = self.get_parameter('track_mm').value
+        # 速度意图：左右轮目标速度、差速解算与限幅、cmd_vel 看门狗
+        self.intent = VelocityIntent(
+            self.track_mm,
+            CHASSIS_MAX_WHEEL_MMPS,
+            self.get_parameter('cmd_timeout').value,
+        )
+        # 诊断上报与状态/故障变化日志
+        self.diag = ChassisDiagnostics(self, self.serial, self.safety, self.intent)
+        # “下行序号被判旧命令丢弃”的自动恢复，见 seq_recovery.py
+        self.seq_recovery = StaleSeqRecovery(self.serial.seq_, self.get_logger())
+
+        # 里程计发布者
+        from nav_msgs.msg import Odometry
+        self.pub_odom = self.create_publisher(Odometry, 'odom', 10)
+
+        # 订阅 cmd_vel
+        self.sub_cmd_vel = self.create_subscription(
+            Twist,
+            'cmd_vel',
+            self.on_cmd,
+            10
+        )
+
+        # 安全服务
+        self.create_service(SetBool, 'chassis/estop', self.on_estop)
+        self.create_service(Trigger, 'chassis/clear_fault', self.on_clear)
+
+        # 串口帧回调
+        self.serial.on_frame(self.on_frame_received)
+        self.serial.start()
+
+        # 下行定时器 20ms（50Hz）
+        self.create_timer(0.02, self.tx_tick)
+        # 诊断上报 1Hz，不必与遥测同频
+        self.create_timer(1.0, self.diag_tick)
+
+        self.get_logger().info('Chassis driver node started')
+
+    # 串口帧到达
+    def on_frame_received(self, f):
+        now = self.get_clock().now().to_msg()
+        # 缓存最新帧，并在状态/故障码变化时打日志
+        self.diag.on_frame(f)
+        # 检查“正在发使能但底盘停在 DISABLED”，必要时前跳下行序号
+        self.seq_recovery.observe(self.safety.is_enabled(), f.state)
+
+        # 底盘不在受控运行状态时撤销速度意图。
+        # 这里不能用「一帧不受控就立刻 clear()」：上行 100Hz、下行只有 50Hz，
+        # 底盘被反向保护拒绝 / 刚使能还没进 RUN / 正在降速的瞬间都可能短暂不带
+        # MOTION_EN，立刻 clear 会把刚下发的目标擦掉，20ms 后下行就发 0，
+        # 表现为「命令被吃掉、偶发不动」。observe_motion_allowed 会等够宽限期
+        # 才撤（详见 velocity_intent.py）
+        if self.intent.observe_motion_allowed(f.motion_allowed):
+            self.get_logger().warn(
+                '底盘持续不在受控运行状态，已撤销速度意图',
+                throttle_duration_sec=5.0)
+
+        # 里程计
+        # speed_left/right 只在底盘为 RUN 时可积分：非 RUN 时固件会把这两个字段冻结在
+        # 最后一次 RUN 的值上，直接积分会让 /odom 在车静止时持续漂移
+        if f.motion_allowed:
+            v, w = self.odom.update(f.speed_left, f.speed_right)
+        else:
+            v, w = self.odom.update(0, 0)
+        # 尖峰丢弃计数持续增长说明上行速度里有毛刺，用节流日志提示
+        if self.odom.spike_drops != self._spike_drops_seen:
+            self._spike_drops_seen = self.odom.spike_drops
+            self.get_logger().warn(
+                f'odom: 上行速度尖峰已丢弃 {self.odom.spike_drops} 次（限幅/中位数滤波）',
+                throttle_duration_sec=5.0)
+        odom_msg = self.odom.to_odom(now)
+        odom_msg.twist.twist.linear.x = v
+        odom_msg.twist.twist.angular.z = w
+        self.pub_odom.publish(odom_msg)
+        self.tf_broadcaster.sendTransform(self.odom.to_tf(now))
+
+        # 传感器
+        self.pubs.publish_imu(f, now)
+        self.pubs.publish_gps(f, now)
+        self.pubs.publish_ultrasonic(f, now)
+
+    # == cmd_vel 回调 ==
+    def on_cmd(self, msg: Twist):
+        # 差速解算 + 限幅 + 喂看门狗；收到指令即置使能位
+        self.intent.update_from_twist(msg)
+        self.safety.set_enable(True)
+
+    # == 下行定时器（50Hz）==
+    def tx_tick(self):
+        # 看门狗：超时则关使能位，底盘进 DISABLED 软停车。
+        # check_timeout 只在状态跳变那一刻返回 True，日志不会被 20ms 周期刷屏
+        if self.intent.check_timeout():
+            self.get_logger().warn(
+                f'cmd_vel timeout {self.intent.age:.2f}s > '
+                f'{self.intent.timeout_s:.2f}s, stopping chassis (watchdog)')
+            self.safety.set_enable(False)
+        flags = self.safety.build_flags()
+        if not self.serial.is_alive():
+            # 失联时连同速度意图一起清掉，否则链路一恢复就会按旧目标速度冲出去
+            self.intent.clear()
+            self.serial.send_down(0, 0, flags)
+            return
+        # 一次取出左右目标：分两次读会被 100Hz 的接收线程插进来改掉，
+        # 有可能发出「左轮用新目标、右轮用旧目标」的错位帧
+        v_left, v_right = self.intent.targets()
+        self.serial.send_down(v_left, v_right, flags)
+
+    # 诊断上报定时器回调（汇总与分级判定见 diagnostics.py）
+    def diag_tick(self):
+        self.diag.publish()
+
+    # == 服务 ==
+    # 急停：data=true 锁存急停并撤销速度意图；data=false 解除锁存。
+    # 解除后不会自动使能，需要新的 cmd_vel 才会动
+    def on_estop(self, req, resp):
+        if req.data:
+            self.safety.estop()
+            self.intent.clear()
+            self.get_logger().warn('E-STOP requested via service (latched)')
+        else:
+            self.safety.clear_estop()
+            self.get_logger().warn(
+                'E-STOP latch cleared via service (waiting for cmd_vel)')
+        resp.success = True
+        return resp
+
+    # 清除底盘锁存故障
+    def on_clear(self, req, resp):
+        self.safety.clear_fault()
+        self.get_logger().warn('clear_fault requested via service')
+        resp.success = True
+        return resp
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = None
+    try:
+        node = ChassisDriver()
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if node is not None:
+            node.serial.stop()
+            node.destroy_node()
+        rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()

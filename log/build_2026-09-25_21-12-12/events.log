@@ -1,0 +1,753 @@
+[0.000000] (-) TimerEvent: {}
+[0.000467] (cerberus_chassis) JobQueued: {'identifier': 'cerberus_chassis', 'dependencies': OrderedDict()}
+[0.000555] (cerberus_description) JobQueued: {'identifier': 'cerberus_description', 'dependencies': OrderedDict()}
+[0.000606] (ydlidar_ros2_driver) JobQueued: {'identifier': 'ydlidar_ros2_driver', 'dependencies': OrderedDict()}
+[0.000652] (cerberus_chassis) JobStarted: {'identifier': 'cerberus_chassis'}
+[0.040116] (cerberus_description) JobStarted: {'identifier': 'cerberus_description'}
+[0.079242] (-) TimerEvent: {}
+[0.092081] (ydlidar_ros2_driver) JobStarted: {'identifier': 'ydlidar_ros2_driver'}
+[0.179419] (-) TimerEvent: {}
+[0.280012] (-) TimerEvent: {}
+[0.380591] (-) TimerEvent: {}
+[0.481191] (-) TimerEvent: {}
+[0.581757] (-) TimerEvent: {}
+[0.682344] (-) TimerEvent: {}
+[0.782943] (-) TimerEvent: {}
+[0.883583] (-) TimerEvent: {}
+[0.984167] (-) TimerEvent: {}
+[1.084782] (-) TimerEvent: {}
+[1.185389] (-) TimerEvent: {}
+[1.286042] (-) TimerEvent: {}
+[1.386736] (-) TimerEvent: {}
+[1.396346] (cerberus_description) JobProgress: {'identifier': 'cerberus_description', 'progress': 'cmake'}
+[1.396508] (cerberus_description) Command: {'cmd': ['/usr/bin/cmake', '/home/HwHiAiUser/ros2_ws/src/cerberus_description', '-DCMAKE_INSTALL_PREFIX=/home/HwHiAiUser/ros2_ws/install/cerberus_description'], 'cwd': '/home/HwHiAiUser/ros2_ws/build/cerberus_description', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-18b647d421064678.txt'), ('TERM_PROGRAM_VERSION', '1.139.0'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', '56e414d3ed32fc5cb6bca364248bedd6'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/cerberus_description'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/94d368eb771fc971939b81754dde341e/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/classis_driver:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/classis_driver:/opt/ros/humble'), ('COLCON_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install'), ('SSH_CONNECTION', '192.168.137.1 49405 192.168.137.2 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/home/HwHiAiUser/ros2_ws/install/classis_driver/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe:'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('PYTHON_BASIC_REPL', '1'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-187d54093a.sock'), ('SHLVL', '2'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '12'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '192.168.137.1 49405 22'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-3acdb469-be10-4e87-a2bd-07b891998486.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[1.462725] (ydlidar_ros2_driver) JobProgress: {'identifier': 'ydlidar_ros2_driver', 'progress': 'cmake'}
+[1.488371] (ydlidar_ros2_driver) Command: {'cmd': ['/usr/bin/cmake', '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver', '-DCMAKE_INSTALL_PREFIX=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver'], 'cwd': '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-18b647d421064678.txt'), ('TERM_PROGRAM_VERSION', '1.139.0'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', '56e414d3ed32fc5cb6bca364248bedd6'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/94d368eb771fc971939b81754dde341e/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/classis_driver:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/classis_driver:/opt/ros/humble'), ('COLCON_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install'), ('SSH_CONNECTION', '192.168.137.1 49405 192.168.137.2 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/home/HwHiAiUser/ros2_ws/install/classis_driver/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe:'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('PYTHON_BASIC_REPL', '1'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-187d54093a.sock'), ('SHLVL', '2'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '12'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '192.168.137.1 49405 22'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-3acdb469-be10-4e87-a2bd-07b891998486.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[1.490353] (-) TimerEvent: {}
+[1.590828] (-) TimerEvent: {}
+[1.691494] (-) TimerEvent: {}
+[1.731970] (cerberus_description) StdoutLine: {'line': b'-- The C compiler identification is GNU 11.4.0\n'}
+[1.791636] (-) TimerEvent: {}
+[1.876503] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- The C compiler identification is GNU 11.4.0\n'}
+[1.891781] (-) TimerEvent: {}
+[1.992360] (-) TimerEvent: {}
+[2.076259] (cerberus_description) StdoutLine: {'line': b'-- The CXX compiler identification is GNU 11.4.0\n'}
+[2.092510] (-) TimerEvent: {}
+[2.114937] (cerberus_description) StdoutLine: {'line': b'-- Detecting C compiler ABI info\n'}
+[2.192662] (-) TimerEvent: {}
+[2.203083] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- The CXX compiler identification is GNU 11.4.0\n'}
+[2.234470] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Detecting C compiler ABI info\n'}
+[2.292843] (-) TimerEvent: {}
+[2.393450] (-) TimerEvent: {}
+[2.494058] (-) TimerEvent: {}
+[2.594671] (-) TimerEvent: {}
+[2.609650] (cerberus_description) StdoutLine: {'line': b'-- Detecting C compiler ABI info - done\n'}
+[2.650974] (cerberus_description) StdoutLine: {'line': b'-- Check for working C compiler: /usr/bin/cc - skipped\n'}
+[2.656406] (cerberus_description) StdoutLine: {'line': b'-- Detecting C compile features\n'}
+[2.657499] (cerberus_description) StdoutLine: {'line': b'-- Detecting C compile features - done\n'}
+[2.673127] (cerberus_description) StdoutLine: {'line': b'-- Detecting CXX compiler ABI info\n'}
+[2.694858] (-) TimerEvent: {}
+[2.715778] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Detecting C compiler ABI info - done\n'}
+[2.752297] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Check for working C compiler: /usr/bin/cc - skipped\n'}
+[2.753571] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Detecting C compile features\n'}
+[2.755033] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Detecting C compile features - done\n'}
+[2.762755] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Detecting CXX compiler ABI info\n'}
+[2.794998] (-) TimerEvent: {}
+[2.896019] (-) TimerEvent: {}
+[2.996626] (-) TimerEvent: {}
+[3.097260] (-) TimerEvent: {}
+[3.197922] (-) TimerEvent: {}
+[3.298540] (-) TimerEvent: {}
+[3.360383] (cerberus_description) StdoutLine: {'line': b'-- Detecting CXX compiler ABI info - done\n'}
+[3.365029] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Detecting CXX compiler ABI info - done\n'}
+[3.398719] (-) TimerEvent: {}
+[3.411994] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Check for working CXX compiler: /usr/bin/c++ - skipped\n'}
+[3.412591] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Detecting CXX compile features\n'}
+[3.413701] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Detecting CXX compile features - done\n'}
+[3.429614] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found ament_cmake: 1.3.14 (/opt/ros/humble/share/ament_cmake/cmake)\n'}
+[3.435922] (cerberus_description) StdoutLine: {'line': b'-- Check for working CXX compiler: /usr/bin/c++ - skipped\n'}
+[3.437295] (cerberus_description) StdoutLine: {'line': b'-- Detecting CXX compile features\n'}
+[3.445192] (cerberus_description) StdoutLine: {'line': b'-- Detecting CXX compile features - done\n'}
+[3.450331] (cerberus_description) StdoutLine: {'line': b'-- Found ament_cmake: 1.3.14 (/opt/ros/humble/share/ament_cmake/cmake)\n'}
+[3.498870] (-) TimerEvent: {}
+[3.599646] (-) TimerEvent: {}
+[3.700231] (-) TimerEvent: {}
+[3.702551] (cerberus_chassis) Command: {'cmd': ['/usr/bin/python3', '-W', 'ignore:setup.py install is deprecated', '-W', 'ignore:easy_install command is deprecated', 'setup.py', 'egg_info', '--egg-base', '../../build/cerberus_chassis', 'build', '--build-base', '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build', 'install', '--record', '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/install.log', '--install-scripts', '$base/lib/cerberus_chassis', '--single-version-externally-managed', 'install_data'], 'cwd': '/home/HwHiAiUser/ros2_ws/src/cerberus_chassis', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-18b647d421064678.txt'), ('TERM_PROGRAM_VERSION', '1.139.0'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', '56e414d3ed32fc5cb6bca364248bedd6'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/94d368eb771fc971939b81754dde341e/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/classis_driver:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver'), ('COLCON_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install'), ('SSH_CONNECTION', '192.168.137.1 49405 192.168.137.2 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/home/HwHiAiUser/ros2_ws/install/classis_driver/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe:'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('PYTHON_BASIC_REPL', '1'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-187d54093a.sock'), ('SHLVL', '2'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '12'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '192.168.137.1 49405 22'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-3acdb469-be10-4e87-a2bd-07b891998486.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[3.800400] (-) TimerEvent: {}
+[3.901006] (-) TimerEvent: {}
+[4.001580] (-) TimerEvent: {}
+[4.102211] (-) TimerEvent: {}
+[4.202772] (-) TimerEvent: {}
+[4.303432] (-) TimerEvent: {}
+[4.379040] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found Python3: /usr/bin/python3 (found version "3.10.12") found components: Interpreter \n'}
+[4.403580] (-) TimerEvent: {}
+[4.447016] (cerberus_chassis) StdoutLine: {'line': b'running egg_info\n'}
+[4.449540] (cerberus_chassis) StdoutLine: {'line': b'creating ../../build/cerberus_chassis/cerberus_chassis.egg-info\n'}
+[4.450588] (cerberus_chassis) StdoutLine: {'line': b'writing ../../build/cerberus_chassis/cerberus_chassis.egg-info/PKG-INFO\n'}
+[4.451894] (cerberus_chassis) StdoutLine: {'line': b'writing dependency_links to ../../build/cerberus_chassis/cerberus_chassis.egg-info/dependency_links.txt\n'}
+[4.452723] (cerberus_chassis) StdoutLine: {'line': b'writing entry points to ../../build/cerberus_chassis/cerberus_chassis.egg-info/entry_points.txt\n'}
+[4.453468] (cerberus_chassis) StdoutLine: {'line': b'writing requirements to ../../build/cerberus_chassis/cerberus_chassis.egg-info/requires.txt\n'}
+[4.454046] (cerberus_chassis) StdoutLine: {'line': b'writing top-level names to ../../build/cerberus_chassis/cerberus_chassis.egg-info/top_level.txt\n'}
+[4.454993] (cerberus_chassis) StdoutLine: {'line': b"writing manifest file '../../build/cerberus_chassis/cerberus_chassis.egg-info/SOURCES.txt'\n"}
+[4.460579] (cerberus_chassis) StdoutLine: {'line': b"reading manifest file '../../build/cerberus_chassis/cerberus_chassis.egg-info/SOURCES.txt'\n"}
+[4.461153] (cerberus_description) StdoutLine: {'line': b'-- Found Python3: /usr/bin/python3 (found version "3.10.12") found components: Interpreter \n'}
+[4.464319] (cerberus_chassis) StdoutLine: {'line': b"writing manifest file '../../build/cerberus_chassis/cerberus_chassis.egg-info/SOURCES.txt'\n"}
+[4.465134] (cerberus_chassis) StdoutLine: {'line': b'running build\n'}
+[4.465566] (cerberus_chassis) StdoutLine: {'line': b'running build_py\n'}
+[4.466552] (cerberus_chassis) StdoutLine: {'line': b'creating /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build\n'}
+[4.467059] (cerberus_chassis) StdoutLine: {'line': b'creating /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib\n'}
+[4.467688] (cerberus_chassis) StdoutLine: {'line': b'creating /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis\n'}
+[4.468304] (cerberus_chassis) StdoutLine: {'line': b'copying cerberus_chassis/down_seq.py -> /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis\n'}
+[4.469740] (cerberus_chassis) StdoutLine: {'line': b'copying cerberus_chassis/safety.py -> /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis\n'}
+[4.470500] (cerberus_chassis) StdoutLine: {'line': b'copying cerberus_chassis/__init__.py -> /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis\n'}
+[4.471128] (cerberus_chassis) StdoutLine: {'line': b'copying cerberus_chassis/diagnostics.py -> /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis\n'}
+[4.471998] (cerberus_chassis) StdoutLine: {'line': b'copying cerberus_chassis/velocity_intent.py -> /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis\n'}
+[4.472638] (cerberus_chassis) StdoutLine: {'line': b'copying cerberus_chassis/odom_integrator.py -> /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis\n'}
+[4.473266] (cerberus_chassis) StdoutLine: {'line': b'copying cerberus_chassis/seq_recovery.py -> /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis\n'}
+[4.473886] (cerberus_chassis) StdoutLine: {'line': b'copying cerberus_chassis/x5_protocol.py -> /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis\n'}
+[4.474773] (cerberus_chassis) StdoutLine: {'line': b'copying cerberus_chassis/serial_link.py -> /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis\n'}
+[4.475863] (cerberus_chassis) StdoutLine: {'line': b'copying cerberus_chassis/chassis_driver.py -> /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis\n'}
+[4.476604] (cerberus_chassis) StdoutLine: {'line': b'copying cerberus_chassis/publishers.py -> /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis\n'}
+[4.477856] (cerberus_chassis) StdoutLine: {'line': b'running install\n'}
+[4.479800] (cerberus_chassis) StdoutLine: {'line': b'running install_lib\n'}
+[4.483058] (cerberus_chassis) StdoutLine: {'line': b'creating /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis\n'}
+[4.484043] (cerberus_chassis) StdoutLine: {'line': b'copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/down_seq.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis\n'}
+[4.484880] (cerberus_chassis) StdoutLine: {'line': b'copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/safety.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis\n'}
+[4.485538] (cerberus_chassis) StdoutLine: {'line': b'copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/__init__.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis\n'}
+[4.486197] (cerberus_chassis) StdoutLine: {'line': b'copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/diagnostics.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis\n'}
+[4.486864] (cerberus_chassis) StdoutLine: {'line': b'copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/velocity_intent.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis\n'}
+[4.488089] (cerberus_chassis) StdoutLine: {'line': b'copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/odom_integrator.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis\n'}
+[4.488844] (cerberus_chassis) StdoutLine: {'line': b'copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/seq_recovery.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis\n'}
+[4.489482] (cerberus_chassis) StdoutLine: {'line': b'copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/x5_protocol.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis\n'}
+[4.490114] (cerberus_chassis) StdoutLine: {'line': b'copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/serial_link.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis\n'}
+[4.490747] (cerberus_chassis) StdoutLine: {'line': b'copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/chassis_driver.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis\n'}
+[4.491347] (cerberus_chassis) StdoutLine: {'line': b'copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/publishers.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis\n'}
+[4.493336] (cerberus_chassis) StdoutLine: {'line': b'byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/down_seq.py to down_seq.cpython-310.pyc\n'}
+[4.495775] (cerberus_chassis) StdoutLine: {'line': b'byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/safety.py to safety.cpython-310.pyc\n'}
+[4.500740] (cerberus_chassis) StdoutLine: {'line': b'byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/__init__.py to __init__.cpython-310.pyc\n'}
+[4.503705] (-) TimerEvent: {}
+[4.510778] (cerberus_chassis) StdoutLine: {'line': b'byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/diagnostics.py to diagnostics.cpython-310.pyc\n'}
+[4.515159] (cerberus_chassis) StdoutLine: {'line': b'byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/velocity_intent.py to velocity_intent.cpython-310.pyc\n'}
+[4.529426] (cerberus_chassis) StdoutLine: {'line': b'byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/odom_integrator.py to odom_integrator.cpython-310.pyc\n'}
+[4.532867] (cerberus_chassis) StdoutLine: {'line': b'byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/seq_recovery.py to seq_recovery.cpython-310.pyc\n'}
+[4.534704] (cerberus_chassis) StdoutLine: {'line': b'byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/x5_protocol.py to x5_protocol.cpython-310.pyc\n'}
+[4.542587] (cerberus_chassis) StdoutLine: {'line': b'byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/serial_link.py to serial_link.cpython-310.pyc\n'}
+[4.550000] (cerberus_chassis) StdoutLine: {'line': b'byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/chassis_driver.py to chassis_driver.cpython-310.pyc\n'}
+[4.554795] (cerberus_chassis) StdoutLine: {'line': b'byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/publishers.py to publishers.cpython-310.pyc\n'}
+[4.561196] (cerberus_chassis) StdoutLine: {'line': b'running install_data\n'}
+[4.562682] (cerberus_chassis) StdoutLine: {'line': b'creating /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/ament_index\n'}
+[4.563313] (cerberus_chassis) StdoutLine: {'line': b'creating /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/ament_index/resource_index\n'}
+[4.563978] (cerberus_chassis) StdoutLine: {'line': b'creating /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/ament_index/resource_index/packages\n'}
+[4.564512] (cerberus_chassis) StdoutLine: {'line': b'copying resource/cerberus_chassis -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/ament_index/resource_index/packages\n'}
+[4.565702] (cerberus_chassis) StdoutLine: {'line': b'copying package.xml -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis\n'}
+[4.566383] (cerberus_chassis) StdoutLine: {'line': b'creating /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/launch\n'}
+[4.566933] (cerberus_chassis) StdoutLine: {'line': b'copying launch/chassis_driver.launch.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/launch\n'}
+[4.567757] (cerberus_chassis) StdoutLine: {'line': b'creating /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/config\n'}
+[4.568270] (cerberus_chassis) StdoutLine: {'line': b'copying config/params.yaml -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/config\n'}
+[4.568780] (cerberus_chassis) StdoutLine: {'line': b'running install_egg_info\n'}
+[4.575954] (cerberus_chassis) StdoutLine: {'line': b'Copying ../../build/cerberus_chassis/cerberus_chassis.egg-info to /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis-0.0.0-py3.10.egg-info\n'}
+[4.578325] (cerberus_chassis) StdoutLine: {'line': b'running install_scripts\n'}
+[4.603853] (-) TimerEvent: {}
+[4.644017] (cerberus_chassis) StdoutLine: {'line': b'Installing chassis_driver script to /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/cerberus_chassis\n'}
+[4.645879] (cerberus_chassis) StdoutLine: {'line': b"writing list of installed files to '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/install.log'\n"}
+[4.707183] (-) TimerEvent: {}
+[4.807952] (-) TimerEvent: {}
+[4.843843] (cerberus_chassis) CommandEnded: {'returncode': 0}
+[4.894564] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found rclcpp: 16.0.21 (/opt/ros/humble/share/rclcpp/cmake)\n'}
+[4.898811] (cerberus_chassis) JobEnded: {'identifier': 'cerberus_chassis', 'rc': 0}
+[4.908128] (-) TimerEvent: {}
+[4.988056] (cerberus_description) StdoutLine: {'line': b'-- Found ament_lint_auto: 0.12.15 (/opt/ros/humble/share/ament_lint_auto/cmake)\n'}
+[5.008268] (-) TimerEvent: {}
+[5.108836] (-) TimerEvent: {}
+[5.121066] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found rosidl_generator_c: 3.1.9 (/opt/ros/humble/share/rosidl_generator_c/cmake)\n'}
+[5.145959] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found rosidl_adapter: 3.1.9 (/opt/ros/humble/share/rosidl_adapter/cmake)\n'}
+[5.195163] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found rosidl_generator_cpp: 3.1.9 (/opt/ros/humble/share/rosidl_generator_cpp/cmake)\n'}
+[5.209025] (-) TimerEvent: {}
+[5.226784] (cerberus_description) StdoutLine: {'line': b"-- Added test 'flake8' to check Python code syntax and style conventions\n"}
+[5.228263] (cerberus_description) StdoutLine: {'line': b"-- Added test 'lint_cmake' to check CMake code style\n"}
+[5.229362] (cerberus_description) StdoutLine: {'line': b"-- Added test 'pep257' to check Python code against some of the docstring style conventions in PEP 257\n"}
+[5.232306] (cerberus_description) StdoutLine: {'line': b"-- Added test 'xmllint' to check XML markup files\n"}
+[5.235240] (cerberus_description) StdoutLine: {'line': b'-- Configuring done\n'}
+[5.241803] (cerberus_description) StdoutLine: {'line': b'-- Generating done\n'}
+[5.245903] (cerberus_description) StdoutLine: {'line': b'-- Build files have been written to: /home/HwHiAiUser/ros2_ws/build/cerberus_description\n'}
+[5.261401] (cerberus_description) CommandEnded: {'returncode': 0}
+[5.262330] (cerberus_description) JobProgress: {'identifier': 'cerberus_description', 'progress': 'build'}
+[5.262427] (cerberus_description) Command: {'cmd': ['/usr/bin/cmake', '--build', '/home/HwHiAiUser/ros2_ws/build/cerberus_description', '--', '-j3', '-l3'], 'cwd': '/home/HwHiAiUser/ros2_ws/build/cerberus_description', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-18b647d421064678.txt'), ('TERM_PROGRAM_VERSION', '1.139.0'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', '56e414d3ed32fc5cb6bca364248bedd6'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/cerberus_description'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/94d368eb771fc971939b81754dde341e/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/classis_driver:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/classis_driver:/opt/ros/humble'), ('COLCON_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install'), ('SSH_CONNECTION', '192.168.137.1 49405 192.168.137.2 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/home/HwHiAiUser/ros2_ws/install/classis_driver/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe:'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('PYTHON_BASIC_REPL', '1'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-187d54093a.sock'), ('SHLVL', '2'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '12'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '192.168.137.1 49405 22'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-3acdb469-be10-4e87-a2bd-07b891998486.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[5.263569] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Using all available rosidl_typesupport_c: rosidl_typesupport_fastrtps_c;rosidl_typesupport_introspection_c\n'}
+[5.309194] (-) TimerEvent: {}
+[5.356285] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Using all available rosidl_typesupport_cpp: rosidl_typesupport_fastrtps_cpp;rosidl_typesupport_introspection_cpp\n'}
+[5.360140] (cerberus_description) CommandEnded: {'returncode': 0}
+[5.361081] (cerberus_description) JobProgress: {'identifier': 'cerberus_description', 'progress': 'install'}
+[5.383334] (cerberus_description) Command: {'cmd': ['/usr/bin/cmake', '--install', '/home/HwHiAiUser/ros2_ws/build/cerberus_description'], 'cwd': '/home/HwHiAiUser/ros2_ws/build/cerberus_description', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-18b647d421064678.txt'), ('TERM_PROGRAM_VERSION', '1.139.0'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', '56e414d3ed32fc5cb6bca364248bedd6'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/cerberus_description'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/94d368eb771fc971939b81754dde341e/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/classis_driver:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/classis_driver:/opt/ros/humble'), ('COLCON_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install'), ('SSH_CONNECTION', '192.168.137.1 49405 192.168.137.2 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/home/HwHiAiUser/ros2_ws/install/classis_driver/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe:'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('PYTHON_BASIC_REPL', '1'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-187d54093a.sock'), ('SHLVL', '2'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '12'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '192.168.137.1 49405 22'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-3acdb469-be10-4e87-a2bd-07b891998486.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[5.402482] (cerberus_description) StdoutLine: {'line': b'-- Install configuration: ""\n'}
+[5.404373] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/ament_index/resource_index/package_run_dependencies/cerberus_description\n'}
+[5.405773] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/ament_index/resource_index/parent_prefix_path/cerberus_description\n'}
+[5.407065] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/environment/ament_prefix_path.sh\n'}
+[5.408598] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/environment/ament_prefix_path.dsv\n'}
+[5.409291] (-) TimerEvent: {}
+[5.410074] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/environment/path.sh\n'}
+[5.411121] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/environment/path.dsv\n'}
+[5.412270] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/local_setup.bash\n'}
+[5.413309] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/local_setup.sh\n'}
+[5.414350] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/local_setup.zsh\n'}
+[5.415333] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/local_setup.dsv\n'}
+[5.416921] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.dsv\n'}
+[5.418417] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/ament_index/resource_index/packages/cerberus_description\n'}
+[5.419737] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/cmake/cerberus_descriptionConfig.cmake\n'}
+[5.420697] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/cmake/cerberus_descriptionConfig-version.cmake\n'}
+[5.421700] (cerberus_description) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.xml\n'}
+[5.430938] (cerberus_description) CommandEnded: {'returncode': 0}
+[5.484393] (cerberus_description) JobEnded: {'identifier': 'cerberus_description', 'rc': 0}
+[5.509483] (-) TimerEvent: {}
+[5.570873] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found rmw_implementation_cmake: 6.1.4 (/opt/ros/humble/share/rmw_implementation_cmake/cmake)\n'}
+[5.581878] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found rmw_fastrtps_cpp: 6.2.10 (/opt/ros/humble/share/rmw_fastrtps_cpp/cmake)\n'}
+[5.609649] (-) TimerEvent: {}
+[5.710266] (-) TimerEvent: {}
+[5.810986] (-) TimerEvent: {}
+[5.835140] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found OpenSSL: /usr/lib/aarch64-linux-gnu/libcrypto.so (found version "3.0.2")  \n'}
+[5.911161] (-) TimerEvent: {}
+[5.936335] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found FastRTPS: /opt/ros/humble/include  \n'}
+[6.011332] (-) TimerEvent: {}
+[6.097509] (ydlidar_ros2_driver) StdoutLine: {'line': b"-- Using RMW implementation 'rmw_fastrtps_cpp' as default\n"}
+[6.111579] (-) TimerEvent: {}
+[6.141763] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Looking for pthread.h\n'}
+[6.211754] (-) TimerEvent: {}
+[6.312363] (-) TimerEvent: {}
+[6.379800] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Looking for pthread.h - found\n'}
+[6.380602] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Performing Test CMAKE_HAVE_LIBC_PTHREAD\n'}
+[6.412527] (-) TimerEvent: {}
+[6.513134] (-) TimerEvent: {}
+[6.613751] (-) TimerEvent: {}
+[6.651282] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success\n'}
+[6.653774] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found Threads: TRUE  \n'}
+[6.713921] (-) TimerEvent: {}
+[6.814546] (-) TimerEvent: {}
+[6.915144] (-) TimerEvent: {}
+[6.960504] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found sensor_msgs: 4.9.2 (/opt/ros/humble/share/sensor_msgs/cmake)\n'}
+[7.015328] (-) TimerEvent: {}
+[7.116030] (-) TimerEvent: {}
+[7.130197] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found visualization_msgs: 4.9.2 (/opt/ros/humble/share/visualization_msgs/cmake)\n'}
+[7.216192] (-) TimerEvent: {}
+[7.226987] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found std_srvs: 4.9.2 (/opt/ros/humble/share/std_srvs/cmake)\n'}
+[7.312725] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Found ament_lint_auto: 0.12.15 (/opt/ros/humble/share/ament_lint_auto/cmake)\n'}
+[7.316265] (-) TimerEvent: {}
+[7.416718] (-) TimerEvent: {}
+[7.517273] (-) TimerEvent: {}
+[7.530323] (ydlidar_ros2_driver) StdoutLine: {'line': b"-- Added test 'copyright' to check source files copyright and LICENSE\n"}
+[7.536443] (ydlidar_ros2_driver) StdoutLine: {'line': b"-- Added test 'cppcheck' to perform static code analysis on C / C++ code\n"}
+[7.537300] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Configured cppcheck include dirs: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src\n'}
+[7.537527] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Configured cppcheck exclude dirs and/or files: \n'}
+[7.543318] (ydlidar_ros2_driver) StdoutLine: {'line': b"-- Added test 'cpplint' to check C / C++ code against the Google style\n"}
+[7.543555] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Configured cpplint exclude dirs and/or files: \n'}
+[7.544962] (ydlidar_ros2_driver) StdoutLine: {'line': b"-- Added test 'flake8' to check Python code syntax and style conventions\n"}
+[7.547047] (ydlidar_ros2_driver) StdoutLine: {'line': b"-- Added test 'lint_cmake' to check CMake code style\n"}
+[7.548757] (ydlidar_ros2_driver) StdoutLine: {'line': b"-- Added test 'pep257' to check Python code against some of the docstring style conventions in PEP 257\n"}
+[7.554227] (ydlidar_ros2_driver) StdoutLine: {'line': b"-- Added test 'uncrustify' to check C / C++ code style\n"}
+[7.554494] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Configured uncrustify additional arguments: \n'}
+[7.556183] (ydlidar_ros2_driver) StdoutLine: {'line': b"-- Added test 'xmllint' to check XML markup files\n"}
+[7.558839] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Configuring done\n'}
+[7.590555] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Generating done\n'}
+[7.604641] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Build files have been written to: /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver\n'}
+[7.617424] (-) TimerEvent: {}
+[7.633823] (ydlidar_ros2_driver) CommandEnded: {'returncode': 0}
+[7.635201] (ydlidar_ros2_driver) JobProgress: {'identifier': 'ydlidar_ros2_driver', 'progress': 'build'}
+[7.635934] (ydlidar_ros2_driver) Command: {'cmd': ['/usr/bin/cmake', '--build', '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver', '--', '-j3', '-l3'], 'cwd': '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-18b647d421064678.txt'), ('TERM_PROGRAM_VERSION', '1.139.0'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', '56e414d3ed32fc5cb6bca364248bedd6'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/94d368eb771fc971939b81754dde341e/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/classis_driver:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/classis_driver:/opt/ros/humble'), ('COLCON_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install'), ('SSH_CONNECTION', '192.168.137.1 49405 192.168.137.2 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/home/HwHiAiUser/ros2_ws/install/classis_driver/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe:'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('PYTHON_BASIC_REPL', '1'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-187d54093a.sock'), ('SHLVL', '2'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '12'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '192.168.137.1 49405 22'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-3acdb469-be10-4e87-a2bd-07b891998486.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[7.717584] (-) TimerEvent: {}
+[7.747607] (ydlidar_ros2_driver) StdoutLine: {'line': b'[ 25%] \x1b[32mBuilding CXX object CMakeFiles/ydlidar_ros2_driver_node.dir/src/ydlidar_ros2_driver_node.cpp.o\x1b[0m\n'}
+[7.817748] (-) TimerEvent: {}
+[7.918336] (-) TimerEvent: {}
+[8.018925] (-) TimerEvent: {}
+[8.119568] (-) TimerEvent: {}
+[8.220165] (-) TimerEvent: {}
+[8.320751] (-) TimerEvent: {}
+[8.421331] (-) TimerEvent: {}
+[8.521921] (-) TimerEvent: {}
+[8.622541] (-) TimerEvent: {}
+[8.723140] (-) TimerEvent: {}
+[8.823743] (-) TimerEvent: {}
+[8.924344] (-) TimerEvent: {}
+[9.024979] (-) TimerEvent: {}
+[9.125583] (-) TimerEvent: {}
+[9.226178] (-) TimerEvent: {}
+[9.326774] (-) TimerEvent: {}
+[9.427595] (-) TimerEvent: {}
+[9.528198] (-) TimerEvent: {}
+[9.628796] (-) TimerEvent: {}
+[9.729409] (-) TimerEvent: {}
+[9.830004] (-) TimerEvent: {}
+[9.930602] (-) TimerEvent: {}
+[10.031201] (-) TimerEvent: {}
+[10.131823] (-) TimerEvent: {}
+[10.232417] (-) TimerEvent: {}
+[10.333032] (-) TimerEvent: {}
+[10.433631] (-) TimerEvent: {}
+[10.534259] (-) TimerEvent: {}
+[10.634858] (-) TimerEvent: {}
+[10.735479] (-) TimerEvent: {}
+[10.836070] (-) TimerEvent: {}
+[10.936666] (-) TimerEvent: {}
+[11.037269] (-) TimerEvent: {}
+[11.137868] (-) TimerEvent: {}
+[11.238625] (-) TimerEvent: {}
+[11.339241] (-) TimerEvent: {}
+[11.439892] (-) TimerEvent: {}
+[11.540493] (-) TimerEvent: {}
+[11.641086] (-) TimerEvent: {}
+[11.741697] (-) TimerEvent: {}
+[11.842295] (-) TimerEvent: {}
+[11.942877] (-) TimerEvent: {}
+[12.043484] (-) TimerEvent: {}
+[12.144076] (-) TimerEvent: {}
+[12.244681] (-) TimerEvent: {}
+[12.345279] (-) TimerEvent: {}
+[12.445874] (-) TimerEvent: {}
+[12.546480] (-) TimerEvent: {}
+[12.647084] (-) TimerEvent: {}
+[12.747704] (-) TimerEvent: {}
+[12.848303] (-) TimerEvent: {}
+[12.948882] (-) TimerEvent: {}
+[13.049476] (-) TimerEvent: {}
+[13.150108] (-) TimerEvent: {}
+[13.250706] (-) TimerEvent: {}
+[13.351305] (-) TimerEvent: {}
+[13.451916] (-) TimerEvent: {}
+[13.552526] (-) TimerEvent: {}
+[13.653124] (-) TimerEvent: {}
+[13.753730] (-) TimerEvent: {}
+[13.854337] (-) TimerEvent: {}
+[13.954934] (-) TimerEvent: {}
+[14.055534] (-) TimerEvent: {}
+[14.156130] (-) TimerEvent: {}
+[14.256721] (-) TimerEvent: {}
+[14.357317] (-) TimerEvent: {}
+[14.457912] (-) TimerEvent: {}
+[14.558516] (-) TimerEvent: {}
+[14.659107] (-) TimerEvent: {}
+[14.759784] (-) TimerEvent: {}
+[14.767920] (ydlidar_ros2_driver) StderrLine: {'line': b'\x1b[01m\x1b[K/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:\x1b[m\x1b[K In lambda function:\n'}
+[14.768445] (ydlidar_ros2_driver) StderrLine: {'line': b'\x1b[01m\x1b[K/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:199:54:\x1b[m\x1b[K \x1b[01;35m\x1b[Kwarning: \x1b[m\x1b[Kunused parameter \xe2\x80\x98\x1b[01m\x1b[Krequest_header\x1b[m\x1b[K\xe2\x80\x99 [\x1b[01;35m\x1b[K\x1b]8;;https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html#index-Wunused-parameter\x07-Wunused-parameter\x1b]8;;\x07\x1b[m\x1b[K]\n'}
+[14.768647] (ydlidar_ros2_driver) StderrLine: {'line': b'  199 |     [&laser](\x1b[01;35m\x1b[Kconst std::shared_ptr<rmw_request_id_t> request_header\x1b[m\x1b[K,\n'}
+[14.768824] (ydlidar_ros2_driver) StderrLine: {'line': b'      |              \x1b[01;35m\x1b[K~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~\x1b[m\x1b[K\n'}
+[14.768975] (ydlidar_ros2_driver) StderrLine: {'line': b'\x1b[01m\x1b[K/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:200:56:\x1b[m\x1b[K \x1b[01;35m\x1b[Kwarning: \x1b[m\x1b[Kunused parameter \xe2\x80\x98\x1b[01m\x1b[Kreq\x1b[m\x1b[K\xe2\x80\x99 [\x1b[01;35m\x1b[K\x1b]8;;https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html#index-Wunused-parameter\x07-Wunused-parameter\x1b]8;;\x07\x1b[m\x1b[K]\n'}
+[14.769132] (ydlidar_ros2_driver) StderrLine: {'line': b'  200 |   \x1b[01;35m\x1b[Kconst std::shared_ptr<std_srvs::srv::Empty::Request> req\x1b[m\x1b[K,\n'}
+[14.769275] (ydlidar_ros2_driver) StderrLine: {'line': b'      |   \x1b[01;35m\x1b[K~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~\x1b[m\x1b[K\n'}
+[14.769432] (ydlidar_ros2_driver) StderrLine: {'line': b'\x1b[01m\x1b[K/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:201:51:\x1b[m\x1b[K \x1b[01;35m\x1b[Kwarning: \x1b[m\x1b[Kunused parameter \xe2\x80\x98\x1b[01m\x1b[Kresponse\x1b[m\x1b[K\xe2\x80\x99 [\x1b[01;35m\x1b[K\x1b]8;;https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html#index-Wunused-parameter\x07-Wunused-parameter\x1b]8;;\x07\x1b[m\x1b[K]\n'}
+[14.769580] (ydlidar_ros2_driver) StderrLine: {'line': b'  201 |   \x1b[01;35m\x1b[Kstd::shared_ptr<std_srvs::srv::Empty::Response> response\x1b[m\x1b[K) -> bool\n'}
+[14.769719] (ydlidar_ros2_driver) StderrLine: {'line': b'      |   \x1b[01;35m\x1b[K~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~\x1b[m\x1b[K\n'}
+[14.816495] (ydlidar_ros2_driver) StderrLine: {'line': b'\x1b[01m\x1b[K/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:\x1b[m\x1b[K In lambda function:\n'}
+[14.816962] (ydlidar_ros2_driver) StderrLine: {'line': b'\x1b[01m\x1b[K/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:209:54:\x1b[m\x1b[K \x1b[01;35m\x1b[Kwarning: \x1b[m\x1b[Kunused parameter \xe2\x80\x98\x1b[01m\x1b[Krequest_header\x1b[m\x1b[K\xe2\x80\x99 [\x1b[01;35m\x1b[K\x1b]8;;https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html#index-Wunused-parameter\x07-Wunused-parameter\x1b]8;;\x07\x1b[m\x1b[K]\n'}
+[14.817149] (ydlidar_ros2_driver) StderrLine: {'line': b'  209 |     [&laser](\x1b[01;35m\x1b[Kconst std::shared_ptr<rmw_request_id_t> request_header\x1b[m\x1b[K,\n'}
+[14.817305] (ydlidar_ros2_driver) StderrLine: {'line': b'      |              \x1b[01;35m\x1b[K~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~\x1b[m\x1b[K\n'}
+[14.817452] (ydlidar_ros2_driver) StderrLine: {'line': b'\x1b[01m\x1b[K/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:210:56:\x1b[m\x1b[K \x1b[01;35m\x1b[Kwarning: \x1b[m\x1b[Kunused parameter \xe2\x80\x98\x1b[01m\x1b[Kreq\x1b[m\x1b[K\xe2\x80\x99 [\x1b[01;35m\x1b[K\x1b]8;;https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html#index-Wunused-parameter\x07-Wunused-parameter\x1b]8;;\x07\x1b[m\x1b[K]\n'}
+[14.817602] (ydlidar_ros2_driver) StderrLine: {'line': b'  210 |   \x1b[01;35m\x1b[Kconst std::shared_ptr<std_srvs::srv::Empty::Request> req\x1b[m\x1b[K,\n'}
+[14.817742] (ydlidar_ros2_driver) StderrLine: {'line': b'      |   \x1b[01;35m\x1b[K~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~\x1b[m\x1b[K\n'}
+[14.817879] (ydlidar_ros2_driver) StderrLine: {'line': b'\x1b[01m\x1b[K/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:211:51:\x1b[m\x1b[K \x1b[01;35m\x1b[Kwarning: \x1b[m\x1b[Kunused parameter \xe2\x80\x98\x1b[01m\x1b[Kresponse\x1b[m\x1b[K\xe2\x80\x99 [\x1b[01;35m\x1b[K\x1b]8;;https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html#index-Wunused-parameter\x07-Wunused-parameter\x1b]8;;\x07\x1b[m\x1b[K]\n'}
+[14.818029] (ydlidar_ros2_driver) StderrLine: {'line': b'  211 |   \x1b[01;35m\x1b[Kstd::shared_ptr<std_srvs::srv::Empty::Response> response\x1b[m\x1b[K) -> bool\n'}
+[14.818207] (ydlidar_ros2_driver) StderrLine: {'line': b'      |   \x1b[01;35m\x1b[K~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~\x1b[m\x1b[K\n'}
+[14.859938] (-) TimerEvent: {}
+[14.960529] (-) TimerEvent: {}
+[15.061126] (-) TimerEvent: {}
+[15.161725] (-) TimerEvent: {}
+[15.262322] (-) TimerEvent: {}
+[15.362923] (-) TimerEvent: {}
+[15.463509] (-) TimerEvent: {}
+[15.564110] (-) TimerEvent: {}
+[15.664707] (-) TimerEvent: {}
+[15.765306] (-) TimerEvent: {}
+[15.865901] (-) TimerEvent: {}
+[15.966491] (-) TimerEvent: {}
+[16.067088] (-) TimerEvent: {}
+[16.167697] (-) TimerEvent: {}
+[16.268290] (-) TimerEvent: {}
+[16.368894] (-) TimerEvent: {}
+[16.470779] (-) TimerEvent: {}
+[16.571379] (-) TimerEvent: {}
+[16.671972] (-) TimerEvent: {}
+[16.772571] (-) TimerEvent: {}
+[16.873174] (-) TimerEvent: {}
+[16.973770] (-) TimerEvent: {}
+[17.074370] (-) TimerEvent: {}
+[17.174969] (-) TimerEvent: {}
+[17.275606] (-) TimerEvent: {}
+[17.376162] (-) TimerEvent: {}
+[17.476648] (-) TimerEvent: {}
+[17.577130] (-) TimerEvent: {}
+[17.677690] (-) TimerEvent: {}
+[17.778235] (-) TimerEvent: {}
+[17.878738] (-) TimerEvent: {}
+[17.979285] (-) TimerEvent: {}
+[18.079984] (-) TimerEvent: {}
+[18.180587] (-) TimerEvent: {}
+[18.490755] (-) TimerEvent: {}
+[18.591311] (-) TimerEvent: {}
+[18.691869] (-) TimerEvent: {}
+[18.792421] (-) TimerEvent: {}
+[18.892944] (-) TimerEvent: {}
+[18.993499] (-) TimerEvent: {}
+[19.094001] (-) TimerEvent: {}
+[19.194471] (-) TimerEvent: {}
+[19.295021] (-) TimerEvent: {}
+[19.395695] (-) TimerEvent: {}
+[19.496293] (-) TimerEvent: {}
+[19.596899] (-) TimerEvent: {}
+[19.697502] (-) TimerEvent: {}
+[19.798115] (-) TimerEvent: {}
+[19.898725] (-) TimerEvent: {}
+[19.999308] (-) TimerEvent: {}
+[20.099955] (-) TimerEvent: {}
+[20.200533] (-) TimerEvent: {}
+[20.301135] (-) TimerEvent: {}
+[20.401705] (-) TimerEvent: {}
+[20.502282] (-) TimerEvent: {}
+[20.602862] (-) TimerEvent: {}
+[20.703461] (-) TimerEvent: {}
+[20.804047] (-) TimerEvent: {}
+[20.904620] (-) TimerEvent: {}
+[21.005195] (-) TimerEvent: {}
+[21.105776] (-) TimerEvent: {}
+[21.206371] (-) TimerEvent: {}
+[21.306943] (-) TimerEvent: {}
+[21.407504] (-) TimerEvent: {}
+[21.508077] (-) TimerEvent: {}
+[21.608649] (-) TimerEvent: {}
+[21.709224] (-) TimerEvent: {}
+[21.809799] (-) TimerEvent: {}
+[21.910373] (-) TimerEvent: {}
+[22.010946] (-) TimerEvent: {}
+[22.111537] (-) TimerEvent: {}
+[22.212112] (-) TimerEvent: {}
+[22.312688] (-) TimerEvent: {}
+[22.413263] (-) TimerEvent: {}
+[22.513849] (-) TimerEvent: {}
+[22.614422] (-) TimerEvent: {}
+[22.715000] (-) TimerEvent: {}
+[22.815642] (-) TimerEvent: {}
+[22.916255] (-) TimerEvent: {}
+[23.016849] (-) TimerEvent: {}
+[23.117447] (-) TimerEvent: {}
+[23.218139] (-) TimerEvent: {}
+[23.318746] (-) TimerEvent: {}
+[23.419351] (-) TimerEvent: {}
+[23.519969] (-) TimerEvent: {}
+[23.620583] (-) TimerEvent: {}
+[23.721189] (-) TimerEvent: {}
+[23.821794] (-) TimerEvent: {}
+[23.922376] (-) TimerEvent: {}
+[24.022964] (-) TimerEvent: {}
+[24.123542] (-) TimerEvent: {}
+[24.224124] (-) TimerEvent: {}
+[24.324698] (-) TimerEvent: {}
+[24.425274] (-) TimerEvent: {}
+[24.525848] (-) TimerEvent: {}
+[24.626415] (-) TimerEvent: {}
+[24.727008] (-) TimerEvent: {}
+[24.827615] (-) TimerEvent: {}
+[24.928208] (-) TimerEvent: {}
+[25.028785] (-) TimerEvent: {}
+[25.129369] (-) TimerEvent: {}
+[25.229961] (-) TimerEvent: {}
+[25.330553] (-) TimerEvent: {}
+[25.431157] (-) TimerEvent: {}
+[25.531767] (-) TimerEvent: {}
+[25.553766] (ydlidar_ros2_driver) StdoutLine: {'line': b'[ 50%] \x1b[32m\x1b[1mLinking CXX executable ydlidar_ros2_driver_node\x1b[0m\n'}
+[25.631935] (-) TimerEvent: {}
+[25.732562] (-) TimerEvent: {}
+[25.833164] (-) TimerEvent: {}
+[25.933820] (-) TimerEvent: {}
+[26.034468] (-) TimerEvent: {}
+[26.135106] (-) TimerEvent: {}
+[26.235792] (-) TimerEvent: {}
+[26.336407] (-) TimerEvent: {}
+[26.437012] (-) TimerEvent: {}
+[26.537631] (-) TimerEvent: {}
+[26.616407] (ydlidar_ros2_driver) StdoutLine: {'line': b'[ 50%] Built target ydlidar_ros2_driver_node\n'}
+[26.637786] (-) TimerEvent: {}
+[26.663227] (ydlidar_ros2_driver) StdoutLine: {'line': b'[ 75%] \x1b[32mBuilding CXX object CMakeFiles/ydlidar_ros2_driver_client.dir/src/ydlidar_ros2_driver_client.cpp.o\x1b[0m\n'}
+[26.737942] (-) TimerEvent: {}
+[26.838524] (-) TimerEvent: {}
+[26.939112] (-) TimerEvent: {}
+[27.039737] (-) TimerEvent: {}
+[27.140328] (-) TimerEvent: {}
+[27.240920] (-) TimerEvent: {}
+[27.341515] (-) TimerEvent: {}
+[27.442105] (-) TimerEvent: {}
+[27.542700] (-) TimerEvent: {}
+[27.643291] (-) TimerEvent: {}
+[27.743895] (-) TimerEvent: {}
+[27.844484] (-) TimerEvent: {}
+[27.945074] (-) TimerEvent: {}
+[28.045683] (-) TimerEvent: {}
+[28.146279] (-) TimerEvent: {}
+[28.246886] (-) TimerEvent: {}
+[28.347514] (-) TimerEvent: {}
+[28.448115] (-) TimerEvent: {}
+[28.548707] (-) TimerEvent: {}
+[28.649322] (-) TimerEvent: {}
+[28.749930] (-) TimerEvent: {}
+[28.850543] (-) TimerEvent: {}
+[28.951136] (-) TimerEvent: {}
+[29.051739] (-) TimerEvent: {}
+[29.152335] (-) TimerEvent: {}
+[29.252928] (-) TimerEvent: {}
+[29.353538] (-) TimerEvent: {}
+[29.454133] (-) TimerEvent: {}
+[29.554724] (-) TimerEvent: {}
+[29.655310] (-) TimerEvent: {}
+[29.755935] (-) TimerEvent: {}
+[29.856547] (-) TimerEvent: {}
+[29.957133] (-) TimerEvent: {}
+[30.057724] (-) TimerEvent: {}
+[30.158332] (-) TimerEvent: {}
+[30.258921] (-) TimerEvent: {}
+[30.359522] (-) TimerEvent: {}
+[30.460126] (-) TimerEvent: {}
+[30.560717] (-) TimerEvent: {}
+[30.661306] (-) TimerEvent: {}
+[30.761898] (-) TimerEvent: {}
+[30.862490] (-) TimerEvent: {}
+[30.963092] (-) TimerEvent: {}
+[31.063705] (-) TimerEvent: {}
+[31.164308] (-) TimerEvent: {}
+[31.264895] (-) TimerEvent: {}
+[31.365498] (-) TimerEvent: {}
+[31.466089] (-) TimerEvent: {}
+[31.566690] (-) TimerEvent: {}
+[31.667282] (-) TimerEvent: {}
+[31.767920] (-) TimerEvent: {}
+[31.868524] (-) TimerEvent: {}
+[31.969119] (-) TimerEvent: {}
+[32.069709] (-) TimerEvent: {}
+[32.170311] (-) TimerEvent: {}
+[32.270926] (-) TimerEvent: {}
+[32.371519] (-) TimerEvent: {}
+[32.472121] (-) TimerEvent: {}
+[32.572729] (-) TimerEvent: {}
+[32.673322] (-) TimerEvent: {}
+[32.773912] (-) TimerEvent: {}
+[32.874512] (-) TimerEvent: {}
+[32.975103] (-) TimerEvent: {}
+[33.075752] (-) TimerEvent: {}
+[33.176348] (-) TimerEvent: {}
+[33.276940] (-) TimerEvent: {}
+[33.377543] (-) TimerEvent: {}
+[33.478135] (-) TimerEvent: {}
+[33.578739] (-) TimerEvent: {}
+[33.679327] (-) TimerEvent: {}
+[33.779963] (-) TimerEvent: {}
+[33.880555] (-) TimerEvent: {}
+[33.981161] (-) TimerEvent: {}
+[34.081749] (-) TimerEvent: {}
+[34.182385] (-) TimerEvent: {}
+[34.282983] (-) TimerEvent: {}
+[34.383590] (-) TimerEvent: {}
+[34.484175] (-) TimerEvent: {}
+[34.584761] (-) TimerEvent: {}
+[34.685421] (-) TimerEvent: {}
+[34.786011] (-) TimerEvent: {}
+[34.886612] (-) TimerEvent: {}
+[34.987214] (-) TimerEvent: {}
+[35.087823] (-) TimerEvent: {}
+[35.188413] (-) TimerEvent: {}
+[35.289010] (-) TimerEvent: {}
+[35.389614] (-) TimerEvent: {}
+[35.490216] (-) TimerEvent: {}
+[35.590815] (-) TimerEvent: {}
+[35.691456] (-) TimerEvent: {}
+[35.792046] (-) TimerEvent: {}
+[35.892644] (-) TimerEvent: {}
+[35.993259] (-) TimerEvent: {}
+[36.093855] (-) TimerEvent: {}
+[36.194447] (-) TimerEvent: {}
+[36.295037] (-) TimerEvent: {}
+[36.395650] (-) TimerEvent: {}
+[36.496246] (-) TimerEvent: {}
+[36.596832] (-) TimerEvent: {}
+[36.697424] (-) TimerEvent: {}
+[36.798019] (-) TimerEvent: {}
+[36.898616] (-) TimerEvent: {}
+[36.999226] (-) TimerEvent: {}
+[37.099839] (-) TimerEvent: {}
+[37.200434] (-) TimerEvent: {}
+[37.301050] (-) TimerEvent: {}
+[37.401671] (-) TimerEvent: {}
+[37.502275] (-) TimerEvent: {}
+[37.602873] (-) TimerEvent: {}
+[37.703489] (-) TimerEvent: {}
+[37.804088] (-) TimerEvent: {}
+[37.904696] (-) TimerEvent: {}
+[38.005296] (-) TimerEvent: {}
+[38.105905] (-) TimerEvent: {}
+[38.206504] (-) TimerEvent: {}
+[38.307099] (-) TimerEvent: {}
+[38.407706] (-) TimerEvent: {}
+[38.508297] (-) TimerEvent: {}
+[38.609329] (-) TimerEvent: {}
+[38.710220] (-) TimerEvent: {}
+[38.810826] (-) TimerEvent: {}
+[38.911463] (-) TimerEvent: {}
+[39.012069] (-) TimerEvent: {}
+[39.112661] (-) TimerEvent: {}
+[39.213253] (-) TimerEvent: {}
+[39.313848] (-) TimerEvent: {}
+[39.414439] (-) TimerEvent: {}
+[39.515030] (-) TimerEvent: {}
+[39.615685] (-) TimerEvent: {}
+[39.716282] (-) TimerEvent: {}
+[39.816894] (-) TimerEvent: {}
+[39.917514] (-) TimerEvent: {}
+[40.018135] (-) TimerEvent: {}
+[40.118742] (-) TimerEvent: {}
+[40.219354] (-) TimerEvent: {}
+[40.319998] (-) TimerEvent: {}
+[40.420623] (-) TimerEvent: {}
+[40.521260] (-) TimerEvent: {}
+[40.621857] (-) TimerEvent: {}
+[40.722444] (-) TimerEvent: {}
+[40.823015] (-) TimerEvent: {}
+[40.923595] (-) TimerEvent: {}
+[41.024179] (-) TimerEvent: {}
+[41.124757] (-) TimerEvent: {}
+[41.225336] (-) TimerEvent: {}
+[41.325909] (-) TimerEvent: {}
+[41.426486] (-) TimerEvent: {}
+[41.527059] (-) TimerEvent: {}
+[41.627652] (-) TimerEvent: {}
+[41.728248] (-) TimerEvent: {}
+[41.828832] (-) TimerEvent: {}
+[41.929410] (-) TimerEvent: {}
+[42.030036] (-) TimerEvent: {}
+[42.130627] (-) TimerEvent: {}
+[42.231204] (-) TimerEvent: {}
+[42.331827] (-) TimerEvent: {}
+[42.432409] (-) TimerEvent: {}
+[42.532989] (-) TimerEvent: {}
+[42.633576] (-) TimerEvent: {}
+[42.734155] (-) TimerEvent: {}
+[42.834734] (-) TimerEvent: {}
+[42.935329] (-) TimerEvent: {}
+[43.035938] (-) TimerEvent: {}
+[43.136521] (-) TimerEvent: {}
+[43.237098] (-) TimerEvent: {}
+[43.337681] (-) TimerEvent: {}
+[43.438253] (-) TimerEvent: {}
+[43.538821] (-) TimerEvent: {}
+[43.639423] (-) TimerEvent: {}
+[43.740017] (-) TimerEvent: {}
+[43.840596] (-) TimerEvent: {}
+[43.941178] (-) TimerEvent: {}
+[44.041755] (-) TimerEvent: {}
+[44.142327] (-) TimerEvent: {}
+[44.242909] (-) TimerEvent: {}
+[44.343492] (-) TimerEvent: {}
+[44.444063] (-) TimerEvent: {}
+[44.544648] (-) TimerEvent: {}
+[44.645230] (-) TimerEvent: {}
+[44.745804] (-) TimerEvent: {}
+[44.846376] (-) TimerEvent: {}
+[44.946957] (-) TimerEvent: {}
+[45.047529] (-) TimerEvent: {}
+[45.148101] (-) TimerEvent: {}
+[45.248672] (-) TimerEvent: {}
+[45.349249] (-) TimerEvent: {}
+[45.449829] (-) TimerEvent: {}
+[45.550400] (-) TimerEvent: {}
+[45.650981] (-) TimerEvent: {}
+[45.751570] (-) TimerEvent: {}
+[45.852143] (-) TimerEvent: {}
+[45.952713] (-) TimerEvent: {}
+[46.053290] (-) TimerEvent: {}
+[46.153857] (-) TimerEvent: {}
+[46.254427] (-) TimerEvent: {}
+[46.355007] (-) TimerEvent: {}
+[46.455595] (-) TimerEvent: {}
+[46.556174] (-) TimerEvent: {}
+[46.656751] (-) TimerEvent: {}
+[46.757330] (-) TimerEvent: {}
+[46.857940] (-) TimerEvent: {}
+[46.958610] (-) TimerEvent: {}
+[47.059189] (-) TimerEvent: {}
+[47.159786] (-) TimerEvent: {}
+[47.627770] (-) TimerEvent: {}
+[47.728353] (-) TimerEvent: {}
+[47.828944] (-) TimerEvent: {}
+[47.929533] (-) TimerEvent: {}
+[48.030117] (-) TimerEvent: {}
+[48.130705] (-) TimerEvent: {}
+[48.231296] (-) TimerEvent: {}
+[48.331924] (-) TimerEvent: {}
+[48.432513] (-) TimerEvent: {}
+[48.533096] (-) TimerEvent: {}
+[48.633701] (-) TimerEvent: {}
+[48.734302] (-) TimerEvent: {}
+[48.834934] (-) TimerEvent: {}
+[48.935608] (-) TimerEvent: {}
+[49.036207] (-) TimerEvent: {}
+[49.136827] (-) TimerEvent: {}
+[49.237464] (-) TimerEvent: {}
+[49.338075] (-) TimerEvent: {}
+[49.340293] (ydlidar_ros2_driver) StdoutLine: {'line': b'[100%] \x1b[32m\x1b[1mLinking CXX executable ydlidar_ros2_driver_client\x1b[0m\n'}
+[49.438237] (-) TimerEvent: {}
+[49.538852] (-) TimerEvent: {}
+[49.639518] (-) TimerEvent: {}
+[49.740167] (-) TimerEvent: {}
+[49.840804] (-) TimerEvent: {}
+[49.941425] (-) TimerEvent: {}
+[50.042029] (-) TimerEvent: {}
+[50.142645] (-) TimerEvent: {}
+[50.243283] (-) TimerEvent: {}
+[50.344000] (-) TimerEvent: {}
+[50.444627] (-) TimerEvent: {}
+[50.545206] (-) TimerEvent: {}
+[50.576548] (ydlidar_ros2_driver) StdoutLine: {'line': b'[100%] Built target ydlidar_ros2_driver_client\n'}
+[50.599198] (ydlidar_ros2_driver) CommandEnded: {'returncode': 0}
+[50.600869] (ydlidar_ros2_driver) JobProgress: {'identifier': 'ydlidar_ros2_driver', 'progress': 'install'}
+[50.601447] (ydlidar_ros2_driver) Command: {'cmd': ['/usr/bin/cmake', '--install', '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver'], 'cwd': '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-18b647d421064678.txt'), ('TERM_PROGRAM_VERSION', '1.139.0'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', '56e414d3ed32fc5cb6bca364248bedd6'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/94d368eb771fc971939b81754dde341e/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/classis_driver:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/classis_driver:/opt/ros/humble'), ('COLCON_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install'), ('SSH_CONNECTION', '192.168.137.1 49405 192.168.137.2 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/home/HwHiAiUser/ros2_ws/install/classis_driver/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe:'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('PYTHON_BASIC_REPL', '1'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-187d54093a.sock'), ('SHLVL', '2'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '12'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '192.168.137.1 49405 22'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-2242ebbb54efeeb0129e08e919e7e8d43033cd83/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-3acdb469-be10-4e87-a2bd-07b891998486.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[50.619234] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Install configuration: ""\n'}
+[50.619948] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/lib/ydlidar_ros2_driver/ydlidar_ros2_driver_node\n'}
+[50.625465] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Set runtime path of "/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/lib/ydlidar_ros2_driver/ydlidar_ros2_driver_node" to ""\n'}
+[50.625853] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/lib/ydlidar_ros2_driver/ydlidar_ros2_driver_client\n'}
+[50.632595] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Set runtime path of "/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/lib/ydlidar_ros2_driver/ydlidar_ros2_driver_client" to ""\n'}
+[50.632896] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/launch\n'}
+[50.633133] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/launch/ydlidar_launch_view.py\n'}
+[50.633326] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/launch/ydlidar_launch.py\n'}
+[50.633545] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/launch/ydlidar.py\n'}
+[50.633735] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params\n'}
+[50.633937] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/TEA.yaml\n'}
+[50.634124] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/GS5.yaml\n'}
+[50.634303] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/Tmini-Plus-SH.yaml\n'}
+[50.634512] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/X4.yaml\n'}
+[50.634715] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/X4-Pro.yaml\n'}
+[50.634907] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/X2.yaml\n'}
+[50.635086] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/X3.yaml\n'}
+[50.635285] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/TG.yaml\n'}
+[50.635585] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/sdm15.yaml\n'}
+[50.635798] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/ydlidar.yaml\n'}
+[50.636001] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/G4.yaml\n'}
+[50.636157] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/Tmini.yaml\n'}
+[50.636304] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/G6.yaml\n'}
+[50.636485] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/GS2.yaml\n'}
+[50.636671] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/G2.yaml\n'}
+[50.636825] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/params/G1.yaml\n'}
+[50.637003] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/startup\n'}
+[50.637189] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/startup/initenv.sh\n'}
+[50.637363] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/config\n'}
+[50.637512] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/config/ydlidar.rviz\n'}
+[50.637692] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ament_index/resource_index/package_run_dependencies/ydlidar_ros2_driver\n'}
+[50.637872] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ament_index/resource_index/parent_prefix_path/ydlidar_ros2_driver\n'}
+[50.638049] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/environment/ament_prefix_path.sh\n'}
+[50.638228] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/environment/ament_prefix_path.dsv\n'}
+[50.638397] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/environment/path.sh\n'}
+[50.638553] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/environment/path.dsv\n'}
+[50.638730] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/local_setup.bash\n'}
+[50.638907] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/local_setup.sh\n'}
+[50.639058] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/local_setup.zsh\n'}
+[50.639234] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/local_setup.dsv\n'}
+[50.639624] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/package.dsv\n'}
+[50.639805] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ament_index/resource_index/packages/ydlidar_ros2_driver\n'}
+[50.639964] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/cmake/ydlidar_ros2_driverConfig.cmake\n'}
+[50.640133] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/cmake/ydlidar_ros2_driverConfig-version.cmake\n'}
+[50.640281] (ydlidar_ros2_driver) StdoutLine: {'line': b'-- Installing: /home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/package.xml\n'}
+[50.643149] (ydlidar_ros2_driver) CommandEnded: {'returncode': 0}
+[50.645198] (-) TimerEvent: {}
+[50.675232] (ydlidar_ros2_driver) JobEnded: {'identifier': 'ydlidar_ros2_driver', 'rc': 0}
+[50.677091] (-) EventReactorShutdown: {}

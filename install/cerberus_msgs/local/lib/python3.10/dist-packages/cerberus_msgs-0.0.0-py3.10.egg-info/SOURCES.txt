@@ -1,0 +1,14 @@
+setup.py
+cerberus_msgs/__init__.py
+cerberus_msgs.egg-info/PKG-INFO
+cerberus_msgs.egg-info/SOURCES.txt
+cerberus_msgs.egg-info/dependency_links.txt
+cerberus_msgs.egg-info/top_level.txt
+cerberus_msgs/msg/__init__.py
+cerberus_msgs/msg/_detection.py
+cerberus_msgs/msg/_detection_array.py
+cerberus_msgs/msg/_task_command.py
+cerberus_msgs/msg/_task_status.py
+cerberus_msgs/srv/__init__.py
+cerberus_msgs/srv/_set_mode.py
+cerberus_msgs/srv/_verify_code.py

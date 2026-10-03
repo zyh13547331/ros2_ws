@@ -1,0 +1,36 @@
+// generated from rosidl_adapter/resource/msg.idl.em
+// with input from cerberus_msgs/msg/TaskStatus.msg
+// generated code does not contain a copyright notice
+
+#include "geometry_msgs/msg/Pose.idl"
+#include "std_msgs/msg/Header.idl"
+
+module cerberus_msgs {
+  module msg {
+    @verbatim (language="comment", text=
+      "状态更新时间和位姿参考坐标系")
+    struct TaskStatus {
+      std_msgs::msg::Header header;
+
+      @verbatim (language="comment", text=
+        "对应的任务编号")
+      string task_id;
+
+      @verbatim (language="comment", text=
+        "任务当前状态")
+      string state;
+
+      @verbatim (language="comment", text=
+        "任务进度，范围为 0.0 到 1.0")
+      float progress;
+
+      @verbatim (language="comment", text=
+        "状态说明或失败原因")
+      string message;
+
+      @verbatim (language="comment", text=
+        "机器人当前位姿，坐标系由 header.frame_id 指定")
+      geometry_msgs::msg::Pose current_pose;
+    };
+  };
+};

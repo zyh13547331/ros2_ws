@@ -1,0 +1,148 @@
+[0.256s] DEBUG:colcon:Command line arguments: ['/usr/bin/colcon', 'build', '--packages-select', 'cerberus_chassis']
+[0.257s] DEBUG:colcon:Parsed command line arguments: Namespace(log_base=None, log_level=None, verb_name='build', build_base='build', install_base='install', merge_install=False, symlink_install=False, test_result_base=None, continue_on_error=False, executor='parallel', parallel_workers=3, event_handlers=None, ignore_user_meta=False, metas=['./colcon.meta'], base_paths=['.'], packages_ignore=None, packages_ignore_regex=None, paths=None, packages_up_to=None, packages_up_to_regex=None, packages_above=None, packages_above_and_dependencies=None, packages_above_depth=None, packages_select_by_dep=None, packages_skip_by_dep=None, packages_skip_up_to=None, packages_select_build_failed=False, packages_skip_build_finished=False, packages_select_test_failures=False, packages_skip_test_passed=False, packages_select=['cerberus_chassis'], packages_skip=None, packages_select_regex=None, packages_skip_regex=None, packages_start=None, packages_end=None, allow_overriding=[], cmake_args=None, cmake_target=None, cmake_target_skip_unavailable=False, cmake_clean_cache=False, cmake_clean_first=False, cmake_force_configure=False, ament_cmake_args=None, catkin_cmake_args=None, catkin_skip_building_tests=False, verb_parser=<colcon_defaults.argument_parser.defaults.DefaultArgumentsDecorator object at 0xdfffc3798e50>, verb_extension=<colcon_core.verb.build.BuildVerb object at 0xdfffc3798970>, main=<bound method BuildVerb.main of <colcon_core.verb.build.BuildVerb object at 0xdfffc3798970>>)
+[0.644s] Level 1:colcon.colcon_core.package_discovery:discover_packages(colcon_meta) check parameters
+[0.645s] Level 1:colcon.colcon_core.package_discovery:discover_packages(recursive) check parameters
+[0.645s] Level 1:colcon.colcon_core.package_discovery:discover_packages(ignore) check parameters
+[0.645s] Level 1:colcon.colcon_core.package_discovery:discover_packages(path) check parameters
+[0.645s] Level 1:colcon.colcon_core.package_discovery:discover_packages(colcon_meta) discover
+[0.645s] Level 1:colcon.colcon_core.package_discovery:discover_packages(recursive) discover
+[0.645s] INFO:colcon.colcon_core.package_discovery:Crawling recursively for packages in '/home/HwHiAiUser/ros2_ws'
+[0.646s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extensions ['ignore', 'ignore_ament_install']
+[0.646s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'ignore'
+[0.646s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'ignore_ament_install'
+[0.646s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extensions ['colcon_pkg']
+[0.646s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'colcon_pkg'
+[0.646s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extensions ['colcon_meta']
+[0.646s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'colcon_meta'
+[0.647s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extensions ['ros']
+[0.647s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'ros'
+[0.675s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extensions ['cmake', 'python']
+[0.676s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'cmake'
+[0.676s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'python'
+[0.676s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extensions ['python_setup_py']
+[0.676s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'python_setup_py'
+[0.676s] Level 1:colcon.colcon_core.package_identification:_identify(build) by extensions ['ignore', 'ignore_ament_install']
+[0.677s] Level 1:colcon.colcon_core.package_identification:_identify(build) by extension 'ignore'
+[0.677s] Level 1:colcon.colcon_core.package_identification:_identify(build) ignored
+[0.677s] Level 1:colcon.colcon_core.package_identification:_identify(install) by extensions ['ignore', 'ignore_ament_install']
+[0.677s] Level 1:colcon.colcon_core.package_identification:_identify(install) by extension 'ignore'
+[0.677s] Level 1:colcon.colcon_core.package_identification:_identify(install) ignored
+[0.678s] Level 1:colcon.colcon_core.package_identification:_identify(log) by extensions ['ignore', 'ignore_ament_install']
+[0.678s] Level 1:colcon.colcon_core.package_identification:_identify(log) by extension 'ignore'
+[0.678s] Level 1:colcon.colcon_core.package_identification:_identify(log) ignored
+[0.678s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extensions ['ignore', 'ignore_ament_install']
+[0.678s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'ignore'
+[0.679s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'ignore_ament_install'
+[0.679s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extensions ['colcon_pkg']
+[0.679s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'colcon_pkg'
+[0.679s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extensions ['colcon_meta']
+[0.679s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'colcon_meta'
+[0.679s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extensions ['ros']
+[0.679s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'ros'
+[0.679s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extensions ['cmake', 'python']
+[0.679s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'cmake'
+[0.680s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'python'
+[0.680s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extensions ['python_setup_py']
+[0.680s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'python_setup_py'
+[0.680s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extensions ['ignore', 'ignore_ament_install']
+[0.680s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extension 'ignore'
+[0.680s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extension 'ignore_ament_install'
+[0.681s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extensions ['colcon_pkg']
+[0.681s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extension 'colcon_pkg'
+[0.681s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extensions ['colcon_meta']
+[0.681s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extension 'colcon_meta'
+[0.681s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extensions ['ros']
+[0.681s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extension 'ros'
+[0.688s] DEBUG:colcon.colcon_core.package_identification:Package 'src/cerberus_chassis' with type 'ros.ament_python' and name 'cerberus_chassis'
+[0.689s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extensions ['ignore', 'ignore_ament_install']
+[0.689s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extension 'ignore'
+[0.689s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extension 'ignore_ament_install'
+[0.689s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extensions ['colcon_pkg']
+[0.689s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extension 'colcon_pkg'
+[0.689s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extensions ['colcon_meta']
+[0.690s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extension 'colcon_meta'
+[0.690s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extensions ['ros']
+[0.690s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extension 'ros'
+[0.691s] DEBUG:colcon.colcon_core.package_identification:Package 'src/cerberus_description' with type 'ros.ament_cmake' and name 'cerberus_description'
+[0.691s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extensions ['ignore', 'ignore_ament_install']
+[0.692s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extension 'ignore'
+[0.692s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extension 'ignore_ament_install'
+[0.692s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extensions ['colcon_pkg']
+[0.692s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extension 'colcon_pkg'
+[0.692s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extensions ['colcon_meta']
+[0.692s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extension 'colcon_meta'
+[0.692s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extensions ['ros']
+[0.693s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extension 'ros'
+[0.694s] DEBUG:colcon.colcon_core.package_identification:Package 'src/ydlidar_ros2_driver' with type 'ros.ament_cmake' and name 'ydlidar_ros2_driver'
+[0.694s] Level 1:colcon.colcon_core.package_discovery:discover_packages(recursive) using defaults
+[0.694s] Level 1:colcon.colcon_core.package_discovery:discover_packages(ignore) discover
+[0.694s] Level 1:colcon.colcon_core.package_discovery:discover_packages(ignore) using defaults
+[0.695s] Level 1:colcon.colcon_core.package_discovery:discover_packages(path) discover
+[0.695s] Level 1:colcon.colcon_core.package_discovery:discover_packages(path) using defaults
+[0.742s] INFO:colcon.colcon_core.package_selection:Skipping not selected package 'cerberus_description' in 'src/cerberus_description'
+[0.742s] INFO:colcon.colcon_core.package_selection:Skipping not selected package 'ydlidar_ros2_driver' in 'src/ydlidar_ros2_driver'
+[0.743s] Level 1:colcon.colcon_core.package_discovery:discover_packages(prefix_path) check parameters
+[0.743s] Level 1:colcon.colcon_core.package_discovery:discover_packages(prefix_path) discover
+[0.746s] WARNING:colcon.colcon_ros.prefix_path.ament:The path '/home/HwHiAiUser/ros2_ws/install/classis_driver' in the environment variable AMENT_PREFIX_PATH doesn't exist
+[0.747s] DEBUG:colcon.colcon_installed_package_information.package_discovery:Found 3 installed packages in /home/HwHiAiUser/ros2_ws/install
+[0.750s] DEBUG:colcon.colcon_installed_package_information.package_discovery:Found 275 installed packages in /opt/ros/humble
+[0.799s] Level 1:colcon.colcon_core.package_discovery:discover_packages(prefix_path) using defaults
+[0.895s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'cmake_args' from command line to 'None'
+[0.895s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'cmake_target' from command line to 'None'
+[0.895s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'cmake_target_skip_unavailable' from command line to 'False'
+[0.895s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'cmake_clean_cache' from command line to 'False'
+[0.896s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'cmake_clean_first' from command line to 'False'
+[0.896s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'cmake_force_configure' from command line to 'False'
+[0.896s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'ament_cmake_args' from command line to 'None'
+[0.896s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'catkin_cmake_args' from command line to 'None'
+[0.896s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'catkin_skip_building_tests' from command line to 'False'
+[0.896s] DEBUG:colcon.colcon_core.verb:Building package 'cerberus_chassis' with the following arguments: {'ament_cmake_args': None, 'build_base': '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis', 'catkin_cmake_args': None, 'catkin_skip_building_tests': False, 'cmake_args': None, 'cmake_clean_cache': False, 'cmake_clean_first': False, 'cmake_force_configure': False, 'cmake_target': None, 'cmake_target_skip_unavailable': False, 'install_base': '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis', 'merge_install': False, 'path': '/home/HwHiAiUser/ros2_ws/src/cerberus_chassis', 'symlink_install': False, 'test_result_base': None}
+[0.896s] INFO:colcon.colcon_core.executor:Executing jobs using 'parallel' executor
+[0.899s] DEBUG:colcon.colcon_parallel_executor.executor.parallel:run_until_complete
+[0.899s] INFO:colcon.colcon_ros.task.ament_python.build:Building ROS package in '/home/HwHiAiUser/ros2_ws/src/cerberus_chassis' with build type 'ament_python'
+[0.900s] Level 1:colcon.colcon_core.shell:create_environment_hook('cerberus_chassis', 'ament_prefix_path')
+[0.905s] INFO:colcon.colcon_core.plugin_system:Skipping extension 'colcon_core.shell.bat': Not used on non-Windows systems
+[0.905s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/hook/ament_prefix_path.ps1'
+[0.907s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/hook/ament_prefix_path.dsv'
+[0.908s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/hook/ament_prefix_path.sh'
+[0.911s] INFO:colcon.colcon_core.shell:Skip shell extension 'powershell' for command environment: Not usable outside of PowerShell
+[0.911s] DEBUG:colcon.colcon_core.shell:Skip shell extension 'dsv' for command environment
+[1.580s] INFO:colcon.colcon_core.task.python.build:Building Python package in '/home/HwHiAiUser/ros2_ws/src/cerberus_chassis'
+[1.581s] INFO:colcon.colcon_core.shell:Skip shell extension 'powershell' for command environment: Not usable outside of PowerShell
+[1.581s] DEBUG:colcon.colcon_core.shell:Skip shell extension 'dsv' for command environment
+[2.453s] DEBUG:colcon.colcon_core.task.python.build:Available setuptools commands: setopt, saveopts, build, upload, bdist_rpm, check, sdist, install_scripts, develop, upload_docs, test, build_py, build_clib, rotate, build_scripts, egg_info, bdist_egg, install_egg_info, symlink_data, bdist, install_headers, alias, install, bdist_wheel, dist_info, install_lib, bdist_dumb, install_data, easy_install, clean, build_ext, register
+[2.457s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/HwHiAiUser/ros2_ws/src/cerberus_chassis': PYTHONPATH=/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:${PYTHONPATH} _=/usr/bin/env /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/cerberus_chassis build --build-base /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build install --record /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/install.log --install-scripts $base/lib/cerberus_chassis --single-version-externally-managed install_data
+[3.730s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/HwHiAiUser/ros2_ws/src/cerberus_chassis' returned '0': PYTHONPATH=/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:${PYTHONPATH} _=/usr/bin/env /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/cerberus_chassis build --build-base /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build install --record /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/install.log --install-scripts $base/lib/cerberus_chassis --single-version-externally-managed install_data
+[3.733s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis' for CMake module files
+[3.734s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis' for CMake config files
+[3.736s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib'
+[3.737s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/bin'
+[3.745s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/pkgconfig/cerberus_chassis.pc'
+[3.746s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages'
+[3.747s] Level 1:colcon.colcon_core.shell:create_environment_hook('cerberus_chassis', 'pythonpath')
+[3.747s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/hook/pythonpath.ps1'
+[3.749s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/hook/pythonpath.dsv'
+[3.750s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/hook/pythonpath.sh'
+[3.752s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/bin'
+[3.752s] Level 1:colcon.colcon_core.environment:create_environment_scripts_only(cerberus_chassis)
+[3.753s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/package.ps1'
+[3.768s] INFO:colcon.colcon_core.shell:Creating package descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/package.dsv'
+[3.770s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/package.sh'
+[3.772s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/package.bash'
+[3.774s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/package.zsh'
+[3.776s] Level 1:colcon.colcon_core.environment:create_file_with_runtime_dependencies(/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/colcon-core/packages/cerberus_chassis)
+[3.784s] DEBUG:colcon.colcon_parallel_executor.executor.parallel:closing loop
+[3.784s] DEBUG:colcon.colcon_parallel_executor.executor.parallel:loop closed
+[3.785s] DEBUG:colcon.colcon_parallel_executor.executor.parallel:run_until_complete finished with '0'
+[3.785s] DEBUG:colcon.colcon_core.event_reactor:joining thread
+[3.785s] DEBUG:colcon.colcon_core.event_reactor:joined thread
+[3.786s] INFO:colcon.colcon_core.shell:Creating prefix script '/home/HwHiAiUser/ros2_ws/install/local_setup.ps1'
+[3.789s] INFO:colcon.colcon_core.shell:Creating prefix util module '/home/HwHiAiUser/ros2_ws/install/_local_setup_util_ps1.py'
+[3.802s] INFO:colcon.colcon_core.shell:Creating prefix chain script '/home/HwHiAiUser/ros2_ws/install/setup.ps1'
+[3.814s] INFO:colcon.colcon_core.shell:Creating prefix script '/home/HwHiAiUser/ros2_ws/install/local_setup.sh'
+[3.816s] INFO:colcon.colcon_core.shell:Creating prefix util module '/home/HwHiAiUser/ros2_ws/install/_local_setup_util_sh.py'
+[3.818s] INFO:colcon.colcon_core.shell:Creating prefix chain script '/home/HwHiAiUser/ros2_ws/install/setup.sh'
+[3.834s] INFO:colcon.colcon_core.shell:Creating prefix script '/home/HwHiAiUser/ros2_ws/install/local_setup.bash'
+[3.836s] INFO:colcon.colcon_core.shell:Creating prefix chain script '/home/HwHiAiUser/ros2_ws/install/setup.bash'
+[3.839s] INFO:colcon.colcon_core.shell:Creating prefix script '/home/HwHiAiUser/ros2_ws/install/local_setup.zsh'
+[3.840s] INFO:colcon.colcon_core.shell:Creating prefix chain script '/home/HwHiAiUser/ros2_ws/install/setup.zsh'

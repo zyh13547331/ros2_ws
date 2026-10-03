@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>cerberus_mapping</name>
+  <version>0.1.0</version>
+  <description>SLAM mapping for Cerberus</description>
+  <maintainer email="you@example.com">HwHiAiUser</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>nav2_map_server</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <!-- 本包只起 slam_toolbox + rviz2，不再拉起底盘/URDF/雷达；
+       跨包的编排交给上层 bringup 包 -->
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

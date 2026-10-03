@@ -1,0 +1,67 @@
+-- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':
+ - /opt/ros/humble/bin/ament_cpplint --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cpplint.xunit.xml
+
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_client.cpp:12:  Found C system header after other header. Should be: ydlidar_ros2_driver_client.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:1:  Complex multi-line /*...*/-style comment found. Lint may give bogus warnings.  Consider replacing these with //-style comments, with #if 0...#endif, or with more clearly structured multi-line comments.  [readability/multiline_comment] [5]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:6:  At least two spaces is best between code and comments  [whitespace/comments] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:6:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:17:  Found C system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:18:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:19:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:20:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:27:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:28:  "iostream" already included at /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:19  [build/include] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:29:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:30:  Found C system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:40:  Lines should be <= 100 characters long  [whitespace/line_length] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:46:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:49:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:59:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:91:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:92:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:135:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:141:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:172:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:174:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:187:  Should have a space between // and comment  [whitespace/comments] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:189:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:190:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:190:  An else should appear on the same line as the preceding }  [whitespace/newline] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:194:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:195:  Lines should be <= 100 characters long  [whitespace/line_length] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:196:  Lines should be <= 100 characters long  [whitespace/line_length] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:197:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:206:  Missing space after ,  [whitespace/comma] [3]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:216:  Missing space after ,  [whitespace/comma] [3]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:221:  Redundant blank line at the start of a code block should be deleted.  [whitespace/blank_line] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:222:  At least two spaces is best between code and comments  [whitespace/comments] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:225:  Redundant blank line at the start of a code block should be deleted.  [whitespace/blank_line] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:240:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:251:  Missing spaces around =  [whitespace/operators] [4]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:252:  Lines should be <= 100 characters long  [whitespace/line_length] [2]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:254:  Tab found; better to use spaces  [whitespace/tab] [1]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:257:  Tab found; better to use spaces  [whitespace/tab] [1]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:260:  Tab found; better to use spaces  [whitespace/tab] [1]
+/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:270:  Redundant blank line at the end of a code block should be deleted.  [whitespace/blank_line] [3]
+Category 'build/include' errors found: 1
+Category 'build/include_order' errors found: 8
+Category 'readability/multiline_comment' errors found: 1
+Category 'whitespace/blank_line' errors found: 3
+Category 'whitespace/comma' errors found: 2
+Category 'whitespace/comments' errors found: 11
+Category 'whitespace/end_of_line' errors found: 7
+Category 'whitespace/line_length' errors found: 4
+Category 'whitespace/newline' errors found: 1
+Category 'whitespace/operators' errors found: 1
+Category 'whitespace/tab' errors found: 3
+Total errors found: 42
+Using '--root=/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src' argument
+
+Done processing /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_client.cpp
+
+Done processing /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp
+
+
+
+-- run_test.py: return code 1
+-- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cpplint.xunit.xml'

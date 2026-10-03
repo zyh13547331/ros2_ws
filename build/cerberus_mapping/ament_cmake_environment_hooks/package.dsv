@@ -1,0 +1,4 @@
+source;share/cerberus_mapping/local_setup.bash
+source;share/cerberus_mapping/local_setup.dsv
+source;share/cerberus_mapping/local_setup.sh
+source;share/cerberus_mapping/local_setup.zsh

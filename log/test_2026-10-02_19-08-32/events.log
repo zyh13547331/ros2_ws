@@ -1,0 +1,750 @@
+[0.000000] (-) TimerEvent: {}
+[0.000278] (cerberus_description) JobQueued: {'identifier': 'cerberus_description', 'dependencies': OrderedDict([('cerberus_description', '/home/HwHiAiUser/ros2_ws/install/cerberus_description')])}
+[0.000577] (cerberus_mapping) JobQueued: {'identifier': 'cerberus_mapping', 'dependencies': OrderedDict([('cerberus_mapping', '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping')])}
+[0.001156] (ydlidar_ros2_driver) JobQueued: {'identifier': 'ydlidar_ros2_driver', 'dependencies': OrderedDict([('ydlidar_ros2_driver', '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver')])}
+[0.001469] (cerberus_bringup) JobQueued: {'identifier': 'cerberus_bringup', 'dependencies': OrderedDict([('cerberus_chassis', '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis'), ('cerberus_description', '/home/HwHiAiUser/ros2_ws/install/cerberus_description'), ('cerberus_mapping', '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping'), ('ydlidar_ros2_driver', '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver'), ('cerberus_bringup', '/home/HwHiAiUser/ros2_ws/install/cerberus_bringup')])}
+[0.001559] (cerberus_description) JobStarted: {'identifier': 'cerberus_description'}
+[0.016930] (cerberus_mapping) JobStarted: {'identifier': 'cerberus_mapping'}
+[0.026088] (ydlidar_ros2_driver) JobStarted: {'identifier': 'ydlidar_ros2_driver'}
+[0.063089] (cerberus_description) Command: {'cmd': ['/usr/bin/ctest', '-C', 'Release', '-D', 'ExperimentalTest', '--no-compress-output', '-V', '--force-new-ctest-process'], 'cwd': '/home/HwHiAiUser/ros2_ws/build/cerberus_description', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-8670b09bd0ed69ab.txt'), ('HISTCONTROL', 'ignorespace'), ('TERM_PROGRAM_VERSION', '1.139.1'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', 'e2d1b61b89857993ddd07d048e029034'), ('AI_AGENT', 'github_copilot_vscode_agent'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/cerberus_description'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('ROS_DOMAIN_ID', '0'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/3626d2d472f0759e15a1f4fa9603c0d3/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description'), ('SSH_CONNECTION', '10.50.240.69 51436 10.50.240.253 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe:'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('GIT_PAGER', 'cat'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-d7e4970a80.sock'), ('SHLVL', '1'), ('GIT_MERGE_AUTOEDIT', 'no'), ('GIT_EDITOR', ':'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '5'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '10.50.240.69 51436 22'), ('COPILOT_AGENT', '1'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('DEBIAN_FRONTEND', 'noninteractive'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-472027e6-9813-4d56-88d9-87bb04fe3527.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[0.068761] (cerberus_mapping) Command: {'cmd': ['/usr/bin/ctest', '-C', 'Release', '-D', 'ExperimentalTest', '--no-compress-output', '-V', '--force-new-ctest-process'], 'cwd': '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-8670b09bd0ed69ab.txt'), ('HISTCONTROL', 'ignorespace'), ('TERM_PROGRAM_VERSION', '1.139.1'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', 'e2d1b61b89857993ddd07d048e029034'), ('AI_AGENT', 'github_copilot_vscode_agent'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('ROS_DOMAIN_ID', '0'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/3626d2d472f0759e15a1f4fa9603c0d3/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping'), ('SSH_CONNECTION', '10.50.240.69 51436 10.50.240.253 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe:'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('GIT_PAGER', 'cat'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-d7e4970a80.sock'), ('SHLVL', '1'), ('GIT_MERGE_AUTOEDIT', 'no'), ('GIT_EDITOR', ':'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '5'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '10.50.240.69 51436 22'), ('COPILOT_AGENT', '1'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('DEBIAN_FRONTEND', 'noninteractive'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-472027e6-9813-4d56-88d9-87bb04fe3527.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[0.081618] (ydlidar_ros2_driver) Command: {'cmd': ['/usr/bin/ctest', '-C', 'Release', '-D', 'ExperimentalTest', '--no-compress-output', '-V', '--force-new-ctest-process'], 'cwd': '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-8670b09bd0ed69ab.txt'), ('HISTCONTROL', 'ignorespace'), ('TERM_PROGRAM_VERSION', '1.139.1'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', 'e2d1b61b89857993ddd07d048e029034'), ('AI_AGENT', 'github_copilot_vscode_agent'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('ROS_DOMAIN_ID', '0'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/3626d2d472f0759e15a1f4fa9603c0d3/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver'), ('SSH_CONNECTION', '10.50.240.69 51436 10.50.240.253 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe:'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('GIT_PAGER', 'cat'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-d7e4970a80.sock'), ('SHLVL', '1'), ('GIT_MERGE_AUTOEDIT', 'no'), ('GIT_EDITOR', ':'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '5'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '10.50.240.69 51436 22'), ('COPILOT_AGENT', '1'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('DEBIAN_FRONTEND', 'noninteractive'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-472027e6-9813-4d56-88d9-87bb04fe3527.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[0.086438] (cerberus_description) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_description/CTestConfiguration.ini\n'}
+[0.087386] (cerberus_description) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_description/CTestConfiguration.ini\n'}
+[0.087586] (cerberus_description) StdoutLine: {'line': b'   Site: orangepiaipro\n'}
+[0.087759] (cerberus_description) StdoutLine: {'line': b'   Build name: (empty)\n'}
+[0.087923] (cerberus_description) StdoutLine: {'line': b' Add coverage exclude regular expressions.\n'}
+[0.088079] (cerberus_description) StdoutLine: {'line': b'Create new tag: 20261002-1108 - Experimental\n'}
+[0.088471] (cerberus_description) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_description/CTestConfiguration.ini\n'}
+[0.088649] (cerberus_description) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_description/CTestConfiguration.ini\n'}
+[0.088815] (cerberus_description) StdoutLine: {'line': b'Test project /home/HwHiAiUser/ros2_ws/build/cerberus_description\n'}
+[0.088975] (cerberus_description) StdoutLine: {'line': b'Constructing a list of tests\n'}
+[0.089127] (cerberus_description) StdoutLine: {'line': b'Done constructing a list of tests\n'}
+[0.089276] (cerberus_description) StdoutLine: {'line': b'Updating test list for fixtures\n'}
+[0.089425] (cerberus_description) StdoutLine: {'line': b'Added 0 tests to meet fixture requirements\n'}
+[0.089576] (cerberus_description) StdoutLine: {'line': b'Checking test dependency graph...\n'}
+[0.089727] (cerberus_description) StdoutLine: {'line': b'Checking test dependency graph end\n'}
+[0.089877] (cerberus_description) StdoutLine: {'line': b'test 1\n'}
+[0.090026] (cerberus_description) StdoutLine: {'line': b'    Start 1: flake8\n'}
+[0.090174] (cerberus_description) StdoutLine: {'line': b'\n'}
+[0.090323] (cerberus_description) StdoutLine: {'line': b'1: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/flake8.xunit.xml" "--package-name" "cerberus_description" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/ament_flake8/flake8.txt" "--command" "/opt/ros/humble/bin/ament_flake8" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/flake8.xunit.xml"\n'}
+[0.090534] (cerberus_description) StdoutLine: {'line': b'1: Test timeout computed to be: 60\n'}
+[0.090693] (cerberus_mapping) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/CTestConfiguration.ini\n'}
+[0.090910] (cerberus_mapping) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/CTestConfiguration.ini\n'}
+[0.091078] (cerberus_mapping) StdoutLine: {'line': b'   Site: orangepiaipro\n'}
+[0.091232] (cerberus_mapping) StdoutLine: {'line': b'   Build name: (empty)\n'}
+[0.091386] (cerberus_mapping) StdoutLine: {'line': b' Add coverage exclude regular expressions.\n'}
+[0.091539] (cerberus_mapping) StdoutLine: {'line': b'Create new tag: 20261002-1108 - Experimental\n'}
+[0.091696] (cerberus_mapping) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/CTestConfiguration.ini\n'}
+[0.091850] (cerberus_mapping) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/CTestConfiguration.ini\n'}
+[0.092007] (cerberus_mapping) StdoutLine: {'line': b'Test project /home/HwHiAiUser/ros2_ws/build/cerberus_mapping\n'}
+[0.092162] (cerberus_mapping) StdoutLine: {'line': b'Constructing a list of tests\n'}
+[0.092524] (cerberus_mapping) StdoutLine: {'line': b'Done constructing a list of tests\n'}
+[0.092685] (cerberus_mapping) StdoutLine: {'line': b'Updating test list for fixtures\n'}
+[0.092835] (cerberus_mapping) StdoutLine: {'line': b'Added 0 tests to meet fixture requirements\n'}
+[0.092987] (cerberus_mapping) StdoutLine: {'line': b'Checking test dependency graph...\n'}
+[0.093139] (cerberus_mapping) StdoutLine: {'line': b'Checking test dependency graph end\n'}
+[0.093293] (cerberus_mapping) StdoutLine: {'line': b'test 1\n'}
+[0.093442] (cerberus_mapping) StdoutLine: {'line': b'    Start 1: flake8\n'}
+[0.093592] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[0.093743] (cerberus_mapping) StdoutLine: {'line': b'1: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/flake8.xunit.xml" "--package-name" "cerberus_mapping" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/ament_flake8/flake8.txt" "--command" "/opt/ros/humble/bin/ament_flake8" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/flake8.xunit.xml"\n'}
+[0.093912] (cerberus_mapping) StdoutLine: {'line': b'1: Test timeout computed to be: 60\n'}
+[0.099485] (-) TimerEvent: {}
+[0.109681] (ydlidar_ros2_driver) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/CTestConfiguration.ini\n'}
+[0.110418] (ydlidar_ros2_driver) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/CTestConfiguration.ini\n'}
+[0.111143] (ydlidar_ros2_driver) StdoutLine: {'line': b'   Site: orangepiaipro\n'}
+[0.111394] (ydlidar_ros2_driver) StdoutLine: {'line': b'   Build name: (empty)\n'}
+[0.112441] (ydlidar_ros2_driver) StdoutLine: {'line': b' Add coverage exclude regular expressions.\n'}
+[0.113197] (ydlidar_ros2_driver) StdoutLine: {'line': b'Create new tag: 20261002-1108 - Experimental\n'}
+[0.113719] (ydlidar_ros2_driver) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/CTestConfiguration.ini\n'}
+[0.114143] (ydlidar_ros2_driver) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/CTestConfiguration.ini\n'}
+[0.114681] (ydlidar_ros2_driver) StdoutLine: {'line': b'Test project /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver\n'}
+[0.115218] (ydlidar_ros2_driver) StdoutLine: {'line': b'Constructing a list of tests\n'}
+[0.117312] (ydlidar_ros2_driver) StdoutLine: {'line': b'Done constructing a list of tests\n'}
+[0.117944] (ydlidar_ros2_driver) StdoutLine: {'line': b'Updating test list for fixtures\n'}
+[0.118395] (ydlidar_ros2_driver) StdoutLine: {'line': b'Added 0 tests to meet fixture requirements\n'}
+[0.119033] (ydlidar_ros2_driver) StdoutLine: {'line': b'Checking test dependency graph...\n'}
+[0.119451] (ydlidar_ros2_driver) StdoutLine: {'line': b'Checking test dependency graph end\n'}
+[0.119950] (ydlidar_ros2_driver) StdoutLine: {'line': b'test 1\n'}
+[0.120616] (ydlidar_ros2_driver) StdoutLine: {'line': b'    Start 1: copyright\n'}
+[0.121131] (ydlidar_ros2_driver) StdoutLine: {'line': b'\n'}
+[0.121359] (ydlidar_ros2_driver) StdoutLine: {'line': b'1: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/copyright.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_copyright/copyright.txt" "--command" "/opt/ros/humble/bin/ament_copyright" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/copyright.xunit.xml"\n'}
+[0.121797] (ydlidar_ros2_driver) StdoutLine: {'line': b'1: Test timeout computed to be: 200\n'}
+[0.199624] (-) TimerEvent: {}
+[0.250523] (cerberus_description) StdoutLine: {'line': b"1: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_description':\n"}
+[0.251517] (cerberus_description) StdoutLine: {'line': b'1:  - /opt/ros/humble/bin/ament_flake8 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/flake8.xunit.xml\n'}
+[0.251823] (cerberus_mapping) StdoutLine: {'line': b"1: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping':\n"}
+[0.252026] (cerberus_mapping) StdoutLine: {'line': b'1:  - /opt/ros/humble/bin/ament_flake8 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/flake8.xunit.xml\n'}
+[0.287320] (ydlidar_ros2_driver) StdoutLine: {'line': b"1: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':\n"}
+[0.288013] (ydlidar_ros2_driver) StdoutLine: {'line': b'1:  - /opt/ros/humble/bin/ament_copyright --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/copyright.xunit.xml\n'}
+[0.299767] (-) TimerEvent: {}
+[0.400092] (-) TimerEvent: {}
+[0.500625] (-) TimerEvent: {}
+[0.601502] (-) TimerEvent: {}
+[0.701808] (-) TimerEvent: {}
+[0.722930] (cerberus_mapping) StdoutLine: {'line': b'1: \n'}
+[0.723361] (cerberus_mapping) StdoutLine: {'line': b'1: 1 files checked\n'}
+[0.723554] (cerberus_mapping) StdoutLine: {'line': b'1: No problems found\n'}
+[0.723727] (cerberus_mapping) StdoutLine: {'line': b'1: \n'}
+[0.723895] (cerberus_mapping) StdoutLine: {'line': b'1: Checked files:\n'}
+[0.724057] (cerberus_mapping) StdoutLine: {'line': b'1: \n'}
+[0.724233] (cerberus_mapping) StdoutLine: {'line': b'1: * ./launch/mapping.launch.py\n'}
+[0.801955] (-) TimerEvent: {}
+[0.806528] (cerberus_description) StdoutLine: {'line': b'1: \n'}
+[0.806893] (cerberus_description) StdoutLine: {'line': b'1: 1 files checked\n'}
+[0.807069] (cerberus_description) StdoutLine: {'line': b'1: No problems found\n'}
+[0.807229] (cerberus_description) StdoutLine: {'line': b'1: \n'}
+[0.807380] (cerberus_description) StdoutLine: {'line': b'1: Checked files:\n'}
+[0.807529] (cerberus_description) StdoutLine: {'line': b'1: \n'}
+[0.807674] (cerberus_description) StdoutLine: {'line': b'1: * ./launch/description.launch.py\n'}
+[0.809520] (cerberus_mapping) StdoutLine: {'line': b'1: -- run_test.py: return code 0\n'}
+[0.809824] (cerberus_mapping) StdoutLine: {'line': b"1: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/flake8.xunit.xml'\n"}
+[0.853249] (cerberus_mapping) StdoutLine: {'line': b'1/4 Test #1: flake8 ...........................   Passed    0.77 sec\n'}
+[0.853655] (cerberus_mapping) StdoutLine: {'line': b'test 2\n'}
+[0.853836] (cerberus_mapping) StdoutLine: {'line': b'    Start 2: lint_cmake\n'}
+[0.853994] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[0.854147] (cerberus_mapping) StdoutLine: {'line': b'2: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/lint_cmake.xunit.xml" "--package-name" "cerberus_mapping" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/ament_lint_cmake/lint_cmake.txt" "--command" "/opt/ros/humble/bin/ament_lint_cmake" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/lint_cmake.xunit.xml"\n'}
+[0.854353] (cerberus_mapping) StdoutLine: {'line': b'2: Test timeout computed to be: 60\n'}
+[0.902100] (-) TimerEvent: {}
+[0.915032] (ydlidar_ros2_driver) StdoutLine: {'line': b'1: CONTRIBUTING.md: file not found\n'}
+[0.915405] (ydlidar_ros2_driver) StdoutLine: {'line': b'1: LICENSE: file not found\n'}
+[0.915586] (ydlidar_ros2_driver) StdoutLine: {'line': b'1: launch/ydlidar.py: could not find copyright notice\n'}
+[0.915749] (ydlidar_ros2_driver) StdoutLine: {'line': b'1: src/ydlidar_ros2_driver_client.cpp: could not find copyright notice\n'}
+[0.915902] (ydlidar_ros2_driver) StdoutLine: {'line': b'1: src/ydlidar_ros2_driver_node.cpp: could not find copyright notice\n'}
+[0.916051] (ydlidar_ros2_driver) StdoutLine: {'line': b'1: 5 errors, checked 7 files\n'}
+[0.988667] (cerberus_description) StdoutLine: {'line': b'1: -- run_test.py: return code 0\n'}
+[0.989064] (cerberus_description) StdoutLine: {'line': b"1: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/flake8.xunit.xml'\n"}
+[1.002244] (-) TimerEvent: {}
+[1.020889] (ydlidar_ros2_driver) StdoutLine: {'line': b'1: -- run_test.py: return code 1\n'}
+[1.021323] (ydlidar_ros2_driver) StdoutLine: {'line': b"1: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/copyright.xunit.xml'\n"}
+[1.047220] (cerberus_mapping) StdoutLine: {'line': b"2: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping':\n"}
+[1.047922] (cerberus_mapping) StdoutLine: {'line': b'2:  - /opt/ros/humble/bin/ament_lint_cmake --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/lint_cmake.xunit.xml\n'}
+[1.051586] (cerberus_description) StdoutLine: {'line': b'1/4 Test #1: flake8 ...........................   Passed    0.97 sec\n'}
+[1.052003] (cerberus_description) StdoutLine: {'line': b'test 2\n'}
+[1.052214] (cerberus_description) StdoutLine: {'line': b'    Start 2: lint_cmake\n'}
+[1.052385] (cerberus_description) StdoutLine: {'line': b'\n'}
+[1.052547] (cerberus_description) StdoutLine: {'line': b'2: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/lint_cmake.xunit.xml" "--package-name" "cerberus_description" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/ament_lint_cmake/lint_cmake.txt" "--command" "/opt/ros/humble/bin/ament_lint_cmake" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/lint_cmake.xunit.xml"\n'}
+[1.052730] (cerberus_description) StdoutLine: {'line': b'2: Test timeout computed to be: 60\n'}
+[1.101202] (ydlidar_ros2_driver) StdoutLine: {'line': b'1/8 Test #1: copyright ........................***Failed    0.98 sec\n'}
+[1.101613] (ydlidar_ros2_driver) StdoutLine: {'line': b'test 2\n'}
+[1.101802] (ydlidar_ros2_driver) StdoutLine: {'line': b'    Start 2: cppcheck\n'}
+[1.101959] (ydlidar_ros2_driver) StdoutLine: {'line': b'\n'}
+[1.102109] (ydlidar_ros2_driver) StdoutLine: {'line': b'2: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cppcheck.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_cppcheck/cppcheck.txt" "--command" "/opt/ros/humble/bin/ament_cppcheck" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cppcheck.xunit.xml" "--include_dirs" "/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src"\n'}
+[1.102707] (-) TimerEvent: {}
+[1.102776] (ydlidar_ros2_driver) StdoutLine: {'line': b'2: Test timeout computed to be: 300\n'}
+[1.202489] (-) TimerEvent: {}
+[1.253057] (cerberus_description) StdoutLine: {'line': b"2: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_description':\n"}
+[1.253836] (cerberus_description) StdoutLine: {'line': b'2:  - /opt/ros/humble/bin/ament_lint_cmake --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/lint_cmake.xunit.xml\n'}
+[1.286903] (cerberus_mapping) StdoutLine: {'line': b'2: \n'}
+[1.287278] (cerberus_mapping) StdoutLine: {'line': b'2: No problems found\n'}
+[1.302642] (-) TimerEvent: {}
+[1.332812] (cerberus_mapping) StdoutLine: {'line': b'2: -- run_test.py: return code 0\n'}
+[1.333177] (cerberus_mapping) StdoutLine: {'line': b"2: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/lint_cmake.xunit.xml'\n"}
+[1.377499] (cerberus_mapping) StdoutLine: {'line': b'2/4 Test #2: lint_cmake .......................   Passed    0.52 sec\n'}
+[1.377889] (cerberus_mapping) StdoutLine: {'line': b'test 3\n'}
+[1.378071] (cerberus_mapping) StdoutLine: {'line': b'    Start 3: pep257\n'}
+[1.378230] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[1.378385] (cerberus_mapping) StdoutLine: {'line': b'3: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/pep257.xunit.xml" "--package-name" "cerberus_mapping" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/ament_pep257/pep257.txt" "--command" "/opt/ros/humble/bin/ament_pep257" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/pep257.xunit.xml"\n'}
+[1.378583] (cerberus_mapping) StdoutLine: {'line': b'3: Test timeout computed to be: 60\n'}
+[1.402778] (-) TimerEvent: {}
+[1.427043] (cerberus_description) StdoutLine: {'line': b'2: \n'}
+[1.427415] (cerberus_description) StdoutLine: {'line': b'2: No problems found\n'}
+[1.450249] (ydlidar_ros2_driver) StdoutLine: {'line': b"2: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':\n"}
+[1.452938] (ydlidar_ros2_driver) StdoutLine: {'line': b'2:  - /opt/ros/humble/bin/ament_cppcheck --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cppcheck.xunit.xml --include_dirs /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src\n'}
+[1.499713] (cerberus_description) StdoutLine: {'line': b'2: -- run_test.py: return code 0\n'}
+[1.500321] (cerberus_description) StdoutLine: {'line': b"2: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/lint_cmake.xunit.xml'\n"}
+[1.506248] (-) TimerEvent: {}
+[1.548696] (cerberus_mapping) StdoutLine: {'line': b"3: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping':\n"}
+[1.549218] (cerberus_mapping) StdoutLine: {'line': b'3:  - /opt/ros/humble/bin/ament_pep257 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/pep257.xunit.xml\n'}
+[1.572747] (cerberus_description) StdoutLine: {'line': b'2/4 Test #2: lint_cmake .......................   Passed    0.52 sec\n'}
+[1.573136] (cerberus_description) StdoutLine: {'line': b'test 3\n'}
+[1.573320] (cerberus_description) StdoutLine: {'line': b'    Start 3: pep257\n'}
+[1.574393] (cerberus_description) StdoutLine: {'line': b'\n'}
+[1.574571] (cerberus_description) StdoutLine: {'line': b'3: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/pep257.xunit.xml" "--package-name" "cerberus_description" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/ament_pep257/pep257.txt" "--command" "/opt/ros/humble/bin/ament_pep257" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/pep257.xunit.xml"\n'}
+[1.574797] (cerberus_description) StdoutLine: {'line': b'3: Test timeout computed to be: 60\n'}
+[1.606394] (-) TimerEvent: {}
+[1.706730] (-) TimerEvent: {}
+[1.807070] (-) TimerEvent: {}
+[1.813165] (cerberus_description) StdoutLine: {'line': b"3: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_description':\n"}
+[1.813932] (cerberus_description) StdoutLine: {'line': b'3:  - /opt/ros/humble/bin/ament_pep257 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/pep257.xunit.xml\n'}
+[1.890245] (ydlidar_ros2_driver) StdoutLine: {'line': b'2: cppcheck 2.7 has known performance issues and therefore will not be used, set the AMENT_CPPCHECK_ALLOW_SLOW_VERSIONS environment variable to override this.\n'}
+[1.907216] (-) TimerEvent: {}
+[1.913838] (cerberus_mapping) StdoutLine: {'line': b'3: checking ./launch/mapping.launch.py\n'}
+[1.914196] (cerberus_mapping) StdoutLine: {'line': b'3: No problems found\n'}
+[2.005150] (cerberus_mapping) StdoutLine: {'line': b'3: -- run_test.py: return code 0\n'}
+[2.005546] (cerberus_mapping) StdoutLine: {'line': b"3: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/pep257.xunit.xml'\n"}
+[2.005729] (ydlidar_ros2_driver) StdoutLine: {'line': b'2: -- run_test.py: return code 0\n'}
+[2.005899] (ydlidar_ros2_driver) StdoutLine: {'line': b"2: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cppcheck.xunit.xml'\n"}
+[2.007353] (-) TimerEvent: {}
+[2.041960] (cerberus_mapping) StdoutLine: {'line': b'3/4 Test #3: pep257 ...........................   Passed    0.66 sec\n'}
+[2.042340] (cerberus_mapping) StdoutLine: {'line': b'test 4\n'}
+[2.042521] (cerberus_mapping) StdoutLine: {'line': b'    Start 4: xmllint\n'}
+[2.042732] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[2.042900] (cerberus_mapping) StdoutLine: {'line': b'4: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/xmllint.xunit.xml" "--package-name" "cerberus_mapping" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/ament_xmllint/xmllint.txt" "--command" "/opt/ros/humble/bin/ament_xmllint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/xmllint.xunit.xml"\n'}
+[2.043073] (cerberus_mapping) StdoutLine: {'line': b'4: Test timeout computed to be: 60\n'}
+[2.092532] (ydlidar_ros2_driver) StdoutLine: {'line': b'2/8 Test #2: cppcheck .........................   Passed    0.99 sec\n'}
+[2.092904] (ydlidar_ros2_driver) StdoutLine: {'line': b'test 3\n'}
+[2.093085] (ydlidar_ros2_driver) StdoutLine: {'line': b'    Start 3: cpplint\n'}
+[2.093247] (ydlidar_ros2_driver) StdoutLine: {'line': b'\n'}
+[2.093398] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cpplint.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_cpplint/cpplint.txt" "--command" "/opt/ros/humble/bin/ament_cpplint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cpplint.xunit.xml"\n'}
+[2.093576] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: Test timeout computed to be: 120\n'}
+[2.107504] (-) TimerEvent: {}
+[2.138947] (cerberus_description) StdoutLine: {'line': b'3: checking ./launch/description.launch.py\n'}
+[2.139393] (cerberus_description) StdoutLine: {'line': b'3: No problems found\n'}
+[2.207262] (cerberus_mapping) StdoutLine: {'line': b"4: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping':\n"}
+[2.207684] (-) TimerEvent: {}
+[2.207743] (cerberus_mapping) StdoutLine: {'line': b'4:  - /opt/ros/humble/bin/ament_xmllint --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/xmllint.xunit.xml\n'}
+[2.225860] (cerberus_description) StdoutLine: {'line': b'3: -- run_test.py: return code 0\n'}
+[2.226301] (cerberus_description) StdoutLine: {'line': b"3: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/pep257.xunit.xml'\n"}
+[2.264966] (cerberus_description) StdoutLine: {'line': b'3/4 Test #3: pep257 ...........................   Passed    0.69 sec\n'}
+[2.265370] (cerberus_description) StdoutLine: {'line': b'test 4\n'}
+[2.266605] (cerberus_description) StdoutLine: {'line': b'    Start 4: xmllint\n'}
+[2.266856] (cerberus_description) StdoutLine: {'line': b'\n'}
+[2.267033] (cerberus_description) StdoutLine: {'line': b'4: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/xmllint.xunit.xml" "--package-name" "cerberus_description" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/ament_xmllint/xmllint.txt" "--command" "/opt/ros/humble/bin/ament_xmllint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/xmllint.xunit.xml"\n'}
+[2.267216] (cerberus_description) StdoutLine: {'line': b'4: Test timeout computed to be: 60\n'}
+[2.307848] (-) TimerEvent: {}
+[2.408188] (-) TimerEvent: {}
+[2.412860] (cerberus_mapping) StdoutLine: {'line': b"4: File 'package.xml' is valid\n"}
+[2.413255] (cerberus_mapping) StdoutLine: {'line': b'4: \n'}
+[2.413447] (cerberus_mapping) StdoutLine: {'line': b'4: No problems found\n'}
+[2.446813] (cerberus_description) StdoutLine: {'line': b"4: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_description':\n"}
+[2.447511] (cerberus_description) StdoutLine: {'line': b'4:  - /opt/ros/humble/bin/ament_xmllint --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/xmllint.xunit.xml\n'}
+[2.449419] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':\n"}
+[2.449756] (ydlidar_ros2_driver) StdoutLine: {'line': b'3:  - /opt/ros/humble/bin/ament_cpplint --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cpplint.xunit.xml\n'}
+[2.474416] (cerberus_mapping) StdoutLine: {'line': b'4: -- run_test.py: return code 0\n'}
+[2.474786] (cerberus_mapping) StdoutLine: {'line': b"4: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/xmllint.xunit.xml'\n"}
+[2.508337] (-) TimerEvent: {}
+[2.568498] (cerberus_mapping) StdoutLine: {'line': b'4/4 Test #4: xmllint ..........................   Passed    0.52 sec\n'}
+[2.568912] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[2.569093] (cerberus_mapping) StdoutLine: {'line': b'100% tests passed, 0 tests failed out of 4\n'}
+[2.569256] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[2.569405] (cerberus_mapping) StdoutLine: {'line': b'Label Time Summary:\n'}
+[2.569550] (cerberus_mapping) StdoutLine: {'line': b'flake8        =   0.77 sec*proc (1 test)\n'}
+[2.569692] (cerberus_mapping) StdoutLine: {'line': b'lint_cmake    =   0.52 sec*proc (1 test)\n'}
+[2.569834] (cerberus_mapping) StdoutLine: {'line': b'linter        =   2.47 sec*proc (4 tests)\n'}
+[2.569970] (cerberus_mapping) StdoutLine: {'line': b'pep257        =   0.66 sec*proc (1 test)\n'}
+[2.570105] (cerberus_mapping) StdoutLine: {'line': b'xmllint       =   0.52 sec*proc (1 test)\n'}
+[2.570246] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[2.570387] (cerberus_mapping) StdoutLine: {'line': b'Total Test time (real) =   2.48 sec\n'}
+[2.570526] (cerberus_mapping) CommandEnded: {'returncode': 0}
+[2.571345] (cerberus_mapping) JobEnded: {'identifier': 'cerberus_mapping', 'rc': 0}
+[2.609021] (-) TimerEvent: {}
+[2.709331] (-) TimerEvent: {}
+[2.759489] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_client.cpp:12:  Found C system header after other header. Should be: ydlidar_ros2_driver_client.h, c system, c++ system, other.  [build/include_order] [4]\n'}
+[2.788302] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:1:  Complex multi-line /*...*/-style comment found. Lint may give bogus warnings.  Consider replacing these with //-style comments, with #if 0...#endif, or with more clearly structured multi-line comments.  [readability/multiline_comment] [5]\n'}
+[2.790135] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:6:  At least two spaces is best between code and comments  [whitespace/comments] [2]\n'}
+[2.791776] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:6:  Should have a space between // and comment  [whitespace/comments] [4]\n'}
+[2.793955] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:17:  Found C system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]\n'}
+[2.795169] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:18:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]\n'}
+[2.795541] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:19:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]\n'}
+[2.796274] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:20:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]\n'}
+[2.802696] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:27:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]\n'}
+[2.803520] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:28:  "iostream" already included at /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:19  [build/include] [4]\n'}
+[2.803787] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:29:  Found C++ system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]\n'}
+[2.804359] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:30:  Found C system header after other header. Should be: ydlidar_ros2_driver_node.h, c system, c++ system, other.  [build/include_order] [4]\n'}
+[2.809430] (-) TimerEvent: {}
+[2.809893] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:40:  Lines should be <= 100 characters long  [whitespace/line_length] [2]\n'}
+[2.811637] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:46:  Should have a space between // and comment  [whitespace/comments] [4]\n'}
+[2.813386] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:49:  Should have a space between // and comment  [whitespace/comments] [4]\n'}
+[2.815574] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:59:  Should have a space between // and comment  [whitespace/comments] [4]\n'}
+[2.826998] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:91:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]\n'}
+[2.827454] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:92:  Should have a space between // and comment  [whitespace/comments] [4]\n'}
+[2.840942] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:135:  Should have a space between // and comment  [whitespace/comments] [4]\n'}
+[2.842471] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:141:  Should have a space between // and comment  [whitespace/comments] [4]\n'}
+[2.852334] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:172:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]\n'}
+[2.854020] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:174:  Should have a space between // and comment  [whitespace/comments] [4]\n'}
+[2.857945] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:187:  Should have a space between // and comment  [whitespace/comments] [4]\n'}
+[2.858418] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:189:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]\n'}
+[2.859107] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:190:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]\n'}
+[2.859345] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:190:  An else should appear on the same line as the preceding }  [whitespace/newline] [4]\n'}
+[2.859842] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:194:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]\n'}
+[2.860250] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:195:  Lines should be <= 100 characters long  [whitespace/line_length] [2]\n'}
+[2.861071] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:196:  Lines should be <= 100 characters long  [whitespace/line_length] [2]\n'}
+[2.861708] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:197:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]\n'}
+[2.865302] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:206:  Missing space after ,  [whitespace/comma] [3]\n'}
+[2.868607] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:216:  Missing space after ,  [whitespace/comma] [3]\n'}
+[2.871383] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:221:  Redundant blank line at the start of a code block should be deleted.  [whitespace/blank_line] [2]\n'}
+[2.872351] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:222:  At least two spaces is best between code and comments  [whitespace/comments] [2]\n'}
+[2.874014] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:225:  Redundant blank line at the start of a code block should be deleted.  [whitespace/blank_line] [2]\n'}
+[2.880228] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:240:  Line ends in whitespace.  Consider deleting these extra spaces.  [whitespace/end_of_line] [4]\n'}
+[2.885047] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:251:  Missing spaces around =  [whitespace/operators] [4]\n'}
+[2.885557] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:252:  Lines should be <= 100 characters long  [whitespace/line_length] [2]\n'}
+[2.886969] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:254:  Tab found; better to use spaces  [whitespace/tab] [1]\n'}
+[2.888708] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:257:  Tab found; better to use spaces  [whitespace/tab] [1]\n'}
+[2.889211] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:260:  Tab found; better to use spaces  [whitespace/tab] [1]\n'}
+[2.894388] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp:270:  Redundant blank line at the end of a code block should be deleted.  [whitespace/blank_line] [3]\n'}
+[2.909552] (-) TimerEvent: {}
+[2.922062] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: Category 'build/include' errors found: 1\n"}
+[2.922491] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: Category 'build/include_order' errors found: 8\n"}
+[2.922677] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: Category 'readability/multiline_comment' errors found: 1\n"}
+[2.922849] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: Category 'whitespace/blank_line' errors found: 3\n"}
+[2.923009] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: Category 'whitespace/comma' errors found: 2\n"}
+[2.923214] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: Category 'whitespace/comments' errors found: 11\n"}
+[2.923380] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: Category 'whitespace/end_of_line' errors found: 7\n"}
+[2.923540] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: Category 'whitespace/line_length' errors found: 4\n"}
+[2.923695] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: Category 'whitespace/newline' errors found: 1\n"}
+[2.923848] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: Category 'whitespace/operators' errors found: 1\n"}
+[2.923998] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: Category 'whitespace/tab' errors found: 3\n"}
+[2.924278] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: Total errors found: 42\n'}
+[2.925789] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: Using '--root=/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src' argument\n"}
+[2.925982] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: \n'}
+[2.926149] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: Done processing /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_client.cpp\n'}
+[2.927336] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: \n'}
+[2.927517] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: Done processing /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src/ydlidar_ros2_driver_node.cpp\n'}
+[2.927713] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: \n'}
+[2.964336] (ydlidar_ros2_driver) StdoutLine: {'line': b'3: -- run_test.py: return code 1\n'}
+[2.964771] (ydlidar_ros2_driver) StdoutLine: {'line': b"3: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cpplint.xunit.xml'\n"}
+[2.998756] (ydlidar_ros2_driver) StdoutLine: {'line': b'3/8 Test #3: cpplint ..........................***Failed    0.91 sec\n'}
+[2.999201] (ydlidar_ros2_driver) StdoutLine: {'line': b'test 4\n'}
+[3.001840] (ydlidar_ros2_driver) StdoutLine: {'line': b'    Start 4: flake8\n'}
+[3.002037] (ydlidar_ros2_driver) StdoutLine: {'line': b'\n'}
+[3.002202] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/flake8.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_flake8/flake8.txt" "--command" "/opt/ros/humble/bin/ament_flake8" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/flake8.xunit.xml"\n'}
+[3.002408] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: Test timeout computed to be: 60\n'}
+[3.009648] (-) TimerEvent: {}
+[3.109894] (-) TimerEvent: {}
+[3.141722] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':\n"}
+[3.142109] (ydlidar_ros2_driver) StdoutLine: {'line': b'4:  - /opt/ros/humble/bin/ament_flake8 --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/flake8.xunit.xml\n'}
+[3.210028] (-) TimerEvent: {}
+[3.310342] (-) TimerEvent: {}
+[3.411172] (-) TimerEvent: {}
+[3.511501] (-) TimerEvent: {}
+[3.573089] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: from launch.actions import LogInfo\n'}
+[3.573458] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: ^\n'}
+[3.573648] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: import lifecycle_msgs.msg\n'}
+[3.573807] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: ^\n'}
+[3.574746] (ydlidar_ros2_driver) StdoutLine: {'line': b"4:     rviz_config_file = os.path.join(share_dir, 'config','ydlidar.rviz')\n"}
+[3.574921] (ydlidar_ros2_driver) StdoutLine: {'line': b'4:                                                        ^\n'}
+[3.575082] (ydlidar_ros2_driver) StdoutLine: {'line': b"4:     node_name = 'ydlidar_ros2_driver_node'\n"}
+[3.575238] (ydlidar_ros2_driver) StdoutLine: {'line': b'4:     ^\n'}
+[3.575394] (ydlidar_ros2_driver) StdoutLine: {'line': b"4:                     executable='rviz2',\n"}
+[3.575548] (ydlidar_ros2_driver) StdoutLine: {'line': b'4:                     ^\n'}
+[3.575702] (ydlidar_ros2_driver) StdoutLine: {'line': b"4:                     name='rviz2',\n"}
+[3.575859] (ydlidar_ros2_driver) StdoutLine: {'line': b'4:                     ^\n'}
+[3.576010] (ydlidar_ros2_driver) StdoutLine: {'line': b"4:                     arguments=['-d', rviz_config_file],\n"}
+[3.576156] (ydlidar_ros2_driver) StdoutLine: {'line': b'4:                     ^\n'}
+[3.576327] (ydlidar_ros2_driver) StdoutLine: {'line': b'4:                     )\n'}
+[3.576478] (ydlidar_ros2_driver) StdoutLine: {'line': b'4:                     ^\n'}
+[3.576633] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: from launch_ros.actions import Node\n'}
+[3.576784] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: ^\n'}
+[3.576933] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: from launch.actions import LogInfo\n'}
+[3.577079] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: ^\n'}
+[3.577224] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: import lifecycle_msgs.msg\n'}
+[3.577368] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: ^\n'}
+[3.577510] (ydlidar_ros2_driver) StdoutLine: {'line': b"4:     node_name = 'ydlidar_ros2_driver_node'\n"}
+[3.577655] (ydlidar_ros2_driver) StdoutLine: {'line': b'4:     ^\n'}
+[3.577848] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: from launch.exit_handler import ignore_exit_handler, restart_exit_handler\n'}
+[3.578024] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: ^\n'}
+[3.578186] (ydlidar_ros2_driver) StdoutLine: {'line': b"4:         cmd=[get_executable_path(package_name=package, executable_name='ydlidar_ros2_driver_node')],\n"}
+[3.578344] (ydlidar_ros2_driver) StdoutLine: {'line': b'4:                                                                                                    ^\n'}
+[3.578506] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: 1     E124 closing bracket does not match visual indentation\n'}
+[3.578667] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: 3     E128 continuation line under-indented for visual indent\n'}
+[3.578817] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: 1     E231 missing whitespace after ','\n"}
+[3.578966] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: 1     E501 line too long (100 > 99 characters)\n'}
+[3.579121] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: 6     F401 'launch.exit_handler.ignore_exit_handler' imported but unused\n"}
+[3.579267] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: 2     F841 local variable 'node_name' is assigned to but never used\n"}
+[3.579421] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.579571] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: ./launch/ydlidar_launch_view.py:22:1: F401 'launch.actions.LogInfo' imported but unused\n"}
+[3.579723] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.579871] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: ./launch/ydlidar_launch_view.py:24:1: F401 'lifecycle_msgs.msg' imported but unused\n"}
+[3.580019] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.580162] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: ./launch/ydlidar_launch_view.py:30:56: E231 missing whitespace after ','\n"}
+[3.580363] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.580527] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: ./launch/ydlidar_launch_view.py:32:5: F841 local variable 'node_name' is assigned to but never used\n"}
+[3.580680] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.580831] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: ./launch/ydlidar_launch_view.py:55:21: E128 continuation line under-indented for visual indent\n'}
+[3.580980] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.581127] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: ./launch/ydlidar_launch_view.py:56:21: E128 continuation line under-indented for visual indent\n'}
+[3.581271] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.581413] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: ./launch/ydlidar_launch_view.py:57:21: E128 continuation line under-indented for visual indent\n'}
+[3.581558] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.581701] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: ./launch/ydlidar_launch_view.py:58:21: E124 closing bracket does not match visual indentation\n'}
+[3.581847] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.581992] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: ./launch/ydlidar_launch.py:19:1: F401 'launch_ros.actions.Node' imported but unused\n"}
+[3.582136] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.582276] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: ./launch/ydlidar_launch.py:22:1: F401 'launch.actions.LogInfo' imported but unused\n"}
+[3.582421] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.582562] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: ./launch/ydlidar_launch.py:24:1: F401 'lifecycle_msgs.msg' imported but unused\n"}
+[3.582762] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.582919] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: ./launch/ydlidar_launch.py:31:5: F841 local variable 'node_name' is assigned to but never used\n"}
+[3.583072] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.583220] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: ./launch/ydlidar.py:1:1: F401 'launch.exit_handler.ignore_exit_handler' imported but unused\n"}
+[3.583371] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.583740] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: ./launch/ydlidar.py:9:100: E501 line too long (100 > 99 characters)\n'}
+[3.584544] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.584921] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.585272] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: 3 files checked\n'}
+[3.585617] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: 14 errors\n'}
+[3.585958] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.586299] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: 'E'-type errors: 6\n"}
+[3.586669] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: 'F'-type errors: 8\n"}
+[3.587011] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.587350] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: Checked files:\n'}
+[3.587690] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: \n'}
+[3.588025] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: * ./launch/ydlidar_launch_view.py\n'}
+[3.588500] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: * ./launch/ydlidar_launch.py\n'}
+[3.588848] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: * ./launch/ydlidar.py\n'}
+[3.611668] (-) TimerEvent: {}
+[3.652209] (ydlidar_ros2_driver) StdoutLine: {'line': b'4: -- run_test.py: return code 1\n'}
+[3.652594] (ydlidar_ros2_driver) StdoutLine: {'line': b"4: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/flake8.xunit.xml'\n"}
+[3.683894] (ydlidar_ros2_driver) StdoutLine: {'line': b'4/8 Test #4: flake8 ...........................***Failed    0.68 sec\n'}
+[3.684407] (ydlidar_ros2_driver) StdoutLine: {'line': b'test 5\n'}
+[3.684665] (ydlidar_ros2_driver) StdoutLine: {'line': b'    Start 5: lint_cmake\n'}
+[3.684894] (ydlidar_ros2_driver) StdoutLine: {'line': b'\n'}
+[3.685102] (ydlidar_ros2_driver) StdoutLine: {'line': b'5: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/lint_cmake.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_lint_cmake/lint_cmake.txt" "--command" "/opt/ros/humble/bin/ament_lint_cmake" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/lint_cmake.xunit.xml"\n'}
+[3.685340] (ydlidar_ros2_driver) StdoutLine: {'line': b'5: Test timeout computed to be: 60\n'}
+[3.711774] (-) TimerEvent: {}
+[3.812055] (-) TimerEvent: {}
+[3.826907] (ydlidar_ros2_driver) StdoutLine: {'line': b"5: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':\n"}
+[3.827288] (ydlidar_ros2_driver) StdoutLine: {'line': b'5:  - /opt/ros/humble/bin/ament_lint_cmake --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/lint_cmake.xunit.xml\n'}
+[3.912253] (-) TimerEvent: {}
+[3.990409] (ydlidar_ros2_driver) StdoutLine: {'line': b'5: CMakeLists.txt:45: Mismatching spaces inside () after command [whitespace/mismatch]\n'}
+[3.990841] (ydlidar_ros2_driver) StdoutLine: {'line': b'5: CMakeLists.txt:64: Mismatching spaces inside () after command [whitespace/mismatch]\n'}
+[3.991090] (ydlidar_ros2_driver) StdoutLine: {'line': b'5: \n'}
+[3.991315] (ydlidar_ros2_driver) StdoutLine: {'line': b'5: \n'}
+[3.991526] (ydlidar_ros2_driver) StdoutLine: {'line': b'5: 2 errors\n'}
+[4.012305] (-) TimerEvent: {}
+[4.027820] (ydlidar_ros2_driver) StdoutLine: {'line': b'5: -- run_test.py: return code 1\n'}
+[4.028249] (ydlidar_ros2_driver) StdoutLine: {'line': b"5: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/lint_cmake.xunit.xml'\n"}
+[4.060730] (ydlidar_ros2_driver) StdoutLine: {'line': b'5/8 Test #5: lint_cmake .......................***Failed    0.38 sec\n'}
+[4.061147] (ydlidar_ros2_driver) StdoutLine: {'line': b'test 6\n'}
+[4.061338] (ydlidar_ros2_driver) StdoutLine: {'line': b'    Start 6: pep257\n'}
+[4.061508] (ydlidar_ros2_driver) StdoutLine: {'line': b'\n'}
+[4.061719] (ydlidar_ros2_driver) StdoutLine: {'line': b'6: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/pep257.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_pep257/pep257.txt" "--command" "/opt/ros/humble/bin/ament_pep257" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/pep257.xunit.xml"\n'}
+[4.061906] (ydlidar_ros2_driver) StdoutLine: {'line': b'6: Test timeout computed to be: 60\n'}
+[4.112429] (-) TimerEvent: {}
+[4.205187] (ydlidar_ros2_driver) StdoutLine: {'line': b"6: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':\n"}
+[4.205575] (ydlidar_ros2_driver) StdoutLine: {'line': b'6:  - /opt/ros/humble/bin/ament_pep257 --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/pep257.xunit.xml\n'}
+[4.209134] (cerberus_description) StdoutLine: {'line': b"4: File 'package.xml' is valid\n"}
+[4.209519] (cerberus_description) StdoutLine: {'line': b'4: \n'}
+[4.209709] (cerberus_description) StdoutLine: {'line': b'4: No problems found\n'}
+[4.212564] (-) TimerEvent: {}
+[4.259028] (cerberus_description) StdoutLine: {'line': b'4: -- run_test.py: return code 0\n'}
+[4.259609] (cerberus_description) StdoutLine: {'line': b"4: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/xmllint.xunit.xml'\n"}
+[4.296569] (cerberus_description) StdoutLine: {'line': b'4/4 Test #4: xmllint ..........................   Passed    2.03 sec\n'}
+[4.296991] (cerberus_description) StdoutLine: {'line': b'\n'}
+[4.297180] (cerberus_description) StdoutLine: {'line': b'100% tests passed, 0 tests failed out of 4\n'}
+[4.297346] (cerberus_description) StdoutLine: {'line': b'\n'}
+[4.297502] (cerberus_description) StdoutLine: {'line': b'Label Time Summary:\n'}
+[4.297660] (cerberus_description) StdoutLine: {'line': b'flake8        =   0.97 sec*proc (1 test)\n'}
+[4.297811] (cerberus_description) StdoutLine: {'line': b'lint_cmake    =   0.52 sec*proc (1 test)\n'}
+[4.297968] (cerberus_description) StdoutLine: {'line': b'linter        =   4.21 sec*proc (4 tests)\n'}
+[4.298116] (cerberus_description) StdoutLine: {'line': b'pep257        =   0.69 sec*proc (1 test)\n'}
+[4.298260] (cerberus_description) StdoutLine: {'line': b'xmllint       =   2.03 sec*proc (1 test)\n'}
+[4.298412] (cerberus_description) StdoutLine: {'line': b'\n'}
+[4.298561] (cerberus_description) StdoutLine: {'line': b'Total Test time (real) =   4.21 sec\n'}
+[4.302033] (cerberus_description) CommandEnded: {'returncode': 0}
+[4.302992] (cerberus_description) JobEnded: {'identifier': 'cerberus_description', 'rc': 0}
+[4.312646] (-) TimerEvent: {}
+[4.412898] (-) TimerEvent: {}
+[4.504547] (ydlidar_ros2_driver) StdoutLine: {'line': b'6: checking ./launch/ydlidar.py\n'}
+[4.504917] (ydlidar_ros2_driver) StdoutLine: {'line': b'6: checking ./launch/ydlidar_launch.py\n'}
+[4.505116] (ydlidar_ros2_driver) StdoutLine: {'line': b'6: checking ./launch/ydlidar_launch_view.py\n'}
+[4.505290] (ydlidar_ros2_driver) StdoutLine: {'line': b'6: No problems found\n'}
+[4.513051] (-) TimerEvent: {}
+[4.572689] (ydlidar_ros2_driver) StdoutLine: {'line': b'6: -- run_test.py: return code 0\n'}
+[4.573090] (ydlidar_ros2_driver) StdoutLine: {'line': b"6: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/pep257.xunit.xml'\n"}
+[4.603911] (ydlidar_ros2_driver) StdoutLine: {'line': b'6/8 Test #6: pep257 ...........................   Passed    0.54 sec\n'}
+[4.604378] (ydlidar_ros2_driver) StdoutLine: {'line': b'test 7\n'}
+[4.604573] (ydlidar_ros2_driver) StdoutLine: {'line': b'    Start 7: uncrustify\n'}
+[4.604744] (ydlidar_ros2_driver) StdoutLine: {'line': b'\n'}
+[4.604906] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/uncrustify.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_uncrustify/uncrustify.txt" "--command" "/opt/ros/humble/bin/ament_uncrustify" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/uncrustify.xunit.xml"\n'}
+[4.605127] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: Test timeout computed to be: 60\n'}
+[4.613107] (-) TimerEvent: {}
+[4.713353] (-) TimerEvent: {}
+[4.743295] (ydlidar_ros2_driver) StdoutLine: {'line': b"7: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':\n"}
+[4.743668] (ydlidar_ros2_driver) StdoutLine: {'line': b'7:  - /opt/ros/humble/bin/ament_uncrustify --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/uncrustify.xunit.xml\n'}
+[4.813488] (-) TimerEvent: {}
+[4.913789] (-) TimerEvent: {}
+[5.002940] (ydlidar_ros2_driver) StdoutLine: {'line': b"7: Code style divergence in file 'src/ydlidar_ros2_driver_client.cpp':\n"}
+[5.004469] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: \n'}
+[5.004678] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: --- src/ydlidar_ros2_driver_client.cpp\n'}
+[5.004852] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +++ src/ydlidar_ros2_driver_client.cpp.uncrustify\n'}
+[5.005014] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -14 +14 @@\n'}
+[5.005171] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -#define RAD2DEG(x) ((x)*180./M_PI)\n'}
+[5.005326] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +#define RAD2DEG(x) ((x) * 180. / M_PI)\n'}
+[5.005478] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -16 +16,2 @@\n'}
+[5.005629] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -static void scanCb(sensor_msgs::msg::LaserScan::SharedPtr scan) {\n'}
+[5.005781] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +static void scanCb(sensor_msgs::msg::LaserScan::SharedPtr scan)\n'}
+[5.005934] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +{\n'}
+[5.006083] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -19,2 +20,3 @@\n'}
+[5.006240] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  printf("[YDLIDAR INFO]: angle_range : [%f, %f]\\n", RAD2DEG(scan->angle_min),\n'}
+[5.006393] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -         RAD2DEG(scan->angle_max));\n'}
+[5.008735] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +  printf(\n'}
+[5.008966] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    "[YDLIDAR INFO]: angle_range : [%f, %f]\\n", RAD2DEG(scan->angle_min),\n'}
+[5.009145] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    RAD2DEG(scan->angle_max));\n'}
+[5.009306] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -28 +30,2 @@\n'}
+[5.009468] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -int main(int argc, char **argv) {\n'}
+[5.009625] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +int main(int argc, char ** argv)\n'}
+[5.009780] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +{\n'}
+[5.009927] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -34 +37 @@\n'}
+[5.010077] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -                        "scan", rclcpp::SensorDataQoS(), scanCb);\n'}
+[5.010227] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    "scan", rclcpp::SensorDataQoS(), scanCb);\n'}
+[5.010375] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: \n'}
+[5.010525] (ydlidar_ros2_driver) StdoutLine: {'line': b"7: Code style divergence in file 'src/ydlidar_ros2_driver_node.cpp':\n"}
+[5.010673] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: \n'}
+[5.010819] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: --- src/ydlidar_ros2_driver_node.cpp\n'}
+[5.011224] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +++ src/ydlidar_ros2_driver_node.cpp.uncrustify\n'}
+[5.011454] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -35 +35,2 @@\n'}
+[5.011669] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -int main(int argc, char *argv[]) {\n'}
+[5.011923] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +int main(int argc, char * argv[])\n'}
+[5.012140] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +{\n'}
+[5.012448] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -40 +41,3 @@\n'}
+[5.012692] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  RCLCPP_INFO(node->get_logger(), "[YDLIDAR INFO] Current ROS Driver Version: %s\\n", ((std::string)ROS2Verision).c_str());\n'}
+[5.012932] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +  RCLCPP_INFO(\n'}
+[5.013149] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    node->get_logger(), "[YDLIDAR INFO] Current ROS Driver Version: %s\\n",\n'}
+[5.013362] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    ((std::string)ROS2Verision).c_str());\n'}
+[5.013569] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -91 +94 @@\n'}
+[5.013773] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -     \n'}
+[5.013970] (-) TimerEvent: {}
+[5.014027] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +\n'}
+[5.014235] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -172,2 +175 @@\n'}
+[5.014440] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  if (ret) \n'}
+[5.015580] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  {\n'}
+[5.015847] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +  if (ret) {\n'}
+[5.016060] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -189,3 +191 @@\n'}
+[5.016286] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  } \n'}
+[5.016631] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  else \n'}
+[5.016789] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  {\n'}
+[5.017004] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +  } else {\n'}
+[5.017260] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -194,4 +194,8 @@\n'}
+[5.017483] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  \n'}
+[5.017689] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  auto laser_pub = node->create_publisher<sensor_msgs::msg::LaserScan>("scan", rclcpp::SensorDataQoS());\n'}
+[5.017936] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  auto pc_pub = node->create_publisher<sensor_msgs::msg::PointCloud>("point_cloud", rclcpp::SensorDataQoS());\n'}
+[5.018164] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  \n'}
+[5.018378] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +\n'}
+[5.018585] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +  auto laser_pub = node->create_publisher<sensor_msgs::msg::LaserScan>(\n'}
+[5.019840] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    "scan",\n'}
+[5.020069] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    rclcpp::SensorDataQoS());\n'}
+[5.020380] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +  auto pc_pub = node->create_publisher<sensor_msgs::msg::PointCloud>(\n'}
+[5.020592] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    "point_cloud",\n'}
+[5.020756] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    rclcpp::SensorDataQoS());\n'}
+[5.020908] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +\n'}
+[5.021069] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -200,7 +204,7 @@\n'}
+[5.021281] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  const std::shared_ptr<std_srvs::srv::Empty::Request> req,\n'}
+[5.021490] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  std::shared_ptr<std_srvs::srv::Empty::Response> response) -> bool\n'}
+[5.021777] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  {\n'}
+[5.021996] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -    return laser.turnOff();\n'}
+[5.022203] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  };\n'}
+[5.022405] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -\n'}
+[5.022606] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  auto stop_service = node->create_service<std_srvs::srv::Empty>("stop_scan",stop_scan_service);\n'}
+[5.022811] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +      const std::shared_ptr<std_srvs::srv::Empty::Request> req,\n'}
+[5.023015] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +      std::shared_ptr<std_srvs::srv::Empty::Response> response) -> bool\n'}
+[5.023221] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    {\n'}
+[5.023466] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +      return laser.turnOff();\n'}
+[5.023677] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    };\n'}
+[5.023885] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +\n'}
+[5.024091] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +  auto stop_service = node->create_service<std_srvs::srv::Empty>("stop_scan", stop_scan_service);\n'}
+[5.024338] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -210,7 +214,7 @@\n'}
+[5.024549] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  const std::shared_ptr<std_srvs::srv::Empty::Request> req,\n'}
+[5.024756] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  std::shared_ptr<std_srvs::srv::Empty::Response> response) -> bool\n'}
+[5.024959] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  {\n'}
+[5.025201] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -    return laser.turnOn();\n'}
+[5.025418] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  };\n'}
+[5.025625] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -\n'}
+[5.025830] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -  auto start_service = node->create_service<std_srvs::srv::Empty>("start_scan",start_scan_service);\n'}
+[5.026037] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +      const std::shared_ptr<std_srvs::srv::Empty::Request> req,\n'}
+[5.026237] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +      std::shared_ptr<std_srvs::srv::Empty::Response> response) -> bool\n'}
+[5.026443] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    {\n'}
+[5.026642] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +      return laser.turnOn();\n'}
+[5.026844] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    };\n'}
+[5.027048] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +\n'}
+[5.027247] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +  auto start_service = node->create_service<std_srvs::srv::Empty>("start_scan", start_scan_service);\n'}
+[5.027447] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -230 +234 @@\n'}
+[5.027651] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -      scan_msg->header.stamp.nanosec =  scan.stamp - RCL_S_TO_NS(scan_msg->header.stamp.sec);\n'}
+[5.027852] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +      scan_msg->header.stamp.nanosec = scan.stamp - RCL_S_TO_NS(scan_msg->header.stamp.sec);\n'}
+[5.028054] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -240,2 +244,2 @@\n'}
+[5.028280] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -      \n'}
+[5.028485] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -      int size = (scan.config.max_angle - scan.config.min_angle)/ scan.config.angle_increment + 1;\n'}
+[5.028686] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +\n'}
+[5.028888] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +      int size = (scan.config.max_angle - scan.config.min_angle) / scan.config.angle_increment + 1;\n'}
+[5.029088] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -251,4 +255,5 @@\n'}
+[5.029289] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -      for(size_t i=0; i < scan.points.size(); i++) {\n'}
+[5.029492] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -        int index = std::ceil((scan.points[i].angle - scan.config.min_angle)/scan.config.angle_increment);\n'}
+[5.029695] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -        if(index >=0 && index < size) {\n'}
+[5.029956] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -\t  if (scan.points[i].range >= scan.config.min_range) {\n'}
+[5.030168] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +      for (size_t i = 0; i < scan.points.size(); i++) {\n'}
+[5.030373] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +        int index = std::ceil(\n'}
+[5.030573] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +          (scan.points[i].angle - scan.config.min_angle) / scan.config.angle_increment);\n'}
+[5.030774] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +        if (index >= 0 && index < size) {\n'}
+[5.030976] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +          if (scan.points[i].range >= scan.config.min_range) {\n'}
+[5.031204] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -257 +262 @@\n'}
+[5.031410] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -\t  }\n'}
+[5.031614] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +          }\n'}
+[5.031815] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -260,2 +265,3 @@\n'}
+[5.032015] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -\tif (scan.points[i].range >= scan.config.min_range &&\n'}
+[5.032292] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -             scan.points[i].range <= scan.config.max_range) {\n'}
+[5.032513] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +        if (scan.points[i].range >= scan.config.min_range &&\n'}
+[5.032736] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +          scan.points[i].range <= scan.config.max_range)\n'}
+[5.032990] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +        {\n'}
+[5.033201] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: @@ -279 +285 @@\n'}
+[5.033403] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -    if(!rclcpp::ok()) {\n'}
+[5.033606] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: +    if (!rclcpp::ok()) {\n'}
+[5.033808] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: \n'}
+[5.034007] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: 2 files with code style divergence\n'}
+[5.045778] (ydlidar_ros2_driver) StdoutLine: {'line': b'7: -- run_test.py: return code 1\n'}
+[5.046169] (ydlidar_ros2_driver) StdoutLine: {'line': b"7: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/uncrustify.xunit.xml'\n"}
+[5.076847] (ydlidar_ros2_driver) StdoutLine: {'line': b'7/8 Test #7: uncrustify .......................***Failed    0.47 sec\n'}
+[5.077246] (ydlidar_ros2_driver) StdoutLine: {'line': b'test 8\n'}
+[5.077434] (ydlidar_ros2_driver) StdoutLine: {'line': b'    Start 8: xmllint\n'}
+[5.077604] (ydlidar_ros2_driver) StdoutLine: {'line': b'\n'}
+[5.077763] (ydlidar_ros2_driver) StdoutLine: {'line': b'8: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/xmllint.xunit.xml" "--package-name" "ydlidar_ros2_driver" "--output-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/ament_xmllint/xmllint.txt" "--command" "/opt/ros/humble/bin/ament_xmllint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/xmllint.xunit.xml"\n'}
+[5.077937] (ydlidar_ros2_driver) StdoutLine: {'line': b'8: Test timeout computed to be: 60\n'}
+[5.114118] (-) TimerEvent: {}
+[5.214423] (-) TimerEvent: {}
+[5.217101] (ydlidar_ros2_driver) StdoutLine: {'line': b"8: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':\n"}
+[5.217462] (ydlidar_ros2_driver) StdoutLine: {'line': b'8:  - /opt/ros/humble/bin/ament_xmllint --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/xmllint.xunit.xml\n'}
+[5.314567] (-) TimerEvent: {}
+[5.414941] (-) TimerEvent: {}
+[5.515304] (-) TimerEvent: {}
+[5.615666] (-) TimerEvent: {}
+[5.716042] (-) TimerEvent: {}
+[5.816507] (-) TimerEvent: {}
+[5.916871] (-) TimerEvent: {}
+[6.017242] (-) TimerEvent: {}
+[6.083387] (ydlidar_ros2_driver) StdoutLine: {'line': b"8: File 'package.xml' is valid\n"}
+[6.083800] (ydlidar_ros2_driver) StdoutLine: {'line': b'8: \n'}
+[6.083979] (ydlidar_ros2_driver) StdoutLine: {'line': b'8: No problems found\n'}
+[6.117399] (-) TimerEvent: {}
+[6.119580] (ydlidar_ros2_driver) StdoutLine: {'line': b'8: -- run_test.py: return code 0\n'}
+[6.119952] (ydlidar_ros2_driver) StdoutLine: {'line': b"8: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/xmllint.xunit.xml'\n"}
+[6.152127] (ydlidar_ros2_driver) StdoutLine: {'line': b'8/8 Test #8: xmllint ..........................   Passed    1.07 sec\n'}
+[6.153072] (ydlidar_ros2_driver) StdoutLine: {'line': b'\n'}
+[6.153309] (ydlidar_ros2_driver) StdoutLine: {'line': b'38% tests passed, 5 tests failed out of 8\n'}
+[6.153509] (ydlidar_ros2_driver) StdoutLine: {'line': b'\n'}
+[6.153723] (ydlidar_ros2_driver) StdoutLine: {'line': b'Label Time Summary:\n'}
+[6.153893] (ydlidar_ros2_driver) StdoutLine: {'line': b'copyright     =   0.98 sec*proc (1 test)\n'}
+[6.154047] (ydlidar_ros2_driver) StdoutLine: {'line': b'cppcheck      =   0.99 sec*proc (1 test)\n'}
+[6.154193] (ydlidar_ros2_driver) StdoutLine: {'line': b'cpplint       =   0.91 sec*proc (1 test)\n'}
+[6.154337] (ydlidar_ros2_driver) StdoutLine: {'line': b'flake8        =   0.68 sec*proc (1 test)\n'}
+[6.154477] (ydlidar_ros2_driver) StdoutLine: {'line': b'lint_cmake    =   0.38 sec*proc (1 test)\n'}
+[6.154620] (ydlidar_ros2_driver) StdoutLine: {'line': b'linter        =   6.03 sec*proc (8 tests)\n'}
+[6.154787] (ydlidar_ros2_driver) StdoutLine: {'line': b'pep257        =   0.54 sec*proc (1 test)\n'}
+[6.154936] (ydlidar_ros2_driver) StdoutLine: {'line': b'uncrustify    =   0.47 sec*proc (1 test)\n'}
+[6.155080] (ydlidar_ros2_driver) StdoutLine: {'line': b'xmllint       =   1.07 sec*proc (1 test)\n'}
+[6.155219] (ydlidar_ros2_driver) StdoutLine: {'line': b'\n'}
+[6.155359] (ydlidar_ros2_driver) StdoutLine: {'line': b'Total Test time (real) =   6.04 sec\n'}
+[6.155499] (ydlidar_ros2_driver) StdoutLine: {'line': b'\n'}
+[6.155646] (ydlidar_ros2_driver) StdoutLine: {'line': b'The following tests FAILED:\n'}
+[6.155788] (ydlidar_ros2_driver) StdoutLine: {'line': b'\t  1 - copyright (Failed)\n'}
+[6.155928] (ydlidar_ros2_driver) StdoutLine: {'line': b'\t  3 - cpplint (Failed)\n'}
+[6.156070] (ydlidar_ros2_driver) StdoutLine: {'line': b'\t  4 - flake8 (Failed)\n'}
+[6.156231] (ydlidar_ros2_driver) StdoutLine: {'line': b'\t  5 - lint_cmake (Failed)\n'}
+[6.156383] (ydlidar_ros2_driver) StdoutLine: {'line': b'\t  7 - uncrustify (Failed)\n'}
+[6.156782] (ydlidar_ros2_driver) StderrLine: {'line': b'Errors while running CTest\n'}
+[6.157025] (ydlidar_ros2_driver) StderrLine: {'line': b'Output from these tests are in: /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/Testing/Temporary/LastTest.log\n'}
+[6.157198] (ydlidar_ros2_driver) StderrLine: {'line': b'Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.\n'}
+[6.160729] (ydlidar_ros2_driver) CommandEnded: {'returncode': 8}
+[6.166589] (ydlidar_ros2_driver) TestFailure: {'identifier': 'ydlidar_ros2_driver'}
+[6.166758] (ydlidar_ros2_driver) JobEnded: {'identifier': 'ydlidar_ros2_driver', 'rc': 0}
+[6.169151] (cerberus_bringup) JobStarted: {'identifier': 'cerberus_bringup'}
+[6.217502] (-) TimerEvent: {}
+[6.221066] (cerberus_bringup) Command: {'cmd': ['/usr/bin/ctest', '-C', 'Release', '-D', 'ExperimentalTest', '--no-compress-output', '-V', '--force-new-ctest-process'], 'cwd': '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-8670b09bd0ed69ab.txt'), ('HISTCONTROL', 'ignorespace'), ('TERM_PROGRAM_VERSION', '1.139.1'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', 'e2d1b61b89857993ddd07d048e029034'), ('AI_AGENT', 'github_copilot_vscode_agent'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('ROS_DOMAIN_ID', '0'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/3626d2d472f0759e15a1f4fa9603c0d3/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_bringup:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_mapping:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_bringup:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_mapping:/home/HwHiAiUser/ros2_ws/install/cerberus_description'), ('SSH_CONNECTION', '10.50.240.69 51436 10.50.240.253 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('GIT_PAGER', 'cat'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-d7e4970a80.sock'), ('SHLVL', '1'), ('GIT_MERGE_AUTOEDIT', 'no'), ('GIT_EDITOR', ':'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '5'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '10.50.240.69 51436 22'), ('COPILOT_AGENT', '1'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('DEBIAN_FRONTEND', 'noninteractive'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-472027e6-9813-4d56-88d9-87bb04fe3527.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[6.238184] (cerberus_bringup) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/CTestConfiguration.ini\n'}
+[6.238632] (cerberus_bringup) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/CTestConfiguration.ini\n'}
+[6.238816] (cerberus_bringup) StdoutLine: {'line': b'   Site: orangepiaipro\n'}
+[6.238974] (cerberus_bringup) StdoutLine: {'line': b'   Build name: (empty)\n'}
+[6.239939] (cerberus_bringup) StdoutLine: {'line': b' Add coverage exclude regular expressions.\n'}
+[6.240536] (cerberus_bringup) StdoutLine: {'line': b'Create new tag: 20261002-1108 - Experimental\n'}
+[6.240763] (cerberus_bringup) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/CTestConfiguration.ini\n'}
+[6.240935] (cerberus_bringup) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/CTestConfiguration.ini\n'}
+[6.241091] (cerberus_bringup) StdoutLine: {'line': b'Test project /home/HwHiAiUser/ros2_ws/build/cerberus_bringup\n'}
+[6.241267] (cerberus_bringup) StdoutLine: {'line': b'Constructing a list of tests\n'}
+[6.241419] (cerberus_bringup) StdoutLine: {'line': b'Done constructing a list of tests\n'}
+[6.241565] (cerberus_bringup) StdoutLine: {'line': b'Updating test list for fixtures\n'}
+[6.241706] (cerberus_bringup) StdoutLine: {'line': b'Added 0 tests to meet fixture requirements\n'}
+[6.241846] (cerberus_bringup) StdoutLine: {'line': b'Checking test dependency graph...\n'}
+[6.241988] (cerberus_bringup) StdoutLine: {'line': b'Checking test dependency graph end\n'}
+[6.242127] (cerberus_bringup) StdoutLine: {'line': b'test 1\n'}
+[6.242267] (cerberus_bringup) StdoutLine: {'line': b'    Start 1: flake8\n'}
+[6.242414] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[6.242557] (cerberus_bringup) StdoutLine: {'line': b'1: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/flake8.xunit.xml" "--package-name" "cerberus_bringup" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/ament_flake8/flake8.txt" "--command" "/opt/ros/humble/bin/ament_flake8" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/flake8.xunit.xml"\n'}
+[6.242715] (cerberus_bringup) StdoutLine: {'line': b'1: Test timeout computed to be: 60\n'}
+[6.317633] (-) TimerEvent: {}
+[6.384502] (cerberus_bringup) StdoutLine: {'line': b"1: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_bringup':\n"}
+[6.384861] (cerberus_bringup) StdoutLine: {'line': b'1:  - /opt/ros/humble/bin/ament_flake8 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/flake8.xunit.xml\n'}
+[6.417777] (-) TimerEvent: {}
+[6.519127] (-) TimerEvent: {}
+[6.619436] (-) TimerEvent: {}
+[6.719744] (-) TimerEvent: {}
+[6.795380] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.795754] (cerberus_bringup) StdoutLine: {'line': b'1: 1 files checked\n'}
+[6.795932] (cerberus_bringup) StdoutLine: {'line': b'1: No problems found\n'}
+[6.796085] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.796619] (cerberus_bringup) StdoutLine: {'line': b'1: Checked files:\n'}
+[6.796797] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.796953] (cerberus_bringup) StdoutLine: {'line': b'1: * ./launch/bringup.launch.py\n'}
+[6.819917] (-) TimerEvent: {}
+[6.874724] (cerberus_bringup) StdoutLine: {'line': b'1: -- run_test.py: return code 0\n'}
+[6.875113] (cerberus_bringup) StdoutLine: {'line': b"1: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/flake8.xunit.xml'\n"}
+[6.907980] (cerberus_bringup) StdoutLine: {'line': b'1/4 Test #1: flake8 ...........................   Passed    0.67 sec\n'}
+[6.908432] (cerberus_bringup) StdoutLine: {'line': b'test 2\n'}
+[6.908632] (cerberus_bringup) StdoutLine: {'line': b'    Start 2: lint_cmake\n'}
+[6.908808] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[6.908969] (cerberus_bringup) StdoutLine: {'line': b'2: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/lint_cmake.xunit.xml" "--package-name" "cerberus_bringup" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/ament_lint_cmake/lint_cmake.txt" "--command" "/opt/ros/humble/bin/ament_lint_cmake" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/lint_cmake.xunit.xml"\n'}
+[6.909148] (cerberus_bringup) StdoutLine: {'line': b'2: Test timeout computed to be: 60\n'}
+[6.919989] (-) TimerEvent: {}
+[7.020339] (-) TimerEvent: {}
+[7.049118] (cerberus_bringup) StdoutLine: {'line': b"2: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_bringup':\n"}
+[7.049496] (cerberus_bringup) StdoutLine: {'line': b'2:  - /opt/ros/humble/bin/ament_lint_cmake --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/lint_cmake.xunit.xml\n'}
+[7.120475] (-) TimerEvent: {}
+[7.219638] (cerberus_bringup) StdoutLine: {'line': b'2: \n'}
+[7.220038] (cerberus_bringup) StdoutLine: {'line': b'2: No problems found\n'}
+[7.220567] (-) TimerEvent: {}
+[7.259183] (cerberus_bringup) StdoutLine: {'line': b'2: -- run_test.py: return code 0\n'}
+[7.259809] (cerberus_bringup) StdoutLine: {'line': b"2: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/lint_cmake.xunit.xml'\n"}
+[7.295643] (cerberus_bringup) StdoutLine: {'line': b'2/4 Test #2: lint_cmake .......................   Passed    0.39 sec\n'}
+[7.296056] (cerberus_bringup) StdoutLine: {'line': b'test 3\n'}
+[7.296298] (cerberus_bringup) StdoutLine: {'line': b'    Start 3: pep257\n'}
+[7.296483] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[7.296647] (cerberus_bringup) StdoutLine: {'line': b'3: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/pep257.xunit.xml" "--package-name" "cerberus_bringup" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/ament_pep257/pep257.txt" "--command" "/opt/ros/humble/bin/ament_pep257" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/pep257.xunit.xml"\n'}
+[7.296829] (cerberus_bringup) StdoutLine: {'line': b'3: Test timeout computed to be: 60\n'}
+[7.320682] (-) TimerEvent: {}
+[7.420953] (-) TimerEvent: {}
+[7.441878] (cerberus_bringup) StdoutLine: {'line': b"3: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_bringup':\n"}
+[7.442239] (cerberus_bringup) StdoutLine: {'line': b'3:  - /opt/ros/humble/bin/ament_pep257 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/pep257.xunit.xml\n'}
+[7.521093] (-) TimerEvent: {}
+[7.621418] (-) TimerEvent: {}
+[7.721730] (-) TimerEvent: {}
+[7.727923] (cerberus_bringup) StdoutLine: {'line': b'3: checking ./launch/bringup.launch.py\n'}
+[7.728414] (cerberus_bringup) StdoutLine: {'line': b'3: No problems found\n'}
+[7.796231] (cerberus_bringup) StdoutLine: {'line': b'3: -- run_test.py: return code 0\n'}
+[7.796619] (cerberus_bringup) StdoutLine: {'line': b"3: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/pep257.xunit.xml'\n"}
+[7.821886] (-) TimerEvent: {}
+[7.827645] (cerberus_bringup) StdoutLine: {'line': b'3/4 Test #3: pep257 ...........................   Passed    0.53 sec\n'}
+[7.828203] (cerberus_bringup) StdoutLine: {'line': b'test 4\n'}
+[7.828415] (cerberus_bringup) StdoutLine: {'line': b'    Start 4: xmllint\n'}
+[7.828655] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[7.828823] (cerberus_bringup) StdoutLine: {'line': b'4: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/xmllint.xunit.xml" "--package-name" "cerberus_bringup" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/ament_xmllint/xmllint.txt" "--command" "/opt/ros/humble/bin/ament_xmllint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/xmllint.xunit.xml"\n'}
+[7.829007] (cerberus_bringup) StdoutLine: {'line': b'4: Test timeout computed to be: 60\n'}
+[7.922012] (-) TimerEvent: {}
+[7.969568] (cerberus_bringup) StdoutLine: {'line': b"4: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_bringup':\n"}
+[7.969950] (cerberus_bringup) StdoutLine: {'line': b'4:  - /opt/ros/humble/bin/ament_xmllint --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/xmllint.xunit.xml\n'}
+[8.022151] (-) TimerEvent: {}
+[8.122466] (-) TimerEvent: {}
+[8.222803] (-) TimerEvent: {}
+[8.323519] (-) TimerEvent: {}
+[8.423872] (-) TimerEvent: {}
+[8.524279] (-) TimerEvent: {}
+[8.624636] (-) TimerEvent: {}
+[8.724983] (-) TimerEvent: {}
+[8.825336] (-) TimerEvent: {}
+[8.828796] (cerberus_bringup) StdoutLine: {'line': b"4: File 'package.xml' is valid\n"}
+[8.829172] (cerberus_bringup) StdoutLine: {'line': b'4: \n'}
+[8.829361] (cerberus_bringup) StdoutLine: {'line': b'4: No problems found\n'}
+[8.866487] (cerberus_bringup) StdoutLine: {'line': b'4: -- run_test.py: return code 0\n'}
+[8.866882] (cerberus_bringup) StdoutLine: {'line': b"4: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/xmllint.xunit.xml'\n"}
+[8.898263] (cerberus_bringup) StdoutLine: {'line': b'4/4 Test #4: xmllint ..........................   Passed    1.07 sec\n'}
+[8.898918] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[8.899114] (cerberus_bringup) StdoutLine: {'line': b'100% tests passed, 0 tests failed out of 4\n'}
+[8.899286] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[8.899444] (cerberus_bringup) StdoutLine: {'line': b'Label Time Summary:\n'}
+[8.899601] (cerberus_bringup) StdoutLine: {'line': b'flake8        =   0.67 sec*proc (1 test)\n'}
+[8.899749] (cerberus_bringup) StdoutLine: {'line': b'lint_cmake    =   0.39 sec*proc (1 test)\n'}
+[8.899901] (cerberus_bringup) StdoutLine: {'line': b'linter        =   2.66 sec*proc (4 tests)\n'}
+[8.900048] (cerberus_bringup) StdoutLine: {'line': b'pep257        =   0.53 sec*proc (1 test)\n'}
+[8.900395] (cerberus_bringup) StdoutLine: {'line': b'xmllint       =   1.07 sec*proc (1 test)\n'}
+[8.900585] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[8.900743] (cerberus_bringup) StdoutLine: {'line': b'Total Test time (real) =   2.66 sec\n'}
+[8.903070] (cerberus_bringup) CommandEnded: {'returncode': 0}
+[8.904365] (cerberus_bringup) JobEnded: {'identifier': 'cerberus_bringup', 'rc': 0}
+[8.905313] (-) EventReactorShutdown: {}

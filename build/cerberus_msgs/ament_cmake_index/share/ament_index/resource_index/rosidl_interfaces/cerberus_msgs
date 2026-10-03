@@ -1,0 +1,16 @@
+msg/Detection.idl
+msg/Detection.msg
+msg/DetectionArray.idl
+msg/DetectionArray.msg
+msg/TaskCommand.idl
+msg/TaskCommand.msg
+msg/TaskStatus.idl
+msg/TaskStatus.msg
+srv/SetMode.idl
+srv/SetMode.srv
+srv/SetMode_Request.msg
+srv/SetMode_Response.msg
+srv/VerifyCode.idl
+srv/VerifyCode.srv
+srv/VerifyCode_Request.msg
+srv/VerifyCode_Response.msg

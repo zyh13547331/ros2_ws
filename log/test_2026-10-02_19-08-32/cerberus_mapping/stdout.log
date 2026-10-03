@@ -1,0 +1,80 @@
+UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/CTestConfiguration.ini
+Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/CTestConfiguration.ini
+   Site: orangepiaipro
+   Build name: (empty)
+ Add coverage exclude regular expressions.
+Create new tag: 20261002-1108 - Experimental
+UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/CTestConfiguration.ini
+Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/CTestConfiguration.ini
+Test project /home/HwHiAiUser/ros2_ws/build/cerberus_mapping
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: flake8
+
+1: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/flake8.xunit.xml" "--package-name" "cerberus_mapping" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/ament_flake8/flake8.txt" "--command" "/opt/ros/humble/bin/ament_flake8" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/flake8.xunit.xml"
+1: Test timeout computed to be: 60
+1: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping':
+1:  - /opt/ros/humble/bin/ament_flake8 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/flake8.xunit.xml
+1: 
+1: 1 files checked
+1: No problems found
+1: 
+1: Checked files:
+1: 
+1: * ./launch/mapping.launch.py
+1: -- run_test.py: return code 0
+1: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/flake8.xunit.xml'
+1/4 Test #1: flake8 ...........................   Passed    0.77 sec
+test 2
+    Start 2: lint_cmake
+
+2: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/lint_cmake.xunit.xml" "--package-name" "cerberus_mapping" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/ament_lint_cmake/lint_cmake.txt" "--command" "/opt/ros/humble/bin/ament_lint_cmake" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/lint_cmake.xunit.xml"
+2: Test timeout computed to be: 60
+2: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping':
+2:  - /opt/ros/humble/bin/ament_lint_cmake --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/lint_cmake.xunit.xml
+2: 
+2: No problems found
+2: -- run_test.py: return code 0
+2: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/lint_cmake.xunit.xml'
+2/4 Test #2: lint_cmake .......................   Passed    0.52 sec
+test 3
+    Start 3: pep257
+
+3: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/pep257.xunit.xml" "--package-name" "cerberus_mapping" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/ament_pep257/pep257.txt" "--command" "/opt/ros/humble/bin/ament_pep257" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/pep257.xunit.xml"
+3: Test timeout computed to be: 60
+3: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping':
+3:  - /opt/ros/humble/bin/ament_pep257 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/pep257.xunit.xml
+3: checking ./launch/mapping.launch.py
+3: No problems found
+3: -- run_test.py: return code 0
+3: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/pep257.xunit.xml'
+3/4 Test #3: pep257 ...........................   Passed    0.66 sec
+test 4
+    Start 4: xmllint
+
+4: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/xmllint.xunit.xml" "--package-name" "cerberus_mapping" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/ament_xmllint/xmllint.txt" "--command" "/opt/ros/humble/bin/ament_xmllint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/xmllint.xunit.xml"
+4: Test timeout computed to be: 60
+4: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping':
+4:  - /opt/ros/humble/bin/ament_xmllint --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/xmllint.xunit.xml
+4: File 'package.xml' is valid
+4: 
+4: No problems found
+4: -- run_test.py: return code 0
+4: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/xmllint.xunit.xml'
+4/4 Test #4: xmllint ..........................   Passed    0.52 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Label Time Summary:
+flake8        =   0.77 sec*proc (1 test)
+lint_cmake    =   0.52 sec*proc (1 test)
+linter        =   2.47 sec*proc (4 tests)
+pep257        =   0.66 sec*proc (1 test)
+xmllint       =   0.52 sec*proc (1 test)
+
+Total Test time (real) =   2.48 sec

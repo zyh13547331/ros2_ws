@@ -1,0 +1,277 @@
+[0.028s] Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_msgs': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/home/HwHiAiUser/ros2_ws/install/cerberus_vision:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_msgs -- -j3 -l3
+[0.231s] [  1%] Built target cerberus_msgs__rs
+[0.310s] [  2%] Built target cerberus_msgs__cpp
+[0.395s] [  2%] Built target ament_cmake_python_copy_cerberus_msgs
+[0.461s] [ 13%] Built target cerberus_msgs__rosidl_typesupport_fastrtps_cpp
+[0.535s] [ 25%] Built target cerberus_msgs__rosidl_typesupport_introspection_cpp
+[0.622s] [ 36%] Built target cerberus_msgs__rosidl_typesupport_cpp
+[1.282s] running egg_info
+[1.284s] writing cerberus_msgs.egg-info/PKG-INFO
+[1.285s] writing dependency_links to cerberus_msgs.egg-info/dependency_links.txt
+[1.286s] writing top-level names to cerberus_msgs.egg-info/top_level.txt
+[1.294s] reading manifest file 'cerberus_msgs.egg-info/SOURCES.txt'
+[1.296s] writing manifest file 'cerberus_msgs.egg-info/SOURCES.txt'
+[1.409s] [ 36%] Built target ament_cmake_python_build_cerberus_msgs_egg
+[1.472s] [ 47%] Built target cerberus_msgs__rosidl_generator_c
+[1.544s] [ 58%] Built target cerberus_msgs__rosidl_typesupport_fastrtps_c
+[1.605s] [ 69%] Built target cerberus_msgs__rosidl_typesupport_c
+[1.668s] [ 80%] Built target cerberus_msgs__rosidl_typesupport_introspection_c
+[1.725s] [ 80%] Built target cerberus_msgs
+[1.782s] [ 81%] Built target cerberus_msgs__py
+[1.846s] [ 91%] Built target cerberus_msgs__rosidl_generator_py
+[1.908s] [ 94%] Built target cerberus_msgs__rosidl_typesupport_fastrtps_c__pyext
+[1.988s] [ 97%] Built target cerberus_msgs__rosidl_typesupport_c__pyext
+[2.042s] [100%] Built target cerberus_msgs__rosidl_typesupport_introspection_c__pyext
+[2.073s] Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_msgs' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/home/HwHiAiUser/ros2_ws/install/cerberus_vision:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_msgs -- -j3 -l3
+[2.074s] Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_msgs': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/home/HwHiAiUser/ros2_ws/install/cerberus_vision:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_msgs
+[2.097s] -- Install configuration: ""
+[2.098s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/ament_index/resource_index/rosidl_interfaces/cerberus_msgs
+[2.098s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs
+[2.098s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg
+[2.099s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/task_command.h
+[2.099s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detection_array.h
+[2.099s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detection.h
+[2.099s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/rosidl_generator_c__visibility_control.h
+[2.099s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail
+[2.099s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__struct.h
+[2.100s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__functions.h
+[2.100s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__type_support.h
+[2.100s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__struct.h
+[2.100s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__functions.h
+[2.100s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__type_support.h
+[2.100s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__struct.h
+[2.101s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__type_support.h
+[2.101s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__functions.c
+[2.103s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__type_support.h
+[2.103s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__functions.c
+[2.104s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__struct.h
+[2.105s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__functions.c
+[2.106s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__functions.h
+[2.106s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__functions.c
+[2.107s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__functions.h
+[2.107s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/task_status.h
+[2.109s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv
+[2.111s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail
+[2.111s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__functions.h
+[2.111s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__functions.c
+[2.111s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__struct.h
+[2.112s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__type_support.h
+[2.112s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__type_support.h
+[2.112s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__functions.h
+[2.112s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__functions.c
+[2.112s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__struct.h
+[2.112s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/set_mode.h
+[2.113s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/verify_code.h
+[2.113s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/environment/library_path.sh
+[2.114s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/environment/library_path.dsv
+[2.114s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/lib/libcerberus_msgs__rosidl_generator_c.so
+[2.118s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs
+[2.118s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg
+[2.121s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail
+[2.122s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__rosidl_typesupport_fastrtps_c.h
+[2.122s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__rosidl_typesupport_fastrtps_c.h
+[2.123s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__rosidl_typesupport_fastrtps_c.h
+[2.123s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__rosidl_typesupport_fastrtps_c.h
+[2.124s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/rosidl_typesupport_fastrtps_c__visibility_control.h
+[2.124s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv
+[2.124s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail
+[2.125s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__rosidl_typesupport_fastrtps_c.h
+[2.128s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__rosidl_typesupport_fastrtps_c.h
+[2.129s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/lib/libcerberus_msgs__rosidl_typesupport_fastrtps_c.so
+[2.129s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs
+[2.130s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg
+[2.130s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail
+[2.130s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__rosidl_typesupport_introspection_c.h
+[2.131s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__type_support.c
+[2.131s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__rosidl_typesupport_introspection_c.h
+[2.132s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__type_support.c
+[2.132s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__type_support.c
+[2.133s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__rosidl_typesupport_introspection_c.h
+[2.133s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__rosidl_typesupport_introspection_c.h
+[2.134s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__type_support.c
+[2.135s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/rosidl_typesupport_introspection_c__visibility_control.h
+[2.135s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv
+[2.136s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail
+[2.137s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__type_support.c
+[2.137s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__rosidl_typesupport_introspection_c.h
+[2.138s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__rosidl_typesupport_introspection_c.h
+[2.139s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__type_support.c
+[2.139s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/lib/libcerberus_msgs__rosidl_typesupport_introspection_c.so
+[2.140s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/lib/libcerberus_msgs__rosidl_typesupport_c.so
+[2.140s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs
+[2.141s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg
+[2.142s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/task_command.hpp
+[2.142s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detection_array.hpp
+[2.143s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail
+[2.144s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__builder.hpp
+[2.144s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__traits.hpp
+[2.145s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__traits.hpp
+[2.146s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__builder.hpp
+[2.146s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__type_support.hpp
+[2.147s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__builder.hpp
+[2.147s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__builder.hpp
+[2.148s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__traits.hpp
+[2.149s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__type_support.hpp
+[2.149s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__traits.hpp
+[2.150s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__struct.hpp
+[2.151s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__struct.hpp
+[2.151s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__struct.hpp
+[2.152s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__type_support.hpp
+[2.152s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__struct.hpp
+[2.153s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__type_support.hpp
+[2.154s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/task_status.hpp
+[2.154s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detection.hpp
+[2.155s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/rosidl_generator_cpp__visibility_control.hpp
+[2.155s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv
+[2.156s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/verify_code.hpp
+[2.157s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail
+[2.157s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__struct.hpp
+[2.158s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__traits.hpp
+[2.159s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__struct.hpp
+[2.159s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__traits.hpp
+[2.160s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__builder.hpp
+[2.160s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__builder.hpp
+[2.161s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__type_support.hpp
+[2.162s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__type_support.hpp
+[2.162s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/set_mode.hpp
+[2.163s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs
+[2.163s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg
+[2.164s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/rosidl_typesupport_fastrtps_cpp__visibility_control.h
+[2.164s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail
+[2.165s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__rosidl_typesupport_fastrtps_cpp.hpp
+[2.166s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__rosidl_typesupport_fastrtps_cpp.hpp
+[2.167s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__rosidl_typesupport_fastrtps_cpp.hpp
+[2.167s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__rosidl_typesupport_fastrtps_cpp.hpp
+[2.168s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/dds_fastrtps
+[2.168s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv
+[2.169s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail
+[2.170s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__rosidl_typesupport_fastrtps_cpp.hpp
+[2.170s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__rosidl_typesupport_fastrtps_cpp.hpp
+[2.171s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/dds_fastrtps
+[2.172s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/lib/libcerberus_msgs__rosidl_typesupport_fastrtps_cpp.so
+[2.172s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs
+[2.173s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg
+[2.174s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail
+[2.174s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__rosidl_typesupport_introspection_cpp.hpp
+[2.175s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__rosidl_typesupport_introspection_cpp.hpp
+[2.175s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__type_support.cpp
+[2.176s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection_array__type_support.cpp
+[2.177s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_status__type_support.cpp
+[2.178s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/task_command__rosidl_typesupport_introspection_cpp.hpp
+[2.178s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__type_support.cpp
+[2.179s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/msg/detail/detection__rosidl_typesupport_introspection_cpp.hpp
+[2.179s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv
+[2.180s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail
+[2.180s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__type_support.cpp
+[2.181s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__type_support.cpp
+[2.182s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/verify_code__rosidl_typesupport_introspection_cpp.hpp
+[2.183s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/include/cerberus_msgs/cerberus_msgs/srv/detail/set_mode__rosidl_typesupport_introspection_cpp.hpp
+[2.183s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/lib/libcerberus_msgs__rosidl_typesupport_introspection_cpp.so
+[2.184s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/lib/libcerberus_msgs__rosidl_typesupport_cpp.so
+[2.185s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/environment/pythonpath.sh
+[2.185s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/environment/pythonpath.dsv
+[2.186s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs-0.0.0-py3.10.egg-info
+[2.187s] -- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs-0.0.0-py3.10.egg-info/PKG-INFO
+[2.187s] -- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs-0.0.0-py3.10.egg-info/dependency_links.txt
+[2.188s] -- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs-0.0.0-py3.10.egg-info/SOURCES.txt
+[2.189s] -- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs-0.0.0-py3.10.egg-info/top_level.txt
+[2.190s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs
+[2.191s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/cerberus_msgs_s__rosidl_typesupport_fastrtps_c.cpython-310-aarch64-linux-gnu.so
+[2.191s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_introspection_c.c
+[2.192s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/cerberus_msgs_s__rosidl_typesupport_introspection_c.cpython-310-aarch64-linux-gnu.so
+[2.192s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/msg
+[2.193s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/msg/_detection.py
+[2.194s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/msg/_task_status_s.c
+[2.194s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/msg/_task_command_s.c
+[2.195s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/msg/_task_command.py
+[2.195s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/msg/__init__.py
+[2.196s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/msg/_task_status.py
+[2.197s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/msg/_detection_array_s.c
+[2.197s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/msg/_detection_array.py
+[2.198s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/msg/_detection_s.c
+[2.199s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/libcerberus_msgs__rosidl_generator_py.so
+[2.199s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/__init__.py
+[2.200s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_c.c
+[2.200s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/srv
+[2.201s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/srv/_set_mode.py
+[2.202s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/srv/_verify_code_s.c
+[2.202s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/srv/__init__.py
+[2.203s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/srv/_verify_code.py
+[2.204s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/srv/_set_mode_s.c
+[2.204s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c
+[2.205s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/cerberus_msgs_s__rosidl_typesupport_c.cpython-310-aarch64-linux-gnu.so
+[2.206s] Listing '/home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs'...
+[2.206s] Listing '/home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/msg'...
+[2.207s] Listing '/home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/srv'...
+[2.220s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/cerberus_msgs_s__rosidl_typesupport_fastrtps_c.cpython-310-aarch64-linux-gnu.so
+[2.221s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/cerberus_msgs_s__rosidl_typesupport_introspection_c.cpython-310-aarch64-linux-gnu.so
+[2.222s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/local/lib/python3.10/dist-packages/cerberus_msgs/cerberus_msgs_s__rosidl_typesupport_c.cpython-310-aarch64-linux-gnu.so
+[2.223s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/lib/libcerberus_msgs__rosidl_generator_py.so
+[2.224s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/rust
+[2.224s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/rust/build.rs
+[2.225s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/rust/Cargo.toml
+[2.226s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/rust/src
+[2.227s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/rust/src/lib.rs
+[2.228s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/rust/src/msg
+[2.228s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/rust/src/msg/rmw.rs
+[2.229s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/rust/src/msg.rs
+[2.230s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/rust/src/srv
+[2.230s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/rust/src/srv/rmw.rs
+[2.231s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/rust/src/srv.rs
+[2.231s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/msg/Detection.idl
+[2.232s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/msg/DetectionArray.idl
+[2.234s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/msg/TaskCommand.idl
+[2.236s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/msg/TaskStatus.idl
+[2.236s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/srv/SetMode.idl
+[2.237s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/srv/VerifyCode.idl
+[2.237s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/msg/Detection.msg
+[2.238s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/msg/DetectionArray.msg
+[2.239s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/msg/TaskCommand.msg
+[2.239s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/msg/TaskStatus.msg
+[2.241s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/srv/SetMode.srv
+[2.242s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/srv/SetMode_Request.msg
+[2.243s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/srv/SetMode_Response.msg
+[2.245s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/srv/VerifyCode.srv
+[2.245s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/srv/VerifyCode_Request.msg
+[2.247s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/srv/VerifyCode_Response.msg
+[2.248s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/ament_index/resource_index/package_run_dependencies/cerberus_msgs
+[2.249s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/ament_index/resource_index/parent_prefix_path/cerberus_msgs
+[2.251s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/environment/ament_prefix_path.sh
+[2.252s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/environment/ament_prefix_path.dsv
+[2.253s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/environment/path.sh
+[2.256s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/environment/path.dsv
+[2.258s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/local_setup.bash
+[2.259s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/local_setup.sh
+[2.261s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/local_setup.zsh
+[2.262s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/local_setup.dsv
+[2.263s] -- Installing: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/package.dsv
+[2.264s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/ament_index/resource_index/packages/cerberus_msgs
+[2.265s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/export_cerberus_msgs__rosidl_generator_cExport.cmake
+[2.265s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/export_cerberus_msgs__rosidl_generator_cExport-noconfig.cmake
+[2.268s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/export_cerberus_msgs__rosidl_typesupport_fastrtps_cExport.cmake
+[2.268s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/export_cerberus_msgs__rosidl_typesupport_fastrtps_cExport-noconfig.cmake
+[2.269s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/cerberus_msgs__rosidl_typesupport_introspection_cExport.cmake
+[2.270s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/cerberus_msgs__rosidl_typesupport_introspection_cExport-noconfig.cmake
+[2.271s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/cerberus_msgs__rosidl_typesupport_cExport.cmake
+[2.272s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/cerberus_msgs__rosidl_typesupport_cExport-noconfig.cmake
+[2.274s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/export_cerberus_msgs__rosidl_generator_cppExport.cmake
+[2.275s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/export_cerberus_msgs__rosidl_typesupport_fastrtps_cppExport.cmake
+[2.276s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/export_cerberus_msgs__rosidl_typesupport_fastrtps_cppExport-noconfig.cmake
+[2.277s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/cerberus_msgs__rosidl_typesupport_introspection_cppExport.cmake
+[2.279s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/cerberus_msgs__rosidl_typesupport_introspection_cppExport-noconfig.cmake
+[2.280s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/cerberus_msgs__rosidl_typesupport_cppExport.cmake
+[2.281s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/cerberus_msgs__rosidl_typesupport_cppExport-noconfig.cmake
+[2.282s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/export_cerberus_msgs__rosidl_generator_pyExport.cmake
+[2.283s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/export_cerberus_msgs__rosidl_generator_pyExport-noconfig.cmake
+[2.288s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/rosidl_cmake-extras.cmake
+[2.290s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/ament_cmake_export_dependencies-extras.cmake
+[2.291s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/ament_cmake_export_include_directories-extras.cmake
+[2.294s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/ament_cmake_export_libraries-extras.cmake
+[2.295s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/ament_cmake_export_targets-extras.cmake
+[2.297s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/rosidl_cmake_export_typesupport_targets-extras.cmake
+[2.298s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/rosidl_cmake_export_typesupport_libraries-extras.cmake
+[2.300s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/rosidl_cmake_aggregate_target-extras.cmake
+[2.302s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/cerberus_msgsConfig.cmake
+[2.303s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/cmake/cerberus_msgsConfig-version.cmake
+[2.305s] -- Up-to-date: /home/HwHiAiUser/ros2_ws/install/cerberus_msgs/share/cerberus_msgs/package.xml
+[2.306s] Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_msgs' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/home/HwHiAiUser/ros2_ws/install/cerberus_vision:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_msgs

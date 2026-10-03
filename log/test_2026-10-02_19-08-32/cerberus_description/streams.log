@@ -1,0 +1,82 @@
+[0.063s] Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description': AMENT_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/cerberus_description:${AMENT_PREFIX_PATH} CMAKE_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/cerberus_description _=/usr/bin/env /usr/bin/ctest -C Release -D ExperimentalTest --no-compress-output -V --force-new-ctest-process
+[0.085s] UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_description/CTestConfiguration.ini
+[0.086s] Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_description/CTestConfiguration.ini
+[0.086s]    Site: orangepiaipro
+[0.086s]    Build name: (empty)
+[0.086s]  Add coverage exclude regular expressions.
+[0.087s] Create new tag: 20261002-1108 - Experimental
+[0.087s] UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_description/CTestConfiguration.ini
+[0.087s] Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_description/CTestConfiguration.ini
+[0.087s] Test project /home/HwHiAiUser/ros2_ws/build/cerberus_description
+[0.087s] Constructing a list of tests
+[0.087s] Done constructing a list of tests
+[0.088s] Updating test list for fixtures
+[0.088s] Added 0 tests to meet fixture requirements
+[0.088s] Checking test dependency graph...
+[0.088s] Checking test dependency graph end
+[0.088s] test 1
+[0.088s]     Start 1: flake8
+[0.088s] 
+[0.089s] 1: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/flake8.xunit.xml" "--package-name" "cerberus_description" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/ament_flake8/flake8.txt" "--command" "/opt/ros/humble/bin/ament_flake8" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/flake8.xunit.xml"
+[0.089s] 1: Test timeout computed to be: 60
+[0.249s] 1: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_description':
+[0.250s] 1:  - /opt/ros/humble/bin/ament_flake8 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/flake8.xunit.xml
+[0.805s] 1: 
+[0.805s] 1: 1 files checked
+[0.805s] 1: No problems found
+[0.806s] 1: 
+[0.806s] 1: Checked files:
+[0.806s] 1: 
+[0.806s] 1: * ./launch/description.launch.py
+[0.987s] 1: -- run_test.py: return code 0
+[0.987s] 1: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/flake8.xunit.xml'
+[1.050s] 1/4 Test #1: flake8 ...........................   Passed    0.97 sec
+[1.050s] test 2
+[1.051s]     Start 2: lint_cmake
+[1.051s] 
+[1.051s] 2: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/lint_cmake.xunit.xml" "--package-name" "cerberus_description" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/ament_lint_cmake/lint_cmake.txt" "--command" "/opt/ros/humble/bin/ament_lint_cmake" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/lint_cmake.xunit.xml"
+[1.051s] 2: Test timeout computed to be: 60
+[1.251s] 2: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_description':
+[1.252s] 2:  - /opt/ros/humble/bin/ament_lint_cmake --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/lint_cmake.xunit.xml
+[1.425s] 2: 
+[1.426s] 2: No problems found
+[1.498s] 2: -- run_test.py: return code 0
+[1.499s] 2: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/lint_cmake.xunit.xml'
+[1.571s] 2/4 Test #2: lint_cmake .......................   Passed    0.52 sec
+[1.571s] test 3
+[1.572s]     Start 3: pep257
+[1.573s] 
+[1.573s] 3: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/pep257.xunit.xml" "--package-name" "cerberus_description" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/ament_pep257/pep257.txt" "--command" "/opt/ros/humble/bin/ament_pep257" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/pep257.xunit.xml"
+[1.573s] 3: Test timeout computed to be: 60
+[1.812s] 3: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_description':
+[1.812s] 3:  - /opt/ros/humble/bin/ament_pep257 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/pep257.xunit.xml
+[2.137s] 3: checking ./launch/description.launch.py
+[2.138s] 3: No problems found
+[2.224s] 3: -- run_test.py: return code 0
+[2.225s] 3: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/pep257.xunit.xml'
+[2.263s] 3/4 Test #3: pep257 ...........................   Passed    0.69 sec
+[2.265s] test 4
+[2.265s]     Start 4: xmllint
+[2.265s] 
+[2.265s] 4: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/xmllint.xunit.xml" "--package-name" "cerberus_description" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/ament_xmllint/xmllint.txt" "--command" "/opt/ros/humble/bin/ament_xmllint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/xmllint.xunit.xml"
+[2.265s] 4: Test timeout computed to be: 60
+[2.445s] 4: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_description':
+[2.446s] 4:  - /opt/ros/humble/bin/ament_xmllint --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/xmllint.xunit.xml
+[4.208s] 4: File 'package.xml' is valid
+[4.208s] 4: 
+[4.208s] 4: No problems found
+[4.257s] 4: -- run_test.py: return code 0
+[4.258s] 4: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/xmllint.xunit.xml'
+[4.295s] 4/4 Test #4: xmllint ..........................   Passed    2.03 sec
+[4.295s] 
+[4.295s] 100% tests passed, 0 tests failed out of 4
+[4.296s] 
+[4.296s] Label Time Summary:
+[4.296s] flake8        =   0.97 sec*proc (1 test)
+[4.296s] lint_cmake    =   0.52 sec*proc (1 test)
+[4.296s] linter        =   4.21 sec*proc (4 tests)
+[4.296s] pep257        =   0.69 sec*proc (1 test)
+[4.297s] xmllint       =   2.03 sec*proc (1 test)
+[4.297s] 
+[4.297s] Total Test time (real) =   4.21 sec
+[4.301s] Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description' returned '0': AMENT_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/cerberus_description:${AMENT_PREFIX_PATH} CMAKE_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/cerberus_description _=/usr/bin/env /usr/bin/ctest -C Release -D ExperimentalTest --no-compress-output -V --force-new-ctest-process

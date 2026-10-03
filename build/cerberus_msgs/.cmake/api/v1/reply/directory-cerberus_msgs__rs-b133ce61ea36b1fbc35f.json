@@ -1,0 +1,14 @@
+{
+	"backtraceGraph" : 
+	{
+		"commands" : [],
+		"files" : [],
+		"nodes" : []
+	},
+	"installers" : [],
+	"paths" : 
+	{
+		"build" : "cerberus_msgs__rs",
+		"source" : "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/cerberus_msgs__rs"
+	}
+}

@@ -1,0 +1,6 @@
+source;share/cerberus_chassis/hook/pythonpath.ps1
+source;share/cerberus_chassis/hook/pythonpath.dsv
+source;share/cerberus_chassis/hook/pythonpath.sh
+source;share/cerberus_chassis/hook/ament_prefix_path.ps1
+source;share/cerberus_chassis/hook/ament_prefix_path.dsv
+source;share/cerberus_chassis/hook/ament_prefix_path.sh

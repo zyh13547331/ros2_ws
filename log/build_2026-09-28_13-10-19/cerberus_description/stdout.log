@@ -1,0 +1,31 @@
+-- Found ament_cmake: 1.3.14 (/opt/ros/humble/share/ament_cmake/cmake)
+-- Override CMake install command with custom implementation using symlinks instead of copying resources
+-- Found ament_lint_auto: 0.12.15 (/opt/ros/humble/share/ament_lint_auto/cmake)
+-- Added test 'flake8' to check Python code syntax and style conventions
+-- Added test 'lint_cmake' to check CMake code style
+-- Added test 'pep257' to check Python code against some of the docstring style conventions in PEP 257
+-- Added test 'xmllint' to check XML markup files
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /home/HwHiAiUser/ros2_ws/build/cerberus_description
+-- Install configuration: ""
+-- Execute custom install script
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/urdf/cerberus.urdf.xacro
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/launch/__pycache__/description.launch.cpython-310.pyc
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/launch/description.launch.py
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/rviz/description.rviz
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/ament_index/resource_index/package_run_dependencies/cerberus_description
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/ament_index/resource_index/parent_prefix_path/cerberus_description
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/environment/ament_prefix_path.sh
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/environment/ament_prefix_path.dsv
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/environment/path.sh
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/environment/path.dsv
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/local_setup.bash
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/local_setup.sh
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/local_setup.zsh
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/local_setup.dsv
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.dsv
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/ament_index/resource_index/packages/cerberus_description
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/cmake/cerberus_descriptionConfig.cmake
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/cmake/cerberus_descriptionConfig-version.cmake
+-- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.xml

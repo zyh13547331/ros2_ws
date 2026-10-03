@@ -1,0 +1,8 @@
+cerberus_vision:
+  ros__parameters:
+    input_topic: "/image_raw"
+    infer_interval: 3
+    confidence_threshold: 0.5
+    iou_threshold: 0.45
+    input_size: 640
+    force_fp16: true

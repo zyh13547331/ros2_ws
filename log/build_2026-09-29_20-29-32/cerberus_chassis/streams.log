@@ -1,0 +1,21 @@
+[1.801s] Invoking command in '/home/HwHiAiUser/ros2_ws/src/cerberus_chassis': PYTHONPATH=/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:${PYTHONPATH} _=/usr/bin/env /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/cerberus_chassis build --build-base /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build install --record /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/install.log --install-scripts $base/lib/cerberus_chassis --single-version-externally-managed install_data
+[2.386s] running egg_info
+[2.389s] writing ../../build/cerberus_chassis/cerberus_chassis.egg-info/PKG-INFO
+[2.390s] writing dependency_links to ../../build/cerberus_chassis/cerberus_chassis.egg-info/dependency_links.txt
+[2.391s] writing entry points to ../../build/cerberus_chassis/cerberus_chassis.egg-info/entry_points.txt
+[2.393s] writing requirements to ../../build/cerberus_chassis/cerberus_chassis.egg-info/requires.txt
+[2.394s] writing top-level names to ../../build/cerberus_chassis/cerberus_chassis.egg-info/top_level.txt
+[2.400s] reading manifest file '../../build/cerberus_chassis/cerberus_chassis.egg-info/SOURCES.txt'
+[2.403s] writing manifest file '../../build/cerberus_chassis/cerberus_chassis.egg-info/SOURCES.txt'
+[2.404s] running build
+[2.404s] running build_py
+[2.407s] running install
+[2.408s] running install_lib
+[2.414s] running install_data
+[2.415s] running install_egg_info
+[2.421s] removing '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis-0.0.0-py3.10.egg-info' (and everything under it)
+[2.432s] Copying ../../build/cerberus_chassis/cerberus_chassis.egg-info to /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis-0.0.0-py3.10.egg-info
+[2.438s] running install_scripts
+[2.504s] Installing chassis_driver script to /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/cerberus_chassis
+[2.506s] writing list of installed files to '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/install.log'
+[2.625s] Invoked command in '/home/HwHiAiUser/ros2_ws/src/cerberus_chassis' returned '0': PYTHONPATH=/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:${PYTHONPATH} _=/usr/bin/env /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/cerberus_chassis build --build-base /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build install --record /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/install.log --install-scripts $base/lib/cerberus_chassis --single-version-externally-managed install_data

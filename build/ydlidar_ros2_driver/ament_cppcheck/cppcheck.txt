@@ -1,0 +1,8 @@
+-- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':
+ - /opt/ros/humble/bin/ament_cppcheck --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cppcheck.xunit.xml --include_dirs /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/src
+
+cppcheck 2.7 has known performance issues and therefore will not be used, set the AMENT_CPPCHECK_ALLOW_SLOW_VERSIONS environment variable to override this.
+
+
+-- run_test.py: return code 0
+-- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/cppcheck.xunit.xml'

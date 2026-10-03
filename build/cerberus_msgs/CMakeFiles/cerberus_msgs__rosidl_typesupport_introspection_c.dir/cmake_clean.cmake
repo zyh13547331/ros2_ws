@@ -1,0 +1,33 @@
+file(REMOVE_RECURSE
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c.dir/rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/detection__type_support.c.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c.dir/rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/detection__type_support.c.o.d"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c.dir/rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/detection_array__type_support.c.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c.dir/rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/detection_array__type_support.c.o.d"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c.dir/rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/task_command__type_support.c.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c.dir/rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/task_command__type_support.c.o.d"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c.dir/rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/task_status__type_support.c.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c.dir/rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/task_status__type_support.c.o.d"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c.dir/rosidl_typesupport_introspection_c/cerberus_msgs/srv/detail/set_mode__type_support.c.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c.dir/rosidl_typesupport_introspection_c/cerberus_msgs/srv/detail/set_mode__type_support.c.o.d"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c.dir/rosidl_typesupport_introspection_c/cerberus_msgs/srv/detail/verify_code__type_support.c.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c.dir/rosidl_typesupport_introspection_c/cerberus_msgs/srv/detail/verify_code__type_support.c.o.d"
+  "libcerberus_msgs__rosidl_typesupport_introspection_c.pdb"
+  "libcerberus_msgs__rosidl_typesupport_introspection_c.so"
+  "rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/detection__rosidl_typesupport_introspection_c.h"
+  "rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/detection__type_support.c"
+  "rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/detection_array__rosidl_typesupport_introspection_c.h"
+  "rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/detection_array__type_support.c"
+  "rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/task_command__rosidl_typesupport_introspection_c.h"
+  "rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/task_command__type_support.c"
+  "rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/task_status__rosidl_typesupport_introspection_c.h"
+  "rosidl_typesupport_introspection_c/cerberus_msgs/msg/detail/task_status__type_support.c"
+  "rosidl_typesupport_introspection_c/cerberus_msgs/srv/detail/set_mode__rosidl_typesupport_introspection_c.h"
+  "rosidl_typesupport_introspection_c/cerberus_msgs/srv/detail/set_mode__type_support.c"
+  "rosidl_typesupport_introspection_c/cerberus_msgs/srv/detail/verify_code__rosidl_typesupport_introspection_c.h"
+  "rosidl_typesupport_introspection_c/cerberus_msgs/srv/detail/verify_code__type_support.c"
+)
+
+# Per-language clean rules from dependency scanning.
+foreach(lang C)
+  include(CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c.dir/cmake_clean_${lang}.cmake OPTIONAL)
+endforeach()

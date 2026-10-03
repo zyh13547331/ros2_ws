@@ -1,0 +1,14 @@
+cerberus_vision:
+  ros__parameters:
+    # 相机原始图像输入话题，需与相机驱动发布的话题名一致。
+    input_topic: "/image_raw"
+    # 每收到这么多帧才推理一次；增大该值可降低推理负载。
+    infer_interval: 3
+    # 目标置信度下限；低于此值的检测结果会被丢弃。
+    confidence_threshold: 0.5
+    # 非极大值抑制的 IoU 阈值；较低时会更积极地移除重叠框。
+    iou_threshold: 0.45
+    # 模型输入图像的边长，输入会被缩放为 input_size × input_size。
+    input_size: 640
+    # 输入精度配置项；当前节点依据 OM 模型声明的输入类型转换数据。
+    force_fp16: true

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite
+  name="ydlidar_ros2_driver.xmllint"
+  tests="1"
+  errors="0"
+  failures="0"
+  time="0.671"
+>
+  <testcase
+    name="package.xml"
+    classname="ydlidar_ros2_driver.xmllint"/>
+  <system-out>Checked files:
+* package.xml</system-out>
+</testsuite>

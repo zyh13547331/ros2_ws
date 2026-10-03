@@ -1,0 +1,11 @@
+{
+  "package_name": "cerberus_msgs",
+  "non_idl_tuples": [
+    "/home/HwHiAiUser/ros2_ws/src/cerberus_msgs:msg/Detection.msg",
+    "/home/HwHiAiUser/ros2_ws/src/cerberus_msgs:msg/DetectionArray.msg",
+    "/home/HwHiAiUser/ros2_ws/src/cerberus_msgs:msg/TaskCommand.msg",
+    "/home/HwHiAiUser/ros2_ws/src/cerberus_msgs:msg/TaskStatus.msg",
+    "/home/HwHiAiUser/ros2_ws/src/cerberus_msgs:srv/SetMode.srv",
+    "/home/HwHiAiUser/ros2_ws/src/cerberus_msgs:srv/VerifyCode.srv"
+  ]
+}

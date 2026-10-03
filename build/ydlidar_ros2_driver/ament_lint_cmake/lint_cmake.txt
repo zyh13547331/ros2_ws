@@ -1,0 +1,12 @@
+-- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver':
+ - /opt/ros/humble/bin/ament_lint_cmake --xunit-file /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/lint_cmake.xunit.xml
+
+CMakeLists.txt:45: Mismatching spaces inside () after command [whitespace/mismatch]
+CMakeLists.txt:64: Mismatching spaces inside () after command [whitespace/mismatch]
+
+
+2 errors
+
+
+-- run_test.py: return code 1
+-- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver/test_results/ydlidar_ros2_driver/lint_cmake.xunit.xml'

@@ -1,0 +1,49 @@
+running develop
+Removing /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus-chassis.egg-link (link to .)
+running egg_info
+writing ../../build/cerberus_chassis/cerberus_chassis.egg-info/PKG-INFO
+writing dependency_links to ../../build/cerberus_chassis/cerberus_chassis.egg-info/dependency_links.txt
+writing entry points to ../../build/cerberus_chassis/cerberus_chassis.egg-info/entry_points.txt
+writing requirements to ../../build/cerberus_chassis/cerberus_chassis.egg-info/requires.txt
+writing top-level names to ../../build/cerberus_chassis/cerberus_chassis.egg-info/top_level.txt
+reading manifest file '../../build/cerberus_chassis/cerberus_chassis.egg-info/SOURCES.txt'
+writing manifest file '../../build/cerberus_chassis/cerberus_chassis.egg-info/SOURCES.txt'
+running build
+running build_py
+copying cerberus_chassis/velocity_intent.py -> /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis
+copying cerberus_chassis/chassis_driver.py -> /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis
+running install
+running install_lib
+creating /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis
+copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/down_seq.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis
+copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/safety.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis
+copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/__init__.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis
+copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/diagnostics.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis
+copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/velocity_intent.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis
+copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/odom_integrator.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis
+copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/seq_recovery.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis
+copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/x5_protocol.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis
+copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/serial_link.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis
+copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/chassis_driver.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis
+copying /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build/lib/cerberus_chassis/publishers.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis
+byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/down_seq.py to down_seq.cpython-310.pyc
+byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/safety.py to safety.cpython-310.pyc
+byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/__init__.py to __init__.cpython-310.pyc
+byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/diagnostics.py to diagnostics.cpython-310.pyc
+byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/velocity_intent.py to velocity_intent.cpython-310.pyc
+byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/odom_integrator.py to odom_integrator.cpython-310.pyc
+byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/seq_recovery.py to seq_recovery.cpython-310.pyc
+byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/x5_protocol.py to x5_protocol.cpython-310.pyc
+byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/serial_link.py to serial_link.cpython-310.pyc
+byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/chassis_driver.py to chassis_driver.cpython-310.pyc
+byte-compiling /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis/publishers.py to publishers.cpython-310.pyc
+running install_data
+copying resource/cerberus_chassis -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/ament_index/resource_index/packages
+copying package.xml -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis
+copying launch/chassis_driver.launch.py -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/launch
+copying config/params.yaml -> /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/config
+running install_egg_info
+Copying ../../build/cerberus_chassis/cerberus_chassis.egg-info to /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages/cerberus_chassis-0.0.0-py3.10.egg-info
+running install_scripts
+Installing chassis_driver script to /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/cerberus_chassis
+writing list of installed files to '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/install.log'

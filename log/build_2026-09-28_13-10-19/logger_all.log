@@ -1,0 +1,328 @@
+[0.317s] DEBUG:colcon:Command line arguments: ['/usr/bin/colcon', 'build', '--symlink-install']
+[0.317s] DEBUG:colcon:Parsed command line arguments: Namespace(log_base=None, log_level=None, verb_name='build', build_base='build', install_base='install', merge_install=False, symlink_install=True, test_result_base=None, continue_on_error=False, executor='parallel', parallel_workers=3, event_handlers=None, ignore_user_meta=False, metas=['./colcon.meta'], base_paths=['.'], packages_ignore=None, packages_ignore_regex=None, paths=None, packages_up_to=None, packages_up_to_regex=None, packages_above=None, packages_above_and_dependencies=None, packages_above_depth=None, packages_select_by_dep=None, packages_skip_by_dep=None, packages_skip_up_to=None, packages_select_build_failed=False, packages_skip_build_finished=False, packages_select_test_failures=False, packages_skip_test_passed=False, packages_select=None, packages_skip=None, packages_select_regex=None, packages_skip_regex=None, packages_start=None, packages_end=None, allow_overriding=[], cmake_args=None, cmake_target=None, cmake_target_skip_unavailable=False, cmake_clean_cache=False, cmake_clean_first=False, cmake_force_configure=False, ament_cmake_args=None, catkin_cmake_args=None, catkin_skip_building_tests=False, verb_parser=<colcon_defaults.argument_parser.defaults.DefaultArgumentsDecorator object at 0xdfffe25d87f0>, verb_extension=<colcon_core.verb.build.BuildVerb object at 0xdfffe25d8310>, main=<bound method BuildVerb.main of <colcon_core.verb.build.BuildVerb object at 0xdfffe25d8310>>)
+[0.895s] Level 1:colcon.colcon_core.package_discovery:discover_packages(colcon_meta) check parameters
+[0.896s] Level 1:colcon.colcon_core.package_discovery:discover_packages(recursive) check parameters
+[0.896s] Level 1:colcon.colcon_core.package_discovery:discover_packages(ignore) check parameters
+[0.896s] Level 1:colcon.colcon_core.package_discovery:discover_packages(path) check parameters
+[0.896s] Level 1:colcon.colcon_core.package_discovery:discover_packages(colcon_meta) discover
+[0.896s] Level 1:colcon.colcon_core.package_discovery:discover_packages(recursive) discover
+[0.896s] INFO:colcon.colcon_core.package_discovery:Crawling recursively for packages in '/home/HwHiAiUser/ros2_ws'
+[0.896s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extensions ['ignore', 'ignore_ament_install']
+[0.897s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'ignore'
+[0.897s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'ignore_ament_install'
+[0.897s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extensions ['colcon_pkg']
+[0.897s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'colcon_pkg'
+[0.897s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extensions ['colcon_meta']
+[0.897s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'colcon_meta'
+[0.897s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extensions ['ros']
+[0.898s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'ros'
+[0.934s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extensions ['cmake', 'python']
+[0.935s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'cmake'
+[0.935s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'python'
+[0.935s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extensions ['python_setup_py']
+[0.935s] Level 1:colcon.colcon_core.package_identification:_identify(.) by extension 'python_setup_py'
+[0.935s] Level 1:colcon.colcon_core.package_identification:_identify(build) by extensions ['ignore', 'ignore_ament_install']
+[0.935s] Level 1:colcon.colcon_core.package_identification:_identify(build) by extension 'ignore'
+[0.936s] Level 1:colcon.colcon_core.package_identification:_identify(build) ignored
+[0.936s] Level 1:colcon.colcon_core.package_identification:_identify(install) by extensions ['ignore', 'ignore_ament_install']
+[0.936s] Level 1:colcon.colcon_core.package_identification:_identify(install) by extension 'ignore'
+[0.936s] Level 1:colcon.colcon_core.package_identification:_identify(install) ignored
+[0.937s] Level 1:colcon.colcon_core.package_identification:_identify(log) by extensions ['ignore', 'ignore_ament_install']
+[0.937s] Level 1:colcon.colcon_core.package_identification:_identify(log) by extension 'ignore'
+[0.937s] Level 1:colcon.colcon_core.package_identification:_identify(log) ignored
+[0.937s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extensions ['ignore', 'ignore_ament_install']
+[0.937s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'ignore'
+[0.938s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'ignore_ament_install'
+[0.938s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extensions ['colcon_pkg']
+[0.938s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'colcon_pkg'
+[0.938s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extensions ['colcon_meta']
+[0.938s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'colcon_meta'
+[0.938s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extensions ['ros']
+[0.938s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'ros'
+[0.938s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extensions ['cmake', 'python']
+[0.939s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'cmake'
+[0.939s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'python'
+[0.939s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extensions ['python_setup_py']
+[0.939s] Level 1:colcon.colcon_core.package_identification:_identify(src) by extension 'python_setup_py'
+[0.939s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extensions ['ignore', 'ignore_ament_install']
+[0.939s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extension 'ignore'
+[0.940s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extension 'ignore_ament_install'
+[0.940s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extensions ['colcon_pkg']
+[0.940s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extension 'colcon_pkg'
+[0.940s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extensions ['colcon_meta']
+[0.940s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extension 'colcon_meta'
+[0.940s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extensions ['ros']
+[0.940s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_chassis) by extension 'ros'
+[0.949s] DEBUG:colcon.colcon_core.package_identification:Package 'src/cerberus_chassis' with type 'ros.ament_python' and name 'cerberus_chassis'
+[0.950s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extensions ['ignore', 'ignore_ament_install']
+[0.950s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extension 'ignore'
+[0.950s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extension 'ignore_ament_install'
+[0.950s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extensions ['colcon_pkg']
+[0.950s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extension 'colcon_pkg'
+[0.951s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extensions ['colcon_meta']
+[0.951s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extension 'colcon_meta'
+[0.951s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extensions ['ros']
+[0.951s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_description) by extension 'ros'
+[0.953s] DEBUG:colcon.colcon_core.package_identification:Package 'src/cerberus_description' with type 'ros.ament_cmake' and name 'cerberus_description'
+[0.953s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_mapping) by extensions ['ignore', 'ignore_ament_install']
+[0.953s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_mapping) by extension 'ignore'
+[0.953s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_mapping) by extension 'ignore_ament_install'
+[0.954s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_mapping) by extensions ['colcon_pkg']
+[0.954s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_mapping) by extension 'colcon_pkg'
+[0.954s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_mapping) by extensions ['colcon_meta']
+[0.954s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_mapping) by extension 'colcon_meta'
+[0.954s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_mapping) by extensions ['ros']
+[0.954s] Level 1:colcon.colcon_core.package_identification:_identify(src/cerberus_mapping) by extension 'ros'
+[0.956s] DEBUG:colcon.colcon_core.package_identification:Package 'src/cerberus_mapping' with type 'ros.ament_cmake' and name 'cerberus_mapping'
+[0.956s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extensions ['ignore', 'ignore_ament_install']
+[0.957s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extension 'ignore'
+[0.957s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extension 'ignore_ament_install'
+[0.957s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extensions ['colcon_pkg']
+[0.957s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extension 'colcon_pkg'
+[0.957s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extensions ['colcon_meta']
+[0.957s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extension 'colcon_meta'
+[0.957s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extensions ['ros']
+[0.958s] Level 1:colcon.colcon_core.package_identification:_identify(src/ydlidar_ros2_driver) by extension 'ros'
+[0.959s] DEBUG:colcon.colcon_core.package_identification:Package 'src/ydlidar_ros2_driver' with type 'ros.ament_cmake' and name 'ydlidar_ros2_driver'
+[0.959s] Level 1:colcon.colcon_core.package_discovery:discover_packages(recursive) using defaults
+[0.960s] Level 1:colcon.colcon_core.package_discovery:discover_packages(ignore) discover
+[0.960s] Level 1:colcon.colcon_core.package_discovery:discover_packages(ignore) using defaults
+[0.960s] Level 1:colcon.colcon_core.package_discovery:discover_packages(path) discover
+[0.960s] Level 1:colcon.colcon_core.package_discovery:discover_packages(path) using defaults
+[1.024s] Level 1:colcon.colcon_core.package_discovery:discover_packages(prefix_path) check parameters
+[1.024s] Level 1:colcon.colcon_core.package_discovery:discover_packages(prefix_path) discover
+[1.032s] DEBUG:colcon.colcon_installed_package_information.package_discovery:Found 283 installed packages in /opt/ros/humble
+[1.077s] Level 1:colcon.colcon_core.package_discovery:discover_packages(prefix_path) using defaults
+[1.176s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'cmake_args' from command line to 'None'
+[1.176s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'cmake_target' from command line to 'None'
+[1.176s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'cmake_target_skip_unavailable' from command line to 'False'
+[1.176s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'cmake_clean_cache' from command line to 'False'
+[1.176s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'cmake_clean_first' from command line to 'False'
+[1.176s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'cmake_force_configure' from command line to 'False'
+[1.177s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'ament_cmake_args' from command line to 'None'
+[1.177s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'catkin_cmake_args' from command line to 'None'
+[1.177s] Level 5:colcon.colcon_core.verb:set package 'cerberus_chassis' build argument 'catkin_skip_building_tests' from command line to 'False'
+[1.177s] DEBUG:colcon.colcon_core.verb:Building package 'cerberus_chassis' with the following arguments: {'ament_cmake_args': None, 'build_base': '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis', 'catkin_cmake_args': None, 'catkin_skip_building_tests': False, 'cmake_args': None, 'cmake_clean_cache': False, 'cmake_clean_first': False, 'cmake_force_configure': False, 'cmake_target': None, 'cmake_target_skip_unavailable': False, 'install_base': '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis', 'merge_install': False, 'path': '/home/HwHiAiUser/ros2_ws/src/cerberus_chassis', 'symlink_install': True, 'test_result_base': None}
+[1.178s] Level 5:colcon.colcon_core.verb:set package 'cerberus_description' build argument 'cmake_args' from command line to 'None'
+[1.178s] Level 5:colcon.colcon_core.verb:set package 'cerberus_description' build argument 'cmake_target' from command line to 'None'
+[1.178s] Level 5:colcon.colcon_core.verb:set package 'cerberus_description' build argument 'cmake_target_skip_unavailable' from command line to 'False'
+[1.178s] Level 5:colcon.colcon_core.verb:set package 'cerberus_description' build argument 'cmake_clean_cache' from command line to 'False'
+[1.178s] Level 5:colcon.colcon_core.verb:set package 'cerberus_description' build argument 'cmake_clean_first' from command line to 'False'
+[1.178s] Level 5:colcon.colcon_core.verb:set package 'cerberus_description' build argument 'cmake_force_configure' from command line to 'False'
+[1.178s] Level 5:colcon.colcon_core.verb:set package 'cerberus_description' build argument 'ament_cmake_args' from command line to 'None'
+[1.178s] Level 5:colcon.colcon_core.verb:set package 'cerberus_description' build argument 'catkin_cmake_args' from command line to 'None'
+[1.178s] Level 5:colcon.colcon_core.verb:set package 'cerberus_description' build argument 'catkin_skip_building_tests' from command line to 'False'
+[1.178s] DEBUG:colcon.colcon_core.verb:Building package 'cerberus_description' with the following arguments: {'ament_cmake_args': None, 'build_base': '/home/HwHiAiUser/ros2_ws/build/cerberus_description', 'catkin_cmake_args': None, 'catkin_skip_building_tests': False, 'cmake_args': None, 'cmake_clean_cache': False, 'cmake_clean_first': False, 'cmake_force_configure': False, 'cmake_target': None, 'cmake_target_skip_unavailable': False, 'install_base': '/home/HwHiAiUser/ros2_ws/install/cerberus_description', 'merge_install': False, 'path': '/home/HwHiAiUser/ros2_ws/src/cerberus_description', 'symlink_install': True, 'test_result_base': None}
+[1.179s] Level 5:colcon.colcon_core.verb:set package 'ydlidar_ros2_driver' build argument 'cmake_args' from command line to 'None'
+[1.179s] Level 5:colcon.colcon_core.verb:set package 'ydlidar_ros2_driver' build argument 'cmake_target' from command line to 'None'
+[1.180s] Level 5:colcon.colcon_core.verb:set package 'ydlidar_ros2_driver' build argument 'cmake_target_skip_unavailable' from command line to 'False'
+[1.180s] Level 5:colcon.colcon_core.verb:set package 'ydlidar_ros2_driver' build argument 'cmake_clean_cache' from command line to 'False'
+[1.180s] Level 5:colcon.colcon_core.verb:set package 'ydlidar_ros2_driver' build argument 'cmake_clean_first' from command line to 'False'
+[1.180s] Level 5:colcon.colcon_core.verb:set package 'ydlidar_ros2_driver' build argument 'cmake_force_configure' from command line to 'False'
+[1.180s] Level 5:colcon.colcon_core.verb:set package 'ydlidar_ros2_driver' build argument 'ament_cmake_args' from command line to 'None'
+[1.180s] Level 5:colcon.colcon_core.verb:set package 'ydlidar_ros2_driver' build argument 'catkin_cmake_args' from command line to 'None'
+[1.180s] Level 5:colcon.colcon_core.verb:set package 'ydlidar_ros2_driver' build argument 'catkin_skip_building_tests' from command line to 'False'
+[1.180s] DEBUG:colcon.colcon_core.verb:Building package 'ydlidar_ros2_driver' with the following arguments: {'ament_cmake_args': None, 'build_base': '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver', 'catkin_cmake_args': None, 'catkin_skip_building_tests': False, 'cmake_args': None, 'cmake_clean_cache': False, 'cmake_clean_first': False, 'cmake_force_configure': False, 'cmake_target': None, 'cmake_target_skip_unavailable': False, 'install_base': '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver', 'merge_install': False, 'path': '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver', 'symlink_install': True, 'test_result_base': None}
+[1.181s] Level 5:colcon.colcon_core.verb:set package 'cerberus_mapping' build argument 'cmake_args' from command line to 'None'
+[1.181s] Level 5:colcon.colcon_core.verb:set package 'cerberus_mapping' build argument 'cmake_target' from command line to 'None'
+[1.181s] Level 5:colcon.colcon_core.verb:set package 'cerberus_mapping' build argument 'cmake_target_skip_unavailable' from command line to 'False'
+[1.181s] Level 5:colcon.colcon_core.verb:set package 'cerberus_mapping' build argument 'cmake_clean_cache' from command line to 'False'
+[1.181s] Level 5:colcon.colcon_core.verb:set package 'cerberus_mapping' build argument 'cmake_clean_first' from command line to 'False'
+[1.181s] Level 5:colcon.colcon_core.verb:set package 'cerberus_mapping' build argument 'cmake_force_configure' from command line to 'False'
+[1.181s] Level 5:colcon.colcon_core.verb:set package 'cerberus_mapping' build argument 'ament_cmake_args' from command line to 'None'
+[1.181s] Level 5:colcon.colcon_core.verb:set package 'cerberus_mapping' build argument 'catkin_cmake_args' from command line to 'None'
+[1.182s] Level 5:colcon.colcon_core.verb:set package 'cerberus_mapping' build argument 'catkin_skip_building_tests' from command line to 'False'
+[1.182s] DEBUG:colcon.colcon_core.verb:Building package 'cerberus_mapping' with the following arguments: {'ament_cmake_args': None, 'build_base': '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping', 'catkin_cmake_args': None, 'catkin_skip_building_tests': False, 'cmake_args': None, 'cmake_clean_cache': False, 'cmake_clean_first': False, 'cmake_force_configure': False, 'cmake_target': None, 'cmake_target_skip_unavailable': False, 'install_base': '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping', 'merge_install': False, 'path': '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping', 'symlink_install': True, 'test_result_base': None}
+[1.182s] INFO:colcon.colcon_core.executor:Executing jobs using 'parallel' executor
+[1.184s] DEBUG:colcon.colcon_parallel_executor.executor.parallel:run_until_complete
+[1.185s] INFO:colcon.colcon_ros.task.ament_python.build:Building ROS package in '/home/HwHiAiUser/ros2_ws/src/cerberus_chassis' with build type 'ament_python'
+[1.185s] Level 1:colcon.colcon_core.shell:create_environment_hook('cerberus_chassis', 'ament_prefix_path')
+[1.193s] INFO:colcon.colcon_core.plugin_system:Skipping extension 'colcon_core.shell.bat': Not used on non-Windows systems
+[1.194s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/hook/ament_prefix_path.ps1'
+[1.196s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/hook/ament_prefix_path.dsv'
+[1.198s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/hook/ament_prefix_path.sh'
+[1.201s] INFO:colcon.colcon_core.shell:Skip shell extension 'powershell' for command environment: Not usable outside of PowerShell
+[1.201s] DEBUG:colcon.colcon_core.shell:Skip shell extension 'dsv' for command environment
+[1.208s] INFO:colcon.colcon_ros.task.ament_cmake.build:Building ROS package in '/home/HwHiAiUser/ros2_ws/src/cerberus_description' with build type 'ament_cmake'
+[1.209s] INFO:colcon.colcon_cmake.task.cmake.build:Building CMake package in '/home/HwHiAiUser/ros2_ws/src/cerberus_description'
+[1.209s] INFO:colcon.colcon_core.shell:Skip shell extension 'powershell' for command environment: Not usable outside of PowerShell
+[1.210s] DEBUG:colcon.colcon_core.shell:Skip shell extension 'dsv' for command environment
+[1.215s] INFO:colcon.colcon_ros.task.ament_cmake.build:Building ROS package in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver' with build type 'ament_cmake'
+[1.216s] INFO:colcon.colcon_cmake.task.cmake.build:Building CMake package in '/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver'
+[1.216s] INFO:colcon.colcon_core.shell:Skip shell extension 'powershell' for command environment: Not usable outside of PowerShell
+[1.217s] DEBUG:colcon.colcon_core.shell:Skip shell extension 'dsv' for command environment
+[2.021s] INFO:colcon.colcon_core.task.python.build:Building Python package in '/home/HwHiAiUser/ros2_ws/src/cerberus_chassis'
+[2.022s] INFO:colcon.colcon_core.shell:Skip shell extension 'powershell' for command environment: Not usable outside of PowerShell
+[2.022s] DEBUG:colcon.colcon_core.shell:Skip shell extension 'dsv' for command environment
+[2.050s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake /home/HwHiAiUser/ros2_ws/src/cerberus_description -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/HwHiAiUser/ros2_ws/install/cerberus_description
+[2.074s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver
+[2.920s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake /home/HwHiAiUser/ros2_ws/src/cerberus_description -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/HwHiAiUser/ros2_ws/install/cerberus_description
+[2.921s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_description -- -j3 -l3
+[3.023s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_description -- -j3 -l3
+[3.046s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_description
+[3.309s] DEBUG:colcon.colcon_core.task.python.build:Available setuptools commands: dist_info, bdist, upload_docs, sdist, upload, install_egg_info, register, build_clib, bdist_wheel, alias, build_scripts, easy_install, test, check, install_headers, install, develop, symlink_data, saveopts, install_data, bdist_dumb, build, bdist_egg, bdist_rpm, rotate, clean, setopt, install_scripts, install_lib, build_py, egg_info, build_ext
+[3.711s] Level 1:colcon.colcon_core.environment:create_environment_scripts_only(cerberus_description)
+[3.713s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_description
+[3.724s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_description' for CMake module files
+[3.727s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_description' for CMake config files
+[3.728s] Level 1:colcon.colcon_core.shell:create_environment_hook('cerberus_description', 'cmake_prefix_path')
+[3.729s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/hook/cmake_prefix_path.ps1'
+[3.731s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/hook/cmake_prefix_path.dsv'
+[3.734s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/hook/cmake_prefix_path.sh'
+[3.743s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_description/bin'
+[3.743s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_description/lib/pkgconfig/cerberus_description.pc'
+[3.744s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_description/lib/python3.10/site-packages'
+[3.745s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_description/bin'
+[3.746s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.ps1'
+[3.752s] INFO:colcon.colcon_core.shell:Creating package descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.dsv'
+[3.763s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.sh'
+[3.766s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.bash'
+[3.769s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.zsh'
+[3.772s] Level 1:colcon.colcon_core.environment:create_file_with_runtime_dependencies(/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/colcon-core/packages/cerberus_description)
+[3.774s] Level 1:colcon.colcon_core.environment:create_environment_scripts_only(cerberus_description)
+[3.775s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_description' for CMake module files
+[3.776s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_description' for CMake config files
+[3.778s] Level 1:colcon.colcon_core.shell:create_environment_hook('cerberus_description', 'cmake_prefix_path')
+[3.780s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/hook/cmake_prefix_path.ps1'
+[3.785s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/hook/cmake_prefix_path.dsv'
+[3.787s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/hook/cmake_prefix_path.sh'
+[3.790s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_description/bin'
+[3.791s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_description/lib/pkgconfig/cerberus_description.pc'
+[3.791s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_description/lib/python3.10/site-packages'
+[3.797s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_description/bin'
+[3.798s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.ps1'
+[3.800s] INFO:colcon.colcon_core.shell:Creating package descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.dsv'
+[3.802s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.sh'
+[3.805s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.bash'
+[3.806s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.zsh'
+[3.808s] Level 1:colcon.colcon_core.environment:create_file_with_runtime_dependencies(/home/HwHiAiUser/ros2_ws/install/cerberus_description/share/colcon-core/packages/cerberus_description)
+[4.100s] DEBUG:colcon.colcon_core.task.python.build:Available setuptools 'develop' options: --uninstall, --help, --script-dir, --prefix, --build-directory, --zip-ok, --record, --egg-path, --no-find-links, --local-snapshots-ok, --allow-hosts, --always-unzip, --verbose, --user, --editable, --force-installation-into-system-dir, --find-links, --dry-run, --optimize, --quiet, --upgrade, --exclude-scripts, --always-copy, --site-dirs, --install-dir, --multi-version, --version, --index-url, --no-deps, --install-layout, --no-user-cfg
+[4.102s] DEBUG:colcon.colcon_core.task.python.build:While undoing a previous installation files outside the Python library path are being ignored: /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/ament_index/resource_index/packages/cerberus_chassis
+[4.103s] DEBUG:colcon.colcon_core.task.python.build:While undoing a previous installation files outside the Python library path are being ignored: /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/package.xml
+[4.103s] DEBUG:colcon.colcon_core.task.python.build:While undoing a previous installation files outside the Python library path are being ignored: /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/launch/chassis_driver.launch.py
+[4.103s] DEBUG:colcon.colcon_core.task.python.build:While undoing a previous installation files outside the Python library path are being ignored: /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/config/params.yaml
+[4.103s] DEBUG:colcon.colcon_core.task.python.build:While undoing a previous installation files outside the Python library path are being ignored: /home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/cerberus_chassis/chassis_driver
+[4.106s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis': PYTHONPATH=/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:${PYTHONPATH} _=/usr/bin/env /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build --no-deps symlink_data --force
+[4.402s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake /home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver
+[4.405s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver -- -j3 -l3
+[5.326s] Level 1:colcon.colcon_core.shell:create_environment_hook('cerberus_chassis', 'pythonpath_develop')
+[5.327s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/share/cerberus_chassis/hook/pythonpath_develop.ps1'
+[5.329s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/share/cerberus_chassis/hook/pythonpath_develop.dsv'
+[5.330s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/share/cerberus_chassis/hook/pythonpath_develop.sh'
+[5.331s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis' for CMake module files
+[5.332s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis' for CMake config files
+[5.334s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib'
+[5.335s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_chassis' returned '0': PYTHONPATH=/home/HwHiAiUser/ros2_ws/build/cerberus_chassis/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:${PYTHONPATH} _=/usr/bin/env /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/HwHiAiUser/ros2_ws/build/cerberus_chassis/build --no-deps symlink_data --force
+[5.336s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/bin'
+[5.336s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/pkgconfig/cerberus_chassis.pc'
+[5.336s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages'
+[5.337s] Level 1:colcon.colcon_core.shell:create_environment_hook('cerberus_chassis', 'pythonpath')
+[5.337s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/hook/pythonpath.ps1'
+[5.339s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/hook/pythonpath.dsv'
+[5.340s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/hook/pythonpath.sh'
+[5.341s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/bin'
+[5.342s] Level 1:colcon.colcon_core.environment:create_environment_scripts_only(cerberus_chassis)
+[5.343s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/package.ps1'
+[5.344s] INFO:colcon.colcon_core.shell:Creating package descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/package.dsv'
+[5.345s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/package.sh'
+[5.347s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/package.bash'
+[5.348s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/cerberus_chassis/package.zsh'
+[5.349s] Level 1:colcon.colcon_core.environment:create_file_with_runtime_dependencies(/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/share/colcon-core/packages/cerberus_chassis)
+[7.310s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver -- -j3 -l3
+[7.311s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver
+[8.065s] Level 1:colcon.colcon_core.environment:create_environment_scripts_only(ydlidar_ros2_driver)
+[8.066s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver' for CMake module files
+[8.067s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/ydlidar_ros2_driver
+[8.068s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver' for CMake config files
+[8.068s] Level 1:colcon.colcon_core.shell:create_environment_hook('ydlidar_ros2_driver', 'cmake_prefix_path')
+[8.069s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/hook/cmake_prefix_path.ps1'
+[8.070s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/hook/cmake_prefix_path.dsv'
+[8.071s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/hook/cmake_prefix_path.sh'
+[8.072s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/lib'
+[8.073s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/bin'
+[8.073s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/lib/pkgconfig/ydlidar_ros2_driver.pc'
+[8.073s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/lib/python3.10/site-packages'
+[8.074s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/bin'
+[8.075s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/package.ps1'
+[8.077s] INFO:colcon.colcon_core.shell:Creating package descriptor '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/package.dsv'
+[8.078s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/package.sh'
+[8.079s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/package.bash'
+[8.080s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/package.zsh'
+[8.080s] Level 1:colcon.colcon_core.environment:create_file_with_runtime_dependencies(/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/colcon-core/packages/ydlidar_ros2_driver)
+[8.082s] Level 1:colcon.colcon_core.environment:create_environment_scripts_only(ydlidar_ros2_driver)
+[8.083s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver' for CMake module files
+[8.084s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver' for CMake config files
+[8.084s] Level 1:colcon.colcon_core.shell:create_environment_hook('ydlidar_ros2_driver', 'cmake_prefix_path')
+[8.085s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/hook/cmake_prefix_path.ps1'
+[8.086s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/hook/cmake_prefix_path.dsv'
+[8.087s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/hook/cmake_prefix_path.sh'
+[8.088s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/lib'
+[8.088s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/bin'
+[8.089s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/lib/pkgconfig/ydlidar_ros2_driver.pc'
+[8.089s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/lib/python3.10/site-packages'
+[8.090s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/bin'
+[8.091s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/package.ps1'
+[8.092s] INFO:colcon.colcon_core.shell:Creating package descriptor '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/package.dsv'
+[8.093s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/package.sh'
+[8.095s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/package.bash'
+[8.096s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/ydlidar_ros2_driver/package.zsh'
+[8.097s] Level 1:colcon.colcon_core.environment:create_file_with_runtime_dependencies(/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver/share/colcon-core/packages/ydlidar_ros2_driver)
+[8.097s] INFO:colcon.colcon_ros.task.ament_cmake.build:Building ROS package in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping' with build type 'ament_cmake'
+[8.098s] INFO:colcon.colcon_cmake.task.cmake.build:Building CMake package in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping'
+[8.099s] INFO:colcon.colcon_core.shell:Skip shell extension 'powershell' for command environment: Not usable outside of PowerShell
+[8.099s] DEBUG:colcon.colcon_core.shell:Skip shell extension 'dsv' for command environment
+[8.127s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping': AMENT_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:${AMENT_PREFIX_PATH} CMAKE_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/opt/ros/humble PYTHONPATH=/home/HwHiAiUser/ros2_ws/build/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe _=/usr/bin/env /usr/bin/cmake /home/HwHiAiUser/ros2_ws/src/cerberus_mapping -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/HwHiAiUser/ros2_ws/install/cerberus_mapping
+[8.683s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping' returned '0': AMENT_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:${AMENT_PREFIX_PATH} CMAKE_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/opt/ros/humble PYTHONPATH=/home/HwHiAiUser/ros2_ws/build/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe _=/usr/bin/env /usr/bin/cmake /home/HwHiAiUser/ros2_ws/src/cerberus_mapping -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/HwHiAiUser/ros2_ws/install/cerberus_mapping
+[8.686s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping': AMENT_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:${AMENT_PREFIX_PATH} CMAKE_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/opt/ros/humble PYTHONPATH=/home/HwHiAiUser/ros2_ws/build/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_mapping -- -j3 -l3
+[8.765s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping' returned '0': AMENT_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:${AMENT_PREFIX_PATH} CMAKE_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/opt/ros/humble PYTHONPATH=/home/HwHiAiUser/ros2_ws/build/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_mapping -- -j3 -l3
+[8.768s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping': AMENT_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:${AMENT_PREFIX_PATH} CMAKE_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/opt/ros/humble PYTHONPATH=/home/HwHiAiUser/ros2_ws/build/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_mapping
+[9.121s] Level 1:colcon.colcon_core.environment:create_environment_scripts_only(cerberus_mapping)
+[9.122s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping' for CMake module files
+[9.124s] DEBUG:colcon.colcon_core.event_handler.log_command:Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping' returned '0': AMENT_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:${AMENT_PREFIX_PATH} CMAKE_PREFIX_PATH=/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/opt/ros/humble PYTHONPATH=/home/HwHiAiUser/ros2_ws/build/cerberus_chassis:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_mapping
+[9.124s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping' for CMake config files
+[9.125s] Level 1:colcon.colcon_core.shell:create_environment_hook('cerberus_mapping', 'cmake_prefix_path')
+[9.126s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/hook/cmake_prefix_path.ps1'
+[9.127s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/hook/cmake_prefix_path.dsv'
+[9.128s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/hook/cmake_prefix_path.sh'
+[9.129s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/bin'
+[9.130s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/lib/pkgconfig/cerberus_mapping.pc'
+[9.130s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/lib/python3.10/site-packages'
+[9.131s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/bin'
+[9.132s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/package.ps1'
+[9.134s] INFO:colcon.colcon_core.shell:Creating package descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/package.dsv'
+[9.135s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/package.sh'
+[9.136s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/package.bash'
+[9.137s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/package.zsh'
+[9.138s] Level 1:colcon.colcon_core.environment:create_file_with_runtime_dependencies(/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/colcon-core/packages/cerberus_mapping)
+[9.139s] Level 1:colcon.colcon_core.environment:create_environment_scripts_only(cerberus_mapping)
+[9.140s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping' for CMake module files
+[9.141s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping' for CMake config files
+[9.142s] Level 1:colcon.colcon_core.shell:create_environment_hook('cerberus_mapping', 'cmake_prefix_path')
+[9.143s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/hook/cmake_prefix_path.ps1'
+[9.144s] INFO:colcon.colcon_core.shell:Creating environment descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/hook/cmake_prefix_path.dsv'
+[9.145s] INFO:colcon.colcon_core.shell:Creating environment hook '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/hook/cmake_prefix_path.sh'
+[9.146s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/bin'
+[9.147s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/lib/pkgconfig/cerberus_mapping.pc'
+[9.147s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/lib/python3.10/site-packages'
+[9.148s] Level 1:colcon.colcon_core.environment:checking '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/bin'
+[9.149s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/package.ps1'
+[9.151s] INFO:colcon.colcon_core.shell:Creating package descriptor '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/package.dsv'
+[9.152s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/package.sh'
+[9.153s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/package.bash'
+[9.155s] INFO:colcon.colcon_core.shell:Creating package script '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/package.zsh'
+[9.156s] Level 1:colcon.colcon_core.environment:create_file_with_runtime_dependencies(/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/colcon-core/packages/cerberus_mapping)
+[9.156s] DEBUG:colcon.colcon_parallel_executor.executor.parallel:closing loop
+[9.157s] DEBUG:colcon.colcon_parallel_executor.executor.parallel:loop closed
+[9.157s] DEBUG:colcon.colcon_parallel_executor.executor.parallel:run_until_complete finished with '0'
+[9.157s] DEBUG:colcon.colcon_core.event_reactor:joining thread
+[9.163s] DEBUG:colcon.colcon_core.event_reactor:joined thread
+[9.164s] INFO:colcon.colcon_core.shell:Creating prefix script '/home/HwHiAiUser/ros2_ws/install/local_setup.ps1'
+[9.168s] INFO:colcon.colcon_core.shell:Creating prefix util module '/home/HwHiAiUser/ros2_ws/install/_local_setup_util_ps1.py'
+[9.173s] INFO:colcon.colcon_core.shell:Creating prefix chain script '/home/HwHiAiUser/ros2_ws/install/setup.ps1'
+[9.177s] INFO:colcon.colcon_core.shell:Creating prefix script '/home/HwHiAiUser/ros2_ws/install/local_setup.sh'
+[9.179s] INFO:colcon.colcon_core.shell:Creating prefix util module '/home/HwHiAiUser/ros2_ws/install/_local_setup_util_sh.py'
+[9.182s] INFO:colcon.colcon_core.shell:Creating prefix chain script '/home/HwHiAiUser/ros2_ws/install/setup.sh'
+[9.185s] INFO:colcon.colcon_core.shell:Creating prefix script '/home/HwHiAiUser/ros2_ws/install/local_setup.bash'
+[9.203s] INFO:colcon.colcon_core.shell:Creating prefix chain script '/home/HwHiAiUser/ros2_ws/install/setup.bash'
+[9.206s] INFO:colcon.colcon_core.shell:Creating prefix script '/home/HwHiAiUser/ros2_ws/install/local_setup.zsh'
+[9.208s] INFO:colcon.colcon_core.shell:Creating prefix chain script '/home/HwHiAiUser/ros2_ws/install/setup.zsh'

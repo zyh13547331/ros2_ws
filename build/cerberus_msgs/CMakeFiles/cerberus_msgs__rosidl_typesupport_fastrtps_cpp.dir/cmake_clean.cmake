@@ -1,0 +1,33 @@
+file(REMOVE_RECURSE
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/dds_fastrtps/detection__type_support.cpp.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/dds_fastrtps/detection__type_support.cpp.o.d"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/dds_fastrtps/detection_array__type_support.cpp.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/dds_fastrtps/detection_array__type_support.cpp.o.d"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/dds_fastrtps/task_command__type_support.cpp.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/dds_fastrtps/task_command__type_support.cpp.o.d"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/dds_fastrtps/task_status__type_support.cpp.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/dds_fastrtps/task_status__type_support.cpp.o.d"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/set_mode__type_support.cpp.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/set_mode__type_support.cpp.o.d"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/verify_code__type_support.cpp.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/verify_code__type_support.cpp.o.d"
+  "libcerberus_msgs__rosidl_typesupport_fastrtps_cpp.pdb"
+  "libcerberus_msgs__rosidl_typesupport_fastrtps_cpp.so"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/dds_fastrtps/detection__type_support.cpp"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/dds_fastrtps/detection_array__type_support.cpp"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/dds_fastrtps/task_command__type_support.cpp"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/dds_fastrtps/task_status__type_support.cpp"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/detection__rosidl_typesupport_fastrtps_cpp.hpp"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/detection_array__rosidl_typesupport_fastrtps_cpp.hpp"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/task_command__rosidl_typesupport_fastrtps_cpp.hpp"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/task_status__rosidl_typesupport_fastrtps_cpp.hpp"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/set_mode__type_support.cpp"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/verify_code__type_support.cpp"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/set_mode__rosidl_typesupport_fastrtps_cpp.hpp"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/verify_code__rosidl_typesupport_fastrtps_cpp.hpp"
+)
+
+# Per-language clean rules from dependency scanning.
+foreach(lang CXX)
+  include(CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/cmake_clean_${lang}.cmake OPTIONAL)
+endforeach()

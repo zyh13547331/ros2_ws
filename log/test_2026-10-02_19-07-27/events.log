@@ -1,0 +1,450 @@
+[0.000000] (-) TimerEvent: {}
+[0.000312] (cerberus_description) JobQueued: {'identifier': 'cerberus_description', 'dependencies': OrderedDict([('cerberus_description', '/home/HwHiAiUser/ros2_ws/install/cerberus_description')])}
+[0.000685] (cerberus_mapping) JobQueued: {'identifier': 'cerberus_mapping', 'dependencies': OrderedDict([('cerberus_mapping', '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping')])}
+[0.001404] (cerberus_bringup) JobQueued: {'identifier': 'cerberus_bringup', 'dependencies': OrderedDict([('cerberus_chassis', '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis'), ('cerberus_description', '/home/HwHiAiUser/ros2_ws/install/cerberus_description'), ('cerberus_mapping', '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping'), ('ydlidar_ros2_driver', '/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver'), ('cerberus_bringup', '/home/HwHiAiUser/ros2_ws/install/cerberus_bringup')])}
+[0.001809] (cerberus_description) JobStarted: {'identifier': 'cerberus_description'}
+[0.025505] (cerberus_mapping) JobStarted: {'identifier': 'cerberus_mapping'}
+[0.099304] (-) TimerEvent: {}
+[0.142363] (cerberus_description) Command: {'cmd': ['/usr/bin/ctest', '-C', 'Release', '-D', 'ExperimentalTest', '--no-compress-output', '-V', '--force-new-ctest-process'], 'cwd': '/home/HwHiAiUser/ros2_ws/build/cerberus_description', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-8670b09bd0ed69ab.txt'), ('HISTCONTROL', 'ignorespace'), ('TERM_PROGRAM_VERSION', '1.139.1'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', 'e2d1b61b89857993ddd07d048e029034'), ('AI_AGENT', 'github_copilot_vscode_agent'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/cerberus_description'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('ROS_DOMAIN_ID', '0'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/3626d2d472f0759e15a1f4fa9603c0d3/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_description'), ('SSH_CONNECTION', '10.50.240.69 51436 10.50.240.253 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe:'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('GIT_PAGER', 'cat'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-d7e4970a80.sock'), ('SHLVL', '1'), ('GIT_MERGE_AUTOEDIT', 'no'), ('GIT_EDITOR', ':'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '5'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '10.50.240.69 51436 22'), ('COPILOT_AGENT', '1'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('DEBIAN_FRONTEND', 'noninteractive'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-472027e6-9813-4d56-88d9-87bb04fe3527.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[0.153717] (cerberus_mapping) Command: {'cmd': ['/usr/bin/ctest', '-C', 'Release', '-D', 'ExperimentalTest', '--no-compress-output', '-V', '--force-new-ctest-process'], 'cwd': '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-8670b09bd0ed69ab.txt'), ('HISTCONTROL', 'ignorespace'), ('TERM_PROGRAM_VERSION', '1.139.1'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', 'e2d1b61b89857993ddd07d048e029034'), ('AI_AGENT', 'github_copilot_vscode_agent'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('ROS_DOMAIN_ID', '0'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/3626d2d472f0759e15a1f4fa9603c0d3/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_mapping'), ('SSH_CONNECTION', '10.50.240.69 51436 10.50.240.253 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe:'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('GIT_PAGER', 'cat'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-d7e4970a80.sock'), ('SHLVL', '1'), ('GIT_MERGE_AUTOEDIT', 'no'), ('GIT_EDITOR', ':'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '5'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '10.50.240.69 51436 22'), ('COPILOT_AGENT', '1'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('DEBIAN_FRONTEND', 'noninteractive'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-472027e6-9813-4d56-88d9-87bb04fe3527.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[0.175250] (cerberus_description) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_description/CTestConfiguration.ini\n'}
+[0.175714] (cerberus_description) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_description/CTestConfiguration.ini\n'}
+[0.175907] (cerberus_description) StdoutLine: {'line': b'   Site: orangepiaipro\n'}
+[0.176072] (cerberus_description) StdoutLine: {'line': b'   Build name: (empty)\n'}
+[0.177649] (cerberus_description) StdoutLine: {'line': b' Add coverage exclude regular expressions.\n'}
+[0.177956] (cerberus_description) StdoutLine: {'line': b'Create new tag: 20261002-1107 - Experimental\n'}
+[0.178127] (cerberus_description) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_description/CTestConfiguration.ini\n'}
+[0.178283] (cerberus_description) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_description/CTestConfiguration.ini\n'}
+[0.178434] (cerberus_description) StdoutLine: {'line': b'Test project /home/HwHiAiUser/ros2_ws/build/cerberus_description\n'}
+[0.178582] (cerberus_description) StdoutLine: {'line': b'Constructing a list of tests\n'}
+[0.178730] (cerberus_description) StdoutLine: {'line': b'Done constructing a list of tests\n'}
+[0.178879] (cerberus_description) StdoutLine: {'line': b'Updating test list for fixtures\n'}
+[0.179022] (cerberus_description) StdoutLine: {'line': b'Added 0 tests to meet fixture requirements\n'}
+[0.179163] (cerberus_description) StdoutLine: {'line': b'Checking test dependency graph...\n'}
+[0.179302] (cerberus_description) StdoutLine: {'line': b'Checking test dependency graph end\n'}
+[0.179448] (cerberus_description) StdoutLine: {'line': b'test 1\n'}
+[0.179589] (cerberus_description) StdoutLine: {'line': b'    Start 1: flake8\n'}
+[0.179728] (cerberus_description) StdoutLine: {'line': b'\n'}
+[0.179863] (cerberus_description) StdoutLine: {'line': b'1: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/flake8.xunit.xml" "--package-name" "cerberus_description" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/ament_flake8/flake8.txt" "--command" "/opt/ros/humble/bin/ament_flake8" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/flake8.xunit.xml"\n'}
+[0.180021] (cerberus_description) StdoutLine: {'line': b'1: Test timeout computed to be: 60\n'}
+[0.187445] (cerberus_mapping) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/CTestConfiguration.ini\n'}
+[0.187900] (cerberus_mapping) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/CTestConfiguration.ini\n'}
+[0.188105] (cerberus_mapping) StdoutLine: {'line': b'   Site: orangepiaipro\n'}
+[0.188271] (cerberus_mapping) StdoutLine: {'line': b'   Build name: (empty)\n'}
+[0.189263] (cerberus_mapping) StdoutLine: {'line': b' Add coverage exclude regular expressions.\n'}
+[0.189764] (cerberus_mapping) StdoutLine: {'line': b'Create new tag: 20261002-1107 - Experimental\n'}
+[0.190138] (cerberus_mapping) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/CTestConfiguration.ini\n'}
+[0.190501] (cerberus_mapping) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/CTestConfiguration.ini\n'}
+[0.191426] (cerberus_mapping) StdoutLine: {'line': b'Test project /home/HwHiAiUser/ros2_ws/build/cerberus_mapping\n'}
+[0.191806] (cerberus_mapping) StdoutLine: {'line': b'Constructing a list of tests\n'}
+[0.192169] (cerberus_mapping) StdoutLine: {'line': b'Done constructing a list of tests\n'}
+[0.192520] (cerberus_mapping) StdoutLine: {'line': b'Updating test list for fixtures\n'}
+[0.192872] (cerberus_mapping) StdoutLine: {'line': b'Added 0 tests to meet fixture requirements\n'}
+[0.194001] (cerberus_mapping) StdoutLine: {'line': b'Checking test dependency graph...\n'}
+[0.195129] (cerberus_mapping) StdoutLine: {'line': b'Checking test dependency graph end\n'}
+[0.195574] (cerberus_mapping) StdoutLine: {'line': b'test 1\n'}
+[0.195939] (cerberus_mapping) StdoutLine: {'line': b'    Start 1: flake8\n'}
+[0.201601] (-) TimerEvent: {}
+[0.201763] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[0.202228] (cerberus_mapping) StdoutLine: {'line': b'1: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/flake8.xunit.xml" "--package-name" "cerberus_mapping" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/ament_flake8/flake8.txt" "--command" "/opt/ros/humble/bin/ament_flake8" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/flake8.xunit.xml"\n'}
+[0.202646] (cerberus_mapping) StdoutLine: {'line': b'1: Test timeout computed to be: 60\n'}
+[0.301761] (-) TimerEvent: {}
+[0.390510] (cerberus_mapping) StdoutLine: {'line': b"1: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping':\n"}
+[0.391273] (cerberus_mapping) StdoutLine: {'line': b'1:  - /opt/ros/humble/bin/ament_flake8 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/flake8.xunit.xml\n'}
+[0.401897] (-) TimerEvent: {}
+[0.502213] (-) TimerEvent: {}
+[0.507364] (cerberus_description) StdoutLine: {'line': b"1: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_description':\n"}
+[0.507751] (cerberus_description) StdoutLine: {'line': b'1:  - /opt/ros/humble/bin/ament_flake8 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/flake8.xunit.xml\n'}
+[0.602363] (-) TimerEvent: {}
+[0.702720] (-) TimerEvent: {}
+[0.803101] (-) TimerEvent: {}
+[0.903469] (-) TimerEvent: {}
+[1.005235] (-) TimerEvent: {}
+[1.105602] (-) TimerEvent: {}
+[1.151605] (cerberus_mapping) StdoutLine: {'line': b'1:     return LaunchDescription(declare_args + [slam, rviz])                                                         ^\n'}
+[1.152213] (cerberus_mapping) StdoutLine: {'line': b'1: 1     W292 no newline at end of file\n'}
+[1.152423] (cerberus_mapping) StdoutLine: {'line': b'1: \n'}
+[1.152587] (cerberus_mapping) StdoutLine: {'line': b'1: ./launch/mapping.launch.py:69:58: W292 no newline at end of file\n'}
+[1.152743] (cerberus_mapping) StdoutLine: {'line': b'1: \n'}
+[1.152895] (cerberus_mapping) StdoutLine: {'line': b'1: \n'}
+[1.153041] (cerberus_mapping) StdoutLine: {'line': b'1: 1 files checked\n'}
+[1.153209] (cerberus_mapping) StdoutLine: {'line': b'1: 1 errors\n'}
+[1.153358] (cerberus_mapping) StdoutLine: {'line': b'1: \n'}
+[1.153496] (cerberus_mapping) StdoutLine: {'line': b"1: 'W'-type errors: 1\n"}
+[1.153684] (cerberus_mapping) StdoutLine: {'line': b'1: \n'}
+[1.153832] (cerberus_mapping) StdoutLine: {'line': b'1: Checked files:\n'}
+[1.153981] (cerberus_mapping) StdoutLine: {'line': b'1: \n'}
+[1.154131] (cerberus_mapping) StdoutLine: {'line': b'1: * ./launch/mapping.launch.py\n'}
+[1.205746] (-) TimerEvent: {}
+[1.278145] (cerberus_mapping) StdoutLine: {'line': b'1: -- run_test.py: return code 1\n'}
+[1.282047] (cerberus_mapping) StdoutLine: {'line': b"1: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/flake8.xunit.xml'\n"}
+[1.305925] (-) TimerEvent: {}
+[1.336392] (cerberus_mapping) StdoutLine: {'line': b'1/4 Test #1: flake8 ...........................***Failed    1.14 sec\n'}
+[1.336802] (cerberus_mapping) StdoutLine: {'line': b'test 2\n'}
+[1.337281] (cerberus_mapping) StdoutLine: {'line': b'    Start 2: lint_cmake\n'}
+[1.337468] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[1.337626] (cerberus_mapping) StdoutLine: {'line': b'2: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/lint_cmake.xunit.xml" "--package-name" "cerberus_mapping" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/ament_lint_cmake/lint_cmake.txt" "--command" "/opt/ros/humble/bin/ament_lint_cmake" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/lint_cmake.xunit.xml"\n'}
+[1.338057] (cerberus_mapping) StdoutLine: {'line': b'2: Test timeout computed to be: 60\n'}
+[1.406051] (-) TimerEvent: {}
+[1.496581] (cerberus_description) StdoutLine: {'line': b'1: \n'}
+[1.497298] (cerberus_description) StdoutLine: {'line': b'1: 1 files checked\n'}
+[1.497511] (cerberus_description) StdoutLine: {'line': b'1: No problems found\n'}
+[1.497855] (cerberus_description) StdoutLine: {'line': b'1: \n'}
+[1.498020] (cerberus_description) StdoutLine: {'line': b'1: Checked files:\n'}
+[1.498172] (cerberus_description) StdoutLine: {'line': b'1: \n'}
+[1.498318] (cerberus_description) StdoutLine: {'line': b'1: * ./launch/description.launch.py\n'}
+[1.506197] (-) TimerEvent: {}
+[1.541427] (cerberus_mapping) StdoutLine: {'line': b"2: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping':\n"}
+[1.542349] (cerberus_mapping) StdoutLine: {'line': b'2:  - /opt/ros/humble/bin/ament_lint_cmake --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/lint_cmake.xunit.xml\n'}
+[1.606340] (-) TimerEvent: {}
+[1.678546] (cerberus_description) StdoutLine: {'line': b'1: -- run_test.py: return code 0\n'}
+[1.678953] (cerberus_description) StdoutLine: {'line': b"1: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/flake8.xunit.xml'\n"}
+[1.706496] (-) TimerEvent: {}
+[1.761572] (cerberus_description) StdoutLine: {'line': b'1/4 Test #1: flake8 ...........................   Passed    1.58 sec\n'}
+[1.761963] (cerberus_description) StdoutLine: {'line': b'test 2\n'}
+[1.762139] (cerberus_description) StdoutLine: {'line': b'    Start 2: lint_cmake\n'}
+[1.762297] (cerberus_description) StdoutLine: {'line': b'\n'}
+[1.762446] (cerberus_description) StdoutLine: {'line': b'2: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/lint_cmake.xunit.xml" "--package-name" "cerberus_description" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/ament_lint_cmake/lint_cmake.txt" "--command" "/opt/ros/humble/bin/ament_lint_cmake" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/lint_cmake.xunit.xml"\n'}
+[1.762613] (cerberus_description) StdoutLine: {'line': b'2: Test timeout computed to be: 60\n'}
+[1.787335] (cerberus_mapping) StdoutLine: {'line': b'2: \n'}
+[1.787855] (cerberus_mapping) StdoutLine: {'line': b'2: No problems found\n'}
+[1.806638] (-) TimerEvent: {}
+[1.837727] (cerberus_mapping) StdoutLine: {'line': b'2: -- run_test.py: return code 0\n'}
+[1.838107] (cerberus_mapping) StdoutLine: {'line': b"2: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/lint_cmake.xunit.xml'\n"}
+[1.877563] (cerberus_mapping) StdoutLine: {'line': b'2/4 Test #2: lint_cmake .......................   Passed    0.54 sec\n'}
+[1.879613] (cerberus_mapping) StdoutLine: {'line': b'test 3\n'}
+[1.879961] (cerberus_mapping) StdoutLine: {'line': b'    Start 3: pep257\n'}
+[1.880177] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[1.880347] (cerberus_mapping) StdoutLine: {'line': b'3: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/pep257.xunit.xml" "--package-name" "cerberus_mapping" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/ament_pep257/pep257.txt" "--command" "/opt/ros/humble/bin/ament_pep257" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/pep257.xunit.xml"\n'}
+[1.880521] (cerberus_mapping) StdoutLine: {'line': b'3: Test timeout computed to be: 60\n'}
+[1.906772] (-) TimerEvent: {}
+[2.007092] (-) TimerEvent: {}
+[2.041705] (cerberus_mapping) StdoutLine: {'line': b"3: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping':\n"}
+[2.042580] (cerberus_mapping) StdoutLine: {'line': b'3:  - /opt/ros/humble/bin/ament_pep257 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/pep257.xunit.xml\n'}
+[2.106224] (cerberus_description) StdoutLine: {'line': b"2: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_description':\n"}
+[2.106620] (cerberus_description) StdoutLine: {'line': b'2:  - /opt/ros/humble/bin/ament_lint_cmake --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/lint_cmake.xunit.xml\n'}
+[2.107172] (-) TimerEvent: {}
+[2.207404] (-) TimerEvent: {}
+[2.307758] (-) TimerEvent: {}
+[2.408091] (-) TimerEvent: {}
+[2.421961] (cerberus_description) StdoutLine: {'line': b'2: \n'}
+[2.422351] (cerberus_description) StdoutLine: {'line': b'2: No problems found\n'}
+[2.469725] (cerberus_description) StdoutLine: {'line': b'2: -- run_test.py: return code 0\n'}
+[2.470102] (cerberus_description) StdoutLine: {'line': b"2: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/lint_cmake.xunit.xml'\n"}
+[2.508262] (-) TimerEvent: {}
+[2.532247] (cerberus_description) StdoutLine: {'line': b'2/4 Test #2: lint_cmake .......................   Passed    0.77 sec\n'}
+[2.532802] (cerberus_description) StdoutLine: {'line': b'test 3\n'}
+[2.532990] (cerberus_description) StdoutLine: {'line': b'    Start 3: pep257\n'}
+[2.533178] (cerberus_description) StdoutLine: {'line': b'\n'}
+[2.533337] (cerberus_description) StdoutLine: {'line': b'3: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/pep257.xunit.xml" "--package-name" "cerberus_description" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/ament_pep257/pep257.txt" "--command" "/opt/ros/humble/bin/ament_pep257" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/pep257.xunit.xml"\n'}
+[2.533542] (cerberus_description) StdoutLine: {'line': b'3: Test timeout computed to be: 60\n'}
+[2.564423] (cerberus_mapping) StdoutLine: {'line': b'3: checking ./launch/mapping.launch.py\n'}
+[2.565314] (cerberus_mapping) StdoutLine: {'line': b'3: No problems found\n'}
+[2.608396] (-) TimerEvent: {}
+[2.690841] (cerberus_mapping) StdoutLine: {'line': b'3: -- run_test.py: return code 0\n'}
+[2.692175] (cerberus_mapping) StdoutLine: {'line': b"3: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/pep257.xunit.xml'\n"}
+[2.708538] (-) TimerEvent: {}
+[2.713431] (cerberus_description) StdoutLine: {'line': b"3: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_description':\n"}
+[2.715542] (cerberus_description) StdoutLine: {'line': b'3:  - /opt/ros/humble/bin/ament_pep257 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/pep257.xunit.xml\n'}
+[2.760438] (cerberus_mapping) StdoutLine: {'line': b'3/4 Test #3: pep257 ...........................   Passed    0.88 sec\n'}
+[2.760838] (cerberus_mapping) StdoutLine: {'line': b'test 4\n'}
+[2.761019] (cerberus_mapping) StdoutLine: {'line': b'    Start 4: xmllint\n'}
+[2.761492] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[2.761659] (cerberus_mapping) StdoutLine: {'line': b'4: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/xmllint.xunit.xml" "--package-name" "cerberus_mapping" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/ament_xmllint/xmllint.txt" "--command" "/opt/ros/humble/bin/ament_xmllint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/xmllint.xunit.xml"\n'}
+[2.761826] (cerberus_mapping) StdoutLine: {'line': b'4: Test timeout computed to be: 60\n'}
+[2.808687] (-) TimerEvent: {}
+[2.909014] (-) TimerEvent: {}
+[3.009381] (-) TimerEvent: {}
+[3.052764] (cerberus_mapping) StdoutLine: {'line': b"4: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_mapping':\n"}
+[3.053600] (cerberus_mapping) StdoutLine: {'line': b'4:  - /opt/ros/humble/bin/ament_xmllint --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/xmllint.xunit.xml\n'}
+[3.109523] (-) TimerEvent: {}
+[3.209884] (-) TimerEvent: {}
+[3.269572] (cerberus_description) StdoutLine: {'line': b'3: checking ./launch/description.launch.py\n'}
+[3.269946] (cerberus_description) StdoutLine: {'line': b'3: No problems found\n'}
+[3.301925] (cerberus_mapping) StdoutLine: {'line': b"4: File 'package.xml' is valid\n"}
+[3.302320] (cerberus_mapping) StdoutLine: {'line': b'4: \n'}
+[3.302494] (cerberus_mapping) StdoutLine: {'line': b'4: No problems found\n'}
+[3.310064] (-) TimerEvent: {}
+[3.365780] (cerberus_description) StdoutLine: {'line': b'3: -- run_test.py: return code 0\n'}
+[3.366217] (cerberus_description) StdoutLine: {'line': b"3: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/pep257.xunit.xml'\n"}
+[3.410224] (-) TimerEvent: {}
+[3.414423] (cerberus_description) StdoutLine: {'line': b'3/4 Test #3: pep257 ...........................   Passed    0.88 sec\n'}
+[3.414847] (cerberus_description) StdoutLine: {'line': b'test 4\n'}
+[3.415038] (cerberus_description) StdoutLine: {'line': b'    Start 4: xmllint\n'}
+[3.415210] (cerberus_description) StdoutLine: {'line': b'\n'}
+[3.415374] (cerberus_description) StdoutLine: {'line': b'4: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/xmllint.xunit.xml" "--package-name" "cerberus_description" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/ament_xmllint/xmllint.txt" "--command" "/opt/ros/humble/bin/ament_xmllint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/xmllint.xunit.xml"\n'}
+[3.415557] (cerberus_description) StdoutLine: {'line': b'4: Test timeout computed to be: 60\n'}
+[3.430152] (cerberus_mapping) StdoutLine: {'line': b'4: -- run_test.py: return code 0\n'}
+[3.430560] (cerberus_mapping) StdoutLine: {'line': b"4: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/test_results/cerberus_mapping/xmllint.xunit.xml'\n"}
+[3.510385] (-) TimerEvent: {}
+[3.513274] (cerberus_mapping) StdoutLine: {'line': b'4/4 Test #4: xmllint ..........................   Passed    0.75 sec\n'}
+[3.513681] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[3.513869] (cerberus_mapping) StdoutLine: {'line': b'75% tests passed, 1 tests failed out of 4\n'}
+[3.514030] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[3.514179] (cerberus_mapping) StdoutLine: {'line': b'Label Time Summary:\n'}
+[3.514327] (cerberus_mapping) StdoutLine: {'line': b'flake8        =   1.14 sec*proc (1 test)\n'}
+[3.514471] (cerberus_mapping) StdoutLine: {'line': b'lint_cmake    =   0.54 sec*proc (1 test)\n'}
+[3.514611] (cerberus_mapping) StdoutLine: {'line': b'linter        =   3.32 sec*proc (4 tests)\n'}
+[3.514750] (cerberus_mapping) StdoutLine: {'line': b'pep257        =   0.88 sec*proc (1 test)\n'}
+[3.514888] (cerberus_mapping) StdoutLine: {'line': b'xmllint       =   0.75 sec*proc (1 test)\n'}
+[3.515025] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[3.515160] (cerberus_mapping) StdoutLine: {'line': b'Total Test time (real) =   3.32 sec\n'}
+[3.515294] (cerberus_mapping) StdoutLine: {'line': b'\n'}
+[3.515431] (cerberus_mapping) StdoutLine: {'line': b'The following tests FAILED:\n'}
+[3.515573] (cerberus_mapping) StdoutLine: {'line': b'\t  1 - flake8 (Failed)\n'}
+[3.515712] (cerberus_mapping) StderrLine: {'line': b'Errors while running CTest\n'}
+[3.515910] (cerberus_mapping) StderrLine: {'line': b'Output from these tests are in: /home/HwHiAiUser/ros2_ws/build/cerberus_mapping/Testing/Temporary/LastTest.log\n'}
+[3.516069] (cerberus_mapping) StderrLine: {'line': b'Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.\n'}
+[3.520980] (cerberus_mapping) CommandEnded: {'returncode': 8}
+[3.528419] (cerberus_mapping) TestFailure: {'identifier': 'cerberus_mapping'}
+[3.528635] (cerberus_mapping) JobEnded: {'identifier': 'cerberus_mapping', 'rc': 0}
+[3.610558] (-) TimerEvent: {}
+[3.642077] (cerberus_description) StdoutLine: {'line': b"4: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_description':\n"}
+[3.642456] (cerberus_description) StdoutLine: {'line': b'4:  - /opt/ros/humble/bin/ament_xmllint --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/xmllint.xunit.xml\n'}
+[3.710694] (-) TimerEvent: {}
+[3.811022] (-) TimerEvent: {}
+[3.911381] (-) TimerEvent: {}
+[4.011766] (-) TimerEvent: {}
+[4.112130] (-) TimerEvent: {}
+[4.212506] (-) TimerEvent: {}
+[4.312880] (-) TimerEvent: {}
+[4.413306] (-) TimerEvent: {}
+[4.513661] (-) TimerEvent: {}
+[4.614017] (-) TimerEvent: {}
+[4.714365] (-) TimerEvent: {}
+[4.814712] (-) TimerEvent: {}
+[4.915069] (-) TimerEvent: {}
+[5.015425] (-) TimerEvent: {}
+[5.115753] (-) TimerEvent: {}
+[5.216085] (-) TimerEvent: {}
+[5.316427] (-) TimerEvent: {}
+[5.401410] (cerberus_description) StdoutLine: {'line': b"4: File 'package.xml' is valid\n"}
+[5.401791] (cerberus_description) StdoutLine: {'line': b'4: \n'}
+[5.401970] (cerberus_description) StdoutLine: {'line': b'4: No problems found\n'}
+[5.416522] (-) TimerEvent: {}
+[5.439780] (cerberus_description) StdoutLine: {'line': b'4: -- run_test.py: return code 0\n'}
+[5.440160] (cerberus_description) StdoutLine: {'line': b"4: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_description/test_results/cerberus_description/xmllint.xunit.xml'\n"}
+[5.470771] (cerberus_description) StdoutLine: {'line': b'4/4 Test #4: xmllint ..........................   Passed    2.06 sec\n'}
+[5.471533] (cerberus_description) StdoutLine: {'line': b'\n'}
+[5.471781] (cerberus_description) StdoutLine: {'line': b'100% tests passed, 0 tests failed out of 4\n'}
+[5.471954] (cerberus_description) StdoutLine: {'line': b'\n'}
+[5.472113] (cerberus_description) StdoutLine: {'line': b'Label Time Summary:\n'}
+[5.472266] (cerberus_description) StdoutLine: {'line': b'flake8        =   1.58 sec*proc (1 test)\n'}
+[5.472410] (cerberus_description) StdoutLine: {'line': b'lint_cmake    =   0.77 sec*proc (1 test)\n'}
+[5.472556] (cerberus_description) StdoutLine: {'line': b'linter        =   5.29 sec*proc (4 tests)\n'}
+[5.472734] (cerberus_description) StdoutLine: {'line': b'pep257        =   0.88 sec*proc (1 test)\n'}
+[5.472886] (cerberus_description) StdoutLine: {'line': b'xmllint       =   2.06 sec*proc (1 test)\n'}
+[5.473033] (cerberus_description) StdoutLine: {'line': b'\n'}
+[5.473214] (cerberus_description) StdoutLine: {'line': b'Total Test time (real) =   5.30 sec\n'}
+[5.475896] (cerberus_description) CommandEnded: {'returncode': 0}
+[5.477890] (cerberus_description) JobEnded: {'identifier': 'cerberus_description', 'rc': 0}
+[5.479691] (cerberus_bringup) JobStarted: {'identifier': 'cerberus_bringup'}
+[5.516625] (-) TimerEvent: {}
+[5.533335] (cerberus_bringup) Command: {'cmd': ['/usr/bin/ctest', '-C', 'Release', '-D', 'ExperimentalTest', '--no-compress-output', '-V', '--force-new-ctest-process'], 'cwd': '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup', 'env': OrderedDict([('SHELL', '/bin/bash'), ('ROS_VERSION', '2'), ('COLORTERM', 'truecolor'), ('VSCODE_DEBUGPY_ADAPTER_ENDPOINTS', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/.noConfigDebugAdapterEndpoints/endpoint-8670b09bd0ed69ab.txt'), ('HISTCONTROL', 'ignorespace'), ('TERM_PROGRAM_VERSION', '1.139.1'), ('GTK_IM_MODULE', 'ibus'), ('COPILOT_DEBUG_NONCE', 'e2d1b61b89857993ddd07d048e029034'), ('AI_AGENT', 'github_copilot_vscode_agent'), ('ROS_PYTHON_VERSION', '3'), ('MS_ENABLE_GE', '1'), ('PYDEVD_DISABLE_FILE_VALIDATION', '1'), ('XMODIFIERS', '@im=ibus'), ('NPU_HOST_INC', '/usr/local/Ascend/ascend-toolkit/latest/runtime/include'), ('NPU_HOST_LIB', '/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub/aarch64'), ('PWD', '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup'), ('LOGNAME', 'HwHiAiUser'), ('XDG_SESSION_TYPE', 'tty'), ('ROS_DOMAIN_ID', '0'), ('BUNDLED_DEBUGPY_PATH', '/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/libs/debugpy'), ('VSCODE_GIT_ASKPASS_NODE', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/node'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/HwHiAiUser'), ('LANG', 'C.UTF-8'), ('LS_COLORS', 'rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=30;41:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.arc=01;31:*.arj=01;31:*.taz=01;31:*.lha=01;31:*.lz4=01;31:*.lzh=01;31:*.lzma=01;31:*.tlz=01;31:*.txz=01;31:*.tzo=01;31:*.t7z=01;31:*.zip=01;31:*.z=01;31:*.dz=01;31:*.gz=01;31:*.lrz=01;31:*.lz=01;31:*.lzo=01;31:*.xz=01;31:*.zst=01;31:*.tzst=01;31:*.bz2=01;31:*.bz=01;31:*.tbz=01;31:*.tbz2=01;31:*.tz=01;31:*.deb=01;31:*.rpm=01;31:*.jar=01;31:*.war=01;31:*.ear=01;31:*.sar=01;31:*.rar=01;31:*.alz=01;31:*.ace=01;31:*.zoo=01;31:*.cpio=01;31:*.7z=01;31:*.rz=01;31:*.cab=01;31:*.wim=01;31:*.swm=01;31:*.dwm=01;31:*.esd=01;31:*.jpg=01;35:*.jpeg=01;35:*.mjpg=01;35:*.mjpeg=01;35:*.gif=01;35:*.bmp=01;35:*.pbm=01;35:*.pgm=01;35:*.ppm=01;35:*.tga=01;35:*.xbm=01;35:*.xpm=01;35:*.tif=01;35:*.tiff=01;35:*.png=01;35:*.svg=01;35:*.svgz=01;35:*.mng=01;35:*.pcx=01;35:*.mov=01;35:*.mpg=01;35:*.mpeg=01;35:*.m2v=01;35:*.mkv=01;35:*.webm=01;35:*.webp=01;35:*.ogm=01;35:*.mp4=01;35:*.m4v=01;35:*.mp4v=01;35:*.vob=01;35:*.qt=01;35:*.nuv=01;35:*.wmv=01;35:*.asf=01;35:*.rm=01;35:*.rmvb=01;35:*.flc=01;35:*.avi=01;35:*.fli=01;35:*.flv=01;35:*.gl=01;35:*.dl=01;35:*.xcf=01;35:*.xwd=01;35:*.yuv=01;35:*.cgm=01;35:*.emf=01;35:*.ogv=01;35:*.ogx=01;35:*.aac=00;36:*.au=00;36:*.flac=00;36:*.m4a=00;36:*.mid=00;36:*.midi=00;36:*.mka=00;36:*.mp3=00;36:*.mpc=00;36:*.ogg=00;36:*.ra=00;36:*.wav=00;36:*.oga=00;36:*.opus=00;36:*.spx=00;36:*.xspf=00;36:'), ('PYTHONSTARTUP', '/home/HwHiAiUser/.vscode-server/data/User/workspaceStorage/3626d2d472f0759e15a1f4fa9603c0d3/ms-python.python/pythonrc.py'), ('MS_DEV_FORCE_ACL', '1'), ('AMENT_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_bringup:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_mapping:/home/HwHiAiUser/ros2_ws/install/cerberus_description:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble'), ('GIT_ASKPASS', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass.sh'), ('CMAKE_PREFIX_PATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_bringup:/home/HwHiAiUser/ros2_ws/install/ydlidar_ros2_driver:/home/HwHiAiUser/ros2_ws/install/cerberus_mapping:/home/HwHiAiUser/ros2_ws/install/cerberus_description'), ('SSH_CONNECTION', '10.50.240.69 51436 10.50.240.253 22'), ('TOOLCHAIN_HOME', '/usr/local/Ascend/ascend-toolkit/latest/toolkit'), ('ASCEND_TOOLKIT_HOME', '/usr/local/Ascend/ascend-toolkit/latest'), ('VSCODE_GIT_ASKPASS_EXTRA_ARGS', ''), ('VSCODE_PYTHON_AUTOACTIVATE_GUARD', '1'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('XDG_SESSION_CLASS', 'user'), ('PYTHONPATH', '/home/HwHiAiUser/ros2_ws/install/cerberus_chassis/lib/python3.10/site-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages:/usr/local/Ascend/ascend-toolkit/latest/python/site-packages:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe:/usr/local/Ascend/ascend-toolkit/laster/python/site-packages:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe'), ('COLCON', '1'), ('TERM', 'xterm-256color'), ('LESSOPEN', '| /usr/bin/lesspipe %s'), ('USER', 'HwHiAiUser'), ('GIT_PAGER', 'cat'), ('VSCODE_GIT_IPC_HANDLE', '/run/user/1000/vscode-git-d7e4970a80.sock'), ('SHLVL', '1'), ('GIT_MERGE_AUTOEDIT', 'no'), ('GIT_EDITOR', ':'), ('QT_IM_MODULE', 'ibus'), ('XDG_SESSION_ID', '5'), ('ASCEND_OPP_PATH', '/usr/local/Ascend/ascend-toolkit/latest/opp'), ('LD_LIBRARY_PATH', '/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64:/usr/local/Ascend/ascend-toolkit/latest/tools/aml/lib64/plugin:/usr/local/Ascend/ascend-toolkit/latest/lib64:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:/usr/local/Ascend/ascend-toolkit/laster/runtime/lib64/stub/aarch64:/usr/local/Ascend/ascend-toolkit/laster/lib64:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/opskernel:/usr/local/Ascend/ascend-toolkit/laster/lib64/plugin/nnengine:/usr/local/Ascend/ascend-toolkit/laster/opp/built-in/op_impl/ai_core/tbe/op_tiling:/usr/local/Ascend/driver/lib64:/var/davinci/driver/lib64:/var/davinci/driver/lib64/common:/var/davinci/driver/lib64/driver:'), ('ASCEND_AICPU_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('ROS_LOCALHOST_ONLY', '0'), ('SSH_CLIENT', '10.50.240.69 51436 22'), ('COPILOT_AGENT', '1'), ('VSCODE_GIT_ASKPASS_MAIN', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/extensions/git/dist/askpass-main.js'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('BROWSER', '/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/helpers/browser.sh'), ('PATH', '/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/debugCommand:/home/HwHiAiUser/.vscode-server/data/User/globalStorage/github.copilot-chat/copilotCli:/home/HwHiAiUser/.vscode-server/cli/servers/Stable-04c0d99f4fb0d8afe6ce4f0c58e31e183ac3e4b1/server/bin/remote-cli:/home/HwHiAiUser/.local/bin:/opt/ros/humble/bin:/usr/local/Ascend/ascend-toolkit/latest/bin:/usr/local/Ascend/ascend-toolkit/latest/compiler/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/latest/tools/ccec_compiler/bin:/usr/local/Ascend/ascend-toolkit/laster/bin:/usr/local/Ascend/ascend-toolkit/laster/compiler/ccec_compiler/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/home/HwHiAiUser/.vscode-server/extensions/ms-python.debugpy-2026.6.0/bundled/scripts/noConfigScripts'), ('ASCEND_HOME_PATH', '/usr/local/Ascend/ascend-toolkit/latest'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('DEBIAN_FRONTEND', 'noninteractive'), ('ROS_DISTRO', 'humble'), ('OLDPWD', '/home/HwHiAiUser/ros2_ws'), ('TERM_PROGRAM', 'vscode'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-472027e6-9813-4d56-88d9-87bb04fe3527.sock'), ('_', '/usr/bin/env')]), 'shell': False}
+[5.550542] (cerberus_bringup) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/CTestConfiguration.ini\n'}
+[5.551403] (cerberus_bringup) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/CTestConfiguration.ini\n'}
+[5.551603] (cerberus_bringup) StdoutLine: {'line': b'   Site: orangepiaipro\n'}
+[5.551776] (cerberus_bringup) StdoutLine: {'line': b'   Build name: (empty)\n'}
+[5.552368] (cerberus_bringup) StdoutLine: {'line': b' Add coverage exclude regular expressions.\n'}
+[5.552529] (cerberus_bringup) StdoutLine: {'line': b'Create new tag: 20261002-1107 - Experimental\n'}
+[5.552681] (cerberus_bringup) StdoutLine: {'line': b'UpdateCTestConfiguration  from :/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/CTestConfiguration.ini\n'}
+[5.552835] (cerberus_bringup) StdoutLine: {'line': b'Parse Config file:/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/CTestConfiguration.ini\n'}
+[5.552985] (cerberus_bringup) StdoutLine: {'line': b'Test project /home/HwHiAiUser/ros2_ws/build/cerberus_bringup\n'}
+[5.553291] (cerberus_bringup) StdoutLine: {'line': b'Constructing a list of tests\n'}
+[5.553452] (cerberus_bringup) StdoutLine: {'line': b'Done constructing a list of tests\n'}
+[5.553605] (cerberus_bringup) StdoutLine: {'line': b'Updating test list for fixtures\n'}
+[5.553752] (cerberus_bringup) StdoutLine: {'line': b'Added 0 tests to meet fixture requirements\n'}
+[5.553898] (cerberus_bringup) StdoutLine: {'line': b'Checking test dependency graph...\n'}
+[5.554044] (cerberus_bringup) StdoutLine: {'line': b'Checking test dependency graph end\n'}
+[5.554193] (cerberus_bringup) StdoutLine: {'line': b'test 1\n'}
+[5.554340] (cerberus_bringup) StdoutLine: {'line': b'    Start 1: flake8\n'}
+[5.554485] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[5.554630] (cerberus_bringup) StdoutLine: {'line': b'1: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/flake8.xunit.xml" "--package-name" "cerberus_bringup" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/ament_flake8/flake8.txt" "--command" "/opt/ros/humble/bin/ament_flake8" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/flake8.xunit.xml"\n'}
+[5.554792] (cerberus_bringup) StdoutLine: {'line': b'1: Test timeout computed to be: 60\n'}
+[5.616758] (-) TimerEvent: {}
+[5.691747] (cerberus_bringup) StdoutLine: {'line': b"1: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_bringup':\n"}
+[5.692122] (cerberus_bringup) StdoutLine: {'line': b'1:  - /opt/ros/humble/bin/ament_flake8 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/flake8.xunit.xml\n'}
+[5.716838] (-) TimerEvent: {}
+[5.817112] (-) TimerEvent: {}
+[5.917422] (-) TimerEvent: {}
+[6.017716] (-) TimerEvent: {}
+[6.099957] (cerberus_bringup) StdoutLine: {'line': b'1: def generate_launch_description():\n'}
+[6.100346] (cerberus_bringup) StdoutLine: {'line': b'1: ^\n'}
+[6.100537] (cerberus_bringup) StdoutLine: {'line': b"1:     bringup_dir = get_package_share_directory('cerberus_bringup')\n"}
+[6.100708] (cerberus_bringup) StdoutLine: {'line': b'1:     ^\n'}
+[6.100866] (cerberus_bringup) StdoutLine: {'line': b'1:     #\xe7\xa1\xac\xe4\xbb\xb6\xe9\xa9\xb1\xe5\x8a\xa8\xe5\x90\xaf\xe5\x8a\xa8\n'}
+[6.101018] (cerberus_bringup) StdoutLine: {'line': b'1:     ^\n'}
+[6.101213] (cerberus_bringup) StdoutLine: {'line': b'1:     #SLAM(\xe5\xbb\xb6\xe8\xbf\x9f3\xe7\xa7\x92\xe5\x90\xaf\xe5\x8a\xa8)\n'}
+[6.101369] (cerberus_bringup) StdoutLine: {'line': b'1:     ^\n'}
+[6.101522] (cerberus_bringup) StdoutLine: {'line': b'1:         period = 3.0, #\xe5\xbb\xb6\xe8\xbf\x9f\xe4\xb8\x89\xe7\xa7\x92\n'}
+[6.101674] (cerberus_bringup) StdoutLine: {'line': b'1:               ^\n'}
+[6.101820] (cerberus_bringup) StdoutLine: {'line': b'1:         period = 3.0, #\xe5\xbb\xb6\xe8\xbf\x9f\xe4\xb8\x89\xe7\xa7\x92\n'}
+[6.101966] (cerberus_bringup) StdoutLine: {'line': b'1:                 ^\n'}
+[6.102110] (cerberus_bringup) StdoutLine: {'line': b'1:         period = 3.0, #\xe5\xbb\xb6\xe8\xbf\x9f\xe4\xb8\x89\xe7\xa7\x92\n'}
+[6.102252] (cerberus_bringup) StdoutLine: {'line': b'1:                      ^\n'}
+[6.102395] (cerberus_bringup) StdoutLine: {'line': b'1:         period = 3.0, #\xe5\xbb\xb6\xe8\xbf\x9f\xe4\xb8\x89\xe7\xa7\x92\n'}
+[6.102546] (cerberus_bringup) StdoutLine: {'line': b'1:                       ^\n'}
+[6.102690] (cerberus_bringup) StdoutLine: {'line': b'1:         actions = [mapping]\n'}
+[6.102837] (cerberus_bringup) StdoutLine: {'line': b'1:                ^\n'}
+[6.102986] (cerberus_bringup) StdoutLine: {'line': b'1:         actions = [mapping]\n'}
+[6.103131] (cerberus_bringup) StdoutLine: {'line': b'1:                  ^\n'}
+[6.103276] (cerberus_bringup) StdoutLine: {'line': b'1:     #rviz(\xe5\xbb\xb6\xe8\xbf\x9f5\xe7\xa7\x92\xe5\x90\xaf\xe5\x8a\xa8)\n'}
+[6.103421] (cerberus_bringup) StdoutLine: {'line': b'1:     ^\n'}
+[6.103563] (cerberus_bringup) StdoutLine: {'line': b"1:         package= 'rviz2',\n"}
+[6.103701] (cerberus_bringup) StdoutLine: {'line': b'1:                 ^\n'}
+[6.103839] (cerberus_bringup) StdoutLine: {'line': b"1:         executable= 'rviz2',\n"}
+[6.103976] (cerberus_bringup) StdoutLine: {'line': b'1:                    ^\n'}
+[6.104116] (cerberus_bringup) StdoutLine: {'line': b"1:         output = 'screen'\n"}
+[6.104252] (cerberus_bringup) StdoutLine: {'line': b'1:               ^\n'}
+[6.104398] (cerberus_bringup) StdoutLine: {'line': b"1:         output = 'screen'\n"}
+[6.104583] (cerberus_bringup) StdoutLine: {'line': b'1:                 ^\n'}
+[6.104734] (cerberus_bringup) StdoutLine: {'line': b'1:         period = 5.0,\n'}
+[6.104878] (cerberus_bringup) StdoutLine: {'line': b'1:               ^\n'}
+[6.105018] (cerberus_bringup) StdoutLine: {'line': b'1:         period = 5.0,\n'}
+[6.105228] (cerberus_bringup) StdoutLine: {'line': b'1:                 ^\n'}
+[6.105374] (cerberus_bringup) StdoutLine: {'line': b'1:         actions = [rviz]\n'}
+[6.105510] (cerberus_bringup) StdoutLine: {'line': b'1:                ^\n'}
+[6.105648] (cerberus_bringup) StdoutLine: {'line': b'1:         actions = [rviz]\n'}
+[6.105788] (cerberus_bringup) StdoutLine: {'line': b'1:                  ^\n'}
+[6.105928] (cerberus_bringup) StdoutLine: {'line': b'1:     ])      ^\n'}
+[6.106076] (cerberus_bringup) StdoutLine: {'line': b'1: 12    E251 unexpected spaces around keyword / parameter equals\n'}
+[6.106219] (cerberus_bringup) StdoutLine: {'line': b'1: 1     E261 at least two spaces before inline comment\n'}
+[6.106358] (cerberus_bringup) StdoutLine: {'line': b"1: 1     E262 inline comment should start with '# '\n"}
+[6.106495] (cerberus_bringup) StdoutLine: {'line': b"1: 3     E265 block comment should start with '# '\n"}
+[6.106635] (cerberus_bringup) StdoutLine: {'line': b'1: 1     E302 expected 2 blank lines, found 1\n'}
+[6.106826] (cerberus_bringup) StdoutLine: {'line': b"1: 1     F841 local variable 'bringup_dir' is assigned to but never used\n"}
+[6.106975] (cerberus_bringup) StdoutLine: {'line': b'1: 1     W292 no newline at end of file\n'}
+[6.107123] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.107264] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:8:1: E302 expected 2 blank lines, found 1\n'}
+[6.107403] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.107544] (cerberus_bringup) StdoutLine: {'line': b"1: ./launch/bringup.launch.py:9:5: F841 local variable 'bringup_dir' is assigned to but never used\n"}
+[6.107689] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.107846] (cerberus_bringup) StdoutLine: {'line': b"1: ./launch/bringup.launch.py:15:5: E265 block comment should start with '# '\n"}
+[6.107990] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.108131] (cerberus_bringup) StdoutLine: {'line': b"1: ./launch/bringup.launch.py:49:5: E265 block comment should start with '# '\n"}
+[6.108273] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.108417] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:63:15: E251 unexpected spaces around keyword / parameter equals\n'}
+[6.108559] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.108700] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:63:17: E251 unexpected spaces around keyword / parameter equals\n'}
+[6.108843] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.108987] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:63:22: E261 at least two spaces before inline comment\n'}
+[6.109176] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.109331] (cerberus_bringup) StdoutLine: {'line': b"1: ./launch/bringup.launch.py:63:23: E262 inline comment should start with '# '\n"}
+[6.109481] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.109623] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:64:16: E251 unexpected spaces around keyword / parameter equals\n'}
+[6.109764] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.109901] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:64:18: E251 unexpected spaces around keyword / parameter equals\n'}
+[6.110037] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.110171] (cerberus_bringup) StdoutLine: {'line': b"1: ./launch/bringup.launch.py:67:5: E265 block comment should start with '# '\n"}
+[6.110310] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.110455] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:72:17: E251 unexpected spaces around keyword / parameter equals\n'}
+[6.110597] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.110733] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:73:20: E251 unexpected spaces around keyword / parameter equals\n'}
+[6.110935] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.111085] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:75:15: E251 unexpected spaces around keyword / parameter equals\n'}
+[6.111233] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.111374] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:75:17: E251 unexpected spaces around keyword / parameter equals\n'}
+[6.111516] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.111654] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:79:15: E251 unexpected spaces around keyword / parameter equals\n'}
+[6.111796] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.111935] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:79:17: E251 unexpected spaces around keyword / parameter equals\n'}
+[6.112073] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.112211] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:80:16: E251 unexpected spaces around keyword / parameter equals\n'}
+[6.112351] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.112487] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:80:18: E251 unexpected spaces around keyword / parameter equals\n'}
+[6.112650] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.112788] (cerberus_bringup) StdoutLine: {'line': b'1: ./launch/bringup.launch.py:91:7: W292 no newline at end of file\n'}
+[6.112928] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.113114] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.113281] (cerberus_bringup) StdoutLine: {'line': b'1: 1 files checked\n'}
+[6.113426] (cerberus_bringup) StdoutLine: {'line': b'1: 20 errors\n'}
+[6.113569] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.113708] (cerberus_bringup) StdoutLine: {'line': b"1: 'E'-type errors: 18\n"}
+[6.113850] (cerberus_bringup) StdoutLine: {'line': b"1: 'F'-type errors: 1\n"}
+[6.113994] (cerberus_bringup) StdoutLine: {'line': b"1: 'W'-type errors: 1\n"}
+[6.114134] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.114272] (cerberus_bringup) StdoutLine: {'line': b'1: Checked files:\n'}
+[6.114412] (cerberus_bringup) StdoutLine: {'line': b'1: \n'}
+[6.114550] (cerberus_bringup) StdoutLine: {'line': b'1: * ./launch/bringup.launch.py\n'}
+[6.117805] (-) TimerEvent: {}
+[6.169547] (cerberus_bringup) StdoutLine: {'line': b'1: -- run_test.py: return code 1\n'}
+[6.169932] (cerberus_bringup) StdoutLine: {'line': b"1: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/flake8.xunit.xml'\n"}
+[6.201786] (cerberus_bringup) StdoutLine: {'line': b'1/4 Test #1: flake8 ...........................***Failed    0.65 sec\n'}
+[6.202166] (cerberus_bringup) StdoutLine: {'line': b'test 2\n'}
+[6.202352] (cerberus_bringup) StdoutLine: {'line': b'    Start 2: lint_cmake\n'}
+[6.202515] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[6.202669] (cerberus_bringup) StdoutLine: {'line': b'2: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/lint_cmake.xunit.xml" "--package-name" "cerberus_bringup" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/ament_lint_cmake/lint_cmake.txt" "--command" "/opt/ros/humble/bin/ament_lint_cmake" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/lint_cmake.xunit.xml"\n'}
+[6.202843] (cerberus_bringup) StdoutLine: {'line': b'2: Test timeout computed to be: 60\n'}
+[6.217945] (-) TimerEvent: {}
+[6.318268] (-) TimerEvent: {}
+[6.341216] (cerberus_bringup) StdoutLine: {'line': b"2: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_bringup':\n"}
+[6.341598] (cerberus_bringup) StdoutLine: {'line': b'2:  - /opt/ros/humble/bin/ament_lint_cmake --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/lint_cmake.xunit.xml\n'}
+[6.418403] (-) TimerEvent: {}
+[6.503869] (cerberus_bringup) StdoutLine: {'line': b'2: \n'}
+[6.504235] (cerberus_bringup) StdoutLine: {'line': b'2: No problems found\n'}
+[6.518571] (-) TimerEvent: {}
+[6.540489] (cerberus_bringup) StdoutLine: {'line': b'2: -- run_test.py: return code 0\n'}
+[6.540881] (cerberus_bringup) StdoutLine: {'line': b"2: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/lint_cmake.xunit.xml'\n"}
+[6.573402] (cerberus_bringup) StdoutLine: {'line': b'2/4 Test #2: lint_cmake .......................   Passed    0.37 sec\n'}
+[6.574016] (cerberus_bringup) StdoutLine: {'line': b'test 3\n'}
+[6.574206] (cerberus_bringup) StdoutLine: {'line': b'    Start 3: pep257\n'}
+[6.574371] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[6.574524] (cerberus_bringup) StdoutLine: {'line': b'3: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/pep257.xunit.xml" "--package-name" "cerberus_bringup" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/ament_pep257/pep257.txt" "--command" "/opt/ros/humble/bin/ament_pep257" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/pep257.xunit.xml"\n'}
+[6.574738] (cerberus_bringup) StdoutLine: {'line': b'3: Test timeout computed to be: 60\n'}
+[6.618689] (-) TimerEvent: {}
+[6.716027] (cerberus_bringup) StdoutLine: {'line': b"3: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_bringup':\n"}
+[6.716407] (cerberus_bringup) StdoutLine: {'line': b'3:  - /opt/ros/humble/bin/ament_pep257 --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/pep257.xunit.xml\n'}
+[6.718759] (-) TimerEvent: {}
+[6.818976] (-) TimerEvent: {}
+[6.919297] (-) TimerEvent: {}
+[6.996476] (cerberus_bringup) StdoutLine: {'line': b'3: checking ./launch/bringup.launch.py\n'}
+[6.996851] (cerberus_bringup) StdoutLine: {'line': b'3: No problems found\n'}
+[7.019455] (-) TimerEvent: {}
+[7.065946] (cerberus_bringup) StdoutLine: {'line': b'3: -- run_test.py: return code 0\n'}
+[7.066383] (cerberus_bringup) StdoutLine: {'line': b"3: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/pep257.xunit.xml'\n"}
+[7.096778] (cerberus_bringup) StdoutLine: {'line': b'3/4 Test #3: pep257 ...........................   Passed    0.52 sec\n'}
+[7.097203] (cerberus_bringup) StdoutLine: {'line': b'test 4\n'}
+[7.097392] (cerberus_bringup) StdoutLine: {'line': b'    Start 4: xmllint\n'}
+[7.097555] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[7.097706] (cerberus_bringup) StdoutLine: {'line': b'4: Test command: /usr/bin/python3 "-u" "/opt/ros/humble/share/ament_cmake_test/cmake/run_test.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/xmllint.xunit.xml" "--package-name" "cerberus_bringup" "--output-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/ament_xmllint/xmllint.txt" "--command" "/opt/ros/humble/bin/ament_xmllint" "--xunit-file" "/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/xmllint.xunit.xml"\n'}
+[7.097879] (cerberus_bringup) StdoutLine: {'line': b'4: Test timeout computed to be: 60\n'}
+[7.119542] (-) TimerEvent: {}
+[7.219822] (-) TimerEvent: {}
+[7.236208] (cerberus_bringup) StdoutLine: {'line': b"4: -- run_test.py: invoking following command in '/home/HwHiAiUser/ros2_ws/src/cerberus_bringup':\n"}
+[7.236571] (cerberus_bringup) StdoutLine: {'line': b'4:  - /opt/ros/humble/bin/ament_xmllint --xunit-file /home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/xmllint.xunit.xml\n'}
+[7.319953] (-) TimerEvent: {}
+[7.420296] (-) TimerEvent: {}
+[7.520648] (-) TimerEvent: {}
+[7.620979] (-) TimerEvent: {}
+[7.721336] (-) TimerEvent: {}
+[7.821687] (-) TimerEvent: {}
+[7.922043] (-) TimerEvent: {}
+[8.022400] (-) TimerEvent: {}
+[8.108561] (cerberus_bringup) StdoutLine: {'line': b"4: File 'package.xml' is valid\n"}
+[8.108970] (cerberus_bringup) StdoutLine: {'line': b'4: \n'}
+[8.109344] (cerberus_bringup) StdoutLine: {'line': b'4: No problems found\n'}
+[8.122517] (-) TimerEvent: {}
+[8.147621] (cerberus_bringup) StdoutLine: {'line': b'4: -- run_test.py: return code 0\n'}
+[8.148010] (cerberus_bringup) StdoutLine: {'line': b"4: -- run_test.py: verify result file '/home/HwHiAiUser/ros2_ws/build/cerberus_bringup/test_results/cerberus_bringup/xmllint.xunit.xml'\n"}
+[8.179401] (cerberus_bringup) StdoutLine: {'line': b'4/4 Test #4: xmllint ..........................   Passed    1.08 sec\n'}
+[8.180218] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[8.180465] (cerberus_bringup) StdoutLine: {'line': b'75% tests passed, 1 tests failed out of 4\n'}
+[8.180691] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[8.180888] (cerberus_bringup) StdoutLine: {'line': b'Label Time Summary:\n'}
+[8.181429] (cerberus_bringup) StdoutLine: {'line': b'flake8        =   0.65 sec*proc (1 test)\n'}
+[8.181647] (cerberus_bringup) StdoutLine: {'line': b'lint_cmake    =   0.37 sec*proc (1 test)\n'}
+[8.181850] (cerberus_bringup) StdoutLine: {'line': b'linter        =   2.63 sec*proc (4 tests)\n'}
+[8.182055] (cerberus_bringup) StdoutLine: {'line': b'pep257        =   0.52 sec*proc (1 test)\n'}
+[8.182284] (cerberus_bringup) StdoutLine: {'line': b'xmllint       =   1.08 sec*proc (1 test)\n'}
+[8.182490] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[8.182692] (cerberus_bringup) StdoutLine: {'line': b'Total Test time (real) =   2.63 sec\n'}
+[8.182894] (cerberus_bringup) StdoutLine: {'line': b'\n'}
+[8.183094] (cerberus_bringup) StdoutLine: {'line': b'The following tests FAILED:\n'}
+[8.183293] (cerberus_bringup) StdoutLine: {'line': b'\t  1 - flake8 (Failed)\n'}
+[8.183830] (cerberus_bringup) StderrLine: {'line': b'Errors while running CTest\n'}
+[8.184972] (cerberus_bringup) StderrLine: {'line': b'Output from these tests are in: /home/HwHiAiUser/ros2_ws/build/cerberus_bringup/Testing/Temporary/LastTest.log\n'}
+[8.185409] (cerberus_bringup) StderrLine: {'line': b'Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.\n'}
+[8.185863] (cerberus_bringup) CommandEnded: {'returncode': 8}
+[8.186633] (cerberus_bringup) TestFailure: {'identifier': 'cerberus_bringup'}
+[8.186697] (cerberus_bringup) JobEnded: {'identifier': 'cerberus_bringup', 'rc': 0}
+[8.187341] (-) EventReactorShutdown: {}

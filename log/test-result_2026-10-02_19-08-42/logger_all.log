@@ -1,0 +1,12 @@
+[0.215s] DEBUG:colcon:Command line arguments: ['/usr/bin/colcon', 'test-result']
+[0.215s] DEBUG:colcon:Parsed command line arguments: Namespace(log_base=None, log_level=None, verb_name='test-result', test_result_base='build', all=False, result_files_only=False, verbose=False, delete=False, delete_yes=False, verb_parser=<colcon_defaults.argument_parser.defaults.DefaultArgumentsDecorator object at 0xdfffde939720>, verb_extension=<colcon_test_result.verb.test_result.TestResultVerb object at 0xdfffdeb21f30>, main=<bound method TestResultVerb.main of <colcon_test_result.verb.test_result.TestResultVerb object at 0xdfffdeb21f30>>)
+[0.221s] Level 1:colcon.colcon_test_result.test_result:get_test_results(ctest)
+[0.236s] Level 1:colcon.colcon_test_result.test_result:get_test_results(xunit)
+[0.237s] DEBUG:colcon.colcon_test_result.test_result.xunit:Skipping 'build/cerberus_bringup/Testing/20261002-1107/Test.xml': the root tag is neither 'testsuite' nor 'testsuites'
+[0.238s] DEBUG:colcon.colcon_test_result.test_result.xunit:Skipping 'build/cerberus_bringup/Testing/20261002-1108/Test.xml': the root tag is neither 'testsuite' nor 'testsuites'
+[0.239s] DEBUG:colcon.colcon_test_result.test_result.xunit:Skipping 'build/cerberus_chassis/package.xml': the root tag is neither 'testsuite' nor 'testsuites'
+[0.241s] DEBUG:colcon.colcon_test_result.test_result.xunit:Skipping 'build/cerberus_description/Testing/20261002-1107/Test.xml': the root tag is neither 'testsuite' nor 'testsuites'
+[0.242s] DEBUG:colcon.colcon_test_result.test_result.xunit:Skipping 'build/cerberus_description/Testing/20261002-1108/Test.xml': the root tag is neither 'testsuite' nor 'testsuites'
+[0.244s] DEBUG:colcon.colcon_test_result.test_result.xunit:Skipping 'build/cerberus_mapping/Testing/20261002-1107/Test.xml': the root tag is neither 'testsuite' nor 'testsuites'
+[0.244s] DEBUG:colcon.colcon_test_result.test_result.xunit:Skipping 'build/cerberus_mapping/Testing/20261002-1108/Test.xml': the root tag is neither 'testsuite' nor 'testsuites'
+[0.248s] DEBUG:colcon.colcon_test_result.test_result.xunit:Skipping 'build/ydlidar_ros2_driver/Testing/20261002-1108/Test.xml': the root tag is neither 'testsuite' nor 'testsuites'

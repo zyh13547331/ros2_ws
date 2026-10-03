@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite
+  name="cerberus_mapping.pep257"
+  tests="1"
+  errors="0"
+  failures="0"
+  time="0.036"
+>
+  <testcase
+    name="./launch/mapping.launch.py"
+    classname="cerberus_mapping.pep257"/>
+  <system-out>Checked files:
+* ./launch/mapping.launch.py</system-out>
+</testsuite>

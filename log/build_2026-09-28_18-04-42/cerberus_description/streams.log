@@ -1,0 +1,25 @@
+[0.729s] Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_description -- -j3 -l3
+[0.857s] Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_description -- -j3 -l3
+[0.902s] Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_description
+[0.931s] -- Install configuration: ""
+[0.932s] -- Execute custom install script
+[0.932s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/urdf/cerberus.urdf.xacro
+[0.937s] -- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/launch/__pycache__/description.launch.cpython-310.pyc
+[0.958s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/launch/description.launch.py
+[0.958s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/rviz/description.rviz
+[0.958s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/ament_index/resource_index/package_run_dependencies/cerberus_description
+[0.959s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/ament_index/resource_index/parent_prefix_path/cerberus_description
+[0.959s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/environment/ament_prefix_path.sh
+[0.960s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/environment/ament_prefix_path.dsv
+[0.960s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/environment/path.sh
+[0.960s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/environment/path.dsv
+[0.961s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/local_setup.bash
+[0.961s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/local_setup.sh
+[0.961s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/local_setup.zsh
+[0.962s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/local_setup.dsv
+[0.962s] -- Symlinking: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.dsv
+[0.983s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/ament_index/resource_index/packages/cerberus_description
+[0.983s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/cmake/cerberus_descriptionConfig.cmake
+[0.984s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/cmake/cerberus_descriptionConfig-version.cmake
+[0.984s] -- Up-to-date symlink: /home/HwHiAiUser/ros2_ws/install/cerberus_description/share/cerberus_description/package.xml
+[0.993s] Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/home/HwHiAiUser/ros2_ws/install/cerberus_chassis:/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_description

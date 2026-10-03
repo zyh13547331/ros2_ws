@@ -1,0 +1,6 @@
+Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake /home/HwHiAiUser/ros2_ws/src/cerberus_mapping -DCMAKE_INSTALL_PREFIX=/home/HwHiAiUser/ros2_ws/install/cerberus_mapping
+Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake /home/HwHiAiUser/ros2_ws/src/cerberus_mapping -DCMAKE_INSTALL_PREFIX=/home/HwHiAiUser/ros2_ws/install/cerberus_mapping
+Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_mapping -- -j3 -l3
+Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_mapping -- -j3 -l3
+Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_mapping
+Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_mapping' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_mapping

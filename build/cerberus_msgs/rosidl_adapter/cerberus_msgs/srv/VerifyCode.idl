@@ -1,0 +1,27 @@
+// generated from rosidl_adapter/resource/srv.idl.em
+// with input from cerberus_msgs/srv/VerifyCode.srv
+// generated code does not contain a copyright notice
+
+
+module cerberus_msgs {
+  module srv {
+    @verbatim (language="comment", text=
+      "待验证的取货码")
+    struct VerifyCode_Request {
+      string code;
+
+      @verbatim (language="comment", text=
+        "对应的订单编号")
+      string order_id;
+    };
+    @verbatim (language="comment", text=
+      "验证是否通过")
+    struct VerifyCode_Response {
+      boolean success;
+
+      @verbatim (language="comment", text=
+        "验证结果说明")
+      string message;
+    };
+  };
+};

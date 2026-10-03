@@ -1,0 +1,1 @@
+/home/HwHiAiUser/ros2_ws/build/cerberus_mapping/ament_cmake_environment_hooks/local_setup.bash
