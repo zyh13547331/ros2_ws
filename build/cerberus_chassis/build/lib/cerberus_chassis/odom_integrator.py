@@ -66,7 +66,10 @@ class OdomIntegrator:
 
         self.x += dx
         self.y += dy
-        self.theta = math.atan2(math.sin(self.theta), math.cos(self.theta))
+        # 必须把这一拍的转角加进去再归一化，否则 yaw 恒为 0（历史 bug：
+        # 原地转时里程计认为没转，SLAM 的旋转先验全错，地图无法扩展）
+        self.theta = math.atan2(
+            math.sin(self.theta + dtheta), math.cos(self.theta + dtheta))
 
         return v, w          # 返回速度给调用者；位姿已存在 self 里
 

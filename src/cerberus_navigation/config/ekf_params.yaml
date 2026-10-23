@@ -1,0 +1,44 @@
+# robot_localization EKF：轮速提供平移，IMU 提供航向。
+#
+# 为什么不直接融合底盘 odom 的 yaw：实测履带原地转打滑严重（指令 ±160mm/s，
+# 反馈只有 ±40~50mm/s），轮速差积分出的 yaw 不可信，是之前地图呈放射状的主因。
+# 所以这里只取 odom 的 vx，航向完全交给 IMU（STM32 融合输出的 yaw）。
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0
+    sensor_timeout: 0.2
+    two_d_mode: true
+    publish_tf: true
+    # EKF 发布 odom->base_footprint；底盘侧必须 publish_tf:=false
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_footprint
+    world_frame: odom
+
+    # 轮速里程计：只取 vx
+    # 顺序: x y z roll pitch yaw vx vy vz vroll vpitch vyaw ax ay az
+    odom0: /odom
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  false, false,
+                   false, false, false,
+                   false, false, false]
+    odom0_differential: false
+    odom0_relative: false
+    odom0_queue_size: 10
+
+    # IMU：取 yaw 与 yaw 角速度（角速度由驱动用 yaw 差分估计）
+    imu0: /imu
+    imu0_config: [false, false, false,
+                  false, false, true,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+    imu0_differential: false
+    imu0_relative: false
+    imu0_queue_size: 10
+    imu0_remove_gravitational_acceleration: false
+
+    transform_timeout: 0.1
+    print_diagnostics: true
+    debug: false

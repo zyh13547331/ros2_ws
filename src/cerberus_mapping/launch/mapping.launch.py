@@ -1,46 +1,17 @@
+"""启动 SLAM Toolbox 建图，可选加载地图 RViz 配置。"""
+
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription
-from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.actions import DeclareLaunchArgument
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
 def generate_launch_description():
-    # 各包路径
-    desc_dir = get_package_share_directory('cerberus_description')
-    chassis_dir = get_package_share_directory('cerberus_chassis')
-    ydlidar_dir = get_package_share_directory('ydlidar_ros2_driver')
     mapping_dir = get_package_share_directory('cerberus_mapping')
 
-    # 1. URDF
-    description = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(desc_dir, 'launch', 'description.launch.py')
-        )
-    )
-
-    # 2. 底盘驱动
-    chassis = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(chassis_dir, 'launch', 'chassis_driver.launch.py')
-        )
-    )
-
-    # 3. 雷达
-    # 用 X4.yaml：型号对应文件，DTR/单通道等本板修正都在里面；
-    # 显式写出来，避免以后被别的默认值替换
-    lidar = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(ydlidar_dir, 'launch', 'ydlidar_launch.py')
-        ),
-        launch_arguments=[(
-            'params_file',
-            os.path.join(ydlidar_dir, 'params', 'X4.yaml'),
-        )],
-    )
-
-    # 4. slam_toolbox
     slam = Node(
         package='slam_toolbox',
         executable='async_slam_toolbox_node',
@@ -52,9 +23,19 @@ def generate_launch_description():
         output='screen'
     )
 
+    rviz = Node(
+        package='rviz2',
+        executable='rviz2',
+        arguments=['-d', os.path.join(mapping_dir, 'rviz', 'mapping.rviz')],
+        output='screen',
+        condition=IfCondition(LaunchConfiguration('rviz')),
+    )
+
     return LaunchDescription([
-        description,
-        chassis,
-        lidar,
+        DeclareLaunchArgument(
+            'rviz',
+            default_value='true',
+            description='是否启动建图用 RViz2'),
         slam,
+        rviz,
     ])

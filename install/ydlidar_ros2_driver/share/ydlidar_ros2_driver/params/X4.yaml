@@ -1,1 +1,29 @@
-/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/params/X4.yaml
+# 对应型号的驱动参数模板；用 launch 的 params_file 选择，勿跨型号照搬配置。
+# angle 单位为度、range 单位为米、frequency 单位为 Hz；串口、采样和电机选项按硬件规格调整。
+ydlidar_ros2_driver_node:
+  ros__parameters:
+    # 雷达串口。本车用 CP2102 转串口，枚举成 /dev/ttyUSB4；
+    # 而 /dev/ttyUSB0~3 是 Quectel EC25 4G 模块的 AT/NMEA/ppp 口，
+    # 直接写 ttyUSB0 会打开 4G 模块 → 收不到扫描数据。
+    # 用 by-id 路径可避免插拔后编号漂移。
+    port: /dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0
+    frame_id: laser_frame  # 点云/扫描坐标系，需与 URDF 中的 TF 名一致。
+    ignore_array: ""
+    baudrate: 128000  # 通信波特率，需与 X4 型号匹配。
+    lidar_type: 1
+    device_type: 0
+    sample_rate: 5
+    abnormal_check_count: 4
+    fixed_resolution: false
+    reversion: false
+    inverted: true
+    auto_reconnect: true
+    isSingleChannel: true
+    intensity: false
+    support_motor_dtr: true
+    angle_max: 180.0  # 输出角度范围，单位度。
+    angle_min: -180.0
+    range_max: 10.0  # 有效距离范围，单位米。
+    range_min: 0.1
+    frequency: 10.0  # 扫描频率，单位 Hz。
+    invalid_range_is_inf: false

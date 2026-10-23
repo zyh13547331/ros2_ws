@@ -1,11 +1,11 @@
 ~/ros2_ws/src/
 ├── ydlidar_ros2_driver/        第三方驱动，不动
-├── cerberus_msgs/              ⚠️ 待建（自定义接口）
+├── cerberus_msgs/              ✅ 完成
 ├── cerberus_description/       ✅ 完成
 ├── cerberus_chassis/           ✅ 完成
-├── cerberus_bringup/           ⚠️ 待补（整车总入口）
-├── cerberus_mapping/           ✅ 完成（未实车建图）
-├── cerberus_navigation/        ⚠️ 待补（Nav2参数+地图）
-├── cerberus_task/              ⚠️ 待建（任务调度）
-├── cerberus_vision/            ⏸️ 后置（YOLO）
+├── cerberus_bringup/           ✅ 完成
+├── cerberus_mapping/           ⚠️ 脚手架完成，待实车建图+存图（maps/ 为空）
+├── cerberus_navigation/        ❌ 未建（需先实车建图，再配 Nav2 参数+地图）
+├── cerberus_task/              ❌ 未建（任务调度）
+├── cerberus_vision/            ✅ 完成
 └── cerberus_monitor/           ⏸️ 后置（4G/远程）

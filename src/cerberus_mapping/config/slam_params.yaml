@@ -1,3 +1,6 @@
+# slam_toolbox 建图参数；由 mapping.launch.py 加载。
+# 常用调参：resolution 为地图格长(m)，scan_topic/base_frame 要与雷达和 URDF 一致；
+# 地图刷新、匹配和闭环参数可按地图质量与设备负载调整。
 slam_toolbox:
   ros__parameters:
     # ---- 坐标系 ----

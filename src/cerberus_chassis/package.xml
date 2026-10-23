@@ -18,6 +18,7 @@
   <!--补充：serial_link.py 依赖 pyserial，原来 package.xml 没声明，换机器 rosdep 装不出来-->
   <exec_depend>python3-serial</exec_depend>
   <!--新增：launch/ 目录下的启动文件需要这两个运行依赖-->
+  <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
 

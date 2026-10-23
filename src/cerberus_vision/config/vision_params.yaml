@@ -1,14 +1,35 @@
 cerberus_vision:
   ros__parameters:
-    # 相机原始图像输入话题，需与相机驱动发布的话题名一致。
+    # 默认直接从 V4L2 摄像头采集 MJPEG；设为 false 时订阅 input_topic。
+    use_camera: true
+    camera_device: "/dev/video0"
+    camera_width: 1280
+    camera_height: 720
+    camera_fps: 30
+    # 外部 ROS 图像输入话题，需与相机驱动发布的话题名一致。
     input_topic: "/image_raw"
     # 每收到这么多帧才推理一次；增大该值可降低推理负载。
-    infer_interval: 3
+    infer_interval: 2
+    # 推理并发流数：>1 时每条流一个模型实例交替提交。
+    # 实测 310B4 单 AI Core，多流只会串行排队（2 流吞吐不变、延迟×2），故默认 1。
+    infer_streams: 1
+    # 性能日志：每 5s 打印采集/预处理/NPU 推理耗时。默认关闭，排查性能时再开。
+    perf_log: false
+    # 仅限制供 rqt 查看用的图像；检测话题仍按推理速度发布。
+    debug_image_fps: 10.0
+    # 调试图输出宽度；按原图比例缩放，降低传输和渲染开销。
+    debug_image_width: 640
     # 目标置信度下限；低于此值的检测结果会被丢弃。
     confidence_threshold: 0.5
     # 非极大值抑制的 IoU 阈值；较低时会更积极地移除重叠框。
     iou_threshold: 0.45
-    # 模型输入图像的边长，输入会被缩放为 input_size × input_size。
+    # 固定为模型要求的 640；相机 MJPEG 通过 DVPP 解码、缩放。
     input_size: 640
-    # 输入精度配置项；当前节点依据 OM 模型声明的输入类型转换数据。
-    force_fp16: true
+    # 曝光：默认自动（自适应光照；但暗光下自动曝光会拉长曝光时间→掉帧率）。
+    # 本相机不支持“自动曝光 + 曝光上限”，若要保帧率只能锁手动：
+    #   exposure_auto: false 且 exposure_absolute: <上限>。
+    # exposure_absolute 单位 100µs（UVC 约定），如 330 = 33ms ≈ 30fps 上限。
+    # 锁定后不再自适应光照，暗处画面会变暗，可用 gain 补偿（0~63，越大噪点越多）。
+    exposure_auto: false
+    exposure_absolute: 300
+    gain: 40

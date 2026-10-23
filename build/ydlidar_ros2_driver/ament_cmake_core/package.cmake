@@ -5,7 +5,7 @@ set(ydlidar_ros2_driver_BUILD_DEPENDS "rclcpp" "sensor_msgs" "visualization_msgs
 set(ydlidar_ros2_driver_BUILDTOOL_DEPENDS "ament_cmake")
 set(ydlidar_ros2_driver_BUILD_EXPORT_DEPENDS )
 set(ydlidar_ros2_driver_BUILDTOOL_EXPORT_DEPENDS )
-set(ydlidar_ros2_driver_EXEC_DEPENDS "rclcpp" "sensor_msgs" "visualization_msgs" "geometry_msgs" "std_srvs")
+set(ydlidar_ros2_driver_EXEC_DEPENDS "rclcpp" "sensor_msgs" "visualization_msgs" "geometry_msgs" "std_srvs" "ament_index_python" "launch" "launch_ros" "rviz2")
 set(ydlidar_ros2_driver_TEST_DEPENDS "ament_cmake_gtest" "ament_lint_auto" "ament_lint_common")
 set(ydlidar_ros2_driver_GROUP_DEPENDS )
 set(ydlidar_ros2_driver_MEMBER_OF_GROUPS )

@@ -13,6 +13,11 @@
 # 注意：不要加 set -u —— ROS 的 setup.bash 会引用未定义的 AMENT_* 变量而报错
 WS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$WS_DIR"
+CHECKER="${WS_DIR}/chassis_ros_check.py"
+if [ ! -f "$CHECKER" ]; then
+  echo "错误：缺少 ${CHECKER}；请先提供底盘链路检查程序。" >&2
+  exit 2
+fi
 source /opt/ros/humble/setup.bash
 source "${WS_DIR}/install/setup.bash"
 
@@ -35,7 +40,7 @@ DRIVER_BIN="${WS_DIR}/install/cerberus_chassis/lib/cerberus_chassis/chassis_driv
 NODE_PID=$!
 sleep 2.5
 
-python3 "${WS_DIR}/chassis_ros_check.py" "$@"
+python3 "$CHECKER" "$@"
 RC=$?
 
 echo

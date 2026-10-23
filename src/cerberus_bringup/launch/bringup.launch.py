@@ -1,18 +1,23 @@
+"""整机启动入口；可通过参数控制是否启动视觉和导航包。"""
+
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription, TimerAction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, TimerAction
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 def generate_launch_description():
-    bringup_dir = get_package_share_directory('cerberus_bringup')
     desc_dir = get_package_share_directory('cerberus_description')
     chassis_dir = get_package_share_directory('cerberus_chassis')
     ydlidar_dir = get_package_share_directory('ydlidar_ros2_driver')
     mapping_dir = get_package_share_directory('cerberus_mapping')
+    vision_dir = get_package_share_directory('cerberus_vision')
+    navigation_dir = get_package_share_directory('cerberus_navigation')
 
-    #硬件驱动启动
+    # 机器人模型和 TF。
     description = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(desc_dir, 'launch', 'description.launch.py')
@@ -46,7 +51,7 @@ def generate_launch_description():
         )],
     )
 
-    #SLAM(延迟3秒启动)
+    # SLAM 延迟启动，等待模型、底盘与雷达先完成初始化。
     # 直接 include cerberus_mapping 的 launch，不再自己起 slam_toolbox 节点：
     # slam_params.yaml 用哪个、参数怎么设，由 mapping 包自己负责，
     # 这里只决定“什么时候起”
@@ -64,7 +69,44 @@ def generate_launch_description():
         actions = [mapping]
     )
 
-    #rviz(延迟5秒启动)
+    # Nav2 使用 SLAM 发布的 map->odom、底盘的 odom->base_footprint、
+    # 雷达 /scan 和 chassis_driver 的 /cmd_vel 接口。
+    use_navigation = LaunchConfiguration('use_navigation')
+    navigation = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(navigation_dir, 'launch', 'navigation.launch.py')
+        ),
+        condition=IfCondition(use_navigation),
+        launch_arguments=[
+            ('use_sim_time', 'false'),
+            ('autostart', 'true'),
+        ],
+    )
+
+    navigation_delayed = TimerAction(
+        period=7.0,
+        actions=[navigation],
+    )
+
+    # 视觉延迟启动；use_vision:=false 可关闭。
+    # 直接 include cerberus_vision 自己的 launch，相机/模型等参数由该包自理。
+    # vision 声明的是 model_path/camera_* 等名字，与底盘、雷达的 params_file 不冲突，
+    # 所以不需要像 params_file 那样强制显式传值。
+    # 延迟 2s：等 /dev/video0 与 NPU 驱动就绪，避免相机打不开使视觉链路直接退出。
+    use_vision = LaunchConfiguration('use_vision')
+    vision = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(vision_dir, 'launch', 'vision.launch.py')
+        ),
+        condition=IfCondition(use_vision),
+    )
+
+    vision_delayed = TimerAction(
+        period = 2.0,
+        actions = [vision]
+    )
+
+    # RViz 最后启动并加载建图配置。
     # 必须带 -d：rviz2 默认配置里没有 Map 显示项，看不到地图。
     # mapping.rviz 的 Map 显示项 Durability 是 Transient Local，
     # 才能收到 slam_toolbox latch 的 /map
@@ -81,11 +123,21 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
+        DeclareLaunchArgument(
+            'use_vision', default_value='true',
+            description='是否随整机启动视觉节点 (cerberus_vision)'),
+        DeclareLaunchArgument(
+            'use_navigation', default_value='true',
+            description='是否随整机启动 Nav2 导航 (cerberus_navigation)'),
+
         description,
         chassis,
         ydlidar,
 
+        vision_delayed,
+
         mapping_delayed,
+        navigation_delayed,
 
         rviz_delayed,
     ])

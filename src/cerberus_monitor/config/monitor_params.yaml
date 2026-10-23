@@ -1,0 +1,32 @@
+# cerberus_monitor 默认参数
+#
+# 本文件是 monitor.launch.py 的默认值来源：改这里即生效（--symlink-install 下
+# 无需重编译），命令行 launch 参数仍可逐项覆盖。要整体换一套配置时，
+# 覆盖 params_file 指向另一个 yaml 即可。
+#
+# 节点名必须与 monitor_node.py 里的 super().__init__('cerberus_monitor') 一致。
+cerberus_monitor:
+  ros__parameters:
+    # ---- MQTT broker ----
+    broker_host: 10.50.240.172   # 4G/远程侧的 broker 地址
+    broker_port: 1883            # 明文 1883 / TLS 8883
+    keepalive: 60                # MQTT 心跳周期 s
+    qos: 1                       # 0 最多一次 / 1 至少一次 / 2 恰好一次
+    username: ""                 # broker 用户名，空 = 匿名
+    password: ""                 # broker 密码，空 = 无密码
+
+    # ---- 设备标识 ----
+    # 决定上下行主题：<mqtt_topic_prefix>/<device_id>/<task_status|position|command>
+    device_id: cerberus_01
+    # MQTT client id；留空则回退为 device_id。同一 broker 上多机必须互不相同，
+    # 否则后连的客户端会把先连的踢下线。
+    mqtt_client_id: ""
+    mqtt_topic_prefix: cerberus  # 主题前缀，一般不用改
+
+    # ---- 上报节奏 ----
+    position_interval: 2.0       # 位姿上报周期 s，<=0 表示关闭周期上报
+
+    # ---- ROS 侧话题（相对名，随命名空间解析） ----
+    task_status_topic: task_status    # 订阅：任务状态（上行到 MQTT）
+    odom_topic: odom                  # 订阅：里程计（周期上报位姿）
+    task_command_topic: task_command  # 发布：MQTT 下发的任务命令

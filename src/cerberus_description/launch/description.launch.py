@@ -1,4 +1,4 @@
-# launch 文件：启动机器人模型相关的三个节点
+# 启动机器人模型相关节点；rviz 参数控制是否额外打开模型可视化。
 #   1. robot_state_publisher  读 URDF，发布 TF 坐标变换
 #   2. joint_state_publisher  发布关节状态（轮子角度）
 #   3. rviz2                  可视化
@@ -35,8 +35,8 @@ def generate_launch_description():
         output='screen'
     )
 
-    # 发布 /joint_states。轮子是 continuous 关节但不反馈转角，
-    # 先发全 0；等驱动侧能提供关节反馈后可以停用本节点
+    # 发布 /joint_states。履带式底盘全部是 fixed 关节（无转动自由度），
+    # 本节点目前只发空消息；保留是为了以后加云台等可动关节时不用改 launch
     joint_state_publisher = Node(
         package='joint_state_publisher',
         executable='joint_state_publisher',

@@ -1,1 +1,1 @@
-cerberus_description;cerberus_chassis;cerberus_mapping;ydlidar_ros2_driver;slam_toolbox;rviz2;ament_lint_auto;ament_lint_common
+ament_index_python;launch;launch_ros;cerberus_description;cerberus_chassis;cerberus_mapping;cerberus_navigation;cerberus_vision;ydlidar_ros2_driver;rviz2;ament_lint_auto;ament_lint_common

@@ -3,7 +3,7 @@
 #
 # 用法：
 #   ros2 launch cerberus_chassis chassis_driver.launch.py
-#   ros2 launch cerberus_chassis chassis_driver.launch.py port:=/dev/ttyAMA2 track_mm:=120
+#   ros2 launch cerberus_chassis chassis_driver.launch.py port:=/dev/ttyAMA2 track_mm:=200
 #   ros2 launch cerberus_chassis chassis_driver.launch.py params_file:=/path/to/my.yaml
 import os
 
@@ -34,7 +34,7 @@ def generate_launch_description():
             'baud', default_value='115200',
             description='串口波特率'),
         DeclareLaunchArgument(
-            'track_mm', default_value='113',
+            'track_mm', default_value='200',
             description='轮距 mm（标定值）'),
         DeclareLaunchArgument(
             'cmd_timeout', default_value='0.5',

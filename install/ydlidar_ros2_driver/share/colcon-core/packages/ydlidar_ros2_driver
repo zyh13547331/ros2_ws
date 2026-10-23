@@ -1,1 +1,1 @@
-geometry_msgs:rclcpp:sensor_msgs:std_srvs:visualization_msgs
+ament_index_python:geometry_msgs:launch:launch_ros:rclcpp:rviz2:sensor_msgs:std_srvs:visualization_msgs

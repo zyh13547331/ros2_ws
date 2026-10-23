@@ -1,1 +1,33 @@
-/home/HwHiAiUser/ros2_ws/src/ydlidar_ros2_driver/params/ydlidar.yaml
+# 对应型号的驱动参数模板；用 launch 的 params_file 选择，勿跨型号照搬配置。
+# angle 单位为度、range 单位为米、frequency 单位为 Hz；串口、采样和电机选项按硬件规格调整。
+ydlidar_ros2_driver_node:
+  ros__parameters:
+    port: /dev/ttyUSB0
+    frame_id: laser_frame
+    ignore_array: ""
+    baudrate: 128000
+    lidar_type: 1
+    device_type: 0
+    sample_rate: 3
+    abnormal_check_count: 4
+    fixed_resolution: true
+    reversion: false
+    inverted: false
+    auto_reconnect: true
+    # 本板（CP2102 转串口）上 X4 只有 DTR=1 才出流：实测 DTR=1 时 11.77KB/s，
+    # DTR=0 时只剩 1.09KB/s（几乎停转）。SDK 的 startMotor()/stopMotor() 在
+    # support_motor_dtr=false 时会分别 clearDTR()/setDTR()，正好把 DTR 拉反，
+    # 导致握完手立刻停转 -> Timeout -> Device Failed。必须置 true。
+    support_motor_dtr: true
+    # support_motor_dtr=true 时 SDK 在 initialize() 的 stop() 里会把 DTR 拉低，
+    # 若 isSingleChannel=false，startScan() 会在 DTR 低电平下等 A5 5A 应答而超时
+    # （"Failed to start the lidar"）。置 true 跳过该握手等待，出流正常。
+    isSingleChannel: true
+    intensity: false
+    auto_intensity: false
+    angle_max: 180.0
+    angle_min: -180.0
+    range_max: 10.0
+    range_min: 0.12
+    frequency: 5.0
+    invalid_range_is_inf: false

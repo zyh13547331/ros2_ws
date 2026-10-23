@@ -1,4 +1,0 @@
-Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_description -- -j3 -l3
-Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --build /home/HwHiAiUser/ros2_ws/build/cerberus_description -- -j3 -l3
-Invoking command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_description
-Invoked command in '/home/HwHiAiUser/ros2_ws/build/cerberus_description' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble _=/usr/bin/env /usr/bin/cmake --install /home/HwHiAiUser/ros2_ws/build/cerberus_description

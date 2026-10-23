@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-RDK X5(Orange Ai Pro) <-> STM32F407 协议编解码（与 SYSTEM/comm/comm_protocol.c 严格对应）
+RDK X5(Orange Ai Pro) <-> STM32F407 协议编解码（需与对应 STM32 固件协议保持一致）
 
 本模块不依赖 pyserial，是纯编解码，可单独用于测试与日志回放。
 
@@ -57,9 +57,9 @@ RDK X5(Orange Ai Pro) <-> STM32F407 协议编解码（与 SYSTEM/comm/comm_proto
     并进入 LINK_LOST -> 直接安全停车（关 PWM + 清方向 + 清 PID）。
   * flags bit0=0 会进入 DISABLED（软停车，bit0 恢复 1 可自动恢复）。
   * flags bit3=1 会【锁存】急停，必须用 flags bit1=1 显式解除（且链路有效）。
-  * 单帧目标超过 ±500mm/s 会在 STM32 侧被裁剪到上限；
-    超过 ±2000mm/s 的原始值先被夹住再限幅。
-  * 底盘还有加速度斜坡(800mm/s²)与反向保护（车轮还在转时不会反向驱动）。
+  * 单帧目标超过 ±300mm/s 会在 STM32 侧被裁剪到上限（CHASSIS_MAX_WHEEL_MMPS）；
+    超过 ±2000mm/s 的原始值先被夹住再限幅（CHASSIS_MAX_CMD_MMPS）。
+  * 底盘还有加速度斜坡(加速 500 / 减速 1000 mm/s²)与反向保护（车轮还在转时不会反向驱动）。
 """
 
 import struct
@@ -127,8 +127,10 @@ RESET_REASON_NAMES = {
     0: "UNKNOWN", 1: "POR", 2: "SOFTWARE", 3: "IWDG", 4: "WWDG", 5: "LOWPOWER",
 }
 
-# ---- 底盘限幅（对应 chassis.h，仅用于上位机侧预防性检查）----
-CHASSIS_MAX_WHEEL_MMPS = 500
+# ---- 底盘限幅（须与 STM32 固件设置一致，仅用于上位机侧预防性检查）----
+# 注意：协议 v2 初期是 500，差速履带适配（8e63285）后固件统一改成 300；
+# 填 500 会让 PID 长期顶在饱和区，且 ROS 侧会误以为车能跑 0.5 m/s
+CHASSIS_MAX_WHEEL_MMPS = 300
 CHASSIS_MAX_CMD_MMPS = 2000
 CMD_TTL_DEFAULT_10MS = 20
 CMD_TTL_MIN_10MS = 5

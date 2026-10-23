@@ -7,24 +7,64 @@ from sensor_msgs.msg import Imu, NavSatFix, NavSatStatus, Range
 class Publishers:
     """把 imu / gps/fix / ultrasonic/* 几路发布者打包，只做消息填充与发布。"""
 
-    def __init__(self, node: Node):
+    def __init__(self, node: Node, imu_yaw_sign: float = 1.0):
         self.node = node
+        # 固件 yaw 方向与 ROS/REP-103 相反（实测：发 +1.2rad/s 左转，IMU 角速度
+        # 为负），这里统一乘上符号，保证与 odom 一致
+        self.imu_yaw_sign = imu_yaw_sign
         self.pub_imu = node.create_publisher(Imu, 'imu', 10)
         self.pub_gps = node.create_publisher(NavSatFix, 'gps/fix', 10)
         self.pub_us_l = node.create_publisher(Range, 'ultrasonic/left', 10)
         self.pub_us_c = node.create_publisher(Range, 'ultrasonic/center', 10)
         self.pub_us_r = node.create_publisher(Range, 'ultrasonic/right', 10)
+        # 固件上行帧里没有角速度，用 yaw 差分估计给 EKF 用
+        self._last_yaw = None
+        self._last_yaw_time = None
+        self._yaw_rate = 0.0
 
     def publish_imu(self, f, stamp):
         imu = Imu()
         imu.header.stamp = stamp
         imu.header.frame_id = 'imu_link'
-        q = self._euler_to_quat(f.roll, f.pitch, f.yaw)
+        q = self._euler_to_quat(f.roll, f.pitch, f.yaw * self.imu_yaw_sign)
         # 四元数需逐分量写入 x/y/z/w
         imu.orientation.x = q[0]
         imu.orientation.y = q[1]
         imu.orientation.z = q[2]
         imu.orientation.w = q[3]
+
+        # yaw 差分得到角速度（一阶低通），EKF 需要 angular_velocity
+        yaw_rad = math.radians(f.yaw * self.imu_yaw_sign)
+        now = stamp.sec + stamp.nanosec * 1e-9
+        if self._last_yaw_time is not None:
+            dt = now - self._last_yaw_time
+            if 1e-4 < dt < 0.5:
+                dyaw = yaw_rad - self._last_yaw
+                while dyaw > math.pi:
+                    dyaw -= 2.0 * math.pi
+                while dyaw < -math.pi:
+                    dyaw += 2.0 * math.pi
+                self._yaw_rate += 0.3 * (dyaw / dt - self._yaw_rate)
+        self._last_yaw = yaw_rad
+        self._last_yaw_time = now
+        imu.angular_velocity.z = self._yaw_rate
+
+        # 协方差：roll/pitch 与加速度不可信，yaw 可用，角速度只有 z
+        imu.orientation_covariance = [
+            1e6, 0.0, 0.0,
+            0.0, 1e6, 0.0,
+            0.0, 0.0, 0.01,
+        ]
+        imu.angular_velocity_covariance = [
+            1e6, 0.0, 0.0,
+            0.0, 1e6, 0.0,
+            0.0, 0.0, 0.02,
+        ]
+        imu.linear_acceleration_covariance = [
+            1e6, 0.0, 0.0,
+            0.0, 1e6, 0.0,
+            0.0, 0.0, 1e6,
+        ]
         self.pub_imu.publish(imu)
 
     def publish_gps(self, f, stamp):

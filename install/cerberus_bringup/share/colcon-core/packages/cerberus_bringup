@@ -1,1 +1,1 @@
-cerberus_chassis:cerberus_description:cerberus_mapping:rviz2:slam_toolbox:ydlidar_ros2_driver
+ament_index_python:cerberus_chassis:cerberus_description:cerberus_mapping:cerberus_navigation:cerberus_vision:launch:launch_ros:rviz2:ydlidar_ros2_driver

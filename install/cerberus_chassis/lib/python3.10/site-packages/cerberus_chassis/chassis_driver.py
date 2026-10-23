@@ -39,11 +39,16 @@ class ChassisDriver(Node):
         # 接成 TX->TX 会完全静默（0 字节），容易误判成“没接好”
         self.declare_parameter('port', '/dev/ttyAMA2')
         self.declare_parameter('baud', 115200)
-        self.declare_parameter('track_mm', 113)
+        self.declare_parameter('track_mm', 200)
         # cmd_vel 看门狗超时(s)，0=关闭。判定与恢复见 velocity_intent.py
         self.declare_parameter('cmd_timeout', 0.5)
         # 下行序号落盘文件。固件有跨会话重放保护，序号必须续上（见 down_seq.py）
         self.declare_parameter('seq_file', '~/.ros/cerberus_chassis_seq')
+        # 是否发布 odom->base_footprint。启用 EKF（robot_localization）时必须置
+        # false：同一对 TF 不能有两个发布者，否则位姿会来回跳
+        self.declare_parameter('publish_tf', True)
+        # 固件 IMU 的 yaw 方向与 ROS 相反，默认取反；若换固件后可置 false
+        self.declare_parameter('imu_invert_yaw', True)
 
         # 模块初始化
         self.serial = SerialLink(
@@ -58,10 +63,14 @@ class ChassisDriver(Node):
                 f'重启后可能出现底盘不响应的盲区，见 down_seq.py')
         self.odom = OdomIntegrator(self.get_parameter('track_mm').value)
         self._spike_drops_seen = 0   # 只为在尖峰丢弃计数变化时打一条节流日志
-        self.pubs = Publishers(self)
+        self.pubs = Publishers(
+            self,
+            imu_yaw_sign=(
+                -1.0 if bool(self.get_parameter('imu_invert_yaw').value) else 1.0))
         self.safety = SafetyManager()
         self.tf_broadcaster = TransformBroadcaster(self)
         self.track_mm = self.get_parameter('track_mm').value
+        self.publish_tf = bool(self.get_parameter('publish_tf').value)
         # 速度意图：左右轮目标速度、差速解算与限幅、cmd_vel 看门狗
         self.intent = VelocityIntent(
             self.track_mm,
@@ -136,7 +145,8 @@ class ChassisDriver(Node):
         odom_msg.twist.twist.linear.x = v
         odom_msg.twist.twist.angular.z = w
         self.pub_odom.publish(odom_msg)
-        self.tf_broadcaster.sendTransform(self.odom.to_tf(now))
+        if self.publish_tf:
+            self.tf_broadcaster.sendTransform(self.odom.to_tf(now))
 
         # 传感器
         self.pubs.publish_imu(f, now)

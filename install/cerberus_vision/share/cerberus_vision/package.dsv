@@ -1,6 +1,8 @@
-source;share/cerberus_vision/hook/pythonpath.ps1
-source;share/cerberus_vision/hook/pythonpath.dsv
-source;share/cerberus_vision/hook/pythonpath.sh
-source;share/cerberus_vision/hook/ament_prefix_path.ps1
-source;share/cerberus_vision/hook/ament_prefix_path.dsv
-source;share/cerberus_vision/hook/ament_prefix_path.sh
+source;share/cerberus_vision/hook/cmake_prefix_path.ps1
+source;share/cerberus_vision/hook/cmake_prefix_path.dsv
+source;share/cerberus_vision/hook/cmake_prefix_path.sh
+source;share/cerberus_vision/local_setup.bash
+source;share/cerberus_vision/local_setup.dsv
+source;share/cerberus_vision/local_setup.ps1
+source;share/cerberus_vision/local_setup.sh
+source;share/cerberus_vision/local_setup.zsh

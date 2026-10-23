@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+# 远程监控启动文件：加载 config/monitor_params.yaml，并允许命令行逐项覆盖
+#
+# 用法：
+#   ros2 launch cerberus_monitor monitor.launch.py
+#   ros2 launch cerberus_monitor monitor.launch.py broker_host:=192.168.1.10
+#   ros2 launch cerberus_monitor monitor.launch.py device_id:=cerberus_02 mqtt_client_id:=c02
+#   ros2 launch cerberus_monitor monitor.launch.py params_file:=/path/to/my.yaml
+import os
+
+import yaml
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
+
+# 按类型分组，便于用 ParameterValue 显式定型：
+# rclpy 会把命令行字符串按节点声明时的类型转换，但整数/浮点写成参数文件时
+# 类型必须正确，否则会被当成字符串拒绝。
+_STR_KEYS = (
+    'broker_host', 'username', 'password', 'device_id', 'mqtt_client_id',
+    'mqtt_topic_prefix', 'task_status_topic', 'odom_topic', 'task_command_topic',
+)
+_INT_KEYS = ('broker_port', 'keepalive', 'qos')
+_FLOAT_KEYS = ('position_interval',)
+
+
+def generate_launch_description():
+    share_dir = get_package_share_directory('cerberus_monitor')
+    default_params = os.path.join(share_dir, 'config', 'monitor_params.yaml')
+
+    # 以包内 config/monitor_params.yaml 作为默认值来源：改 yaml 即生效；
+    # 命令行 launch 参数（默认值取自 yaml）仍可覆盖，二者不会打架。
+    # 想整体换一套参数时，直接覆盖 params_file 指向另一个 yaml 即可。
+    with open(default_params, 'r', encoding='utf-8') as handle:
+        defaults = yaml.safe_load(handle)['cerberus_monitor']['ros__parameters']
+
+    # 每个 yaml 键都暴露成同名 launch 参数，保证「launch 参数名 == 节点参数名」
+    declare_args = [
+        DeclareLaunchArgument(
+            'params_file', default_value=default_params,
+            description='参数文件路径，默认为包内 config/monitor_params.yaml'),
+    ]
+    for key in _STR_KEYS:
+        declare_args.append(DeclareLaunchArgument(
+            key, default_value=str(defaults[key]),
+            description=f'监控桥参数 {key}'))
+    for key in _INT_KEYS:
+        declare_args.append(DeclareLaunchArgument(
+            key, default_value=str(defaults[key]),
+            description=f'监控桥参数 {key}（整数）'))
+    for key in _FLOAT_KEYS:
+        declare_args.append(DeclareLaunchArgument(
+            key, default_value=str(defaults[key]),
+            description=f'监控桥参数 {key}（浮点秒）'))
+
+    # 字符串直接传不会歧义；数值必须显式定型
+    overrides = {key: LaunchConfiguration(key) for key in _STR_KEYS}
+    overrides.update({
+        key: ParameterValue(LaunchConfiguration(key), value_type=int)
+        for key in _INT_KEYS
+    })
+    overrides.update({
+        key: ParameterValue(LaunchConfiguration(key), value_type=float)
+        for key in _FLOAT_KEYS
+    })
+
+    monitor_node = Node(
+        package='cerberus_monitor',
+        # 可执行文件名与节点名同为 monitor_node，不要写成包名 cerberus_monitor
+        executable='monitor_node',
+        name='cerberus_monitor',
+        output='screen',
+        # 先加载 yaml，再用 launch 参数逐项覆盖（后者优先级更高，不会互相覆盖）
+        parameters=[LaunchConfiguration('params_file'), overrides],
+    )
+
+    return LaunchDescription(declare_args + [monitor_node])
