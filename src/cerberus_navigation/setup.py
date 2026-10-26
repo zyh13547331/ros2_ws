@@ -20,6 +20,9 @@ setup(
             'config/nav2_params.yaml',
             'config/ekf_params.yaml',
         ]),
+        ('share/' + package_name + '/behavior_trees', [
+            'behavior_trees/cerberus_navigate_to_pose.xml',
+        ]),
     ],
     install_requires=['setuptools'],
     zip_safe=True,

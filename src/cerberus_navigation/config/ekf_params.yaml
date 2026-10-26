@@ -52,10 +52,12 @@ ekf_filter_node:
     imu0_queue_size: 1
     imu0_remove_gravitational_acceleration: false
 
-    # 原来 0.1s。EKF 是单线程执行器：某次查不到变换时会阻塞这么久，
-    # 既让这一帧变成 "Failed to meet update rate"，又拖住 TF 发布
-    # （表现为下游报 Invalid frame ID "odom"）。20ms 拿不到就放弃、
-    # 下个周期重试，代价只是偶尔丢一帧测量。
-    transform_timeout: 0.02
+    # 0.1 -> 0.02 -> 0.005。实测每帧耗时 ≈ 周期 + 固定 15~40ms，且不随
+    # frequency 变化，说明是本周期里的 TF 查询在把超时耗满（odom0、imu0 各一次）。
+    # 2 x 20ms = 40ms，正好落在观测到的 50~90ms 里。压到 5ms：查不到就立刻放手、
+    # 下个周期重试，不让单次查询吃掉整个周期。
+    # 若之后仍超时，下一步是把它设 0.0（完全不等）再看 /diagnostics 里
+    # odom0 的 accepted/dropped 计数——确认是不是每次都在丢 /odom 测量。
+    transform_timeout: 0.005
     print_diagnostics: true
     debug: false

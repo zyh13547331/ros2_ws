@@ -47,6 +47,11 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'exposure_absolute', default_value=str(defaults['exposure_absolute'])),
         DeclareLaunchArgument('gain', default_value=str(defaults['gain'])),
+        # 视觉总开关。false 时不做预处理/推理，只保留取流，CPU 占用可降一大截。
+        # 运行中也能热切：ros2 param set /cerberus_vision vision_enabled false
+        DeclareLaunchArgument(
+            'vision_enabled',
+            default_value=str(defaults.get('vision_enabled', True)).lower()),
         Node(
             package='cerberus_vision',
             executable='vision_node',
@@ -83,6 +88,8 @@ def generate_launch_description():
                         LaunchConfiguration('exposure_absolute'), value_type=int),
                     'gain': ParameterValue(
                         LaunchConfiguration('gain'), value_type=int),
+                    'vision_enabled': ParameterValue(
+                        LaunchConfiguration('vision_enabled'), value_type=bool),
                     'input_size': 640,
                 },
             ],

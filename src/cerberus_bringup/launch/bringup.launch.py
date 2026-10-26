@@ -292,6 +292,16 @@ def generate_launch_description():
         actions=[vision],
     )
 
+    # 视觉默认不启动，别让人以为“检测坏了”
+    vision_warn = LogInfo(
+        msg='bringup: use_vision:=false，视觉未启动（/cerberus/detections 无输出）。'
+            '需要检测时加 use_vision:=true；已启动想临时关掉可用 '
+            'ros2 param set /cerberus_vision vision_enabled false',
+        condition=IfCondition(PythonExpression([
+            "'true' if '", use_vision, "'.lower() not in ('true','1','yes') else 'false'",
+        ])),
+    )
+
     # RViz 最后启动并加载建图配置。
     # 必须带 -d：rviz2 默认配置里没有 Map 显示项，看不到地图。
     # mapping.rviz 的 Map 显示项 Durability 是 Transient Local，
@@ -313,8 +323,10 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument(
-            'use_vision', default_value='true',
-            description='是否随整机启动视觉节点 (cerberus_vision)'),
+            'use_vision', default_value='false',
+            description='是否随整机启动视觉节点 (cerberus_vision)。'
+                        '默认 false：板子只有 3 核，视觉是最大单体消耗（~30% CPU），'
+                        '纯导航用不到；需要检测结果时加 use_vision:=true'),
         DeclareLaunchArgument(
             'use_navigation', default_value='true',
             description='是否随整机启动 Nav2 导航 (cerberus_navigation)'),
@@ -376,6 +388,7 @@ def generate_launch_description():
 
         ekf_delayed,
         vision_delayed,
+        vision_warn,
 
         nav_warn,
         navigation_delayed,

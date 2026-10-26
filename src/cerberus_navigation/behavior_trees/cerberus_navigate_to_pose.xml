@@ -1,0 +1,54 @@
+<!--
+  本车专用的 NavigateToPose 行为树。
+  基准是 nav2_bt_navigator/navigate_to_pose_w_replanning_and_recovery.xml，
+  只把恢复动作的耗时压下来。原因：
+    默认一轮恢复 = Spin(1.57rad) + Wait(5s) + BackUp(0.30m @ 0.05m/s)
+                 ≈ 1.6 + 5 + 6 ≈ 13 秒
+    再乘 number_of_retries="6" → 最坏 80 秒。
+  而 TF 缓存只有 10 秒（tf2 默认 cache_time），排队中的目标一旦等待超过
+  10 秒，它的 header.stamp 就永久超出 TF 缓存，日志里会变成
+    Extrapolation Error: Lookup would require extrapolation into the past.
+    Requested time ... but the earliest data is at time ...
+  并且 BT 会以最高频率无限重试（曾刷出 311 次），表现就是“车突然没反应”。
+
+  改动：
+    number_of_retries  6 → 3      最坏恢复从 ~80s 降到 ~15s
+    Spin spin_dist     1.57 → 0.79 (90° → 45°)，够换个视角
+    Wait wait_duration 5 → 2
+    BackUp             0.30m @ 0.05m/s → 0.20m @ 0.10m/s，6s → 2s
+  一轮恢复 ≈ 0.8 + 2 + 2 ≈ 4.8 秒。
+
+  注意：backup_speed 0.05 是 TurtleBot 模板值，本车 max_vel_x 是 0.20，
+  0.05 太慢；0.10 仍在底盘限幅内。
+-->
+
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="3" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithReplanning">
+        <RateController hz="1.0">
+          <RecoveryNode number_of_retries="1" name="ComputePathToPose">
+            <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="FollowPath"/>
+          <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+      </PipelineSequence>
+      <ReactiveFallback name="RecoveryFallback">
+        <GoalUpdated/>
+        <RoundRobin name="RecoveryActions">
+          <Sequence name="ClearingActions">
+            <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
+            <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </Sequence>
+          <Spin spin_dist="0.79"/>
+          <Wait wait_duration="2"/>
+          <BackUp backup_dist="0.20" backup_speed="0.10"/>
+        </RoundRobin>
+      </ReactiveFallback>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

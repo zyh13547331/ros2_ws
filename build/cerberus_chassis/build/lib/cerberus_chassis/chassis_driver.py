@@ -50,6 +50,16 @@ class ChassisDriver(Node):
         # 固件 IMU 的 yaw 方向与 ROS 相反，默认取反；若换固件后可置 false
         self.declare_parameter('imu_invert_yaw', True)
 
+        # ---- 发布降频 ----
+        # 上行帧约 100Hz，原来每帧把 odom/imu/gps/3 路超声全发一遍（约 600 条/s）。
+        # Python 每条消息都要序列化 + DDS 拷贝，实测底盘进程独占整机 29% CPU；
+        # 板子只有 3 核而 load 常年 20+，EKF 和 Nav2 就是被这个挤到丢帧的。
+        # 降频对下游没有影响：EKF 跑 20Hz、costmap 5Hz、amcl 只用 /scan。
+        self.declare_parameter('odom_rate', 50.0)      # /odom + odom->base_footprint
+        self.declare_parameter('imu_rate', 50.0)       # /imu
+        self.declare_parameter('gps_rate', 1.0)        # /gps/fix
+        self.declare_parameter('ultrasonic_rate', 10.0)  # /ultrasonic/*
+
         # 模块初始化
         self.serial = SerialLink(
             self.get_parameter('port').value,
@@ -63,6 +73,13 @@ class ChassisDriver(Node):
                 f'重启后可能出现底盘不响应的盲区，见 down_seq.py')
         self.odom = OdomIntegrator(self.get_parameter('track_mm').value)
         self._spike_drops_seen = 0   # 只为在尖峰丢弃计数变化时打一条节流日志
+
+        # 发布降频用的周期表与上次发布时间（秒）。见上面参数声明处的说明。
+        self._pub_period = {
+            key: 1.0 / max(0.1, float(self.get_parameter(key + '_rate').value))
+            for key in ('odom', 'imu', 'gps', 'ultrasonic')
+        }
+        self._pub_last = {}
         self.pubs = Publishers(
             self,
             imu_yaw_sign=(
@@ -150,14 +167,30 @@ class ChassisDriver(Node):
         odom_msg = self.odom.to_odom(now)
         odom_msg.twist.twist.linear.x = v
         odom_msg.twist.twist.angular.z = w
-        self.pub_odom.publish(odom_msg)
-        if self.tf_broadcaster is not None:
-            self.tf_broadcaster.sendTransform(self.odom.to_tf(now))
 
-        # 传感器
-        self.pubs.publish_imu(f, now)
-        self.pubs.publish_gps(f, now)
-        self.pubs.publish_ultrasonic(f, now)
+        # 积分仍按每帧做（上面 update），只有“发布”降频：
+        # 少发几十条 /odom 不影响精度，状态一直在最新。
+        now_s = now.sec + now.nanosec * 1e-9
+        if self._due('odom', now_s):
+            self.pub_odom.publish(odom_msg)
+            if self.tf_broadcaster is not None:
+                self.tf_broadcaster.sendTransform(self.odom.to_tf(now))
+
+        # 传感器（各自按 gps_rate / ultrasonic_rate 等独立降频）
+        if self._due('imu', now_s):
+            self.pubs.publish_imu(f, now)
+        if self._due('gps', now_s):
+            self.pubs.publish_gps(f, now)
+        if self._due('ultrasonic', now_s):
+            self.pubs.publish_ultrasonic(f, now)
+
+    def _due(self, key: str, now_s: float) -> bool:
+        """按 _pub_period 判断这一路该不该发，返回 True 时同时记下时间。"""
+        last = self._pub_last.get(key)
+        if last is not None and now_s - last < self._pub_period[key]:
+            return False
+        self._pub_last[key] = now_s
+        return True
 
     # == cmd_vel 回调 ==
     def on_cmd(self, msg: Twist):

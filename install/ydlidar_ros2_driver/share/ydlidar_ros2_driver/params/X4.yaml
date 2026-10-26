@@ -41,4 +41,11 @@ ydlidar_ros2_driver_node:
     range_min: 0.1
     frequency: 10.0  # 扫描频率，单位 Hz。实测电机在 8Hz 饱和（填 10 或 12 都只到 8），
                      # 这里填 10 即可。单帧畸变靠降低转速解决，见 slam 调参说明
-    invalid_range_is_inf: false
+    # 无回波的 bin 发 inf 而不是 0.0。
+    # 原来这里是 false，而且驱动源码里这个参数只 declare/get 了、从没被用过（死参数），
+    # 所以无回波的 bin 一直是 resize() 出来的 0.0f，配合 range_min=0.1 被下游当非法值丢弃。
+    # 本雷达约 34% 的光束在 10m 内没有回波，这部分“清除证据”以前全丢了。
+    # 现在驱动里已实现该开关（见 ydlidar_ros2_driver_node.cpp 里 std::fill(...infinity)）。
+    # nav2 侧配合 local_costmap 的 scan.inf_is_valid: true 才生效。
+    # 若导航表现变差（例如玻璃/吸音面被当成空的），改回 false 并重新编译即可回退。
+    invalid_range_is_inf: true

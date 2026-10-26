@@ -4,10 +4,13 @@
 amcl:
   ros__parameters:
     use_sim_time: false
-    alpha1: 0.2
-    alpha2: 0.2
-    alpha3: 0.2
-    alpha4: 0.2
+    # 履带转向必然打滑，比轮式大得多。0.2 会让粒子分布过窄、死信里程计，
+    # 打滑后位姿不跟着修正。alpha1（旋转->旋转噪声）与 alpha4（旋转->平移
+    # 噪声）是对滑移最敏感的两个，这里放大到 0.35。
+    alpha1: 0.35
+    alpha2: 0.25
+    alpha3: 0.25
+    alpha4: 0.35
     alpha5: 0.2
     base_frame_id: base_footprint
     beam_skip_distance: 0.5
@@ -26,15 +29,21 @@ amcl:
     odom_frame_id: odom
     pf_err: 0.05
     pf_z: 0.99
-    recovery_alpha_fast: 0.0
-    recovery_alpha_slow: 0.0
+    # 原来是 0.0/0.0，等于把 amcl 的自动恢复彻底关了：
+    # 定位一旦飘掉（被行人挡住、履带打滑、被抬了一下）就永远回不来，
+    # 只能手动重新发 /initialpose，表现就是“导航完全乱了”。
+    # 开启后持续性误差会触发慢速/快速重采样注入粒子。
+    recovery_alpha_fast: 0.1
+    recovery_alpha_slow: 0.001
     resample_interval: 1
     # 履带差速底盘；换成全向底盘改 nav2_amcl::OmniMotionModel
     robot_model_type: nav2_amcl::DifferentialMotionModel
     save_pose_rate: 0.5
     sigma_hit: 0.2
     tf_broadcast: true
-    transform_tolerance: 1.0
+    # 1.0s 太大了：amcl 会把 map->odom 外推到未来 1 秒，转弯时位姿与点云
+    # 会明显对不上，DWB 看到的是错位的障碍。0.5s 对 0.2m/s 的车铬铬够。
+    transform_tolerance: 0.5
     update_min_a: 0.1
     update_min_d: 0.1
     z_hit: 0.5
@@ -70,9 +79,33 @@ bt_navigator:
     global_frame: map
     robot_base_frame: base_footprint
     odom_topic: /odom
-    bt_loop_duration: 10
-    default_server_timeout: 20
+    # 20ms(50Hz) 对 3 核板子太重。日志里 "Behavior Tree tick rate 50.00 was
+    # exceeded!" 刷了 288 次，说明每个 tick 都超过 20ms，BT 线程一直被占满。
+    # BT 只负责推进状态机，不需要 50Hz；改 50ms(20Hz)，失败重试时的空转
+    # 次数和日志量都降到 1/2.5。控制频率由 controller_server 独立保证，不受影响。
+    bt_loop_duration: 50
+    # 单位毫秒。这是行为树里每个 action/service 节点等待对端应答的超时，
+    # 超时后该节点直接返回 FAILURE，整个目标立刻 abort。
+    # nav2 默认 20ms 是给 x86 开发机用的；本车 3 核板子上实测刷了
+    #   57 次 "Timed out while waiting for action server to acknowledge
+    #          goal request for follow_path/compute_path_to_pose/spin/wait/backup"
+    #   32 次 "Node timed out while executing service call to
+    #          local_costmap/clear_entirely_local_costmap"
+    # 覆盖了全部 7 种 BT 节点，结果是 12 个目标 0 个成功、每个目标 1~2 秒就失败。
+    # 放大到 1000ms（有 6 倍以上余量；实测最坏单周期耗时约 160ms）。
+    # 代价：对端真的没响应时，BT 线程会在 tick() 里阻塞最多 1 秒才判失败。
+    default_server_timeout: 1000
     wait_for_service_timeout: 1000
+    # 本车专用的行为树。恢复动作的耗时写在那份 XML 里（Spin/Wait/BackUp
+    # 的时长和重试次数），不在这个 yaml 里。
+    # 这里留空串只是个占位：navigation.launch.py 会用 RewrittenYaml 把它
+    # 改写成 install 后 share/cerberus_navigation/behavior_trees/
+    # cerberus_navigate_to_pose.xml 的绝对路径。
+    # （RewrittenYaml 只替换已存在的 key，所以这行不能删。）
+    # 注意：不要给 default_nav_through_poses_bt_xml 也填空串——那是另一棵树，
+    # 空路径会让 bt_navigator 在 configure 阶段找不到文件。本车不用它，
+    # 所以完全不写，让 nav2 用它自己的默认值。
+    default_nav_to_pose_bt_xml: ""
     # 'default_nav_through_poses_bt_xml' and 'default_nav_to_pose_bt_xml' are use defaults:
     # nav2_bt_navigator/navigate_to_pose_w_replanning_and_recovery.xml
     # nav2_bt_navigator/navigate_through_poses_w_replanning_and_recovery.xml
@@ -137,7 +170,12 @@ bt_navigator_navigate_to_pose_rclcpp_node:
 controller_server:
   ros__parameters:
     use_sim_time: false
-    controller_frequency: 20.0
+    # 15Hz 在这块板子上根本跑不到：日志里 24 秒内刷了 50+ 次
+    # “Control loop missed its desired rate of 15.0000Hz”，只会把日志洗掉。
+    # 降到 10Hz。DWB 每个周期要做 (vx_samples × vtheta_samples × 轨迹步数)
+    # 次代价图查询，频率降 1/3 等于直接省 1/3 算力。
+    # 0.20m/s 下 100ms 的控制周期 = 2cm 位移，完全够用。
+    controller_frequency: 10.0
     min_x_velocity_threshold: 0.001
     min_y_velocity_threshold: 0.5
     min_theta_velocity_threshold: 0.001
@@ -147,10 +185,14 @@ controller_server:
     controller_plugins: ["FollowPath"]
 
     # Progress checker parameters
+    # 原值 0.5m / 10s 是 TurtleBot 的默认值（那车 0.3m/s+）。本车最高 0.20m/s，
+    # 光起步原地转向就可能吃掉 2~3s，再加加速、减速、绕障，十秒内走不到 0.5m
+    # 很常见 → 直接 ABORT “Failed to make progress”，表现为“走不到点”。
+    # 改为 0.15m / 20s：仍然能抦住真正卡死（顶墙不动），但不会误杀正常满速。
     progress_checker:
       plugin: "nav2_controller::SimpleProgressChecker"
-      required_movement_radius: 0.5
-      movement_time_allowance: 10.0
+      required_movement_radius: 0.15
+      movement_time_allowance: 20.0
     # Goal checker parameters
     #precise_goal_checker:
     #  plugin: "nav2_controller::SimpleGoalChecker"
@@ -160,12 +202,13 @@ controller_server:
     general_goal_checker:
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
-      xy_goal_tolerance: 0.25
-      yaw_goal_tolerance: 0.25
+      xy_goal_tolerance: 0.15
+      yaw_goal_tolerance: 0.15
     # DWB parameters
     FollowPath:
       plugin: "dwb_core::DWBLocalPlanner"
-      debug_trajectory_details: True
+      # 逐帧打印大量候选轨迹评分，3 核板子上是纯浪费（还会洗掉有用的日志）
+      debug_trajectory_details: False
       min_vel_x: 0.0
       min_vel_y: 0.0
       max_vel_x: 0.20
@@ -182,10 +225,15 @@ controller_server:
       decel_lim_x: -0.5
       decel_lim_y: 0.0
       decel_lim_theta: -1.5
-      vx_samples: 20
+      # 采样量是 DWB 的主要算力消耗：代价查询次数 ≈
+      #   vx_samples × vtheta_samples × (sim_time / linear_granularity)
+      # 原值 20 × 20 × (1.7/0.05=34) = 13600 次/周期；
+      # 改后 12 × 12 × (1.2/0.05=24) = 3456 次/周期，降 4 倍。
+      # 轨迹精度略降，但 0.20m/s、0.8rad/s 的小车上 12 档速度采样已经够用。
+      vx_samples: 12
       vy_samples: 5
-      vtheta_samples: 20
-      sim_time: 1.7
+      vtheta_samples: 12
+      sim_time: 1.2
       linear_granularity: 0.05
       angular_granularity: 0.025
       transform_tolerance: 0.2
@@ -193,6 +241,14 @@ controller_server:
       trans_stopped_velocity: 0.05
       short_circuit_trajectory_evaluation: True
       stateful: True
+      # 已知局限（暂时不动）：BaseObstacle 继承 MapGridCritic，默认
+      # aggregation_type: "last"，只取每条轨迹【终点】所在格子的代价，
+      # 中间位姿贴不贴墙不罚。所以“贴着障碍蹭过去”在评分上不吃亏。
+      # 想治得换 ObstacleFootprint（逐位姿检查完整 footprint），但它比
+      # BaseObstacle 贵 20~30 倍；这块 3 核板子 load 已经很高，
+      # 现在加它很可能重新触发 EKF/controller 的超时。等 CPU 有余量再说。
+      # 注意 nav2 的 aggregation_type 只认 "last" 和 "product"，
+      # 没有 "sum"（写了非法值会静默回退成 last）。
       critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
       BaseObstacle.scale: 0.02
       PathAlign.scale: 32.0
@@ -208,6 +264,12 @@ controller_server:
 local_costmap:
   local_costmap:
     ros__parameters:
+      # 曾经改到 8.0（与雷达同频）以降低快照陈旧度，但实测把板子压死了：
+      # 配合 observation_persistence 后，射线追踪量约是原来的 10 倍，
+      # 日志里 controller 连续刷 “Control loop missed 15Hz”、
+      # ekf 每周期要 50~160ms，最终 “Failed to make progress” abort。
+      # 退到 5.0。0.2m/s 下 200ms 快照陈旧 = 4cm 位移，可以接受；
+      # 等 CPU 有余量再考虑提高。
       update_frequency: 5.0
       publish_frequency: 2.0
       global_frame: odom
@@ -222,6 +284,14 @@ local_costmap:
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
+        # 不能小于 footprint 的内切半径。本车 footprint 半宽 0.128，加
+        # footprint_padding 0.01 后内切半径为 0.138。设成 0.10 时
+        # 0.10~0.138m 之间的格子代价为 0，而 0.138m 内必然碰撞，
+        # 等于告诉 DWB “贴到 10cm 没问题” → 日志里刷
+        # “Collision Ahead - Exiting Spin/DriveOnHeading”。
+        # 之前为了过窄缝改成 0.10 是行不通的：降低膨胀半径不会把缝隙变宽，
+        # 只会让车敢往里面冲。想过窄缝请改 cost_scaling_factor（调大 →
+        # 中远距离代价衰减更快），而不是动这个半径。
         inflation_radius: 0.20
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
@@ -233,10 +303,36 @@ local_costmap:
           clearing: True
           marking: True
           data_type: "LaserScan"
-          raytrace_max_range: 3.0
+          # 窗口 3x3m、车在中心 → 任何方向最远只有 1.5m。原来写的
+          # 2.5 / 3.0 全部被窗口裁掉，实际从没生效过（从大窗口模板抄来的）。
+          # 改成与窗口半径一致，免得以后误以为它们在起作用。
+          raytrace_max_range: 1.5
           raytrace_min_range: 0.0
-          obstacle_max_range: 2.5
+          obstacle_max_range: 1.5
           obstacle_min_range: 0.0
+          # 关键：本车雷达约 34% 的光束在 10m 内没有回波。
+          # 驱动原来把这些 bin 发成 0.0（resize 的默认值），配合 range_min=0.1
+          # 被下游当“非法距离”丢掉，所以这个开关以前完全不起作用。
+          # 现在已把驱动 params/X4.yaml 的 invalid_range_is_inf 打开，这些 bin
+          # 发 inf，这里为 true 才会走 ObstacleLayer::laserScanValidInfCallback
+          # （把 inf 换成 range_max），这些射线才能按 raytrace_max_range 清除。
+          # 两个开关必须成对：驱动侧 invalid_range_is_inf + 这里 inf_is_valid。
+          # 只开这里、驱动仍发 0.0 的话本参数无效（但无害）。
+          # 后果（要避免的）：关着时，窗口里一旦被标出鬼影（有人走过、反光），
+          # 要清掉它必须有同一方向、有限距离、且比它更远的回波；而空旷方向
+          # 恰恰全被丢弃 → 鬼影只能等 rolling window 自己滚出去，1.5m 要滚 7.5s。
+          inf_is_valid: True
+          # 【已关闭】曾用 0.5（最近约 4 帧一起参与标记/清除）让障碍轮廓变密，
+          # 确实有效，但代价是把每帧云的 raytrace 重复 4 遍：
+          # 4 帧 × 621 射线 × 8Hz ≈ 10 倍原始开销，3 核板子直接被压死
+          # （controller 连续错过 15Hz、ekf 周期 50~160ms、最后
+          #  “Failed to make progress” abort）。
+          # 清鬼影不靠它——靠的是上面的 inf_is_valid；持久化只是让轮廓更密。
+          # CPU 有余量后可以试 0.25（约 2 帧，开销 2 倍）。
+          observation_persistence: 0.0
+          # 雷达 8Hz（周期 0.125s）。超过 0.3s 没新帧就当数据失效，
+          # 防止驱动卡住 / TF 断掉时代价地图还在用最后一帧旧数据盲开。
+          expected_update_rate: 0.3
       always_send_full_costmap: True
 
 global_costmap:
@@ -250,7 +346,12 @@ global_costmap:
       # 用已保存的静态地图做全局规划：必须关 rolling_window 并挂 static_layer，
       # 否则全局代价地图只是一块跟着车走的空白窗口，地图等于没加载
       rolling_window: false
-      track_unknown_space: false
+      # 原来是 false，配合 NavFn 的 allow_unknown: true，地图里没扫到的区域
+      # （大工作室边缘、被家具遮住的部分）会被当成“自由空间”
+      # → 全局路径直接从没去过的地方穿过去；而局部 costmap 只能看到雷达 2.5m
+      # 内的东西，车开到那儿才发现有障瞬 → 绕圈、反复倒车、最后放弃。
+      # 改 true 后未知 = NO_INFORMATION，规划只走已知自由区。
+      track_unknown_space: true
       footprint: "[[0.1425, 0.1280], [0.1425, -0.1280], [-0.1425, -0.1280], [-0.1425, 0.1280]]"
       resolution: 0.05
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
@@ -281,14 +382,25 @@ global_costmap:
 
 planner_server:
   ros__parameters:
-    expected_planner_frequency: 20.0
+    expected_planner_frequency: 5.0
     use_sim_time: false
     planner_plugins: ["GridBased"]
     GridBased:
       plugin: "nav2_navfn_planner/NavfnPlanner"
-      tolerance: 0.5
+      tolerance: 0.25
+      # 必须暂时改回 false（Dijkstra）。
+      # 用 true 时日志里反复出现：
+      #   Failed to create a plan from potential when a legal potential was
+      #   found. This shouldn't happen.
+      # 而且起点终点都在静态地图的空闲格子上、相距只有 0.76m，照样失败
+      # （9 个目标 0 个成功），所以不是目标点在障碍里，是 NavFn 的 A* 本身
+      # 在那个场景下算不出路径。
+      # 真正想要的 A* 应该换成 nav2_smac_planner/SmacPlanner2D（系统里已装），
+      # 但先把基线恢复到“能规划”再优化，不要两个变量一起动。
       use_astar: false
-      allow_unknown: true
+      # 必须跟 global_costmap.track_unknown_space: true 配对。
+      # true 时未知区域可通行，等于允许“侦侦”着穿过没扫过的地方。
+      allow_unknown: false
 
 smoother_server:
   ros__parameters:
@@ -297,7 +409,9 @@ smoother_server:
     simple_smoother:
       plugin: "nav2_smoother::SimpleSmoother"
       tolerance: 1.0e-10
-      max_its: 1000
+      # 1000 次迭代的代价跟路径长度成正比；障碍多时路径曲折，容易顶到上限。
+      # 200 次已足够把拐角磨平，代价降到 1/5。
+      max_its: 200
       do_refinement: True
 
 behavior_server:
@@ -343,7 +457,7 @@ waypoint_follower:
 velocity_smoother:
   ros__parameters:
     use_sim_time: false
-    smoothing_frequency: 20.0
+    smoothing_frequency: 10.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
     max_velocity: [0.20, 0.0, 0.8]

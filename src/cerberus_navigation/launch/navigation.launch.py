@@ -19,14 +19,28 @@ from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PythonExpression
+from nav2_common.launch import RewrittenYaml
 
 
 def generate_launch_description():
     """包含 Nav2 导航启动文件，并传入本包的参数文件。"""
     nav2_bringup_dir = get_package_share_directory('nav2_bringup')
-    params_file = os.path.join(
-        get_package_share_directory('cerberus_navigation'),
-        'config', 'nav2_params.yaml'
+    cerberus_dir = get_package_share_directory('cerberus_navigation')
+
+    # 本车专用行为树（恢复动作的时长写在那份 XML 里，不在 yaml 里）。
+    # 必须传绝对路径，所以用 RewrittenYaml 在运行时注入；
+    # 同时要求 nav2_params.yaml 里存在 default_nav_to_pose_bt_xml 这个 key，
+    # 因为 RewrittenYaml 只替换已存在的 key。
+    bt_xml = os.path.join(
+        cerberus_dir, 'behavior_trees', 'cerberus_navigate_to_pose.xml')
+
+    params_file = RewrittenYaml(
+        source_file=os.path.join(cerberus_dir, 'config', 'nav2_params.yaml'),
+        root_key='',
+        param_rewrites={
+            'default_nav_to_pose_bt_xml': bt_xml,
+        },
+        convert_types=True,
     )
 
     use_sim_time = LaunchConfiguration('use_sim_time')

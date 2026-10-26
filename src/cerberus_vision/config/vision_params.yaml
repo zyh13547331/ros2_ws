@@ -33,3 +33,7 @@ cerberus_vision:
     exposure_auto: false
     exposure_absolute: 300
     gain: 40
+    # 视觉总开关。板子只有 3 核，视觉（DVPP 解码 + NPU 推理）是最大单体消耗（~30% CPU），
+    # 跑导航时不需要它就从 bringup 里加 use_vision:=false 彻底不启动；
+    # 若已启动，可热切关闭：ros2 param set /cerberus_vision vision_enabled false
+    vision_enabled: true

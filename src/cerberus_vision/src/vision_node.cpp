@@ -96,6 +96,29 @@ public:
     exposure_absolute_ = declare_parameter<int>("exposure_absolute", -1);
     gain_ = declare_parameter<int>("gain", -1);
 
+    // 视觉总开关。两种用法都支持：
+    //   启动时：vision_enabled:=false（或 params yaml 里写一行）
+    //   运行中：ros2 param set /cerberus_vision vision_enabled false
+    // 关掉后不再做 DVPP 预处理与 NPU 推理（这是 29% CPU 的来源），
+    // 相机线程仍会取流但不再解码，功耗降到很低。
+    // 作用与 /cerberus/vision/set_mode 服务一致，只是参数更好用、可写进 yaml。
+    vision_enabled_.store(declare_parameter<bool>("vision_enabled", true));
+    param_callback_handle_ = add_on_set_parameters_callback(
+      [this](const std::vector<rclcpp::Parameter> & params) {
+        rcl_interfaces::msg::SetParametersResult result;
+        result.successful = true;
+        for (const auto & param : params) {
+          if (param.get_name() == "vision_enabled") {
+            const bool enabled = param.as_bool();
+            vision_enabled_.store(enabled);
+            RCLCPP_INFO(
+              get_logger(), "vision %s (parameter)",
+              enabled ? "enabled" : "disabled");
+          }
+        }
+        return result;
+      });
+
     if (infer_interval_ < 1) {
       throw std::invalid_argument("infer_interval must be at least 1");
     }
@@ -620,6 +643,9 @@ private:
   std::atomic<uint64_t> frame_count_{0};
   std::atomic<bool> vision_enabled_{true};
   std::atomic<bool> stopping_{false};
+  // 保留句柄，否则注销后回调失效（参数热切开关靠它）
+  rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr
+    param_callback_handle_;
   std::mutex class_mutex_;
   std::mutex debug_image_mutex_;
   std::chrono::steady_clock::time_point last_debug_image_time_{};
