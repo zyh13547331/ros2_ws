@@ -1,6 +1,10 @@
 /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/launch/__pycache__/mapping.launch.cpython-310.pyc
 /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/launch/mapping.launch.py
+/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/config/cerberus_2d.lua
 /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/config/slam_params.yaml
+/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/maps/room_1025.pgm
+/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/maps/room_1025.yaml
+/home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/maps/room_1025.pbstream
 /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/cerberus_mapping/rviz/mapping.rviz
 /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/ament_index/resource_index/package_run_dependencies/cerberus_mapping
 /home/HwHiAiUser/ros2_ws/install/cerberus_mapping/share/ament_index/resource_index/parent_prefix_path/cerberus_mapping

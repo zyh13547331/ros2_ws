@@ -7,7 +7,7 @@ chassis_driver:
                         # /dev/ttyS0~ttyS3（serial8250 占位节点，打不开）。
                         # 接线必须 TX->RX 交叉，接成 TX->TX 会完全静默
     baud: 115200         # 串口波特率，须与 STM32 侧一致
-    track_mm: 200        # 轮距 mm（左右轮中心距，实测值）；填错会导致偏航角比例错误
+    track_mm: 211        # 轮距 mm（左右轮中心距，实测值）；填错会导致偏航角比例错误
     cmd_timeout: 0.5     # cmd_vel 看门狗超时 s：超时未收到 cmd_vel 即停车；0=关闭该保护
     # 是否发布 odom->base_footprint。启用 EKF 时必须用 publish_tf:=false 关掉，
     # 否则底盘和 EKF 会同时发布同一对 TF

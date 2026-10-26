@@ -3,7 +3,7 @@
 #
 # 用法：
 #   ros2 launch cerberus_chassis chassis_driver.launch.py
-#   ros2 launch cerberus_chassis chassis_driver.launch.py port:=/dev/ttyAMA2 track_mm:=200
+#   ros2 launch cerberus_chassis chassis_driver.launch.py port:=/dev/ttyAMA2 track_mm:=211
 #   ros2 launch cerberus_chassis chassis_driver.launch.py params_file:=/path/to/my.yaml
 import os
 
@@ -12,6 +12,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
@@ -34,11 +35,19 @@ def generate_launch_description():
             'baud', default_value='115200',
             description='串口波特率'),
         DeclareLaunchArgument(
-            'track_mm', default_value='200',
+            'track_mm', default_value='211',
             description='轮距 mm（标定值）'),
         DeclareLaunchArgument(
             'cmd_timeout', default_value='0.5',
             description='cmd_vel 看门狗超时 s，0=关闭'),
+        # 启用 EKF 时必须传 publish_tf:=false，否则底盘和 EKF 会同时发布
+        # odom->base_footprint，TF 来回覆盖，表现为地图/点云持续抖动
+        DeclareLaunchArgument(
+            'publish_tf', default_value='false',
+            description='是否发布 odom->base_footprint（启用 EKF 时置 false）'),
+        DeclareLaunchArgument(
+            'imu_invert_yaw', default_value='true',
+            description='固件 IMU 的 yaw 方向与 ROS 相反，默认取反'),
     ]
 
     chassis_node = Node(
@@ -55,6 +64,10 @@ def generate_launch_description():
                 'baud': LaunchConfiguration('baud'),
                 'track_mm': LaunchConfiguration('track_mm'),
                 'cmd_timeout': LaunchConfiguration('cmd_timeout'),
+                'publish_tf': ParameterValue(
+                    LaunchConfiguration('publish_tf'), value_type=bool),
+                'imu_invert_yaw': ParameterValue(
+                    LaunchConfiguration('imu_invert_yaw'), value_type=bool),
             },
         ],
     )

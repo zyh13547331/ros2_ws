@@ -1,5 +1,6 @@
 /home/HwHiAiUser/ros2_ws/install/cerberus_bringup/share/cerberus_bringup/launch/__pycache__/bringup.launch.cpython-310.pyc
 /home/HwHiAiUser/ros2_ws/install/cerberus_bringup/share/cerberus_bringup/launch/bringup.launch.py
+/home/HwHiAiUser/ros2_ws/install/cerberus_bringup/lib/cerberus_bringup/set_initial_pose.py
 /home/HwHiAiUser/ros2_ws/install/cerberus_bringup/share/ament_index/resource_index/package_run_dependencies/cerberus_bringup
 /home/HwHiAiUser/ros2_ws/install/cerberus_bringup/share/ament_index/resource_index/parent_prefix_path/cerberus_bringup
 /home/HwHiAiUser/ros2_ws/install/cerberus_bringup/share/cerberus_bringup/environment/ament_prefix_path.sh

@@ -3,6 +3,8 @@ import math
 from rclpy.node import Node
 from sensor_msgs.msg import Imu, NavSatFix, NavSatStatus, Range
 
+from cerberus_chassis.x5_protocol import FLAG_IMU_STALE
+
 
 class Publishers:
     """把 imu / gps/fix / ultrasonic/* 几路发布者打包，只做消息填充与发布。"""
@@ -65,6 +67,18 @@ class Publishers:
             0.0, 1e6, 0.0,
             0.0, 0.0, 1e6,
         ]
+        # 固件报 IMU 过期时，这一步发的其实是一个「冻结的旧值」。绝不能让它
+        # 带着 0.01 的方差进 EKF——那等于把航向钉死在这个旧值上，车真转了
+        # odom->base_footprint 的 yaw 也不变，SLAM 的位姿先验全错，地图会变成
+        # 从一点发散的放射状。
+        # 按 REP-145，协方差首元素置 -1 表示「该字段不可用」，
+        # robot_localization 会直接跳过，改用轮速提供的 vyaw 兜底。
+        if f.flags & FLAG_IMU_STALE:
+            imu.orientation_covariance[0] = -1.0
+            imu.angular_velocity_covariance[0] = -1.0
+            self._last_yaw = None      # 断流后重新起算，避免跳变
+            self._last_yaw_time = None
+            self._yaw_rate = 0.0
         self.pub_imu.publish(imu)
 
     def publish_gps(self, f, stamp):

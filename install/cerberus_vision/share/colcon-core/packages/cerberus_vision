@@ -1,1 +1,1 @@
-ament_index_cpp:ament_index_python:cerberus_msgs:cv_bridge:launch:launch_ros:rclcpp:sensor_msgs:std_msgs
+ament_index_cpp:ament_index_python:cerberus_msgs:cv_bridge:launch:launch_ros:libopencv-dev:rclcpp:sensor_msgs:std_msgs

@@ -116,6 +116,29 @@ class OdomIntegrator:
         odom.pose.pose.position.y = self.y
         odom.pose.pose.orientation.z = math.sin(self.theta/2)
         odom.pose.pose.orientation.w = math.cos(self.theta/2)
+        # 协方差必须显式给。原来 36 个元素全为 0，robot_localization 会把
+        # 「方差 0」当成完美观测，加上固件 yaw 跨 ±180° 回绕，EKF 的
+        # /odometry/filtered 协方差会涨到 1e8 量级（实测 3.3e8）——滤波器已经发散
+        # 但仍在出数，map->odom 就被这坨错误位姿锁死。
+        # 顺序：x y z roll pitch yaw。平面运动，z/rp 给大值表示不可信。
+        odom.pose.covariance = [
+            0.02, 0.0, 0.0, 0.0, 0.0, 0.0,
+            0.0, 0.02, 0.0, 0.0, 0.0, 0.0,
+            0.0, 0.0, 1e3, 0.0, 0.0, 0.0,
+            0.0, 0.0, 0.0, 1e3, 0.0, 0.0,
+            0.0, 0.0, 0.0, 0.0, 1e3, 0.0,
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.05,
+        ]
+        # twist 顺序与 pose 相同；EKF 取 vx 与 vyaw。vyaw 方差给 0.15：
+        # 平时远大于 IMU 的 0.02 不抢主导，IMU 失效（协方差 -1）时才由它兜底。
+        odom.twist.covariance = [
+            0.02, 0.0, 0.0, 0.0, 0.0, 0.0,
+            0.0, 1e3, 0.0, 0.0, 0.0, 0.0,
+            0.0, 0.0, 1e3, 0.0, 0.0, 0.0,
+            0.0, 0.0, 0.0, 1e3, 0.0, 0.0,
+            0.0, 0.0, 0.0, 0.0, 1e3, 0.0,
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.15,
+        ]
         return odom
 
     # 生成 TF 变换 odom -> base_footprint

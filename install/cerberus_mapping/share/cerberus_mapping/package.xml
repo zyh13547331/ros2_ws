@@ -12,6 +12,7 @@
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>cartographer_ros</exec_depend>
   <exec_depend>rviz2</exec_depend>
   <!-- 本包只启动 SLAM 与建图可视化；整机编排由 bringup 包负责。 -->
 

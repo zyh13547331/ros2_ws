@@ -28,4 +28,10 @@ install(
   DESTINATION share/${PROJECT_NAME}
 )
 
+# set_initial_pose.py：给 amcl 发初始位姿的小工具（bringup 的 initial_pose:= 用它）
+install(
+  PROGRAMS scripts/set_initial_pose.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 ament_package()

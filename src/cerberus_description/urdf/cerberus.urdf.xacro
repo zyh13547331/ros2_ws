@@ -10,13 +10,13 @@
     <!-- 底座之上的上层车身高 = 整车高 - 底座高 = 0.08 -->
     <xacro:property name="body_upper_height" value="${vehicle_height - body_base_height}"/>
 
-    <!-- 履带：单条宽 45、高 80，与整车等长；两履带中心距 200
+    <!-- 履带：单条宽 45、高 80，与整车等长；两履带中心距 211
          （与 cerberus_chassis 的 track_mm 一致，改这里必须同步改那里） -->
     <xacro:property name="track_length"     value="0.285"/>
     <xacro:property name="track_width"      value="0.045"/>
     <xacro:property name="track_height"     value="0.080"/>
-    <xacro:property name="track_separation" value="0.200"/>
-    <!-- 含履带总宽 = 中心距 + 单条带宽 = 0.245（规格标 0.24，实测差 5mm） -->
+    <xacro:property name="track_separation" value="0.211"/>
+    <!-- 含履带总宽 = 中心距 + 单条带宽 = 0.256 -->
     <xacro:property name="overall_width"    value="${track_separation + track_width}"/>
 
     <!-- 传感器安装位置 -->

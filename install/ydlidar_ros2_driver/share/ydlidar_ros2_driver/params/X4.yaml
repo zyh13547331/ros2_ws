@@ -14,7 +14,21 @@ ydlidar_ros2_driver_node:
     device_type: 0
     sample_rate: 5
     abnormal_check_count: 4
+    # 注意：用 mapping.launch.py 启动时，这个值会被 launch 按建图后端自动覆盖
+    # （slam_toolbox -> true，cartographer -> false），这里填的值只在单独
+    # 启动 ydlidar_launch.py 时生效。默认按 cartographer 写 false。
+    #
+    # 为什么两个后端要求相反：
+    #   cartographer 每帧自己读 angle_min/angle_increment/数组长度，不要求点数固定；
+    #     强制塞进固定网格会丢点（实测 "Real points 621 > fixed points 620"）。
+    #   slam_toolbox 按 angle_increment 反推点数并校验，false 时 SDK 每帧重算的
+    #     增量会在 0.0102 附近跳，于是刷
+    #     "LaserRangeScan contains 615 range readings, expected 613" 且逐帧抖动。
     fixed_resolution: false
+    # 时间戳模式，同样会被 launch 按后端覆盖（slam_toolbox -> center，cartographer -> start）。
+    #   start  = 帧起始时刻，sensor_msgs 约定的正确用法
+    #   center = 帧中心时刻，只适合把整帧当刚体的 slam_toolbox
+    stamp_mode: start
     reversion: false
     inverted: true
     auto_reconnect: true
@@ -25,5 +39,6 @@ ydlidar_ros2_driver_node:
     angle_min: -180.0
     range_max: 10.0  # 有效距离范围，单位米。
     range_min: 0.1
-    frequency: 10.0  # 扫描频率，单位 Hz。
+    frequency: 10.0  # 扫描频率，单位 Hz。实测电机在 8Hz 饱和（填 10 或 12 都只到 8），
+                     # 这里填 10 即可。单帧畸变靠降低转速解决，见 slam 调参说明
     invalid_range_is_inf: false

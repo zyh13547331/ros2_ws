@@ -39,7 +39,7 @@ class ChassisDriver(Node):
         # 接成 TX->TX 会完全静默（0 字节），容易误判成“没接好”
         self.declare_parameter('port', '/dev/ttyAMA2')
         self.declare_parameter('baud', 115200)
-        self.declare_parameter('track_mm', 200)
+        self.declare_parameter('track_mm', 211)
         # cmd_vel 看门狗超时(s)，0=关闭。判定与恢复见 velocity_intent.py
         self.declare_parameter('cmd_timeout', 0.5)
         # 下行序号落盘文件。固件有跨会话重放保护，序号必须续上（见 down_seq.py）
@@ -68,9 +68,11 @@ class ChassisDriver(Node):
             imu_yaw_sign=(
                 -1.0 if bool(self.get_parameter('imu_invert_yaw').value) else 1.0))
         self.safety = SafetyManager()
-        self.tf_broadcaster = TransformBroadcaster(self)
         self.track_mm = self.get_parameter('track_mm').value
         self.publish_tf = bool(self.get_parameter('publish_tf').value)
+        # 不发布 TF 时干脆不创建广播者：否则 /tf 上会多出一个空发布者，
+        # Foxglove/tf2_monitor 里看起来像“有两个节点抢 odom”，排查时很干扰
+        self.tf_broadcaster = TransformBroadcaster(self) if self.publish_tf else None
         # 速度意图：左右轮目标速度、差速解算与限幅、cmd_vel 看门狗
         self.intent = VelocityIntent(
             self.track_mm,
@@ -111,6 +113,10 @@ class ChassisDriver(Node):
 
     # 串口帧到达
     def on_frame_received(self, f):
+        # Ctrl-C 后串口线程还会把已收到的几帧回调进来，此时 context 已失效，
+        # 继续 publish 会刷一串 "publisher's context is invalid" 的 traceback
+        if not rclpy.ok():
+            return
         now = self.get_clock().now().to_msg()
         # 缓存最新帧，并在状态/故障码变化时打日志
         self.diag.on_frame(f)
@@ -145,7 +151,7 @@ class ChassisDriver(Node):
         odom_msg.twist.twist.linear.x = v
         odom_msg.twist.twist.angular.z = w
         self.pub_odom.publish(odom_msg)
-        if self.publish_tf:
+        if self.tf_broadcaster is not None:
             self.tf_broadcaster.sendTransform(self.odom.to_tf(now))
 
         # 传感器

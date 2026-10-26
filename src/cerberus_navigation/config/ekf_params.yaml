@@ -1,11 +1,16 @@
 # robot_localization EKF：轮速提供平移，IMU 提供航向。
 #
-# 为什么不直接融合底盘 odom 的 yaw：实测履带原地转打滑严重（指令 ±160mm/s，
-# 反馈只有 ±40~50mm/s），轮速差积分出的 yaw 不可信，是之前地图呈放射状的主因。
-# 所以这里只取 odom 的 vx，航向完全交给 IMU（STM32 融合输出的 yaw）。
+# 航向为何取 IMU 而不是轮速：履带原地转时必然有滑移，轮速差积分出的 yaw 会
+# 累积误差；IMU 的 yaw 直接测车身姿态，不受滑移影响。所以这里只取 odom 的 vx，
+# 航向完全交给 IMU（STM32 融合输出的 yaw）。
+# 轮速积分出的 yaw 仍可在 /odom 上看到，需要时可用它做交叉校验。
 ekf_filter_node:
   ros__parameters:
-    frequency: 30.0
+    # 20 Hz：30 Hz（周期 33ms）时稳定刷 "Failed to meet update rate! Took 0.036~0.068s"
+    # —— 这一帧的计算量并不大，超时主要是 ARM 上底盘 100Hz 回调 + 雷达 + 视觉 + Nav2
+    # 一起抢 CPU，EKF 线程被调度延后。20 Hz 留出 50ms 余量，对 odom->base_footprint
+    # 的平滑度没有实际影响（Nav2 控制器、cartographer 用 20Hz 都够）。
+    frequency: 20.0
     sensor_timeout: 0.2
     two_d_mode: true
     publish_tf: true
@@ -15,17 +20,24 @@ ekf_filter_node:
     base_link_frame: base_footprint
     world_frame: odom
 
-    # 轮速里程计：只取 vx
+    # 轮速里程计：vx 与 vyaw
+    # vyaw 平时权重很低（0.15，对面 IMU 的 0.02），只在 IMU 失效时兜底：
+    # 固件报 FLAG_IMU_STALE 时 publishers.py 会把 IMU 协方差首元素置 -1
+    # （REP-145「不可用」），EKF 自动跳过，航向就转由轮速提供，
+    # 不至于让 odom->base_footprint 的 yaw 被一个冻结值钉死。
     # 顺序: x y z roll pitch yaw vx vy vz vroll vpitch vyaw ax ay az
     odom0: /odom
     odom0_config: [false, false, false,
                    false, false, false,
                    true,  false, false,
-                   false, false, false,
+                   false, false, true,
                    false, false, false]
     odom0_differential: false
     odom0_relative: false
-    odom0_queue_size: 10
+    # 底盘是「每收到一帧上行就发一次」，实测 ~100Hz，远高于滤波器 20Hz；
+    # 队列留着 10 只会让每个 tick 把积压的旧测量挨个跑一遍（也会形成延迟），
+    # 所以只留最新的一帧。
+    odom0_queue_size: 1
 
     # IMU：取 yaw 与 yaw 角速度（角速度由驱动用 yaw 差分估计）
     imu0: /imu
@@ -36,9 +48,14 @@ ekf_filter_node:
                   false, false, false]
     imu0_differential: false
     imu0_relative: false
-    imu0_queue_size: 10
+    # 同 odom0：IMU 也是 ~100Hz，只取最新一帧
+    imu0_queue_size: 1
     imu0_remove_gravitational_acceleration: false
 
-    transform_timeout: 0.1
+    # 原来 0.1s。EKF 是单线程执行器：某次查不到变换时会阻塞这么久，
+    # 既让这一帧变成 "Failed to meet update rate"，又拖住 TF 发布
+    # （表现为下游报 Invalid frame ID "odom"）。20ms 拿不到就放弃、
+    # 下个周期重试，代价只是偶尔丢一帧测量。
+    transform_timeout: 0.02
     print_diagnostics: true
     debug: false

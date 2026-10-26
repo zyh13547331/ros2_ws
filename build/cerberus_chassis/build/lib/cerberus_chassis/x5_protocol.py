@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-RDK X5(Orange Ai Pro) <-> STM32F407 协议编解码（与 SYSTEM/comm/comm_protocol.c 严格对应）
+RDK X5(Orange Ai Pro) <-> STM32F407 协议编解码（需与对应 STM32 固件协议保持一致）
 
 本模块不依赖 pyserial，是纯编解码，可单独用于测试与日志回放。
 
@@ -127,7 +127,7 @@ RESET_REASON_NAMES = {
     0: "UNKNOWN", 1: "POR", 2: "SOFTWARE", 3: "IWDG", 4: "WWDG", 5: "LOWPOWER",
 }
 
-# ---- 底盘限幅（必须与固件 SYSTEM/safety/chassis.h 一致，仅用于上位机侧预防性检查）----
+# ---- 底盘限幅（须与 STM32 固件设置一致，仅用于上位机侧预防性检查）----
 # 注意：协议 v2 初期是 500，差速履带适配（8e63285）后固件统一改成 300；
 # 填 500 会让 PID 长期顶在饱和区，且 ROS 侧会误以为车能跑 0.5 m/s
 CHASSIS_MAX_WHEEL_MMPS = 300

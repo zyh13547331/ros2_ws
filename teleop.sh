@@ -2,8 +2,8 @@
 # 键盘遥控遥操作（速度参数已按本车标定值配好）
 #
 # 为什么不能直接用 teleop_twist_keyboard 的默认值：
-#   它默认 speed=0.5 m/s、turn=1.0 rad/s，而本车 track_mm=200：
-#     * 原地转：单轮目标 = turn * track_mm / 2 = 1.0 * 200 / 2 = 100 mm/s，
+#   它默认 speed=0.5 m/s、turn=1.0 rad/s，而本车 track_mm=211：
+#     * 原地转：单轮目标 = turn * track_mm / 2 = 1.0 * 211 / 2 ≈ 106 mm/s，
 #       这个速度基本落在电机死区里 → 按 j/l 几乎不动，表现为「转不了弯」
 #     * 边走边转：外轮要 0.5*1000 + 100 = 600 mm/s，超过固件 ±300 的限幅被砍掉，
 #       左右轮被削成一样快 → 转向半径失真、基本转不过来
@@ -19,9 +19,9 @@ set -e
 
 WS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-TRACK_MM=${TRACK_MM:-200}      # 必须与 cerberus_chassis/config/params.yaml 的 track_mm 一致
+TRACK_MM=${TRACK_MM:-211}      # 必须与 cerberus_chassis/config/params.yaml 的 track_mm 一致
 LINEAR=${LINEAR:-0.25}         # 直行线速度 m/s（固件单轮上限 300mm/s，留 50 给差速）
-WHEEL_TURN=${WHEEL_TURN:-200}  # 原地转时单轮目标速度 mm/s，要高于电机死区
+WHEEL_TURN=${WHEEL_TURN:-100}  # 原地转时单轮目标速度 mm/s，要高于电机死区
 
 TURN=$(python3 -c "print(round(2*${WHEEL_TURN}/${TRACK_MM}, 2))")
 STRAIGHT_MM=$(python3 -c "print(int(${LINEAR}*1000))")
