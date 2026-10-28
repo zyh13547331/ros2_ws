@@ -6,6 +6,7 @@
     "/home/HwHiAiUser/ros2_ws/src/cerberus_msgs:msg/TaskCommand.msg",
     "/home/HwHiAiUser/ros2_ws/src/cerberus_msgs:msg/TaskStatus.msg",
     "/home/HwHiAiUser/ros2_ws/src/cerberus_msgs:srv/SetMode.srv",
+    "/home/HwHiAiUser/ros2_ws/src/cerberus_msgs:srv/SetVision.srv",
     "/home/HwHiAiUser/ros2_ws/src/cerberus_msgs:srv/VerifyCode.srv"
   ]
 }

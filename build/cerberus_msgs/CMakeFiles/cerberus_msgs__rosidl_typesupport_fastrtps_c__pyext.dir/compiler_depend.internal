@@ -265,6 +265,9 @@ CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_c__pyext.dir/rosidl_genera
  /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__type_support.h
  /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__struct.h
  /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.h
+ /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__type_support.h
+ /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__struct.h
+ /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.h
  /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__type_support.h
  /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__struct.h
  /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.h

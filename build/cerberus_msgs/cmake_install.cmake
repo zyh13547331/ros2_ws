@@ -380,6 +380,10 @@ if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
+  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/share/cerberus_msgs/srv" TYPE FILE FILES "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_adapter/cerberus_msgs/srv/SetVision.idl")
+endif()
+
+if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
   file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/share/cerberus_msgs/srv" TYPE FILE FILES "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_adapter/cerberus_msgs/srv/VerifyCode.idl")
 endif()
 
@@ -409,6 +413,18 @@ endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
   file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/share/cerberus_msgs/srv" TYPE FILE FILES "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_cmake/srv/SetMode_Response.msg")
+endif()
+
+if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
+  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/share/cerberus_msgs/srv" TYPE FILE FILES "/home/HwHiAiUser/ros2_ws/src/cerberus_msgs/srv/SetVision.srv")
+endif()
+
+if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
+  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/share/cerberus_msgs/srv" TYPE FILE FILES "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_cmake/srv/SetVision_Request.msg")
+endif()
+
+if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)
+  file(INSTALL DESTINATION "${CMAKE_INSTALL_PREFIX}/share/cerberus_msgs/srv" TYPE FILE FILES "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_cmake/srv/SetVision_Response.msg")
 endif()
 
 if("x${CMAKE_INSTALL_COMPONENT}x" STREQUAL "xUnspecifiedx" OR NOT CMAKE_INSTALL_COMPONENT)

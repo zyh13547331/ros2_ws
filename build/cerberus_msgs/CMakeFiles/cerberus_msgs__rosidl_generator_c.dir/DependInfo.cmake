@@ -13,6 +13,7 @@ set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detail/task_command__functions.c" "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/msg/detail/task_command__functions.c.o" "gcc" "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/msg/detail/task_command__functions.c.o.d"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detail/task_status__functions.c" "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/msg/detail/task_status__functions.c.o" "gcc" "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/msg/detail/task_status__functions.c.o.d"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.c" "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.c.o" "gcc" "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.c.o.d"
+  "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c" "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.o" "gcc" "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.o.d"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c" "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c.o" "gcc" "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c.o.d"
   )
 
@@ -41,11 +42,16 @@ set(CMAKE_MULTIPLE_OUTPUT_PAIRS
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.h" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__struct.h" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__type_support.h" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
+  "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
+  "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.h" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
+  "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__struct.h" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
+  "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__type_support.h" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.h" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__struct.h" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__type_support.h" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/set_mode.h" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
+  "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/set_vision.h" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/verify_code.h" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/msg/detection.h"
   )
 

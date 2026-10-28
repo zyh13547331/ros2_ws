@@ -9,6 +9,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/msg/task_status__type_support.cpp.o.d"
   "CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_mode__type_support.cpp.o"
   "CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_mode__type_support.cpp.o.d"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.o.d"
   "CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp.o"
   "CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp.o.d"
   "libcerberus_msgs__rosidl_typesupport_cpp.pdb"
@@ -18,6 +20,7 @@ file(REMOVE_RECURSE
   "rosidl_typesupport_cpp/cerberus_msgs/msg/task_command__type_support.cpp"
   "rosidl_typesupport_cpp/cerberus_msgs/msg/task_status__type_support.cpp"
   "rosidl_typesupport_cpp/cerberus_msgs/srv/set_mode__type_support.cpp"
+  "rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp"
   "rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp"
 )
 

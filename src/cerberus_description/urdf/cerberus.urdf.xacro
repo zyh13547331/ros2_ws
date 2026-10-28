@@ -309,4 +309,53 @@
         <child link="gps_link"/>
     </joint>
 
+    <!-- ===== 深度相机（Orbbec Astra Pro Plus）=====
+         这里只补 base_footprint -> camera_link 这一段；camera_link 往下
+         （camera_color_frame / camera_color_optical_frame 等）由 astra_camera
+         驱动自己按设备标定发布，不要在这里重复写，否则会打架。
+         frame_id 必须正好叫 camera_link（驱动的 camera_link_frame_id 默认取
+         camera_name + "_link"，即 camera_link），否则 TF 接不上。
+
+         安装位置按实测改下面三个 property：
+           camera_x     前后位置（+x 朝前）。沿用原来那台相机的位置，即贴前脸
+           camera_y     左右位置（+y 朝左）。按实测：相机中心距车最右沿 70mm，
+                        车总宽 = 履带中心距 + 单条带宽 = 0.256，右沿在 y=-0.128，
+                        所以 y = -(0.128 - 0.070) = -0.058
+           camera_z     离地高度，实测 150mm
+           camera_pitch 俯仰（弧度，负值 = 镜头朝下。朝下一点能更早看到地面和低矮障碍） -->
+    <xacro:property name="camera_x"     value="${round(body_length/2 - 0.012, 4)}"/>
+    <xacro:property name="camera_y"     value="${round(-(overall_width/2 - 0.070), 4)}"/>
+    <xacro:property name="camera_z"     value="0.150"/>
+    <xacro:property name="camera_pitch" value="0.0"/>
+
+    <link name="camera_link">
+        <visual>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <geometry>
+                <!-- Astra Pro Plus 主体约 165x40x30mm -->
+                <box size="0.040 0.165 0.030"/>
+            </geometry>
+            <material name="black"/>
+        </visual>
+        <collision>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <geometry>
+                <box size="0.040 0.165 0.030"/>
+            </geometry>
+        </collision>
+        <inertial>
+            <mass value="0.15"/>
+            <inertia ixx="1e-4" ixy="0" ixz="0"
+                     iyy="1e-4" iyz="0" izz="1e-4"/>
+        </inertial>
+    </link>
+
+    <joint name="camera_joint" type="fixed">
+        <!-- body_upper_link 的原点在其几何中心，离地 = 底座高 + 上层车身半高 -->
+        <origin xyz="${camera_x} ${camera_y} ${round(camera_z - body_base_height - body_upper_height/2, 4)}"
+                rpy="0 ${camera_pitch} 0"/>
+        <parent link="body_upper_link"/>
+        <child link="camera_link"/>
+    </joint>
+
 </robot>

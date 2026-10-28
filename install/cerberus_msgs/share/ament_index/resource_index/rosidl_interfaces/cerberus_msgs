@@ -10,6 +10,10 @@ srv/SetMode.idl
 srv/SetMode.srv
 srv/SetMode_Request.msg
 srv/SetMode_Response.msg
+srv/SetVision.idl
+srv/SetVision.srv
+srv/SetVision_Request.msg
+srv/SetVision_Response.msg
 srv/VerifyCode.idl
 srv/VerifyCode.srv
 srv/VerifyCode_Request.msg

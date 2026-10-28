@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -19,6 +20,7 @@
 #include "ament_index_cpp/get_package_share_directory.hpp"
 #include "cerberus_msgs/msg/detection_array.hpp"
 #include "cerberus_msgs/srv/set_mode.hpp"
+#include "cerberus_msgs/srv/set_vision.hpp"
 #include "cerberus_vision/bounded_queue.hpp"
 #include "cerberus_vision/dvpp_preprocessor.hpp"
 #include "cerberus_vision/v4l2_camera.hpp"
@@ -96,30 +98,70 @@ public:
     exposure_absolute_ = declare_parameter<int>("exposure_absolute", -1);
     gain_ = declare_parameter<int>("gain", -1);
 
-    // 视觉总开关。两种用法都支持：
+    // 视觉总开关 + 可运行时调整的三个参数。三条路都落到同一组原子上：
     //   启动时：vision_enabled:=false（或 params yaml 里写一行）
     //   运行中：ros2 param set /cerberus_vision vision_enabled false
+    //   运行中：ros2 service call /cerberus/vision/set_vision ...
     // 关掉后不再做 DVPP 预处理与 NPU 推理（这是 29% CPU 的来源），
     // 相机线程仍会取流但不再解码，功耗降到很低。
-    // 作用与 /cerberus/vision/set_mode 服务一致，只是参数更好用、可写进 yaml。
     vision_enabled_.store(declare_parameter<bool>("vision_enabled", true));
+    // 目标类别白名单：空 = 全部类别。热切换同样走参数（见回调）。
+    {
+      const auto classes = declare_parameter<std::vector<std::string>>(
+        "enable_classes", std::vector<std::string>{});
+      enabled_classes_ = std::set<std::string>(classes.begin(), classes.end());
+    }
     param_callback_handle_ = add_on_set_parameters_callback(
       [this](const std::vector<rclcpp::Parameter> & params) {
         rcl_interfaces::msg::SetParametersResult result;
         result.successful = true;
+        // 先整体校验：任何一项非法就全部拒绝，避免“一半生效”
         for (const auto & param : params) {
-          if (param.get_name() == "vision_enabled") {
+          if (param.get_name() == "infer_interval" && param.as_int() < 1) {
+            result.successful = false;
+            result.reason = "infer_interval must be at least 1";
+            return result;
+          }
+          if (param.get_name() == "confidence_threshold" &&
+            (param.as_double() < 0.0 || param.as_double() > 1.0))
+          {
+            result.successful = false;
+            result.reason = "confidence_threshold must be in [0, 1]";
+            return result;
+          }
+        }
+        for (const auto & param : params) {
+          const auto & name = param.get_name();
+          if (name == "vision_enabled") {
             const bool enabled = param.as_bool();
             vision_enabled_.store(enabled);
             RCLCPP_INFO(
               get_logger(), "vision %s (parameter)",
               enabled ? "enabled" : "disabled");
+          } else if (name == "confidence_threshold") {
+            confidence_threshold_.store(param.as_double());
+            RCLCPP_INFO(
+              get_logger(), "confidence_threshold -> %.2f",
+              confidence_threshold_.load());
+          } else if (name == "infer_interval") {
+            infer_interval_.store(static_cast<int>(param.as_int()));
+            RCLCPP_INFO(
+              get_logger(), "infer_interval -> %d", infer_interval_.load());
+          } else if (name == "enable_classes") {
+            const auto & classes = param.as_string_array();
+            {
+              std::lock_guard<std::mutex> lock(class_mutex_);
+              enabled_classes_ = std::set<std::string>(classes.begin(), classes.end());
+              RCLCPP_INFO(
+                get_logger(), "enable_classes -> %zu class(es)",
+                enabled_classes_.size());
+            }
           }
         }
         return result;
       });
 
-    if (infer_interval_ < 1) {
+    if (infer_interval_.load() < 1) {
       throw std::invalid_argument("infer_interval must be at least 1");
     }
     if (infer_streams_ < 1 || infer_streams_ > 4) {
@@ -134,7 +176,7 @@ public:
     if (input_size != static_cast<int>(kModelWidth)) {
       throw std::invalid_argument("the bundled YOLOv5 model requires input_size=640");
     }
-    if (confidence_threshold_ < 0.0 || confidence_threshold_ > 1.0 ||
+    if (confidence_threshold_.load() < 0.0 || confidence_threshold_.load() > 1.0 ||
       iou_threshold_ < 0.0 || iou_threshold_ > 1.0)
     {
       throw std::invalid_argument("confidence_threshold and iou_threshold must be in [0, 1]");
@@ -170,6 +212,14 @@ public:
       "/cerberus/vision/set_mode",
       std::bind(
         &VisionNode::set_mode,
+        this,
+        std::placeholders::_1,
+        std::placeholders::_2));
+    // 运行时控制入口：开关 + 置信度 + 推理间隔 + 类别白名单，一次调用全改完。
+    vision_service_ = create_service<cerberus_msgs::srv::SetVision>(
+      "/cerberus/vision/set_vision",
+      std::bind(
+        &VisionNode::set_vision,
         this,
         std::placeholders::_1,
         std::placeholders::_2));
@@ -224,7 +274,7 @@ private:
       return;
     }
     const uint64_t current_frame = ++frame_count_;
-    if (current_frame % static_cast<uint64_t>(infer_interval_) != 0) {
+    if (current_frame % static_cast<uint64_t>(infer_interval_.load()) != 0) {
       return;
     }
     InputFrame frame;
@@ -301,7 +351,7 @@ private:
         try {
           if (vision_enabled_.load()) {
             const uint64_t current_frame = ++frame_count_;
-            if (current_frame % static_cast<uint64_t>(infer_interval_) == 0) {
+            if (current_frame % static_cast<uint64_t>(infer_interval_.load()) == 0) {
               InputFrame source;
               source.header.stamp = now();
               source.header.frame_id = "camera";
@@ -387,15 +437,68 @@ private:
     const std::shared_ptr<cerberus_msgs::srv::SetMode::Request> request,
     std::shared_ptr<cerberus_msgs::srv::SetMode::Response> response)
   {
-    vision_enabled_.store(request->vision_enabled);
+    // 兼容老接口：转成 SetVision 走参数通道，保证 param 与服务状态一致。
+    auto forwarded = std::make_shared<cerberus_msgs::srv::SetVision::Request>();
+    forwarded->enabled = request->vision_enabled;
+    forwarded->set_classes = true;
+    forwarded->enable_classes = request->enable_classes;
+    forwarded->confidence_threshold = 0.0F;  // 哨兵：不修改
+    forwarded->infer_interval = 0;           // 哨兵：不修改
+    auto forwarded_response =
+      std::make_shared<cerberus_msgs::srv::SetVision::Response>();
+    set_vision(forwarded, forwarded_response);
+    response->success = forwarded_response->success;
+    response->message = forwarded_response->message;
+  }
+
+  // 运行时统一入口：把请求映射成参数更新，复用同一套校验与日志。
+  // 这样 ros2 param get 看到的永远是当前生效值，不会和服务状态不一致。
+  void set_vision(
+    const std::shared_ptr<cerberus_msgs::srv::SetVision::Request> request,
+    std::shared_ptr<cerberus_msgs::srv::SetVision::Response> response)
+  {
+    std::vector<rclcpp::Parameter> updates;
+    updates.emplace_back("vision_enabled", request->enabled);
+    if (request->confidence_threshold > 0.0F) {
+      updates.emplace_back(
+        "confidence_threshold", static_cast<double>(request->confidence_threshold));
+    }
+    if (request->infer_interval > 0) {
+      updates.emplace_back("infer_interval", request->infer_interval);
+    }
+    if (request->set_classes) {
+      updates.emplace_back("enable_classes", request->enable_classes);
+    }
+
+    std::string reason;
+    bool accepted = true;
+    for (const auto & result : set_parameters(updates)) {
+      if (!result.successful) {
+        accepted = false;
+        reason = result.reason;
+      }
+    }
+    if (!accepted) {
+      response->success = false;
+      response->message = "rejected: " + reason;
+      RCLCPP_WARN(get_logger(), "set_vision rejected: %s", reason.c_str());
+      return;
+    }
+
+    size_t class_count = 0;
     {
       std::lock_guard<std::mutex> lock(class_mutex_);
-      enabled_classes_ = std::set<std::string>(
-        request->enable_classes.begin(), request->enable_classes.end());
+      class_count = enabled_classes_.size();
     }
+    char summary[192];
+    std::snprintf(
+      summary, sizeof(summary),
+      "vision %s; confidence=%.2f infer_interval=%d classes=%zu",
+      vision_enabled_.load() ? "enabled" : "disabled",
+      confidence_threshold_.load(), infer_interval_.load(), class_count);
     response->success = true;
-    response->message =
-      request->vision_enabled ? "vision enabled" : "vision disabled";
+    response->message = summary;
+    RCLCPP_INFO(get_logger(), "set_vision: %s", summary);
   }
 
   void stop_pipeline()
@@ -572,7 +675,7 @@ private:
           frame.outputs,
           frame.source.width,
           frame.source.height,
-          confidence_threshold_,
+          confidence_threshold_.load(),
           iou_threshold_);
         std::set<std::string> enabled_classes;
         {
@@ -633,12 +736,13 @@ private:
   bool exposure_auto_{true};
   int exposure_absolute_{-1};
   int gain_{-1};
-  int infer_interval_{1};
+  // 运行时会被服务/参数改动，跨线程读写 → 用原子量
+  std::atomic<int> infer_interval_{1};
+  std::atomic<double> confidence_threshold_{0.5};
   int infer_streams_{1};
   bool perf_log_{false};
   double debug_image_fps_{10.0};
   int debug_image_width_{640};
-  double confidence_threshold_{0.5};
   double iou_threshold_{0.45};
   std::atomic<uint64_t> frame_count_{0};
   std::atomic<bool> vision_enabled_{true};
@@ -667,6 +771,7 @@ private:
   rclcpp::Publisher<cerberus_msgs::msg::DetectionArray>::SharedPtr detection_publisher_;
   rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr debug_publisher_;
   rclcpp::Service<cerberus_msgs::srv::SetMode>::SharedPtr mode_service_;
+  rclcpp::Service<cerberus_msgs::srv::SetVision>::SharedPtr vision_service_;
 };
 }  // namespace
 

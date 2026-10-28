@@ -1,13 +1,20 @@
 cerberus_vision:
   ros__parameters:
-    # 默认直接从 V4L2 摄像头采集 MJPEG；设为 false 时订阅 input_topic。
-    use_camera: true
+    # 图像来源：false = 订阅 ROS 话题（当前用深度相机的彩色流）。
+    # 深度相机（Astra Pro Plus）的彩色和深度都走同一路 UVC，必须由
+    # astra_camera 独占 /dev/video*，vision_node 不能再自己开 V4L2，
+    # 所以这里改成订阅模式。
+    # 换回普通 USB 相机时：use_camera: true，并改 camera_device 指向它。
+    use_camera: false
+    # 以下三个只在订阅模式下用不到，保留给 use_camera: true 的场景。
     camera_device: "/dev/video0"
     camera_width: 1280
     camera_height: 720
     camera_fps: 30
     # 外部 ROS 图像输入话题，需与相机驱动发布的话题名一致。
-    input_topic: "/image_raw"
+    # astra_camera 的彩色图是 rgb8 640x480（uvc_camera_format: mjpeg 解码后
+    # 编码为 rgb8），preprocess_image 支持 rgb8/bgr8/yuyv，不需要转换。
+    input_topic: "/camera/color/image_raw"
     # 每收到这么多帧才推理一次；增大该值可降低推理负载。
     infer_interval: 2
     # 推理并发流数：>1 时每条流一个模型实例交替提交。
@@ -35,5 +42,12 @@ cerberus_vision:
     gain: 40
     # 视觉总开关。板子只有 3 核，视觉（DVPP 解码 + NPU 推理）是最大单体消耗（~30% CPU），
     # 跑导航时不需要它就从 bringup 里加 use_vision:=false 彻底不启动；
-    # 若已启动，可热切关闭：ros2 param set /cerberus_vision vision_enabled false
+    # 若已启动，可热切关闭，不用重启节点：
+    #   ros2 param set /cerberus_vision vision_enabled false
+    #   ros2 service call /cerberus/vision/set_vision \
+    #     cerberus_msgs/srv/SetVision "{enabled: false}"
     vision_enabled: true
+    # 目标类别白名单（不写 = 全部类别）。运行中可改：
+    #   ros2 param set /cerberus_vision enable_classes "['person']"
+    # 注意：这里故意不写 enable_classes: []，ROS 2 解析空列表会报
+    # "Sequence should have at least one element"，节点直接起不来。

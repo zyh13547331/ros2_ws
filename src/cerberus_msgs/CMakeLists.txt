@@ -16,6 +16,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/TaskCommand.msg"
   "msg/TaskStatus.msg"
   "srv/SetMode.srv"
+  "srv/SetVision.srv"
   "srv/VerifyCode.srv"
   DEPENDENCIES std_msgs geometry_msgs
 )

@@ -264,6 +264,9 @@ CMakeFiles/cerberus_msgs__rosidl_typesupport_introspection_c__pyext.dir/rosidl_g
   rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__type_support.h \
   rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__struct.h \
   rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.h \
+  rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__type_support.h \
+  rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__struct.h \
+  rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.h \
   rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__type_support.h \
   rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__struct.h \
   rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.h
@@ -274,6 +277,12 @@ rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.h:
 rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__struct.h:
 
 rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__type_support.h:
+
+rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.h:
+
+rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__struct.h:
+
+rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__type_support.h:
 
 rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__struct.h:
 

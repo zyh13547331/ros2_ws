@@ -9,6 +9,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/dds_fastrtps/task_status__type_support.cpp.o.d"
   "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/set_mode__type_support.cpp.o"
   "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/set_mode__type_support.cpp.o.d"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/set_vision__type_support.cpp.o"
+  "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/set_vision__type_support.cpp.o.d"
   "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/verify_code__type_support.cpp.o"
   "CMakeFiles/cerberus_msgs__rosidl_typesupport_fastrtps_cpp.dir/rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/verify_code__type_support.cpp.o.d"
   "libcerberus_msgs__rosidl_typesupport_fastrtps_cpp.pdb"
@@ -22,8 +24,10 @@ file(REMOVE_RECURSE
   "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/task_command__rosidl_typesupport_fastrtps_cpp.hpp"
   "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/msg/detail/task_status__rosidl_typesupport_fastrtps_cpp.hpp"
   "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/set_mode__type_support.cpp"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/set_vision__type_support.cpp"
   "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/dds_fastrtps/verify_code__type_support.cpp"
   "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/set_mode__rosidl_typesupport_fastrtps_cpp.hpp"
+  "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/set_vision__rosidl_typesupport_fastrtps_cpp.hpp"
   "rosidl_typesupport_fastrtps_cpp/cerberus_msgs/srv/detail/verify_code__rosidl_typesupport_fastrtps_cpp.hpp"
 )
 

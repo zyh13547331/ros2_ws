@@ -80,6 +80,7 @@ rosidl_typesupport_cpp/cerberus_msgs/msg/detection__type_support.cpp: rosidl_ada
 rosidl_typesupport_cpp/cerberus_msgs/msg/detection__type_support.cpp: rosidl_adapter/cerberus_msgs/msg/TaskCommand.idl
 rosidl_typesupport_cpp/cerberus_msgs/msg/detection__type_support.cpp: rosidl_adapter/cerberus_msgs/msg/TaskStatus.idl
 rosidl_typesupport_cpp/cerberus_msgs/msg/detection__type_support.cpp: rosidl_adapter/cerberus_msgs/srv/SetMode.idl
+rosidl_typesupport_cpp/cerberus_msgs/msg/detection__type_support.cpp: rosidl_adapter/cerberus_msgs/srv/SetVision.idl
 rosidl_typesupport_cpp/cerberus_msgs/msg/detection__type_support.cpp: rosidl_adapter/cerberus_msgs/srv/VerifyCode.idl
 rosidl_typesupport_cpp/cerberus_msgs/msg/detection__type_support.cpp: /opt/ros/humble/share/std_msgs/msg/Bool.idl
 rosidl_typesupport_cpp/cerberus_msgs/msg/detection__type_support.cpp: /opt/ros/humble/share/std_msgs/msg/Byte.idl
@@ -161,6 +162,9 @@ rosidl_typesupport_cpp/cerberus_msgs/msg/task_status__type_support.cpp: rosidl_t
 rosidl_typesupport_cpp/cerberus_msgs/srv/set_mode__type_support.cpp: rosidl_typesupport_cpp/cerberus_msgs/msg/detection__type_support.cpp
 	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_typesupport_cpp/cerberus_msgs/srv/set_mode__type_support.cpp
 
+rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp: rosidl_typesupport_cpp/cerberus_msgs/msg/detection__type_support.cpp
+	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp
+
 rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp: rosidl_typesupport_cpp/cerberus_msgs/msg/detection__type_support.cpp
 	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp
 
@@ -234,10 +238,24 @@ CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerb
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_mode__type_support.cpp.s"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_typesupport_cpp/cerberus_msgs/srv/set_mode__type_support.cpp -o CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_mode__type_support.cpp.s
 
+CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.o: CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/flags.make
+CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.o: rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp
+CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.o: CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Building CXX object CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.o -MF CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.o.d -o CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.o -c /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp
+
+CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp > CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.i
+
+CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp -o CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.s
+
 CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp.o: CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/flags.make
 CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp.o: rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp
 CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp.o: CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Building CXX object CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Building CXX object CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp.o"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp.o -MF CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp.o.d -o CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp.o -c /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp
 
 CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp.i: cmake_force
@@ -255,6 +273,7 @@ cerberus_msgs__rosidl_typesupport_cpp_OBJECTS = \
 "CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/msg/task_command__type_support.cpp.o" \
 "CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/msg/task_status__type_support.cpp.o" \
 "CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_mode__type_support.cpp.o" \
+"CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.o" \
 "CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp.o"
 
 # External object files for target cerberus_msgs__rosidl_typesupport_cpp
@@ -265,6 +284,7 @@ libcerberus_msgs__rosidl_typesupport_cpp.so: CMakeFiles/cerberus_msgs__rosidl_ty
 libcerberus_msgs__rosidl_typesupport_cpp.so: CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/msg/task_command__type_support.cpp.o
 libcerberus_msgs__rosidl_typesupport_cpp.so: CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/msg/task_status__type_support.cpp.o
 libcerberus_msgs__rosidl_typesupport_cpp.so: CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_mode__type_support.cpp.o
+libcerberus_msgs__rosidl_typesupport_cpp.so: CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp.o
 libcerberus_msgs__rosidl_typesupport_cpp.so: CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp.o
 libcerberus_msgs__rosidl_typesupport_cpp.so: CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/build.make
 libcerberus_msgs__rosidl_typesupport_cpp.so: /opt/ros/humble/lib/libgeometry_msgs__rosidl_typesupport_cpp.so
@@ -275,7 +295,7 @@ libcerberus_msgs__rosidl_typesupport_cpp.so: /opt/ros/humble/lib/librosidl_types
 libcerberus_msgs__rosidl_typesupport_cpp.so: /opt/ros/humble/lib/librosidl_runtime_c.so
 libcerberus_msgs__rosidl_typesupport_cpp.so: /opt/ros/humble/lib/librcutils.so
 libcerberus_msgs__rosidl_typesupport_cpp.so: CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Linking CXX shared library libcerberus_msgs__rosidl_typesupport_cpp.so"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/CMakeFiles --progress-num=$(CMAKE_PROGRESS_9) "Linking CXX shared library libcerberus_msgs__rosidl_typesupport_cpp.so"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.
@@ -291,6 +311,7 @@ CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/depend: rosidl_typesupport_
 CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/depend: rosidl_typesupport_cpp/cerberus_msgs/msg/task_command__type_support.cpp
 CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/depend: rosidl_typesupport_cpp/cerberus_msgs/msg/task_status__type_support.cpp
 CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/depend: rosidl_typesupport_cpp/cerberus_msgs/srv/set_mode__type_support.cpp
+CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/depend: rosidl_typesupport_cpp/cerberus_msgs/srv/set_vision__type_support.cpp
 CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/depend: rosidl_typesupport_cpp/cerberus_msgs/srv/verify_code__type_support.cpp
 	cd /home/HwHiAiUser/ros2_ws/build/cerberus_msgs && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/HwHiAiUser/ros2_ws/src/cerberus_msgs /home/HwHiAiUser/ros2_ws/src/cerberus_msgs /home/HwHiAiUser/ros2_ws/build/cerberus_msgs /home/HwHiAiUser/ros2_ws/build/cerberus_msgs /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/DependInfo.cmake --color=$(COLOR)
 .PHONY : CMakeFiles/cerberus_msgs__rosidl_typesupport_cpp.dir/depend

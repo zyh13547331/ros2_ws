@@ -1,0 +1,143 @@
+"""深度相机 + YOLO 检测 + 语义障碍投影 一键启动。
+
+分工（谁都不越界）：
+  astra_camera            -> /camera/color/image_raw、/camera/color/camera_info、
+                             /camera/depth_registered/points（驱动 remap 后的名字）
+  vision_node             -> /cerberus/detections（只做检测）
+  semantic_projection     -> /semantic_obstacles（检测框 + 深度 = 3D 障碍点）
+  Nav2                    -> 消费 /semantic_obstacles 做避障决策
+
+三个开关默认都是 true，即「相机 + 检测 + 投影」一起起。只想看图像时
+start_vision:=false，只想跑检测不开投影时 start_projection:=false。
+
+运行中不需要重启也能改视觉：
+  ros2 param set /cerberus_vision vision_enabled false
+  ros2 service call /cerberus/vision/set_vision cerberus_msgs/srv/SetVision "{enabled: false}"
+
+单独跑本文件时 TF 链缺 base_footprint -> camera_link（车体 URDF 没起），
+所以默认额外发一条静态 TF；跑 bringup（cerberus_description 已提供
+camera_link）时加 publish_mount_tf:=false 避免重复发布。
+"""
+
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
+from launch.launch_description_sources import AnyLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def generate_launch_description():
+    vision_share = get_package_share_directory('cerberus_vision')
+    astra_share = get_package_share_directory('astra_camera')
+
+    params_file = LaunchConfiguration('projection_params_file')
+    vision_params_file = LaunchConfiguration('vision_params_file')
+    color_topic = LaunchConfiguration('color_image_topic')
+
+    # 相机：必须开硬件深度配准（D2C），否则点云和彩色图对不上。
+    # enable_point_cloud 关掉：只要对齐后的彩色点云，没必要再算一份
+    # /camera/depth/points，3 核板子上省下来的都是算力。
+    camera = IncludeLaunchDescription(
+        AnyLaunchDescriptionSource(
+            os.path.join(astra_share, 'launch', 'astro_pro_plus.launch.xml')),
+        launch_arguments={
+            'depth_registration': 'true',
+            'enable_colored_point_cloud': 'true',
+            'enable_point_cloud': 'false',
+            'enable_ir': 'false',
+            'color_width': '640',
+            'color_height': '480',
+            'color_fps': LaunchConfiguration('color_fps'),
+            'depth_width': '640',
+            'depth_height': '480',
+            'depth_fps': LaunchConfiguration('depth_fps'),
+            'publish_tf': 'true',
+        }.items(),
+        condition=IfCondition(LaunchConfiguration('start_camera')),
+    )
+
+    # vision_node 只订阅彩色图，不再自己开 V4L2：同一路 UVC 不能两边抢。
+    # params_file 必须显式传，否则子 launch 会用自己的默认值把上一层的
+    # 参数覆盖掉（bringup 里踩过这个坑）。
+    vision = IncludeLaunchDescription(
+        AnyLaunchDescriptionSource(
+            os.path.join(vision_share, 'launch', 'vision.launch.py')),
+        launch_arguments={
+            'params_file': vision_params_file,
+            'start_camera': 'false',
+            'input_topic': color_topic,
+        }.items(),
+        condition=IfCondition(LaunchConfiguration('start_vision')),
+    )
+
+    projection = Node(
+        package='cerberus_vision',
+        executable='semantic_projection_node',
+        name='semantic_projection',
+        parameters=[params_file],
+        output='screen',
+        condition=IfCondition(LaunchConfiguration('start_projection')),
+    )
+
+    mount_tf = Node(
+        package='tf2_ros',
+        executable='static_transform_publisher',
+        name='camera_mount_tf',
+        arguments=[
+            '--x', LaunchConfiguration('camera_x'),
+            '--y', LaunchConfiguration('camera_y'),
+            '--z', LaunchConfiguration('camera_z'),
+            '--roll', LaunchConfiguration('camera_roll'),
+            '--pitch', LaunchConfiguration('camera_pitch'),
+            '--yaw', LaunchConfiguration('camera_yaw'),
+            '--frame-id', 'base_footprint',
+            '--child-frame-id', 'camera_link',
+        ],
+        condition=IfCondition(LaunchConfiguration('publish_mount_tf')),
+    )
+
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'projection_params_file',
+            default_value=os.path.join(
+                vision_share, 'config', 'semantic_projection_params.yaml'),
+            description='语义投影节点参数文件'),
+        DeclareLaunchArgument(
+            'vision_params_file',
+            default_value=os.path.join(
+                vision_share, 'config', 'vision_params.yaml'),
+            description='vision_node 参数文件'),
+        DeclareLaunchArgument(
+            'color_image_topic', default_value='/camera/color/image_raw',
+            description='vision_node 订阅的彩色图话题'),
+        DeclareLaunchArgument(
+            'color_fps', default_value='30',
+            description='彩色帧率；3 核板子吃力时可降到 15'),
+        DeclareLaunchArgument(
+            'depth_fps', default_value='15',
+            description='深度帧率。彩色点云是驱动里逐点 CPU 循环算的，'
+                        '只给 10Hz 的投影用没必要 30'),
+        DeclareLaunchArgument('start_camera', default_value='true'),
+        DeclareLaunchArgument('start_vision', default_value='true'),
+        DeclareLaunchArgument('start_projection', default_value='true'),
+        DeclareLaunchArgument(
+            'publish_mount_tf', default_value='true',
+            description='独立运行时补 base_footprint -> camera_link；'
+                        'bringup 里跑请设为 false'),
+        # 相机安装位置（实测值，与 cerberus.urdf.xacro 里的 camera_* property
+        # 保持一致）。离地 150mm，距车最右沿 70mm。
+        DeclareLaunchArgument('camera_x', default_value='0.1305'),
+        DeclareLaunchArgument('camera_y', default_value='-0.058'),
+        DeclareLaunchArgument('camera_z', default_value='0.150'),
+        DeclareLaunchArgument('camera_roll', default_value='0.0'),
+        DeclareLaunchArgument('camera_pitch', default_value='0.0'),
+        DeclareLaunchArgument('camera_yaw', default_value='0.0'),
+        camera,
+        vision,
+        projection,
+        mount_tf,
+    ])

@@ -87,6 +87,7 @@ rosidl_generator_c/cerberus_msgs/msg/detection.h: rosidl_adapter/cerberus_msgs/m
 rosidl_generator_c/cerberus_msgs/msg/detection.h: rosidl_adapter/cerberus_msgs/msg/TaskCommand.idl
 rosidl_generator_c/cerberus_msgs/msg/detection.h: rosidl_adapter/cerberus_msgs/msg/TaskStatus.idl
 rosidl_generator_c/cerberus_msgs/msg/detection.h: rosidl_adapter/cerberus_msgs/srv/SetMode.idl
+rosidl_generator_c/cerberus_msgs/msg/detection.h: rosidl_adapter/cerberus_msgs/srv/SetVision.idl
 rosidl_generator_c/cerberus_msgs/msg/detection.h: rosidl_adapter/cerberus_msgs/srv/VerifyCode.idl
 rosidl_generator_c/cerberus_msgs/msg/detection.h: /opt/ros/humble/share/std_msgs/msg/Bool.idl
 rosidl_generator_c/cerberus_msgs/msg/detection.h: /opt/ros/humble/share/std_msgs/msg/Byte.idl
@@ -213,6 +214,18 @@ rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__struct.h: rosidl_generator
 rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__type_support.h: rosidl_generator_c/cerberus_msgs/msg/detection.h
 	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__type_support.h
 
+rosidl_generator_c/cerberus_msgs/srv/set_vision.h: rosidl_generator_c/cerberus_msgs/msg/detection.h
+	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_c/cerberus_msgs/srv/set_vision.h
+
+rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.h: rosidl_generator_c/cerberus_msgs/msg/detection.h
+	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.h
+
+rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__struct.h: rosidl_generator_c/cerberus_msgs/msg/detection.h
+	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__struct.h
+
+rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__type_support.h: rosidl_generator_c/cerberus_msgs/msg/detection.h
+	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__type_support.h
+
 rosidl_generator_c/cerberus_msgs/srv/verify_code.h: rosidl_generator_c/cerberus_msgs/msg/detection.h
 	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_c/cerberus_msgs/srv/verify_code.h
 
@@ -239,6 +252,9 @@ rosidl_generator_c/cerberus_msgs/msg/detail/task_status__functions.c: rosidl_gen
 
 rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.c: rosidl_generator_c/cerberus_msgs/msg/detection.h
 	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.c
+
+rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c: rosidl_generator_c/cerberus_msgs/msg/detection.h
+	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c
 
 rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c: rosidl_generator_c/cerberus_msgs/msg/detection.h
 	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c
@@ -313,10 +329,24 @@ CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msg
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling C source to assembly CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.c.s"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.c -o CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.c.s
 
+CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.o: CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/flags.make
+CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.o: rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c
+CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.o: CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Building C object CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.o"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.o -MF CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.o.d -o CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.o -c /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c
+
+CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing C source to CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.i"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -E /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c > CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.i
+
+CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling C source to assembly CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.s"
+	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -S /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c -o CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.s
+
 CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c.o: CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/flags.make
 CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c.o: rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c
 CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c.o: CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/CMakeFiles --progress-num=$(CMAKE_PROGRESS_7) "Building C object CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c.o"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Building C object CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c.o"
 	/usr/bin/cc $(C_DEFINES) $(C_INCLUDES) $(C_FLAGS) -MD -MT CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c.o -MF CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c.o.d -o CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c.o -c /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c
 
 CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c.i: cmake_force
@@ -334,6 +364,7 @@ cerberus_msgs__rosidl_generator_c_OBJECTS = \
 "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/msg/detail/task_command__functions.c.o" \
 "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/msg/detail/task_status__functions.c.o" \
 "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.c.o" \
+"CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.o" \
 "CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c.o"
 
 # External object files for target cerberus_msgs__rosidl_generator_c
@@ -344,6 +375,7 @@ libcerberus_msgs__rosidl_generator_c.so: CMakeFiles/cerberus_msgs__rosidl_genera
 libcerberus_msgs__rosidl_generator_c.so: CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/msg/detail/task_command__functions.c.o
 libcerberus_msgs__rosidl_generator_c.so: CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/msg/detail/task_status__functions.c.o
 libcerberus_msgs__rosidl_generator_c.so: CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.c.o
+libcerberus_msgs__rosidl_generator_c.so: CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c.o
 libcerberus_msgs__rosidl_generator_c.so: CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c.o
 libcerberus_msgs__rosidl_generator_c.so: CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/build.make
 libcerberus_msgs__rosidl_generator_c.so: /opt/ros/humble/lib/libgeometry_msgs__rosidl_generator_c.so
@@ -352,7 +384,7 @@ libcerberus_msgs__rosidl_generator_c.so: /opt/ros/humble/lib/libbuiltin_interfac
 libcerberus_msgs__rosidl_generator_c.so: /opt/ros/humble/lib/librosidl_runtime_c.so
 libcerberus_msgs__rosidl_generator_c.so: /opt/ros/humble/lib/librcutils.so
 libcerberus_msgs__rosidl_generator_c.so: CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/CMakeFiles --progress-num=$(CMAKE_PROGRESS_8) "Linking C shared library libcerberus_msgs__rosidl_generator_c.so"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/CMakeFiles --progress-num=$(CMAKE_PROGRESS_9) "Linking C shared library libcerberus_msgs__rosidl_generator_c.so"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.
@@ -387,11 +419,16 @@ CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerb
 CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__functions.h
 CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__struct.h
 CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/detail/set_mode__type_support.h
+CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.c
+CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__functions.h
+CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__struct.h
+CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/detail/set_vision__type_support.h
 CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.c
 CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__functions.h
 CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__struct.h
 CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/detail/verify_code__type_support.h
 CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/set_mode.h
+CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/set_vision.h
 CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend: rosidl_generator_c/cerberus_msgs/srv/verify_code.h
 	cd /home/HwHiAiUser/ros2_ws/build/cerberus_msgs && $(CMAKE_COMMAND) -E cmake_depends "Unix Makefiles" /home/HwHiAiUser/ros2_ws/src/cerberus_msgs /home/HwHiAiUser/ros2_ws/src/cerberus_msgs /home/HwHiAiUser/ros2_ws/build/cerberus_msgs /home/HwHiAiUser/ros2_ws/build/cerberus_msgs /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/DependInfo.cmake --color=$(COLOR)
 .PHONY : CMakeFiles/cerberus_msgs__rosidl_generator_c.dir/depend

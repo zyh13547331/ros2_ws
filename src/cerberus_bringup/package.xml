@@ -17,6 +17,7 @@
     <exec_depend>cerberus_mapping</exec_depend>
     <exec_depend>cerberus_navigation</exec_depend>
     <exec_depend>cerberus_vision</exec_depend>
+    <exec_depend>astra_camera</exec_depend>
     <exec_depend>ydlidar_ros2_driver</exec_depend>
     <exec_depend>rviz2</exec_depend>
     <!-- scripts/set_initial_pose.py 依赖 -->

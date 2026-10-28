@@ -26,6 +26,8 @@ set(CMAKE_MULTIPLE_OUTPUT_PAIRS
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/srv/__init__.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/srv/_set_mode.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/srv/_set_mode_s.c" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c"
+  "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/srv/_set_vision.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c"
+  "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/srv/_set_vision_s.c" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/srv/_verify_code.py" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c"
   "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/srv/_verify_code_s.c" "/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c"
   )

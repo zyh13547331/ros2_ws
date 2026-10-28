@@ -3,4 +3,5 @@
 /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_adapter/cerberus_msgs:msg/TaskCommand.idl
 /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_adapter/cerberus_msgs:msg/TaskStatus.idl
 /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_adapter/cerberus_msgs:srv/SetMode.idl
+/home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_adapter/cerberus_msgs:srv/SetVision.idl
 /home/HwHiAiUser/ros2_ws/build/cerberus_msgs/rosidl_adapter/cerberus_msgs:srv/VerifyCode.idl

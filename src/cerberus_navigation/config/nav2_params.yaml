@@ -296,7 +296,12 @@ local_costmap:
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        observation_sources: scan
+        # 顺序有讲究：semantic 必须写在 scan 后面。
+        # 同一周期里后处理的源覆盖先处理的（marking 用 updateWithMax，
+        # clearing 用 updateWithTrueOverwrite），于是
+        #   - 有目标时：语义圆盘覆盖激光的“这里是空的”；
+        #   - 目标离开后：语义不再发点，下一周期激光的清除就把它擦掉，不留鬼影。
+        observation_sources: scan semantic
         scan:
           topic: /scan
           max_obstacle_height: 2.0
@@ -333,6 +338,27 @@ local_costmap:
           # 雷达 8Hz（周期 0.125s）。超过 0.3s 没新帧就当数据失效，
           # 防止驱动卡住 / TF 断掉时代价地图还在用最后一帧旧数据盲开。
           expected_update_rate: 0.3
+        # 深度相机 + YOLO 的语义障碍（cerberus_vision/semantic_projection_node）。
+        # 存在意义：激光平面离地 19cm，椅子底座/桌腿/人腿之间的空档全在平面
+        # 以下，2D 雷达永远看不见；这里由相机把这块占地补上。
+        # 相机没开时本源只是没有数据，不报错（expected_update_rate 不设 = 不检查）。
+        semantic:
+          topic: /semantic_obstacles
+          data_type: "PointCloud2"
+          marking: True
+          # 只标不清。点云里有一部分是节点合成的地面圆盘，不是真实回波；
+          # 让这个源去做射线清除会把“圆盘和相机之间”真实障碍的格子一起擦掉。
+          # 清鬼影交给 scan 源（它排在前面，语义不发点时下一周期就清掉）。
+          clearing: False
+          min_obstacle_height: 0.0
+          max_obstacle_height: 1.8
+          # 0.0 = 不做“数据超时”检查：相机没开时本源只是没数据，不应报警。
+          expected_update_rate: 0.0
+          # 与窗口半径一致，窗口外的东西本来也看不见。
+          obstacle_max_range: 1.5
+          obstacle_min_range: 0.0
+          raytrace_max_range: 0.0
+          raytrace_min_range: 0.0
       always_send_full_costmap: True
 
 global_costmap:

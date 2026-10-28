@@ -90,6 +90,7 @@ rosidl_generator_rs/cerberus_msgs/rust/src/lib.rs: rosidl_adapter/cerberus_msgs/
 rosidl_generator_rs/cerberus_msgs/rust/src/lib.rs: rosidl_adapter/cerberus_msgs/msg/TaskCommand.idl
 rosidl_generator_rs/cerberus_msgs/rust/src/lib.rs: rosidl_adapter/cerberus_msgs/msg/TaskStatus.idl
 rosidl_generator_rs/cerberus_msgs/rust/src/lib.rs: rosidl_adapter/cerberus_msgs/srv/SetMode.idl
+rosidl_generator_rs/cerberus_msgs/rust/src/lib.rs: rosidl_adapter/cerberus_msgs/srv/SetVision.idl
 rosidl_generator_rs/cerberus_msgs/rust/src/lib.rs: rosidl_adapter/cerberus_msgs/srv/VerifyCode.idl
 rosidl_generator_rs/cerberus_msgs/rust/src/lib.rs: /opt/ros/humble/share/std_msgs/msg/Bool.idl
 rosidl_generator_rs/cerberus_msgs/rust/src/lib.rs: /opt/ros/humble/share/std_msgs/msg/Byte.idl

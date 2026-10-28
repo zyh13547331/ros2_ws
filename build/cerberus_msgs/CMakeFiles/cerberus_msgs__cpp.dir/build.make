@@ -91,6 +91,11 @@ CMakeFiles/cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set
 CMakeFiles/cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_mode__struct.hpp
 CMakeFiles/cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_mode__traits.hpp
 CMakeFiles/cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_mode__type_support.hpp
+CMakeFiles/cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/set_vision.hpp
+CMakeFiles/cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__builder.hpp
+CMakeFiles/cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__struct.hpp
+CMakeFiles/cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__traits.hpp
+CMakeFiles/cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__type_support.hpp
 CMakeFiles/cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/verify_code.hpp
 CMakeFiles/cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/verify_code__builder.hpp
 CMakeFiles/cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/verify_code__struct.hpp
@@ -118,6 +123,7 @@ rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp: rosidl_adapter/cerberus_ms
 rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp: rosidl_adapter/cerberus_msgs/msg/TaskCommand.idl
 rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp: rosidl_adapter/cerberus_msgs/msg/TaskStatus.idl
 rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp: rosidl_adapter/cerberus_msgs/srv/SetMode.idl
+rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp: rosidl_adapter/cerberus_msgs/srv/SetVision.idl
 rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp: rosidl_adapter/cerberus_msgs/srv/VerifyCode.idl
 rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp: /opt/ros/humble/share/std_msgs/msg/Bool.idl
 rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp: /opt/ros/humble/share/std_msgs/msg/Byte.idl
@@ -259,6 +265,21 @@ rosidl_generator_cpp/cerberus_msgs/srv/detail/set_mode__traits.hpp: rosidl_gener
 rosidl_generator_cpp/cerberus_msgs/srv/detail/set_mode__type_support.hpp: rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp
 	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_cpp/cerberus_msgs/srv/detail/set_mode__type_support.hpp
 
+rosidl_generator_cpp/cerberus_msgs/srv/set_vision.hpp: rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp
+	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_cpp/cerberus_msgs/srv/set_vision.hpp
+
+rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__builder.hpp: rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp
+	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__builder.hpp
+
+rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__struct.hpp: rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp
+	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__struct.hpp
+
+rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__traits.hpp: rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp
+	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__traits.hpp
+
+rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__type_support.hpp: rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp
+	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__type_support.hpp
+
 rosidl_generator_cpp/cerberus_msgs/srv/verify_code.hpp: rosidl_generator_cpp/cerberus_msgs/msg/detection.hpp
 	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_cpp/cerberus_msgs/srv/verify_code.hpp
 
@@ -299,11 +320,16 @@ cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_mode__buil
 cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_mode__struct.hpp
 cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_mode__traits.hpp
 cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_mode__type_support.hpp
+cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__builder.hpp
+cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__struct.hpp
+cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__traits.hpp
+cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__type_support.hpp
 cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/verify_code__builder.hpp
 cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/verify_code__struct.hpp
 cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/verify_code__traits.hpp
 cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/detail/verify_code__type_support.hpp
 cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/set_mode.hpp
+cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/set_vision.hpp
 cerberus_msgs__cpp: rosidl_generator_cpp/cerberus_msgs/srv/verify_code.hpp
 cerberus_msgs__cpp: CMakeFiles/cerberus_msgs__cpp.dir/build.make
 .PHONY : cerberus_msgs__cpp

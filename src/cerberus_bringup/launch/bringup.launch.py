@@ -1,9 +1,11 @@
 """整机一键启动入口：只负责把车拉起来，**不建图**。
 
-启动内容：URDF/TF -> 底盘 -> 雷达 -> EKF ->（可选）Nav2 + 视觉 + RViz
+启动内容：URDF/TF -> 底盘 -> 雷达 -> 深度相机 -> EKF ->（可选）视觉 + 语义障碍
+-> Nav2 + RViz
 
 全部分步上电（整机同时上电电流峰值会把板子拉挂）。默认节奏：
-  chassis 6s -> lidar 12s -> ekf 18s -> vision 20s -> nav2 26s -> rviz 34s -> pose 38s
+  chassis 6s -> lidar 12s -> camera 16s -> ekf 18s -> vision 20s -> nav2 26s
+  -> rviz 34s -> pose 38s
 每个延迟都可用同名参数单独调；stagger:=false 可一次性全部置 0（仅排错用）。
 
 职责划分：
@@ -20,6 +22,12 @@ map:= 指向的 yaml 是否存在：不存在就报错并跳过导航（不会�
   ros2 launch cerberus_bringup bringup.launch.py \
       map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1023.yaml
   ros2 launch cerberus_bringup bringup.launch.py rviz:=true
+  # 视觉 + 语义障碍（相机必须一起开，否则视觉收不到图）
+  ros2 launch cerberus_bringup bringup.launch.py \
+      use_vision:=true use_camera:=true
+  # 只要相机原始数据（拍图/调参），不要检测
+  ros2 launch cerberus_bringup bringup.launch.py \
+      use_navigation:=false use_camera:=true
 
 初始位姿：
   * 默认值写在 nav2_params.yaml（set_initial_pose: true + initial_pose 0,0,0），
@@ -43,7 +51,10 @@ from launch.actions import (
     TimerAction,
 )
 from launch.conditions import IfCondition
-from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.launch_description_sources import (
+    AnyLaunchDescriptionSource,
+    PythonLaunchDescriptionSource,
+)
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 
@@ -54,6 +65,7 @@ def generate_launch_description():
     mapping_dir = get_package_share_directory('cerberus_mapping')
     vision_dir = get_package_share_directory('cerberus_vision')
     navigation_dir = get_package_share_directory('cerberus_navigation')
+    astra_dir = get_package_share_directory('astra_camera')
 
     # 默认地图。map_saver 默认写进源码树，而 colcon 会把 maps 一起装到 share，
     # 两处都可能比对方新，所以按「安装目录优先、源码目录兜底」选一个真实存在的。
@@ -169,6 +181,41 @@ def generate_launch_description():
         actions=[ydlidar],
     )
 
+    # 深度相机（Orbbec Astra Pro Plus）。vision_node 已经改成订阅彩色流，
+    # 不再自己开 /dev/video0（同一路 UVC 不能两边抢），所以要有图就必须起它。
+    # 一个 astra_camera 进程同时供两边：
+    #   彩色 -> /camera/color/image_raw + /camera/color/camera_info（vision_node 用）
+    #   深度配准点云 -> /camera/depth_registered/points（semantic_projection 用；
+    #   驱动内部名是 depth/color/points，launch 里 remap 成了 depth_registered）
+    # 必须开 depth_registration：语义投影要用彩色相机内参把点云投回图像，
+    # 没配准就拿到 /camera/depth/points（深度光学系），和彩色图有视差。
+    # enable_point_cloud 关掉：只要对齐后的彩色点云，少算一份 30 万点的云。
+    # 注意：彩色点云在驱动里是「无条件」生成的（connectCb 在构造时就订阅，
+    # 不看有没有外部订阅者），每帧要逐点跑 307200 次 rgb 填充，是单线程 CPU
+    # 开销，所以 depth_fps 单独降到 15：投影端本来就只跑 10Hz。
+    use_camera = LaunchConfiguration('use_camera')
+    camera = IncludeLaunchDescription(
+        AnyLaunchDescriptionSource(
+            os.path.join(astra_dir, 'launch', 'astro_pro_plus.launch.xml')
+        ),
+        launch_arguments=[
+            ('depth_registration', 'true'),
+            ('enable_colored_point_cloud', 'true'),
+            ('enable_point_cloud', 'false'),
+            ('enable_ir', 'false'),
+            ('color_fps', LaunchConfiguration('color_fps')),
+            ('depth_fps', LaunchConfiguration('depth_fps')),
+        ],
+        condition=IfCondition(use_camera),
+    )
+
+    # 排在雷达之后、EKF 之前：USB 设备枚举比电机上电轻，但要留出 4s 左右
+    # 让 UVC 开流并发出第一帧 camera_info，vision（20s）上去时才有图可订。
+    camera_delayed = TimerAction(
+        period=delay('camera_delay'),
+        actions=[camera],
+    )
+
     # 本文件不再建图：SLAM 已移到 cerberus_mapping/mapping.launch.py 单独启动。
     # 于是 map->odom 只有两个可能的来源：
     #   * 给了 map:= —— navigation.launch.py 会起 map_server + amcl，由 amcl 发布
@@ -268,7 +315,9 @@ def generate_launch_description():
     # 直接 include cerberus_vision 自己的 launch，相机/模型等参数由该包自理。
     # vision 声明的是 model_path/camera_* 等名字，与底盘、雷达的 params_file 不冲突，
     # 所以不需要像 params_file 那样强制显式传值。
-    # 延迟 2s：等 /dev/video0 与 NPU 驱动就绪，避免相机打不开使视觉链路直接退出。
+    # 注意：vision_node 不再自己开 /dev/video0，而是订阅深度相机的彩色流
+    # （vision_params.yaml 里 use_camera: false + /camera/color/image_raw），
+    # 所以需要同时 use_camera:=true（忘了会由下面的 camera_missing_warn 提醒）。
     use_vision = LaunchConfiguration('use_vision')
     vision = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -287,9 +336,33 @@ def generate_launch_description():
         condition=IfCondition(use_vision),
     )
 
+    # 语义障碍投影：检测框 + 深度点云 -> /semantic_obstacles。
+    # 与视觉同生共死：没有检测框就没有可投影的东西。
+    # 单帧开销很小（限 10Hz，numpy 向量化），但只在需要时才启。
+    projection = Node(
+        package='cerberus_vision',
+        executable='semantic_projection_node',
+        name='semantic_projection',
+        parameters=[
+            os.path.join(vision_dir, 'config',
+                         'semantic_projection_params.yaml'),
+        ],
+        output='screen',
+        condition=IfCondition(use_vision),
+    )
+
     vision_delayed = TimerAction(
         period=delay('vision_delay'),
-        actions=[vision],
+        actions=[vision, projection],
+    )
+
+    # 视觉是常驻进程，运行中不用重启就能开关/调参（见 cerberus_vision/README）
+    vision_ctl_hint = LogInfo(
+        msg='bringup: 视觉运行中可热切 —— '
+            'ros2 service call /cerberus/vision/set_vision '
+            'cerberus_msgs/srv/SetVision "{enabled: false}"  '
+            '或 ros2 param set /cerberus_vision vision_enabled false',
+        condition=IfCondition(use_vision),
     )
 
     # 视觉默认不启动，别让人以为“检测坏了”
@@ -299,6 +372,19 @@ def generate_launch_description():
             'ros2 param set /cerberus_vision vision_enabled false',
         condition=IfCondition(PythonExpression([
             "'true' if '", use_vision, "'.lower() not in ('true','1','yes') else 'false'",
+        ])),
+    )
+
+    # 开了视觉却没开相机 —— 视觉只会安静地等图，不报错，最难查
+    camera_missing_warn = LogInfo(
+        msg='bringup: use_vision:=true 但 use_camera:=false。'
+            'vision_node 订阅的是深度相机的彩色流 /camera/color/image_raw，'
+            '相机不在本文件启动就不会有 /cerberus/detections。'
+            '请加 use_camera:=true；若相机已在别的终端起动（必须带 '
+            'depth_registration 且发布彩色点云），可忽略本提示。',
+        condition=IfCondition(PythonExpression([
+            "'true' if ('", use_vision, "'.lower() in ('true','1','yes') and '",
+            use_camera, "'.lower() not in ('true','1','yes')) else 'false'",
         ])),
     )
 
@@ -328,6 +414,20 @@ def generate_launch_description():
                         '默认 false：板子只有 3 核，视觉是最大单体消耗（~30% CPU），'
                         '纯导航用不到；需要检测结果时加 use_vision:=true'),
         DeclareLaunchArgument(
+            'use_camera', default_value='false',
+            description='是否随整机启动深度相机 (astra_camera)。'
+                        'vision_node 订阅它的彩色流，所以开视觉时必须同时开它；'
+                        '也可单独开它（use_vision:=false）只看彩色/深度图'),
+        DeclareLaunchArgument(
+            'color_fps', default_value='30',
+            description='彩色帧率（vision_node 的输入）。3 核上相机+推理吃力时'
+                        '降到 15'),
+        DeclareLaunchArgument(
+            'depth_fps', default_value='15',
+            description='深度帧率（决定 /camera/depth_registered/points 的频率）。'
+                        '彩色点云是驱动里逐点 CPU 循环算的，只给 10Hz 的语义'
+                        '投影用时没必要开 30；需跟彩色对齐做其他处理时改 30'),
+        DeclareLaunchArgument(
             'use_navigation', default_value='true',
             description='是否随整机启动 Nav2 导航 (cerberus_navigation)'),
         DeclareLaunchArgument(
@@ -351,7 +451,8 @@ def generate_launch_description():
                         '留空则不自动定位，需手动发 /initialpose'),
 
         # ---- 分步上电的延迟（秒），彼此必须递增且留足间隔 ----
-        # 默认节奏：底盘6 -> 雷达12 -> EKF18 -> 视觉20 -> Nav2?26 -> RViz34 -> 位姿38
+        # 默认节奏：底盘6 -> 雷达12 -> 相机16 -> EKF18 -> 视觉20 -> Nav2?26
+        #           -> RViz34 -> 位姿38
         DeclareLaunchArgument(
             'stagger', default_value='true',
             description='分步上电；false 表示所有延迟压成 0（排查用，会拉大电流）'),
@@ -361,6 +462,10 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'lidar_delay', default_value='12.0',
             description='雷达启动延迟(s)，电机启动也拉电流'),
+        DeclareLaunchArgument(
+            'camera_delay', default_value='16.0',
+            description='深度相机启动延迟(s)，需早于 vision_delay 且留约 4s '
+                        '给 UVC 开流、发第一帧 camera_info'),
         DeclareLaunchArgument(
             'ekf_delay', default_value='18.0',
             description='EKF 启动延迟(s)，需晚于底盘和雷达'),
@@ -386,9 +491,12 @@ def generate_launch_description():
         chassis_delayed,
         lidar_delayed,
 
+        camera_delayed,
         ekf_delayed,
         vision_delayed,
+        vision_ctl_hint,
         vision_warn,
+        camera_missing_warn,
 
         nav_warn,
         navigation_delayed,

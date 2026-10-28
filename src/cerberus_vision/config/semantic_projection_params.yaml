@@ -1,0 +1,69 @@
+semantic_projection:
+  ros__parameters:
+    # ===== 输入 =====
+    # vision_node 的输出（YOLOv5 检测框，像素坐标，对应 /camera/color/image_raw）
+    detections_topic: /cerberus/detections
+    # 对齐到彩色图的点云。必须让 astra_camera 带 depth_registration:=true 启动，
+    # 否则拿到的深度图/点云是深度光学系，和彩色图有视差，用彩色相机内参投影会偏。
+    # 注意话题名：本驱动的节点内部叫 /camera/depth/color/points，但
+    # astro_pro_plus.launch.xml 里 remap 成了 ROS1 风格的
+    # /camera/depth_registered/points。实际订阅要用后者，否则永远收不到数据
+    # （拿到不到云时节点会打印一条提示）。
+    pointcloud_topic: /camera/depth_registered/points
+    camera_info_topic: /camera/color/camera_info
+    output_topic: /semantic_obstacles
+
+    # ===== 坐标系 =====
+    # 必须是「x 朝前、y 朝左、z 朝上」的车体系。下面的 disc_height、
+    # surface_min/max_height 都以这个系的 z 为“离地高度”。
+    # 临时调试若想绕开 TF，可以改成 camera_color_optical_frame，
+    # 但那是光学系（z 朝前、y 朝下），所有“高度”参数都会失去意义。
+    base_frame: base_footprint
+    tf_timeout: 0.05
+    # 发布时把时间戳往前推 50ms。代价地图的 ObservationBuffer 要求
+    # “点云时间戳对应的 TF 已存在”，而深度帧时间戳常比最近一帧
+    # odom->base_footprint 新 0~50ms，直接用会被 tf2 判成外插，整帧丢掉。
+    stamp_delay: 0.05
+
+    # ===== 处理节奏 =====
+    # 点云 30Hz、检测约 15Hz，这里限到 10Hz：3 核板子上没必要逐帧算，
+    # 而且发布频率越低，局部代价地图的重标记次数越少。
+    process_rate: 10.0
+    # Astra Pro Plus 的有效深度范围大致 0.3~6m，超出的一律丢。
+    min_range: 0.30
+    max_range: 6.0
+    # 框内有效点少于这个数就认为不是真目标（远处目标点很少）。
+    min_points: 12
+    # 取近端 15% 分位数当作目标表面距离，再只保留
+    # “表面 + depth_band” 以内的点，用来把检测框里捎带进来的背景剔掉。
+    near_percentile: 15.0
+    depth_band: 0.60
+    # 检测结果超过这个时间就当作失效（vision_node 挂掉后不能让旧框一直标在图上）
+    detection_timeout: 2.0
+
+    # ===== 真实表面点 =====
+    # 相机实际看到的几何，按 base_frame 的 z 裁掉地面和上方远处，
+    # 避免把地板当成障碍。surface_stride 每 N 个点取 1 个，
+    # 307200 点全发会撑爆 DDS。
+    publish_surface_points: true
+    surface_min_height: 0.02
+    surface_max_height: 1.80
+    surface_stride: 2
+
+    # ===== 按类别膨胀 =====
+    # 这才是本节点存在的意义：激光平面离地 19cm，椅子底座、桌腿、
+    # 人腿之间的空档在 2D 雷达看来是空的，相机看得见但只看到“一部分”。
+    # 所以在目标 xy 处铺一片半径 margin 的地面圆盘，把整块占地补上。
+    # margin 是半径：1.0 表示“离目标中心 1m 以内都算障碍”，
+    # 窄通道（<2m）里 person 会把路堵死，实测过窄环境请往下调。
+    # person 已从 1.0 降到 0.5（相当于保持半个身位），bicycle/car 待实测后再定。
+    disc_enabled: true
+    disc_height: 0.10
+    point_spacing: 0.10
+    margin_person: 0.5
+    margin_bicycle: 0.7
+    margin_car: 0.7
+    margin_default: 0.5
+
+    # 一台 640x480 的图里最多处理这么多个目标，防止满屏误检把 CPU 拉满。
+    max_objects: 8

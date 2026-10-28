@@ -123,6 +123,135 @@ impl rosidl_runtime_rs::Message for SetMode_Response {
 }
 
 
+// Corresponds to cerberus_msgs__srv__SetVision_Request
+
+// This struct is not documented.
+#[allow(missing_docs)]
+
+#[allow(non_camel_case_types)]
+#[cfg_attr(feature = "serde", derive(Deserialize, Serialize))]
+#[derive(Clone, Debug, PartialEq, PartialOrd)]
+pub struct SetVision_Request {
+    /// 视觉总开关。false 时停止预处理 + NPU 推理，只保留解码前的取流。
+    pub enabled: bool,
+
+    /// 置信度阈值 [0,1]；<=0 表示不修改。
+    pub confidence_threshold: f32,
+
+    /// 每 N 帧推理一次；<=0 表示不修改。
+    pub infer_interval: i32,
+
+    /// 是否用下面的 enable_classes 覆盖类别白名单；false 时忽略该字段。
+    pub set_classes: bool,
+
+    /// 类别白名单；空数组表示“全部类别”。
+    pub enable_classes: Vec<std::string::String>,
+
+}
+
+
+
+impl Default for SetVision_Request {
+  fn default() -> Self {
+    <Self as rosidl_runtime_rs::Message>::from_rmw_message(super::srv::rmw::SetVision_Request::default())
+  }
+}
+
+impl rosidl_runtime_rs::Message for SetVision_Request {
+  type RmwMsg = super::srv::rmw::SetVision_Request;
+
+  fn into_rmw_message(msg_cow: std::borrow::Cow<'_, Self>) -> std::borrow::Cow<'_, Self::RmwMsg> {
+    match msg_cow {
+      std::borrow::Cow::Owned(msg) => std::borrow::Cow::Owned(Self::RmwMsg {
+        enabled: msg.enabled,
+        confidence_threshold: msg.confidence_threshold,
+        infer_interval: msg.infer_interval,
+        set_classes: msg.set_classes,
+        enable_classes: msg.enable_classes
+          .into_iter()
+          .map(|elem| elem.as_str().into())
+          .collect(),
+      }),
+      std::borrow::Cow::Borrowed(msg) => std::borrow::Cow::Owned(Self::RmwMsg {
+      enabled: msg.enabled,
+      confidence_threshold: msg.confidence_threshold,
+      infer_interval: msg.infer_interval,
+      set_classes: msg.set_classes,
+        enable_classes: msg.enable_classes
+          .iter()
+          .map(|elem| elem.as_str().into())
+          .collect(),
+      })
+    }
+  }
+
+  fn from_rmw_message(msg: Self::RmwMsg) -> Self {
+    Self {
+      enabled: msg.enabled,
+      confidence_threshold: msg.confidence_threshold,
+      infer_interval: msg.infer_interval,
+      set_classes: msg.set_classes,
+      enable_classes: msg.enable_classes
+          .into_iter()
+          .map(|elem| elem.to_string())
+          .collect(),
+    }
+  }
+}
+
+
+// Corresponds to cerberus_msgs__srv__SetVision_Response
+
+// This struct is not documented.
+#[allow(missing_docs)]
+
+#[allow(non_camel_case_types)]
+#[cfg_attr(feature = "serde", derive(Deserialize, Serialize))]
+#[derive(Clone, Debug, PartialEq, PartialOrd)]
+pub struct SetVision_Response {
+
+    // This member is not documented.
+    #[allow(missing_docs)]
+    pub success: bool,
+
+    /// 结果说明，成功时返回当前生效值。
+    pub message: std::string::String,
+
+}
+
+
+
+impl Default for SetVision_Response {
+  fn default() -> Self {
+    <Self as rosidl_runtime_rs::Message>::from_rmw_message(super::srv::rmw::SetVision_Response::default())
+  }
+}
+
+impl rosidl_runtime_rs::Message for SetVision_Response {
+  type RmwMsg = super::srv::rmw::SetVision_Response;
+
+  fn into_rmw_message(msg_cow: std::borrow::Cow<'_, Self>) -> std::borrow::Cow<'_, Self::RmwMsg> {
+    match msg_cow {
+      std::borrow::Cow::Owned(msg) => std::borrow::Cow::Owned(Self::RmwMsg {
+        success: msg.success,
+        message: msg.message.as_str().into(),
+      }),
+      std::borrow::Cow::Borrowed(msg) => std::borrow::Cow::Owned(Self::RmwMsg {
+      success: msg.success,
+        message: msg.message.as_str().into(),
+      })
+    }
+  }
+
+  fn from_rmw_message(msg: Self::RmwMsg) -> Self {
+    Self {
+      success: msg.success,
+      message: msg.message.to_string(),
+    }
+  }
+}
+
+
 // Corresponds to cerberus_msgs__srv__VerifyCode_Request
 
 // This struct is not documented.
@@ -247,6 +376,28 @@ impl rosidl_runtime_rs::Service for SetMode {
     fn get_type_support() -> *const std::ffi::c_void {
         // SAFETY: No preconditions for this function.
         unsafe { rosidl_typesupport_c__get_service_type_support_handle__cerberus_msgs__srv__SetMode() }
+    }
+}
+
+
+
+
+#[link(name = "cerberus_msgs__rosidl_typesupport_c")]
+extern "C" {
+    fn rosidl_typesupport_c__get_service_type_support_handle__cerberus_msgs__srv__SetVision() -> *const std::ffi::c_void;
+}
+
+// Corresponds to cerberus_msgs__srv__SetVision
+#[allow(missing_docs, non_camel_case_types)]
+pub struct SetVision;
+
+impl rosidl_runtime_rs::Service for SetVision {
+    type Request = SetVision_Request;
+    type Response = SetVision_Response;
+
+    fn get_type_support() -> *const std::ffi::c_void {
+        // SAFETY: No preconditions for this function.
+        unsafe { rosidl_typesupport_c__get_service_type_support_handle__cerberus_msgs__srv__SetVision() }
     }
 }
 

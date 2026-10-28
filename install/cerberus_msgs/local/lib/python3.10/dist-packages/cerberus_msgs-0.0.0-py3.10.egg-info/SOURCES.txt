@@ -11,4 +11,5 @@ cerberus_msgs/msg/_task_command.py
 cerberus_msgs/msg/_task_status.py
 cerberus_msgs/srv/__init__.py
 cerberus_msgs/srv/_set_mode.py
+cerberus_msgs/srv/_set_vision.py
 cerberus_msgs/srv/_verify_code.py

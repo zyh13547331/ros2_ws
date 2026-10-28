@@ -14,6 +14,8 @@ file(REMOVE_RECURSE
   "../rosidl_generator_py/cerberus_msgs/srv/__init__.py"
   "../rosidl_generator_py/cerberus_msgs/srv/_set_mode.py"
   "../rosidl_generator_py/cerberus_msgs/srv/_set_mode_s.c"
+  "../rosidl_generator_py/cerberus_msgs/srv/_set_vision.py"
+  "../rosidl_generator_py/cerberus_msgs/srv/_set_vision_s.c"
   "../rosidl_generator_py/cerberus_msgs/srv/_verify_code.py"
   "../rosidl_generator_py/cerberus_msgs/srv/_verify_code_s.c"
   "CMakeFiles/cerberus_msgs__py"

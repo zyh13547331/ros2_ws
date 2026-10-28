@@ -24,11 +24,16 @@ file(REMOVE_RECURSE
   "rosidl_generator_cpp/cerberus_msgs/srv/detail/set_mode__struct.hpp"
   "rosidl_generator_cpp/cerberus_msgs/srv/detail/set_mode__traits.hpp"
   "rosidl_generator_cpp/cerberus_msgs/srv/detail/set_mode__type_support.hpp"
+  "rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__builder.hpp"
+  "rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__struct.hpp"
+  "rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__traits.hpp"
+  "rosidl_generator_cpp/cerberus_msgs/srv/detail/set_vision__type_support.hpp"
   "rosidl_generator_cpp/cerberus_msgs/srv/detail/verify_code__builder.hpp"
   "rosidl_generator_cpp/cerberus_msgs/srv/detail/verify_code__struct.hpp"
   "rosidl_generator_cpp/cerberus_msgs/srv/detail/verify_code__traits.hpp"
   "rosidl_generator_cpp/cerberus_msgs/srv/detail/verify_code__type_support.hpp"
   "rosidl_generator_cpp/cerberus_msgs/srv/set_mode.hpp"
+  "rosidl_generator_cpp/cerberus_msgs/srv/set_vision.hpp"
   "rosidl_generator_cpp/cerberus_msgs/srv/verify_code.hpp"
 )
 

@@ -73,6 +73,9 @@ CMakeFiles/cerberus_msgs: /home/HwHiAiUser/ros2_ws/src/cerberus_msgs/msg/TaskSta
 CMakeFiles/cerberus_msgs: /home/HwHiAiUser/ros2_ws/src/cerberus_msgs/srv/SetMode.srv
 CMakeFiles/cerberus_msgs: rosidl_cmake/srv/SetMode_Request.msg
 CMakeFiles/cerberus_msgs: rosidl_cmake/srv/SetMode_Response.msg
+CMakeFiles/cerberus_msgs: /home/HwHiAiUser/ros2_ws/src/cerberus_msgs/srv/SetVision.srv
+CMakeFiles/cerberus_msgs: rosidl_cmake/srv/SetVision_Request.msg
+CMakeFiles/cerberus_msgs: rosidl_cmake/srv/SetVision_Response.msg
 CMakeFiles/cerberus_msgs: /home/HwHiAiUser/ros2_ws/src/cerberus_msgs/srv/VerifyCode.srv
 CMakeFiles/cerberus_msgs: rosidl_cmake/srv/VerifyCode_Request.msg
 CMakeFiles/cerberus_msgs: rosidl_cmake/srv/VerifyCode_Response.msg

@@ -74,6 +74,7 @@ cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msg
 cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/msg/_task_command.py
 cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/msg/_task_status.py
 cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/_set_mode.py
+cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/_set_vision.py
 cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/_verify_code.py
 cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/msg/__init__.py
 cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/__init__.py
@@ -82,6 +83,7 @@ cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msg
 cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/msg/_task_command_s.c
 cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/msg/_task_status_s.c
 cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/_set_mode_s.c
+cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/_set_vision_s.c
 cerberus_msgs__py/CMakeFiles/cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/_verify_code_s.c
 
 rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c: /opt/ros/humble/lib/rosidl_generator_py/rosidl_generator_py
@@ -102,6 +104,7 @@ rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtp
 rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c: rosidl_adapter/cerberus_msgs/msg/TaskCommand.idl
 rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c: rosidl_adapter/cerberus_msgs/msg/TaskStatus.idl
 rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c: rosidl_adapter/cerberus_msgs/srv/SetMode.idl
+rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c: rosidl_adapter/cerberus_msgs/srv/SetVision.idl
 rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c: rosidl_adapter/cerberus_msgs/srv/VerifyCode.idl
 rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c: /opt/ros/humble/share/std_msgs/msg/Bool.idl
 rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c: /opt/ros/humble/share/std_msgs/msg/Byte.idl
@@ -192,6 +195,9 @@ rosidl_generator_py/cerberus_msgs/msg/_task_status.py: rosidl_generator_py/cerbe
 rosidl_generator_py/cerberus_msgs/srv/_set_mode.py: rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c
 	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_py/cerberus_msgs/srv/_set_mode.py
 
+rosidl_generator_py/cerberus_msgs/srv/_set_vision.py: rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c
+	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_py/cerberus_msgs/srv/_set_vision.py
+
 rosidl_generator_py/cerberus_msgs/srv/_verify_code.py: rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c
 	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_py/cerberus_msgs/srv/_verify_code.py
 
@@ -216,6 +222,9 @@ rosidl_generator_py/cerberus_msgs/msg/_task_status_s.c: rosidl_generator_py/cerb
 rosidl_generator_py/cerberus_msgs/srv/_set_mode_s.c: rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c
 	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_py/cerberus_msgs/srv/_set_mode_s.c
 
+rosidl_generator_py/cerberus_msgs/srv/_set_vision_s.c: rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c
+	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_py/cerberus_msgs/srv/_set_vision_s.c
+
 rosidl_generator_py/cerberus_msgs/srv/_verify_code_s.c: rosidl_generator_py/cerberus_msgs/_cerberus_msgs_s.ep.rosidl_typesupport_fastrtps_c.c
 	@$(CMAKE_COMMAND) -E touch_nocreate rosidl_generator_py/cerberus_msgs/srv/_verify_code_s.c
 
@@ -235,6 +244,8 @@ cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/msg/_task_status_s.c
 cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/__init__.py
 cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/_set_mode.py
 cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/_set_mode_s.c
+cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/_set_vision.py
+cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/_set_vision_s.c
 cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/_verify_code.py
 cerberus_msgs__py: rosidl_generator_py/cerberus_msgs/srv/_verify_code_s.c
 cerberus_msgs__py: cerberus_msgs__py/CMakeFiles/cerberus_msgs__py.dir/build.make
