@@ -3,7 +3,7 @@
 <package format="3">
   <name>cerberus_navigation</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>Navigation and state-estimation launch files and configuration for Cerberus.</description>
   <maintainer email="you@example.com">HwHiAiUser</maintainer>
   <license>TODO: License declaration</license>
 

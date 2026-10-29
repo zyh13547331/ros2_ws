@@ -281,6 +281,15 @@ local_costmap:
       global_frame: odom
       robot_base_frame: base_footprint
       use_sim_time: false
+      # 等 TF 的容忍度（秒）。默认 0.3。
+      # 【2026-10-29】Nav2 刚启动时 EKF 才跑十几秒，odom->base_footprint 的
+      # 时间戳一度比当前时间滞 0.6s。ObstacleLayer 的 tf2 MessageFilter 需要
+      # 精确到 scan.stamp 时刻的变换，0.3s 等不到就整帧丢弃 —— 更坑的是
+      # 一旦丢弃，bufferCloud() 就不会被调用，ObservationBuffer 的 last_update_
+      # 停在创建时刻，日志一路刷 “/scan observation buffer has not been updated
+      # for 457 seconds”，控制器拿不到激光直接 Aborting handle，车完全不动。
+      # 0.6 > 0.3，所以要抬到 0.5（仍小于 EKF 一个周期外的抖动上限）。
+      transform_tolerance: 0.5
       rolling_window: true
       width: 3
       height: 3
@@ -377,6 +386,8 @@ global_costmap:
       global_frame: map
       robot_base_frame: base_footprint
       use_sim_time: false
+      # 同 local_costmap：启动初期 TF 滞后可达 0.6s，默认 0.3 会把激光全丢掉
+      transform_tolerance: 0.5
       # 用已保存的静态地图做全局规划：必须关 rolling_window 并挂 static_layer，
       # 否则全局代价地图只是一块跟着车走的空白窗口，地图等于没加载
       rolling_window: false

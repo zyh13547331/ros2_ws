@@ -55,7 +55,10 @@ slam_toolbox:
     # 雷达单帧约 125ms，FPGA/回调排队后到 slam 手里还会再晚几十 ms。
     # 查询 TF 时留出余量，否则 scan 时间戳偶尔落在 TF 最新时刻之后，
     # lookupTransform 抛 Extrapolation，该帧被丢弃。
-    transform_timeout: 0.5
+    # 0.5 → 1.0：Nav2 刚启动那段 EKF 还没稳定，TF 滞后过 0.6s，
+    # 0.5 不够，会刷 “Message Filter dropping message ... queue is full”
+    # （MessageFilter 的队列只有 5 帧，8Hz 下 0.6s 就满）。
+    transform_timeout: 1.0
     scan_buffer_maximum_scan_distance: 10.0
 
     # ---- 闭环检测 ----

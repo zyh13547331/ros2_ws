@@ -8,5 +8,4 @@
 /.vscode
 /.ruff_cache
 /__pycache__
-/src/install/
-/src/log/
+

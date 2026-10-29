@@ -41,8 +41,7 @@ def generate_launch_description():
             'debug_image_fps', default_value=str(defaults['debug_image_fps'])),
         DeclareLaunchArgument(
             'debug_image_width', default_value=str(defaults['debug_image_width'])),
-        # 曝光：默认自动；exposure_auto:=false 时用 exposure_absolute(100µs)
-        # 锁手动曝光，可在暗光下保住帧率（本相机不支持“自动曝光+曝光上限”）。
+        # 曝光参数只用于节点直接打开 V4L2 相机时；ROS 图像输入模式不使用它们。
         DeclareLaunchArgument('exposure_auto', default_value=str(defaults['exposure_auto']).lower()),
         DeclareLaunchArgument(
             'exposure_absolute', default_value=str(defaults['exposure_absolute'])),

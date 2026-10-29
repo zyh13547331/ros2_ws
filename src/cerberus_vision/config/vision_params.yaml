@@ -32,11 +32,8 @@ cerberus_vision:
     iou_threshold: 0.45
     # 固定为模型要求的 640；相机 MJPEG 通过 DVPP 解码、缩放。
     input_size: 640
-    # 曝光：默认自动（自适应光照；但暗光下自动曝光会拉长曝光时间→掉帧率）。
-    # 本相机不支持“自动曝光 + 曝光上限”，若要保帧率只能锁手动：
-    #   exposure_auto: false 且 exposure_absolute: <上限>。
-    # exposure_absolute 单位 100µs（UVC 约定），如 330 = 33ms ≈ 30fps 上限。
-    # 锁定后不再自适应光照，暗处画面会变暗，可用 gain 补偿（0~63，越大噪点越多）。
+    # 仅直接 V4L2 采集时生效；ROS 图像输入模式忽略这些相机控制参数。
+    # 手动曝光单位为 100µs，锁定后可用 gain 补偿亮度，但不会自适应光照。
     exposure_auto: false
     exposure_absolute: 300
     gain: 40

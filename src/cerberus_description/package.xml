@@ -3,7 +3,7 @@
 <package format="3">
   <name>cerberus_description</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>Robot model, URDF, and state-publisher launch files for Cerberus.</description>
   <maintainer email="you@example.com">HwHiAiUser</maintainer>
   <license>TODO: License declaration</license>
 

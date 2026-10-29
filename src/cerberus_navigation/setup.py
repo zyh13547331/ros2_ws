@@ -28,15 +28,11 @@ setup(
     zip_safe=True,
     maintainer='HwHiAiUser',
     maintainer_email='you@example.com',
-    description='TODO: Package description',
+    description='Navigation and state-estimation configuration for Cerberus',
     license='TODO: License declaration',
     extras_require={
         'test': [
             'pytest',
-        ],
-    },
-    entry_points={
-        'console_scripts': [
         ],
     },
 )

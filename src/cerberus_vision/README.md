@@ -24,65 +24,37 @@ colcon build --packages-select cerberus_vision
 source install/setup.bash
 ```
 
-Run the node with its camera:
+Start the vision node:
 
 ```bash
 ros2 launch cerberus_vision vision.launch.py
 ```
 
-The launch file defaults to the bundled `models/yolov5s.om`, publishes
-detections on `/cerberus/detections`, and publishes annotated images on
-`/cerberus/vision/debug_image` when a subscriber is present. Set
-`start_camera:=false` to use the external `/image_raw` input instead.
-Tunables live in `config/vision_params.yaml`: the launch file reads it as the
-default values, so editing the YAML takes effect, while any launch argument can
-still override it (or point `params_file` at a different YAML).
-Exposure defaults to the camera's auto mode. Because this camera cannot cap
-exposure while auto is active, keeping frame rate up in low light requires
-setting `exposure_auto:=false` and `exposure_absolute` (units of 100 us) to lock
-a manual exposure; `gain` can compensate brightness. Locking exposure gives up
-adaptation to changing light.
-By default, the node captures MJPEG directly from `/dev/video0` through V4L2
-mmap without a ROS camera node or ROS image transport.
-The default capture format is 1280x720 MJPEG at 30 FPS. Compressed MJPEG frames
-are decoded by DVPP JPEGD to NV12, resized by DVPP, and passed to YOLOv5 on the
-NPU. OpenCV JPEG decoding is only used when a debug-image subscriber is present.
-Camera resolution and requested rate can be changed with `camera_width`,
-`camera_height`, and `camera_fps`. On an Orange Pi Ai Pro 8T (Ascend 310B4) the
-1280x720 MJPEG/30 pipeline measured: capture 29.8 FPS, DVPP decode plus resize
-3.8 ms, and a single YOLOv5s inference 43 ms, so detections publish at about
-23 Hz. Inference is the only bottleneck and the single AI Core is saturated, so
-the camera's 30 FPS is the practical ceiling for any further tuning.
+The launch file uses the bundled `models/yolov5s.om` by default and publishes
+detections on `/cerberus/detections`. It loads defaults from
+`config/vision_params.yaml`; launch arguments can override them, or
+`params_file` can select another YAML file.
 
-Auto exposure on this camera lengthens the exposure time instead of raising
-gain (gain stays at its minimum), which dropped capture to about 19 FPS in low
-light. Locking manual exposure at 300 (30 ms) with `gain` 40 restores the full
-30 FPS capture rate, at the cost of giving up adaptation to changing light.
+The configured input is `/camera/color/image_raw` (`start_camera:=false`),
+provided by the Astra camera in the depth pipeline below. To use a separate
+USB camera through the node's V4L2 capture, set `start_camera:=true`; do not do
+this while `astra_camera` owns the same device. `camera_width`,
+`camera_height`, `camera_fps`, and exposure settings apply to that direct V4L2
+mode. Its default capture request is 1280x720 MJPEG at 30 FPS.
 
-Every captured frame is offered for inference by default (`infer_interval:=1`);
-bounded queues drop stale work if the pipeline cannot keep up, avoiding an
-ever-growing latency. `infer_interval` trades detection rate for inference load.
-`infer_streams` runs one model instance per stream, but measurements showed no
-throughput gain on the single-core 310B4, where two streams simply serialize
-(83 ms per frame pair), so it defaults to `1`. Set `perf_log:=true` to print
-per-stage timings every 5 seconds when diagnosing performance.
-The external ROS image path also supports `rgb8` and `bgr8` inputs with CPU
-color conversion before DVPP resizing.
-The annotated image topic `/cerberus/vision/debug_image` is intended for
-visualization rather than recording: by default it is limited to 10 FPS and
-640 pixels wide to reduce the extra CPU JPEG decode, ROS bandwidth, and rqt
-rendering load. Detection output is not throttled by these debug-image settings.
-Tune them with `debug_image_fps` and `debug_image_width` launch arguments if
-needed.
+Inference defaults to every second input frame (`infer_interval:=2`) with one
+model stream. Bounded queues discard stale frames instead of accumulating
+latency. `perf_log:=true` enables per-stage timing output for diagnosis.
+Annotated images on `/cerberus/vision/debug_image` are published only when
+subscribed and are limited to 10 FPS and 640 pixels wide by default; these
+limits do not affect detection output.
 
 ## Depth camera pipeline
 
-The image source is now the Orbbec Astra Pro Plus (`astra_camera`) rather than a
-plain USB camera. `config/vision_params.yaml` therefore ships with
-`use_camera: false` and `input_topic: /camera/color/image_raw`: the depth camera
-owns the UVC device, so `vision_node` must subscribe instead of opening
-`/dev/video0` itself. Set `use_camera: true` again to go back to direct V4L2
-capture.
+The default image source is the Astra color stream. The
+`depth_semantic.launch.py` launch file starts the camera, vision node, and
+semantic projection node together. Use direct V4L2 capture only with a separate
+USB camera; do not enable `start_camera` while `astra_camera` owns that device.
 
 Responsibilities are kept strictly separate:
 
@@ -180,6 +152,5 @@ ros2 service call /cerberus/vision/set_vision cerberus_msgs/srv/SetVision \
 When vision is disabled, `/cerberus/detections` stops publishing and
 `semantic_projection_node` clears `/semantic_obstacles` after its
 `detection_timeout` (2 s), so the costmap does not keep stale obstacles.
-Stopping the camera itself still requires stopping `astra_camera`; use
-`use_camera:=false` at launch time for that.
-
+Stopping the camera itself still requires stopping `astra_camera`; in the
+full-system `bringup` launch, use `use_camera:=false` to skip starting it.

@@ -26,7 +26,7 @@ setup(
     zip_safe=True,
     maintainer='HwHiAiUser',
     maintainer_email='you@example.com',
-    description='TODO: Package description',
+    description='ROS 2 driver for the Cerberus tracked chassis',
     license='TODO: License declaration',
     extras_require={
         'test': [

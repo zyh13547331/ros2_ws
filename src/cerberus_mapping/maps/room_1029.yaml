@@ -1,0 +1,6 @@
+image: room_1029.pgm
+resolution: 0.050000
+origin: [-5.662577, -10.880308, 0.000000]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.25

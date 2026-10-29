@@ -17,10 +17,21 @@
 
 定位后端由 `localization:=` 选，默认 slam_toolbox：
   * slam_toolbox —— localization_slam_toolbox_node 读 <前缀>.posegraph 做扫描匹配。
-    同样 CPU 下比 amcl 稳，丢位姿能自己找回来。它自己发 /map 和 map->odom，
-    所以此时**不会**再起 map_server / amcl（两个节点会抢 map->odom）。
-  * amcl —— map_server 读 map.yaml + 粒子滤波。CPU 最低，但长走廊/对称场景易飘，
-    且必须在 nav2_params.yaml 里给对 initial_pose。
+    同样 CPU 下比 amcl 稳，丢位姿能自己找回来。map->odom 由它发布，
+    所以此时**不会**起 amcl（两个节点会抢 map->odom）。
+  * amcl —— map_server 读 map.yaml + 粒子滤波。CPU 最低，但长走廊/对称场景易飘。
+
+【全局地图为什么还要单独起 map_server】
+  localization_slam_toolbox_node 的 /map 只渲染**当前位置附近**（它靠
+  scan_buffer 里的近期扫描重建栅格，不是整个 posegraph）。而
+  global_costmap.static_layer 订阅的就是 /map，于是全局代价地图只有一小块，
+  远处目标点落在图外 = NO_INFORMATION，配合 track_unknown_space:true +
+  allow_unknown:false 就是“有些点发下去车不动、全局地图看不见”。
+  所以 slam_toolbox 分支会额外起一个只发图的 map_server 到 /map，
+  并把 slam 自己的局部图 remap 到 /slam_toolbox/map（想看局部可以加这个显示）。
+
+  这份全局图必须和 posegraph 是**同一次建图**产生的，否则两者坐标系不一致，
+  全局图和激光扫描会错位。默认取 <slam_map>.yaml，也可用 global_map:= 指定。
 
 两种后端吃的地图格式不同，**不能混用**：
   slam_toolbox 只认它自己序列化的 .posegraph + .data；
@@ -127,6 +138,12 @@ def generate_launch_description():
     #                同样 CPU 下更稳，丢位姿能自己找回来）
     localization = LaunchConfiguration('localization')
     slam_map = LaunchConfiguration('slam_map')
+    # 与 posegraph 配套的【全局】栅格图（.yaml）。
+    # slam_toolbox 在 localization 模式下只发布当前位置附近的 /map，
+    # 而 global_costmap 的 static_layer 订的就是 /map —— 不加这份全局图的话，
+    # 全局代价地图只有车周围一小块，远处目标点落在图外就规划失败。
+    global_map = LaunchConfiguration('global_map')
+    use_global_map = LaunchConfiguration('use_global_map')
 
     # 分步上电：整机同时上电电流峰值太大，会把板子拉挂（实测会重启）。
     # 顺序与 mapping.launch.py 保持一致：
@@ -303,8 +320,34 @@ def generate_launch_description():
                 acts.append(LogInfo(msg='bringup: 定位后端 = slam_toolbox，'
                                         'posegraph -> ' + prefix))
                 acts.append(SetLaunchConfiguration('slam_map', prefix))
-                # slam_toolbox 自己发 /map 和 map->odom，不能再让 map_server+amcl 起
+                # slam_toolbox 自己发 map->odom，不能再让 navigation 起 map_server+amcl
                 acts.append(SetLaunchConfiguration('map', ''))
+                # ---- 全局栅格图 ----
+                # localization_slam_toolbox_node 的 /map 只渲染【当前位置附近】：
+                # 它靠 scan_buffer 里的近期扫描重建栅格，不是整个 posegraph。
+                # 而 global_costmap.static_layer 订阅的就是 /map，于是全局代价
+                # 地图只有一小块；远处目标点落在图外 = NO_INFORMATION，
+                # 配合 track_unknown_space:true + allow_unknown:false，
+                # 表现就是“有些点发下去车不动”。
+                # 所以另起 map_server 发完整静态图给 /map，
+                # slam_toolbox 自己的局部图 remap 到 /slam_toolbox/map（只用于看）。
+                gm = LaunchConfiguration('global_map').perform(context).strip()
+                gm = os.path.expanduser(gm) if gm else (prefix + '.yaml')
+                if os.path.isfile(gm):
+                    acts.append(SetLaunchConfiguration('global_map', gm))
+                    acts.append(SetLaunchConfiguration('use_global_map', 'true'))
+                    acts.append(LogInfo(msg='bringup: 全局静态地图 -> ' + gm))
+                else:
+                    acts.append(SetLaunchConfiguration('use_global_map', 'false'))
+                    acts.append(LogInfo(msg='\n'.join([
+                        '[bringup][WARN] 没找到与 posegraph 配套的栅格图，'
+                        '本次只有局部地图。',
+                        '  期望路径 : ' + gm,
+                        '  后果：global_costmap 只覆盖车周围一小块，',
+                        '        远处目标点会因落在图外而规划失败（车不动）。',
+                        '  生成办法：建图时用 map_saver 存一份同名前缀的 yaml：',
+                        '    ros2 run nav2_map_server map_saver_cli -f ' + prefix,
+                    ])))
                 return acts
             acts.append(LogInfo(msg='\n'.join([
                 '[bringup][WARN] 找不到可用的 posegraph，本次回退到 amcl 定位。',
@@ -395,14 +438,58 @@ def generate_launch_description():
                 'do_loop_closing': False,
             },
         ],
+        # 有全局静态图时把 slam 自己的局部 /map 挪走，免得和 map_server 抢话题
+        # （两者都发 /map 的话，global_costmap 会间隙性收到小块地图，
+        #   表现为代价地图一会儿大一会儿小、规划时好时坏）。
+        remappings=[
+            ('map', PythonExpression([
+                "'/slam_toolbox/map' if '", use_global_map,
+                "' == 'true' else 'map'",
+            ])),
+        ],
         condition=IfCondition(PythonExpression([
             "'", localization, "' == 'slam_toolbox'",
         ])),
     )
 
+    # 全局静态栅格图。只发地图，不发 TF（map->odom 仍由 slam_toolbox 提供）。
+    # 不复用 nav2_bringup 的 localization_launch.py，因为那份会把 amcl 一起起，
+    # amcl 也发 map->odom，两个节点抢同一个变换 → 位姿持续抖动。
+    global_map_server = Node(
+        package='nav2_map_server',
+        executable='map_server',
+        name='map_server',
+        output='screen',
+        parameters=[{
+            'yaml_filename': global_map,
+            'use_sim_time': False,
+            'topic_name': 'map',
+        }],
+        condition=IfCondition(use_global_map),
+    )
+
+    global_map_lifecycle = Node(
+        package='nav2_lifecycle_manager',
+        executable='lifecycle_manager',
+        name='lifecycle_manager_global_map',
+        output='screen',
+        parameters=[{
+            'use_sim_time': False,
+            'autostart': True,
+            'node_names': ['map_server'],
+        }],
+        condition=IfCondition(use_global_map),
+    )
+
     slam_delayed = TimerAction(
         period=delay('slam_delay'),
-        actions=[slam_localization],
+        actions=[
+            global_map_server,
+            # 错开 3s：lifecycle_manager 在 autostart 时若 map_server 还没
+            # 出现，bond 会失败并退出
+            TimerAction(period=3.0, actions=[global_map_lifecycle]),
+            slam_localization,
+        ],
     )
 
     # Nav2 用定位节点发的 map->odom、底盘的 odom->base_footprint、
@@ -591,6 +678,17 @@ def generate_launch_description():
             description='【slam_toolbox 用】posegraph 路径前缀，不带扩展名。'
                         '会读取 <前缀>.posegraph 与 <前缀>.data。'
                         '注意 cartographer 的 .pbstream 和 map_saver 的 .yaml 都读不了'),
+        DeclareLaunchArgument(
+            'global_map', default_value='',
+            description='【slam_toolbox 用】全局静态栅格图的 yaml 路径，由额外的 '
+                        'map_server 发布到 /map（只发图不发 TF）。留空则自动用 '
+                        '<slam_map>.yaml。必须与 posegraph 是同一次建图产生的，'
+                        '否则全局图和定位会错位。缺失时只有局部地图，'
+                        '远处目标点会规划失败'),
+        DeclareLaunchArgument(
+            'use_global_map', default_value='false',
+            description='内部开关：由 resolve_localization 根据 global_map 是否存在'
+                        '自动设置，不需要手动传'),
         DeclareLaunchArgument(
             'backend', default_value='cartographer',
             description='建图后端的名称，仅用于预置雷达配对参数'
