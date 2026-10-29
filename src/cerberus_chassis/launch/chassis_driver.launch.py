@@ -48,6 +48,13 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'imu_invert_yaw', default_value='true',
             description='固件 IMU 的 yaw 方向与 ROS 相反，默认取反'),
+        # 速度指令输入话题。默认 cmd_vel（单独跑底盘/跑 Nav2 时就是这样）。
+        # 启用多功能任务层（mode_manager）时要改成 cmd_vel_mux：
+        # 那时 cmd_vel 由各模式自己占用，底盘只接受仲裁后的 cmd_vel_mux。
+        # bringup.launch.py 的 use_task:=true 会自动传这个值。
+        DeclareLaunchArgument(
+            'cmd_vel_topic', default_value='cmd_vel',
+            description='底盘订阅的速度话题。用 mode_manager 时传 cmd_vel_mux'),
     ]
 
     chassis_node = Node(
@@ -56,6 +63,11 @@ def generate_launch_description():
         executable='chassis_driver',
         name='chassis_driver',
         output='screen',
+        # 驱动代码里用的是相对名 'cmd_vel'，这里把它重映射到可配置的话题：
+        # 默认仍是 cmd_vel（行为不变），启用任务层时改为 cmd_vel_mux。
+        # 注意 remap 的 from 必须写相对名 'cmd_vel'，写绝对名 '/cmd_vel'
+        # 匹配不上节点内部的相对名，remap 会静默失效。
+        remappings=[('cmd_vel', LaunchConfiguration('cmd_vel_topic'))],
         # 先加载参数文件，再用 launch 参数覆盖，命令行优先级最高
         parameters=[
             LaunchConfiguration('params_file'),

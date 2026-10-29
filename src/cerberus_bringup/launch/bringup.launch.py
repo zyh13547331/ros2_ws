@@ -171,6 +171,18 @@ def generate_launch_description():
         "'false' if '", use_ekf, "'.lower() in ('true', '1', 'yes') else 'true'",
     ])
 
+    # 多功能任务层（跟随人 / 巡检 / 点到点）。默认关闭，保持现有链路完全不变。
+    # 打开后底盘不再直接订 cmd_vel，而是订 mode_manager 输出的 cmd_vel_mux：
+    #   各模式 -> cmd_vel_<mode> -> mode_manager -> cmd_vel_mux -> 底盘
+    # 这是必须的，否则 Nav2 的 cmd_vel 和跟随节点的 cmd_vel_follow
+    # 会同时占用底盘，谁后发谁生效，车会抽搐。
+    use_task = LaunchConfiguration('use_task')
+    task_mode = LaunchConfiguration('task_mode')
+    chassis_cmd_vel = PythonExpression([
+        "'cmd_vel_mux' if '", use_task,
+        "'.lower() in ('true', '1', 'yes') else 'cmd_vel'",
+    ])
+
     # 显式传 params_file 是必须的：底盘和雷达的 launch 都声明了这个名字，
     # 而 launch 的 launch_configurations 是全局的、不隔离，
     # DeclareLaunchArgument 又只在“名字还没被设置”时才写默认值，
@@ -186,6 +198,7 @@ def generate_launch_description():
                 os.path.join(chassis_dir, 'config', 'params.yaml'),
             ),
             ('publish_tf', chassis_publish_tf),
+            ('cmd_vel_topic', chassis_cmd_vel),
         ],
     )
 
@@ -214,7 +227,9 @@ def generate_launch_description():
     # 传给雷达驱动：单独跑 mapping.launch.py slam_only:=true 时，雷达是由本文件
     # 拉起来的，那两份参数不会自动跟过去。
     #   fixed_resolution : slam_toolbox=true，cartographer=false
-    #   stamp_mode       : slam_toolbox=center，cartographer=start
+    #   stamp_mode       : 固定 start。定位阶段必须让 scan 时间戳比 TF 旧，
+    #                      否则 MessageFilter 等不到变换、激光全被丢弃，
+    #                      原因见下面 stamp_mode 位置的长注释
     # 注意：localization:=slam_toolbox 时雷达**同样**要用 slam_toolbox 那套
     # （它按 angle_increment 反推点数并校验，参数不配对会刷
     #  "contains 615 range readings, expected 613" 并逐帧抖动），
@@ -233,10 +248,19 @@ def generate_launch_description():
                 "'true' if ('", backend, "' == 'slam_toolbox' or '",
                 localization, "' == 'slam_toolbox') else 'false'",
             ])),
-            ('stamp_mode', PythonExpression([
-                "'center' if ('", backend, "' == 'slam_toolbox' or '",
-                localization, "' == 'slam_toolbox') else 'start'",
-            ])),
+            # 【定位用 start，不要 center】2026-10-29 实测：
+            # center 把 scan.stamp 设成整帧中点，比整帧起始晚 62ms；
+            # 而 EKF 的 odom->base_footprint 本身滞后 60~170ms，
+            # 于是 scan.stamp 经常落在 TF 最新时刻【之后】→ lookupTransform
+            # 抛 ExtrapolationException（实测 5 次里有 1 次）。
+            # local_costmap / slam_toolbox 的 tf2 MessageFilter 等不到就丢帧，
+            # 队列（10 帧 = 1.25s）满了以后每帧都丢，
+            # 表现为日志狂刷
+            #   "/scan observation buffer has not been updated for N seconds"
+            # 且控制器拿不到激光 → FollowPath 一帧 cmd_vel 都不出 → Abort。
+            # start 让 stamp 比现在早 125ms，TF 永远追得上，代价只是转动时
+            # 位姿落后半帧（定位阶段车走得慢，可忽略）。
+            ('stamp_mode', 'start'),
         ],
     )
 
@@ -528,6 +552,56 @@ def generate_launch_description():
     # 必须晚于 Nav2 起来且定位节点完成激活，否则发出去的位姿没订阅读者
     set_pose_delayed = TimerAction(period=delay('set_pose_delay'), actions=[set_pose])
 
+    # ---- 多功能任务层 ----
+    # 必须晚于视觉（follow_person 要有 /cerberus/detections 和 camera_info）
+    # 和 Nav2（patrol/waypoint 靠它有 cmd_vel）。开始就停在 idle，
+    # 要用时再用服务切，避免一上电就去找人。
+    #
+    # cerberus_task 没编译时不能把整机一起搞挂：这里降级成一条提示，
+    # 其余部分照常启动（use_task 不生效，底盘继续直接订 cmd_vel）。
+    try:
+        task_dir = get_package_share_directory('cerberus_task')
+    except Exception:                      # noqa: BLE001 - 包没装
+        task_dir = ''
+
+    task_warn = LogInfo(
+        msg='[bringup][ERROR] 找不到 cerberus_task 包，use_task 不生效；'
+            '请先 colcon build --packages-select cerberus_task',
+        condition=IfCondition(PythonExpression([
+            "'true' if '", use_task, "'.lower() in ('true','1','yes') and '",
+            '1' if task_dir else '0', "' != '1' else 'false'",
+        ])),
+    )
+
+    if task_dir:
+        task = IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                os.path.join(task_dir, 'launch', 'task.launch.py')),
+            condition=IfCondition(PythonExpression([
+                "'true' if '", use_task,
+                "'.lower() in ('true','1','yes') else 'false'",
+            ])),
+            # 显式传 params_file 名字：本文件已给底盘/雷达/视觉用过
+            # params_file，launch 配置是全局的，不传会继承上一个包的那份
+            launch_arguments=[
+                ('mode', task_mode),
+                ('task_params',
+                 os.path.join(task_dir, 'config', 'task_params.yaml')),
+            ],
+        )
+    else:
+        # 包没装：这属于误用，task_warn 已经在 use_task:=true 时报过，
+        # 这里用一个恒假条件把占位动作关掉，免得每次启动都多一条噪音
+        task = LogInfo(
+            msg='bringup: cerberus_task 未安装，任务层已跳过',
+            condition=IfCondition(PythonExpression(["'false'"])),
+        )
+
+    task_delayed = TimerAction(
+        period=delay('task_delay'),
+        actions=[task],
+    )
+
     # 想导航却既没给地图、也没选 slam_toolbox 时，别静静地什么都不发生
     nav_warn = LogInfo(
         msg='bringup: 既没有地图也没有 posegraph，Nav2 不会启动，'
@@ -658,6 +732,16 @@ def generate_launch_description():
             'use_navigation', default_value='true',
             description='是否随整机启动 Nav2 导航 (cerberus_navigation)'),
         DeclareLaunchArgument(
+            'use_task', default_value='false',
+            description='是否启动多功能任务层 (cerberus_task)。默认 false：'
+                        '此时底盘直接订 cmd_vel，现有行为完全不变。'
+                        '设为 true 后底盘改订 cmd_vel_mux，由 mode_manager 仲裁。'
+                        '要用必须同时编译 cerberus_task'),
+        DeclareLaunchArgument(
+            'task_mode', default_value='idle',
+            description='任务层上电模式：idle / follow / patrol / waypoint / estop。'
+                        '只有 use_task:=true 时生效。演示跟随用 follow'),
+        DeclareLaunchArgument(
             'use_ekf', default_value='true',
             description='是否随整机启动 EKF（轮速+IMU 生成 odom TF）'),
         DeclareLaunchArgument(
@@ -735,6 +819,10 @@ def generate_launch_description():
             'set_pose_delay', default_value='38.0',
             description='自动发初始位姿的延迟(s)，仅当给了 initial_pose 时生效；'
                         '必须晚于 navigation_delay 且留出定位节点激活时间（约 8~12s）'),
+        DeclareLaunchArgument(
+            'task_delay', default_value='40.0',
+            description='任务层启动延迟(s)，必须晚于视觉(20s)和 Nav2(26s)；'
+                        '本层一上来停在 idle，早一点晚一点只影响可切模式的时刻'),
 
         # 必须排在所有 DeclareLaunchArgument 之后、任何 include 之前：
         # 它可能改写 use_navigation / map / localization，
@@ -756,6 +844,9 @@ def generate_launch_description():
         slam_delayed,
         navigation_delayed,
         set_pose_delayed,
+
+        task_warn,
+        task_delayed,
 
         rviz_delayed,
     ])
