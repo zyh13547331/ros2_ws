@@ -5,3 +5,8 @@
 *.py[cod]
 *.tmp
 /.rdk_x5_seq
+/.vscode
+/.ruff_cache
+/__pycache__
+/src/install/
+/src/log/

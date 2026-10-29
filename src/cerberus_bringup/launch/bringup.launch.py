@@ -1,42 +1,60 @@
 """整机一键启动入口：只负责把车拉起来，**不建图**。
 
-启动内容：URDF/TF -> 底盘 -> 雷达 -> 深度相机 -> EKF ->（可选）视觉 + 语义障碍
--> Nav2 + RViz
+启动内容：URDF/TF -> 底盘 -> 雷达 -> 深度相机 -> EKF -> 视觉 + 语义障碍
+-> slam_toolbox 定位（或 map_server+amcl）-> Nav2 + RViz
+（视觉/相机默认启动，可用 use_vision:=false 关掉省 CPU）
 
 全部分步上电（整机同时上电电流峰值会把板子拉挂）。默认节奏：
-  chassis 6s -> lidar 12s -> camera 16s -> ekf 18s -> vision 20s -> nav2 26s
-  -> rviz 34s -> pose 38s
+  chassis 6s -> lidar 12s -> camera 16s -> ekf 18s -> vision 20s -> slam 22s
+  -> nav2 26s -> rviz 34s -> pose 38s
 每个延迟都可用同名参数单独调；stagger:=false 可一次性全部置 0（仅排错用）。
 
 职责划分：
   * 建图：`ros2 launch cerberus_mapping mapping.launch.py`（cartographer/slam_toolbox）
-  * 用已存地图导航：本文件（默认就带 room_1025.yaml 定位）
-  * 换地图：加 `map:=<xxx.yaml>`；不想导航：加 `use_navigation:=false`
+  * 定位导航：本文件
+  * 换地图：amcl 用 `map:=<xxx.yaml>`，slam_toolbox 用 `slam_map:=<前缀>`
+  * 不想导航：加 `use_navigation:=false`
 
-因为本文件不再起 SLAM，map->odom 只可能由 amcl 发布，所以启动前会校验
-map:= 指向的 yaml 是否存在：不存在就报错并跳过导航（不会静默卡在 unconfigured）。
+定位后端由 `localization:=` 选，默认 slam_toolbox：
+  * slam_toolbox —— localization_slam_toolbox_node 读 <前缀>.posegraph 做扫描匹配。
+    同样 CPU 下比 amcl 稳，丢位姿能自己找回来。它自己发 /map 和 map->odom，
+    所以此时**不会**再起 map_server / amcl（两个节点会抢 map->odom）。
+  * amcl —— map_server 读 map.yaml + 粒子滤波。CPU 最低，但长走廊/对称场景易飘，
+    且必须在 nav2_params.yaml 里给对 initial_pose。
+
+两种后端吃的地图格式不同，**不能混用**：
+  slam_toolbox 只认它自己序列化的 .posegraph + .data；
+  cartographer 的 .pbstream、map_saver 的 .pgm/.yaml 它都读不了。
+  slam_map 指向的 posegraph 缺文件时不会静默失败：打 WARN 并自动回退 amcl，
+  所以默认配置即使没生成过 posegraph 也照样能导航。
 
 常用用法：
-  ros2 launch cerberus_bringup bringup.launch.py                 # 默认地图 + 定位
+  ros2 launch cerberus_bringup bringup.launch.py                 # 默认：slam_toolbox 定位
   ros2 launch cerberus_bringup bringup.launch.py use_navigation:=false
+  # 用 amcl（需要 .yaml 地图）
+  ros2 launch cerberus_bringup bringup.launch.py localization:=amcl \
+      map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1025.yaml
+  # 用 slam_toolbox（需要 .posegraph，路径不带扩展名）
   ros2 launch cerberus_bringup bringup.launch.py \
-      map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1023.yaml
+      slam_map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1028
   ros2 launch cerberus_bringup bringup.launch.py rviz:=true
-  # 视觉 + 语义障碍（相机必须一起开，否则视觉收不到图）
+  # 默认已带相机 + 视觉 + 语义障碍；纯导航（省 ~30% CPU）时关掉：
   ros2 launch cerberus_bringup bringup.launch.py \
-      use_vision:=true use_camera:=true
-  # 只要相机原始数据（拍图/调参），不要检测
-  ros2 launch cerberus_bringup bringup.launch.py \
-      use_navigation:=false use_camera:=true
+      use_vision:=false use_camera:=false
+  # 相机在别的终端起、只要视觉：
+  ros2 launch cerberus_bringup bringup.launch.py use_camera:=false
 
 初始位姿：
-  * 默认值写在 nav2_params.yaml（set_initial_pose: true + initial_pose 0,0,0），
-    所以**什么参数都不给**就能直接定位，amcl 启动即发 map->odom。
-  * 车没摆在原点/朝向不同时，用 initial_pose:="x,y,yaw" 手动覆盖（x/y 米，yaw 度，
-    逆时针为正）。它在 Nav2 起来后自动发一次 /initialpose 覆盖默认值：
+  * amcl：默认值写在 nav2_params.yaml（set_initial_pose: true + 0,0,0），
+    什么参数都不给就能直接定位。
+  * slam_toolbox：不给就沿用 posegraph 里记录的最后一个位姿。
+  * 两种模式都能用 initial_pose:="x,y,yaw" 覆盖（x/y 米，yaw 度，逆时针为正）。
+    它在 Nav2 起来后自动发一次 /initialpose —— amcl 和 localization_slam_toolbox_node
+    都订阅这个话题：
       ros2 launch cerberus_bringup bringup.launch.py \
-          map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1025.yaml \
+          slam_map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1028 \
           initial_pose:="1.2,-0.5,90"
+  * 运行中重新定位：RViz 的 "2D Pose Estimate" 或重复发 /initialpose 即可。
 """
 
 import os
@@ -86,6 +104,30 @@ def generate_launch_description():
                 found += [os.path.join(d, f) for f in sorted(os.listdir(d))
                           if f.endswith('.yaml')]
         return found
+
+    # slam_toolbox 的 posegraph 前缀（不带扩展名）。和 yaml 地图一样两处都找一遍。
+    _slam_candidates = [os.path.join(d, 'room_1025') for d in _map_dirs]
+    default_slam_map = next(
+        (p for p in _slam_candidates
+         if os.path.isfile(p + '.posegraph')), _slam_candidates[0])
+
+    def available_posegraphs():
+        """列出两处地图目录里所有 posegraph 前缀，供报错时提示可选值。"""
+        found = []
+        for d in _map_dirs:
+            if os.path.isdir(d):
+                found += [os.path.join(d, f[:-len('.posegraph')])
+                          for f in sorted(os.listdir(d))
+                          if f.endswith('.posegraph')]
+        return found
+
+    # ---- 定位后端 ----
+    # amcl         : map.yaml + map_server + amcl（粒子滤波，CPU 最低）
+    # slam_toolbox : <前缀>.posegraph + localization_slam_toolbox_node（扫描匹配，
+    #                同样 CPU 下更稳，丢位姿能自己找回来）
+    localization = LaunchConfiguration('localization')
+    slam_map = LaunchConfiguration('slam_map')
+
     # 分步上电：整机同时上电电流峰值太大，会把板子拉挂（实测会重启）。
     # 顺序与 mapping.launch.py 保持一致：
     #   URDF/TF -> 底盘 -> 雷达 -> EKF -> 视觉 -> Nav2 -> 初始位姿 -> RViz
@@ -151,11 +193,15 @@ def generate_launch_description():
         actions=[ekf],
     )
 
-    # 建图后端。bringup 自己不启动 SLAM，但必须提前把「后端配对参数」
+    # 建图后端。bringup 自己不建图，但必须提前把「后端配对参数」
     # 传给雷达驱动：单独跑 mapping.launch.py slam_only:=true 时，雷达是由本文件
     # 拉起来的，那两份参数不会自动跟过去。
     #   fixed_resolution : slam_toolbox=true，cartographer=false
     #   stamp_mode       : slam_toolbox=center，cartographer=start
+    # 注意：localization:=slam_toolbox 时雷达**同样**要用 slam_toolbox 那套
+    # （它按 angle_increment 反推点数并校验，参数不配对会刷
+    #  "contains 615 range readings, expected 613" 并逐帧抖动），
+    # 所以这里的条件是「建图后端是 slam_toolbox 或者 定位后端是 slam_toolbox」。
     backend = LaunchConfiguration('backend')
 
     # 雷达也显式传 params_file。用 X4.yaml：型号对应文件，
@@ -167,10 +213,12 @@ def generate_launch_description():
         launch_arguments=[
             ('params_file', os.path.join(ydlidar_dir, 'params', 'X4.yaml')),
             ('fixed_resolution', PythonExpression([
-                "'true' if '", backend, "' == 'slam_toolbox' else 'false'",
+                "'true' if ('", backend, "' == 'slam_toolbox' or '",
+                localization, "' == 'slam_toolbox') else 'false'",
             ])),
             ('stamp_mode', PythonExpression([
-                "'center' if '", backend, "' == 'slam_toolbox' else 'start'",
+                "'center' if ('", backend, "' == 'slam_toolbox' or '",
+                localization, "' == 'slam_toolbox') else 'start'",
             ])),
         ],
     )
@@ -181,18 +229,21 @@ def generate_launch_description():
         actions=[ydlidar],
     )
 
-    # 深度相机（Orbbec Astra Pro Plus）。vision_node 已经改成订阅彩色流，
+    # 深度相机（Orbbec Astra Pro Plus）。vision_node 订阅彩色流，
     # 不再自己开 /dev/video0（同一路 UVC 不能两边抢），所以要有图就必须起它。
     # 一个 astra_camera 进程同时供两边：
     #   彩色 -> /camera/color/image_raw + /camera/color/camera_info（vision_node 用）
-    #   深度配准点云 -> /camera/depth_registered/points（semantic_projection 用；
-    #   驱动内部名是 depth/color/points，launch 里 remap 成了 depth_registered）
-    # 必须开 depth_registration：语义投影要用彩色相机内参把点云投回图像，
-    # 没配准就拿到 /camera/depth/points（深度光学系），和彩色图有视差。
-    # enable_point_cloud 关掉：只要对齐后的彩色点云，少算一份 30 万点的云。
-    # 注意：彩色点云在驱动里是「无条件」生成的（connectCb 在构造时就订阅，
-    # 不看有没有外部订阅者），每帧要逐点跑 307200 次 rgb 填充，是单线程 CPU
-    # 开销，所以 depth_fps 单独降到 15：投影端本来就只跑 10Hz。
+    #   配准深度点云 -> /camera/depth/points（semantic_projection 用）
+    #
+    # 【2026-10-28 降负载】原来开的是 enable_colored_point_cloud：
+    #   驱动要逐点查 rgb 图填颜色（640x480=307200 次/帧），实测单进程
+    #   吃 66% CPU，3 核板子被压到 load 30+，底盘 /imu /odom 都发不出来。
+    #   语义投影只用 xyz + camera_info，颜色用不上，所以改成纯 xyz 点云
+    #   （enable_point_cloud），由 depth_image_proc 生成，开销小得多。
+    #   注意：depth_registration:=true 时 getDepthCameraInfo() 返回的是
+    #   彩色内参 r_intr_p，且深度图 frame_id 是彩色光学系，所以
+    #   /camera/depth/points 依然是「配准到彩色」的，投回彩色图不会偏。
+    # 必须开 depth_registration：语义投影要用彩色相机内参把点云投回图像。
     use_camera = LaunchConfiguration('use_camera')
     camera = IncludeLaunchDescription(
         AnyLaunchDescriptionSource(
@@ -200,8 +251,8 @@ def generate_launch_description():
         ),
         launch_arguments=[
             ('depth_registration', 'true'),
-            ('enable_colored_point_cloud', 'true'),
-            ('enable_point_cloud', 'false'),
+            ('enable_point_cloud', 'true'),
+            ('enable_colored_point_cloud', 'false'),
             ('enable_ir', 'false'),
             ('color_fps', LaunchConfiguration('color_fps')),
             ('depth_fps', LaunchConfiguration('depth_fps')),
@@ -216,30 +267,74 @@ def generate_launch_description():
         actions=[camera],
     )
 
-    # 本文件不再建图：SLAM 已移到 cerberus_mapping/mapping.launch.py 单独启动。
-    # 于是 map->odom 只有两个可能的来源：
-    #   * 给了 map:= —— navigation.launch.py 会起 map_server + amcl，由 amcl 发布
-    #   * 没给     —— 没人发布，Nav2 会一直等下去
-    # 所以导航必须同时满足「use_navigation 为真」和「map 非空」两个条件。
+    # 本文件不建图：SLAM 已移到 cerberus_mapping/mapping.launch.py 单独启动。
+    # 定位由 localization:= 决定，map->odom 来源只有两种：
+    #   * amcl         —— navigation.launch.py 起 map_server + amcl，由 amcl 发布
+    #   * slam_toolbox —— 本文件直接起 localization_slam_toolbox_node，由它发布
+    # 两者绝不能同时起（会互相抢 map->odom，表现为位姿持续抖动 / 地图翻倍），
+    # 所以 slam_toolbox 分支里会把 map 置空，让 navigation.launch.py 不起 amcl。
     map_yaml = LaunchConfiguration('map')
     use_navigation = LaunchConfiguration('use_navigation')
 
-    # 地图路径校验。踩过的坑：map:= 写错（把示例里的 ... 抄进去、~ 没展开）时，
-    # map_server 在 configure 阶段就失败，lifecycle_manager_localization 会把 amcl
-    # 一起留在 unconfigured，于是没人发 map->odom，Nav2 只会不停刷
-    # "Invalid frame ID map ... frame does not exist"，根本看不出是路径错了。
-    # 所以这里先查：文件不存在就明确报错 + 跳过导航，绝不静默卡住。
-    def check_map(context):
+    # 启动前校验。踩过的坑：
+    #  * map:= 写错（~ 没展开、把示例里的 ... 抄进去）时，map_server 在 configure
+    #    阶段就失败，lifecycle_manager_localization 把 amcl 一起留在 unconfigured，
+    #    没人发 map->odom，Nav2 只刷 "Invalid frame ID map ... does not exist"，
+    #    根本看不出是路径错了。
+    #  * slam_map:= 指的文件不存在时，slam_toolbox 会安静地以建图模式空跑：
+    #    /map 变成一张越建越大的新图，看着像"定位漂移"，其实是压根没加载地图。
+    # 所以两种后端都不许静默失败。
+    def resolve_localization(context):
+        mode = LaunchConfiguration('localization').perform(context).strip().lower()
+        acts = []
+
+        if mode not in ('amcl', 'slam_toolbox'):
+            acts.append(LogInfo(msg='[bringup][ERROR] localization:=' + mode
+                                + ' 无效，只支持 amcl / slam_toolbox，本次按 amcl 处理'))
+            acts.append(SetLaunchConfiguration('localization', 'amcl'))
+            mode = 'amcl'
+
+        if mode == 'slam_toolbox':
+            raw = LaunchConfiguration('slam_map').perform(context).strip()
+            prefix = os.path.expanduser(raw) if raw else ''
+            pg = prefix + '.posegraph'
+            data = prefix + '.data'
+            if prefix and os.path.isfile(pg) and os.path.isfile(data):
+                acts.append(LogInfo(msg='bringup: 定位后端 = slam_toolbox，'
+                                        'posegraph -> ' + prefix))
+                acts.append(SetLaunchConfiguration('slam_map', prefix))
+                # slam_toolbox 自己发 /map 和 map->odom，不能再让 map_server+amcl 起
+                acts.append(SetLaunchConfiguration('map', ''))
+                return acts
+            acts.append(LogInfo(msg='\n'.join([
+                '[bringup][WARN] 找不到可用的 posegraph，本次回退到 amcl 定位。',
+                '  slam_map:= 传入     : ' + (raw or '(空)'),
+                '  需要同时存在这两个  : ' + (pg or '<前缀>.posegraph'),
+                '                        ' + (data or '<前缀>.data'),
+                '  可用的 posegraph    : '
+                + (', '.join(available_posegraphs()) or '(无)'),
+                '  原因：slam_toolbox 只认自己序列化的 .posegraph；',
+                '        cartographer 的 .pbstream、map_saver 的 .pgm+.yaml 都读不了。',
+                '  生成办法（一次性：用 slam_toolbox 重建一遍地图再保存）：',
+                '    ros2 launch cerberus_mapping mapping.launch.py backend:=slam_toolbox',
+                '    # 走完一圈后，把图序列化成 posegraph（路径不带扩展名）：',
+                '    ros2 service call /slam_toolbox/serialize_map '
+                'slam_toolbox/srv/SerializePoseGraph '
+                "\"{filename: '/abs/path/maps/room_1028'}\"",
+            ])))
+            acts.append(SetLaunchConfiguration('localization', 'amcl'))
+            mode = 'amcl'
+
+        # ---- amcl 分支：校验 map yaml ----
         raw = LaunchConfiguration('map').perform(context).strip()
         if not raw:
-            return []
+            return acts
         path = os.path.expanduser(raw)
-        acts = []
         # 允许 map:=~/xxx —— map_server 自己不展开 ~，统一换成绝对路径
         if path != raw:
             acts.append(SetLaunchConfiguration('map', path))
         if os.path.isfile(path):
-            acts.append(LogInfo(msg='bringup: 地图文件 -> ' + path))
+            acts.append(LogInfo(msg='bringup: 定位后端 = amcl，地图文件 -> ' + path))
             return acts
         acts.append(LogInfo(msg='\n'.join([
             '[bringup][ERROR] 地图文件不存在，本次跳过导航（其余部件照常启动）。',
@@ -251,26 +346,66 @@ def generate_launch_description():
         acts.append(SetLaunchConfiguration('use_navigation', 'false'))
         return acts
 
+    # 导航要起，必须「use_navigation 为真」+「有定位源」：
+    # amcl 靠 map 非空，slam_toolbox 靠 localization 的取值。
     nav_ok = PythonExpression([
         "'true' if ('", use_navigation, "'.lower() in ('true','1','yes'))"
-        " and ('", map_yaml, "' != '') else 'false'",
+        " and ('", map_yaml, "' != '' or '", localization, "' == 'slam_toolbox')"
+        " else 'false'",
     ])
     map_missing = PythonExpression([
         "'true' if ('", use_navigation, "'.lower() in ('true','1','yes'))"
-        " and ('", map_yaml, "' == '') else 'false'",
+        " and ('", map_yaml, "' == '' and '", localization, "' != 'slam_toolbox')"
+        " else 'false'",
     ])
 
-    # initial_pose:="x,y,yaw" —— 可选的手动覆盖。默认值在 nav2_params.yaml 里
-    # （set_initial_pose: true + 0,0,0），平时不用给；车没摆在原点时才需要。
-    # yaw 用**度**，逆时针为正。给了就在 Nav2 起来后自动发一次 /initialpose。
+    # initial_pose:="x,y,yaw" —— 可选的手动覆盖。
+    # amcl 的默认值写在 nav2_params.yaml（set_initial_pose: true + 0,0,0）；
+    # slam_toolbox 不给就沿用 posegraph 里记录的最后一个位姿。
+    # yaw 用**度**，逆时针为正。给了就在定位节点起来后自动发一次 /initialpose
+    # —— amcl 和 localization_slam_toolbox_node 都订阅这个话题。
     initial_pose = LaunchConfiguration('initial_pose')
     pose_ok = PythonExpression([
         "'true' if ('", initial_pose, "' != '')"
         " and ('", use_navigation, "'.lower() in ('true','1','yes'))"
-        " and ('", map_yaml, "' != '') else 'false'",
+        " and ('", map_yaml, "' != '' or '", localization, "' == 'slam_toolbox')"
+        " else 'false'",
     ])
 
-    # Nav2 用 amcl 发布的 map->odom、底盘的 odom->base_footprint、
+    # slam_toolbox 定位节点。
+    # 用它而不是 async_slam_toolbox_node + mode:=localization：这个可执行文件
+    # 在构造时就锁定 LOCALIZATION 模式，不会因为参数漏传而悄悄退化成建图
+    # （退化的症状是 /map 越建越大，看着像"定位漂移"）。
+    #
+    # 参数 = slam_params.yaml（与建图共用）+ 下面这份 dict 覆盖。
+    # do_loop_closing 关掉：地图已经固定，闭环搜索纯浪费 CPU。
+    slam_localization = Node(
+        package='slam_toolbox',
+        executable='localization_slam_toolbox_node',
+        name='slam_toolbox',
+        output='screen',
+        parameters=[
+            os.path.join(mapping_dir, 'config', 'slam_params.yaml'),
+            {
+                'use_sim_time': False,
+                'mode': 'localization',
+                # 节点名仍是 slam_toolbox，service/TF 前缀和建图模式一致，
+                # 所以 /slam_toolbox/serialize_map 之类的手感不变
+                'map_file_name': slam_map,
+                'do_loop_closing': False,
+            },
+        ],
+        condition=IfCondition(PythonExpression([
+            "'", localization, "' == 'slam_toolbox'",
+        ])),
+    )
+
+    slam_delayed = TimerAction(
+        period=delay('slam_delay'),
+        actions=[slam_localization],
+    )
+
+    # Nav2 用定位节点发的 map->odom、底盘的 odom->base_footprint、
     # 雷达 /scan 和 chassis_driver 的 /cmd_vel 接口。
     navigation = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -280,8 +415,12 @@ def generate_launch_description():
         launch_arguments=[
             ('use_sim_time', 'false'),
             ('autostart', 'true'),
-            # map 非空时 navigation 会额外起 map_server + amcl
-            ('map', map_yaml),
+            # 只有 amcl 分支才把 map 传下去 —— 非空时 navigation 会额外起
+            # map_server + amcl。slam_toolbox 分支必须给空串，否则两个节点
+            # 抢 map->odom，位姿会持续抖动。
+            ('map', PythonExpression([
+                "'' if '", localization, "' == 'slam_toolbox' else '", map_yaml, "'",
+            ])),
         ],
     )
 
@@ -299,19 +438,22 @@ def generate_launch_description():
         condition=IfCondition(pose_ok),
     )
 
-    # 必须晚于 Nav2 起来且 amcl 完成激活，否则发出去的位姿没订阅读者
+    # 必须晚于 Nav2 起来且定位节点完成激活，否则发出去的位姿没订阅读者
     set_pose_delayed = TimerAction(period=delay('set_pose_delay'), actions=[set_pose])
 
-    # 想导航却忘了给地图时，别静静地什么都不发生
+    # 想导航却既没给地图、也没选 slam_toolbox 时，别静静地什么都不发生
     nav_warn = LogInfo(
-        msg='bringup: 未提供 map:=<xxx.yaml>，Nav2 不会启动。'
-            '现在既不建图也没有地图，就没有 map->odom。'
-            '要导航请加 map:=...；只跑驱动请加 use_navigation:=false；'
+        msg='bringup: 既没有地图也没有 posegraph，Nav2 不会启动，'
+            '没有人发布 map->odom。'
+            '要导航请用 localization:=amcl map:=<xxx.yaml>，'
+            '或 localization:=slam_toolbox slam_map:=<前缀>；'
+            '只跑驱动请加 use_navigation:=false；'
             '要建图请用 ros2 launch cerberus_mapping mapping.launch.py',
         condition=IfCondition(map_missing),
     )
 
-    # 视觉延迟启动；use_vision:=false 可关闭。
+    # 视觉默认启动（相机 + 检测 + 语义障碍）。跑纯导航时用
+    # use_vision:=false use_camera:=false 关掉，能省约 30% CPU。
     # 直接 include cerberus_vision 自己的 launch，相机/模型等参数由该包自理。
     # vision 声明的是 model_path/camera_* 等名字，与底盘、雷达的 params_file 不冲突，
     # 所以不需要像 params_file 那样强制显式传值。
@@ -365,11 +507,11 @@ def generate_launch_description():
         condition=IfCondition(use_vision),
     )
 
-    # 视觉默认不启动，别让人以为“检测坏了”
+    # 视觉被显式关掉时提醒一下，别让人以为“检测坏了”
     vision_warn = LogInfo(
         msg='bringup: use_vision:=false，视觉未启动（/cerberus/detections 无输出）。'
-            '需要检测时加 use_vision:=true；已启动想临时关掉可用 '
-            'ros2 param set /cerberus_vision vision_enabled false',
+            '语义障碍（椅子底座、人腿空档）将不会进局部代价地图，'
+            '只剩 19cm 高的激光平面在避障。要检测请去掉这个参数。',
         condition=IfCondition(PythonExpression([
             "'true' if '", use_vision, "'.lower() not in ('true','1','yes') else 'false'",
         ])),
@@ -409,24 +551,22 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument(
-            'use_vision', default_value='false',
-            description='是否随整机启动视觉节点 (cerberus_vision)。'
-                        '默认 false：板子只有 3 核，视觉是最大单体消耗（~30% CPU），'
-                        '纯导航用不到；需要检测结果时加 use_vision:=true'),
+            'use_vision', default_value='true',
+            description='是否随整机启动视觉节点 (cerberus_vision) + 语义障碍投影。'
+                        '默认 true；纯导航、要省 ~30% CPU 时设 false'),
         DeclareLaunchArgument(
-            'use_camera', default_value='false',
+            'use_camera', default_value='true',
             description='是否随整机启动深度相机 (astra_camera)。'
-                        'vision_node 订阅它的彩色流，所以开视觉时必须同时开它；'
-                        '也可单独开它（use_vision:=false）只看彩色/深度图'),
+                        'vision_node 订阅它的彩色流，所以默认与视觉一起开；'
+                        '纯导航时设 false'),
         DeclareLaunchArgument(
-            'color_fps', default_value='30',
+            'color_fps', default_value='20',
             description='彩色帧率（vision_node 的输入）。3 核上相机+推理吃力时'
-                        '降到 15'),
+                        '降到 10；默认 20 是为了给底盘/EKF 留 CPU'),
         DeclareLaunchArgument(
-            'depth_fps', default_value='15',
-            description='深度帧率（决定 /camera/depth_registered/points 的频率）。'
-                        '彩色点云是驱动里逐点 CPU 循环算的，只给 10Hz 的语义'
-                        '投影用时没必要开 30；需跟彩色对齐做其他处理时改 30'),
+            'depth_fps', default_value='10',
+            description='深度帧率（决定 /camera/depth/points 的频率）。'
+                        '语义投影只跑 5Hz，10 已经够；需要更密的点云再调高'),
         DeclareLaunchArgument(
             'use_navigation', default_value='true',
             description='是否随整机启动 Nav2 导航 (cerberus_navigation)'),
@@ -437,14 +577,25 @@ def generate_launch_description():
             'rviz', default_value='false',
             description='是否启动 rviz2（无显示器时保持 false）'),
         DeclareLaunchArgument(
+            'localization', default_value='slam_toolbox',
+            description='定位后端：slam_toolbox（扫描匹配，默认）或 amcl（粒子滤波）。'
+                        'slam_toolbox 需要 slam_map 指向的 .posegraph/.data，'
+                        '缺文件时自动回退 amcl 并打 WARN'),
+        DeclareLaunchArgument(
             'map', default_value=default_map,
-            description='已保存地图的 yaml 路径。给出则启动 map_server+amcl '
-                        '做定位导航；留空则导航不启动（本文件不再建图）。'
-                        '默认用 room_1025.yaml；路径不存在会报错并跳过导航'),
+            description='【amcl 用】已保存地图的 yaml 路径。非空则 navigation '
+                        '会起 map_server+amcl。默认 room_1025.yaml；路径不存在'
+                        '会报错并跳过导航。localization:=slam_toolbox 时本参数被忽略'),
+        DeclareLaunchArgument(
+            'slam_map', default_value=default_slam_map,
+            description='【slam_toolbox 用】posegraph 路径前缀，不带扩展名。'
+                        '会读取 <前缀>.posegraph 与 <前缀>.data。'
+                        '注意 cartographer 的 .pbstream 和 map_saver 的 .yaml 都读不了'),
         DeclareLaunchArgument(
             'backend', default_value='cartographer',
             description='建图后端的名称，仅用于预置雷达配对参数'
-                        '（cartographer / slam_toolbox）。本文件不启动 SLAM'),
+                        '（cartographer / slam_toolbox）。本文件只定位不建图，'
+                        '但 localization:=slam_toolbox 时雷达也会自动切到 slam_toolbox 那套参数'),
         DeclareLaunchArgument(
             'initial_pose', default_value='',
             description='导航的初始位姿，格式 "x,y,yaw"（米, 米, 度，逆时针为正）。'
@@ -473,19 +624,24 @@ def generate_launch_description():
             'vision_delay', default_value='20.0',
             description='视觉启动延迟(s)，相机+NPU 初始化吃电流'),
         DeclareLaunchArgument(
+            'slam_delay', default_value='22.0',
+            description='slam_toolbox 定位节点启动延迟(s)，需晚于 EKF(18s) '
+                        '并早于 navigation_delay(26s)，否则 Nav2 等不到 map->odom'),
+        DeclareLaunchArgument(
             'navigation_delay', default_value='26.0',
-            description='Nav2 启动延迟(s)，需晚于 EKF 和雷达'),
+            description='Nav2 启动延迟(s)，需晚于 EKF、SLAM 和雷达'),
         DeclareLaunchArgument(
             'rviz_delay', default_value='34.0',
             description='RViz 启动延迟(s)，纯显示但 CPU 占用高'),
         DeclareLaunchArgument(
             'set_pose_delay', default_value='38.0',
             description='自动发初始位姿的延迟(s)，仅当给了 initial_pose 时生效；'
-                        '必须晚于 navigation_delay 且留出 amcl 激活时间（约 8~12s）'),
+                        '必须晚于 navigation_delay 且留出定位节点激活时间（约 8~12s）'),
 
         # 必须排在所有 DeclareLaunchArgument 之后、任何 include 之前：
-        # 它可能改写 use_navigation，后端都靠这个条件决定起不起 Nav2
-        OpaqueFunction(function=check_map),
+        # 它可能改写 use_navigation / map / localization，
+        # 后端都靠这些条件决定起不起 Nav2 与 amcl
+        OpaqueFunction(function=resolve_localization),
 
         description,
         chassis_delayed,
@@ -499,6 +655,7 @@ def generate_launch_description():
         camera_missing_warn,
 
         nav_warn,
+        slam_delayed,
         navigation_delayed,
         set_pose_delayed,
 

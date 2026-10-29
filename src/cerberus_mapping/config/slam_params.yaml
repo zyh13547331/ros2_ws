@@ -10,7 +10,18 @@ slam_toolbox:
     scan_topic: /scan
 
     # ---- 模式 ----
+    # mapping      : 建图（mapping.launch.py 用）
+    # localization : 定位（bringup.launch.py 起 localization_slam_toolbox_node 时
+    #                会在 parameters 里覆盖这个值；那个节点本身已锁定 localization）
     mode: mapping
+
+    # ---- 定位相关（仅 localization 模式生效）----
+    # map_file_name / map_start_pose 不写死在这里，由 bringup.launch.py 注入。
+    # 加载大 posegraph 时线程栈不够会直接 abort，官方示例给 40MB
+    stack_size_to_use: 40000000
+    # map->odom 发布周期。默认 0.02s(50Hz) 在 3 核板子上纯属浪费，
+    # 对齐 EKF 的 20Hz 就够（local_costmap 只跑 5Hz）
+    transform_publish_period: 0.05
 
     # ---- 分辨率与范围 ----
     # max_laser_range 对齐雷达实际量程；map_update_interval 是 RViz/Foxglove 里
@@ -21,17 +32,25 @@ slam_toolbox:
     # "minimum laser range setting (0.0 m) exceeds the capabilities" 告警
     min_laser_range: 0.1
     map_update_interval: 0.5
-    # 处理扫描的最小时间间隔；雷达 8Hz，取 0.1 表示最多按 10Hz 处理
-    minimum_time_interval: 0.05
+    # 处理扫描的最小时间间隔。原 0.05 其实没有限流效果：雷达 8Hz 本身就是
+    # 125ms 一帧，而 0.05 < 0.125，等于每帧都处理。
+    # 改 0.15 后最多 ~6.7Hz，配合上面加大的距离阈值，把 solver 的持锁时间压下来。
+    minimum_time_interval: 0.15
 
     # ---- 扫描匹配 ----
     use_scan_matching: true
     use_scan_barycenter: true
-    # 基本等于「每帧都匹配」：0.02m / 0.02rad(≈1.1°)。原来是 0.1/0.1，
-    # 两次匹配之间车已经转过 5.7°，这段时间完全靠里程计外推，
-    # 外推误差直接变成墙面重影。实测 slam 只占 5% CPU，余量足够。
-    minimum_travel_distance: 0.02
-    minimum_travel_heading: 0.02
+    # 【2026-10-29】原来是 0.02/0.02（基本等于每帧都匹配）。当时在 8Hz/620 点的
+    # X4 上实测 slam 只占 5% CPU，所以敢放到极密。但后来雷达开了
+    # fixed_resolution(=720 点)，整机负载上来后 /odom 只剩 22Hz（应 100Hz），
+    # 单帧匹配耗时超过帧间隔 → solver 线程长期持 mapper 锁 → 主线程连
+    # pause_new_measurements 这种零成本服务都响应不了，
+    # 表现就是 serialize_map 一直超时、posegraph 存不下来。
+    # 现在回到 0.10m / 0.10rad(≈5.7°)：匹配次数约降 5 倍。
+    # 代价是两次匹配之间靠里程计外推；但 /odom 本身只有 22Hz 且抖动很大，
+    # 0.02 那档的精度本来也拿不到。
+    minimum_travel_distance: 0.10
+    minimum_travel_heading: 0.10
     scan_buffer_size: 20
     # 雷达单帧约 125ms，FPGA/回调排队后到 slam 手里还会再晚几十 ms。
     # 查询 TF 时留出余量，否则 scan 时间戳偶尔落在 TF 最新时刻之后，
@@ -48,7 +67,11 @@ slam_toolbox:
     loop_match_minimum_response_fine: 0.45
 
     # ---- 相关性搜索 ----
-    correlation_search_space_dimension: 0.5
+    # dimension 是搜索边长(m)，resolution 是格长，假设数 = (dim/res)^2：
+    #   0.5/0.01 = 2500 个位姿 → 0.3/0.01 = 900 个
+    # 降下来是为了让 CPU 喘口气，也是让服务回调能排上队。
+    # 副作用：里程计漂移较大时可能搜不到最优位姿，表现为墙面轻微错位。
+    correlation_search_space_dimension: 0.3
     correlation_search_space_resolution: 0.01
     correlation_search_space_smear_deviation: 0.1
 

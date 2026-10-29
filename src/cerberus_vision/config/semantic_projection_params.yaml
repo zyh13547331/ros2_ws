@@ -4,12 +4,12 @@ semantic_projection:
     # vision_node 的输出（YOLOv5 检测框，像素坐标，对应 /camera/color/image_raw）
     detections_topic: /cerberus/detections
     # 对齐到彩色图的点云。必须让 astra_camera 带 depth_registration:=true 启动，
-    # 否则拿到的深度图/点云是深度光学系，和彩色图有视差，用彩色相机内参投影会偏。
-    # 注意话题名：本驱动的节点内部叫 /camera/depth/color/points，但
-    # astro_pro_plus.launch.xml 里 remap 成了 ROS1 风格的
-    # /camera/depth_registered/points。实际订阅要用后者，否则永远收不到数据
-    # （拿到不到云时节点会打印一条提示）。
-    pointcloud_topic: /camera/depth_registered/points
+    # 否则拿到的是深度光学系，和彩色图有视差，用彩色相机内参投影会偏。
+    # 用纯 xyz（/camera/depth/points）而不是彩色点云：本节点只用 xyz，
+    # 而彩色点云要多花驱动 20%+ 的 CPU 去逐点填 rgb（3 核板子扛不住）。
+    # depth_registration:=true 时深度图已重映射到彩色光学系，
+    # 且 camera_info 用的是彩色内参 r_intr_p，所以两者是一致的。
+    pointcloud_topic: /camera/depth/points
     camera_info_topic: /camera/color/camera_info
     output_topic: /semantic_obstacles
 
@@ -26,9 +26,10 @@ semantic_projection:
     stamp_delay: 0.05
 
     # ===== 处理节奏 =====
-    # 点云 30Hz、检测约 15Hz，这里限到 10Hz：3 核板子上没必要逐帧算，
-    # 而且发布频率越低，局部代价地图的重标记次数越少。
-    process_rate: 10.0
+    # 5Hz：3 核板子上没必要逐帧算，而且发布频率越低，局部代价地图的
+    # 重标记次数越少。语义障碍本来就是为了补激光看不见的低矮目标，
+    # 0.2m/s 下 200ms 一次完全够（50ms 才 1cm 位移）。
+    process_rate: 5.0
     # Astra Pro Plus 的有效深度范围大致 0.3~6m，超出的一律丢。
     min_range: 0.30
     max_range: 6.0

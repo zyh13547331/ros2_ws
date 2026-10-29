@@ -10,7 +10,7 @@
 
 链路：
   /camera/color/image_raw       -> vision_node        -> /cerberus/detections
-  /camera/depth_registered/points -> 本节点  }        -> /semantic_obstacles
+  /camera/depth/points          -> 本节点  }          -> /semantic_obstacles
   /camera/color/camera_info     -> 本节点  }
 
 算法：
@@ -75,7 +75,7 @@ def _quaternion_matrix(x: float, y: float, z: float, w: float) -> np.ndarray:
 def _cloud_xyz(message: PointCloud2):
     """把 PointCloud2 直接解析成 (N,3) float32，不做逐点 Python 循环。
 
-    /camera/depth_registered/points 是 640x480 = 307200 点，用
+    /camera/depth/points 是 640x480 = 307200 点，用
     sensor_msgs_py.point_cloud2.read_points 逐点遍历在 3 核板上会直接卡死，
     所以这里按 point_step / offset 组一个结构化 dtype，交给 numpy 一次性映射。
     无效深度驱动发的是 NaN（point_cloud_xyz 的 range_max 默认 0），后面按
@@ -152,11 +152,11 @@ class SemanticProjectionNode(Node):
 
         self.detections_topic = self.declare_parameter(
             'detections_topic', '/cerberus/detections').value
-        # 注意：驱动节点内部话题叫 depth/color/points，但 astro_pro_plus.launch.xml
-        # 把它 remap 成了 depth_registered/points。这里必须用 remap 后的名字，
-        # 否则订阅不到任何数据（会在下面提示）。
+        # 用配准后的纯 xyz 点云（不是彩色点云）：本节点只用 xyz，
+        # 彩色点云会多花驱动 20%+ CPU 去逐点填 rgb。
+        # depth_registration:=true 时它已在彩色光学系，且 camera_info 是彩色内参。
         self.pointcloud_topic = self.declare_parameter(
-            'pointcloud_topic', '/camera/depth_registered/points').value
+            'pointcloud_topic', '/camera/depth/points').value
         self.camera_info_topic = self.declare_parameter(
             'camera_info_topic', '/camera/color/camera_info').value
         self.output_topic = self.declare_parameter(
@@ -286,9 +286,9 @@ class SemanticProjectionNode(Node):
                     self._cloud_warned = True
                     self.get_logger().warn(
                         f'5s 内没收到 {self.pointcloud_topic} 的点云。'
-                        '请确认 astra_camera 已启动且 depth_registration:=true；'
-                        '用 ros2 topic list | grep points 看实际话题名，'
-                        '驱动可能发布的是 /camera/depth/color/points。')
+                        '请确认 astra_camera 已启动，且带 depth_registration:=true '
+                        '和 enable_point_cloud:=true（彩色点云不算，本节点用 xyz）；'
+                        '用 ros2 topic list | grep points 看实际话题名。')
             return
         cloud = self._cloud
         if cloud is None or self.camera_info is None:

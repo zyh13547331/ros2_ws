@@ -2,10 +2,16 @@
 
 分工（谁都不越界）：
   astra_camera            -> /camera/color/image_raw、/camera/color/camera_info、
-                             /camera/depth_registered/points（驱动 remap 后的名字）
+                             /camera/depth/points（配准后的纯 xyz 点云）
   vision_node             -> /cerberus/detections（只做检测）
   semantic_projection     -> /semantic_obstacles（检测框 + 深度 = 3D 障碍点）
   Nav2                    -> 消费 /semantic_obstacles 做避障决策
+
+点云用纯 xyz（enable_point_cloud）而不是彩色点云（enable_colored_point_cloud）：
+后者要在驱动里逐点查 rgb 图，640x480 每帧 307200 次，3 核板子上实测吃
+66% CPU，会把底盘 /imu /odom 饿死。语义投影只用 xyz，不需要颜色。
+depth_registration:=true 时驱动返回的是彩色内参，深度图也在彩色光学系，
+所以 /camera/depth/points 依然是配准到彩色的。
 
 三个开关默认都是 true，即「相机 + 检测 + 投影」一起起。只想看图像时
 start_vision:=false，只想跑检测不开投影时 start_projection:=false。
@@ -39,15 +45,15 @@ def generate_launch_description():
     color_topic = LaunchConfiguration('color_image_topic')
 
     # 相机：必须开硬件深度配准（D2C），否则点云和彩色图对不上。
-    # enable_point_cloud 关掉：只要对齐后的彩色点云，没必要再算一份
-    # /camera/depth/points，3 核板子上省下来的都是算力。
+    # 只开纯 xyz 点云（enable_point_cloud），关掉彩色点云（省 CPU，
+    # 彩色点云要逐点填 307200 个 rgb，3 核板子上是最大单体开销）。
     camera = IncludeLaunchDescription(
         AnyLaunchDescriptionSource(
             os.path.join(astra_share, 'launch', 'astro_pro_plus.launch.xml')),
         launch_arguments={
             'depth_registration': 'true',
-            'enable_colored_point_cloud': 'true',
-            'enable_point_cloud': 'false',
+            'enable_point_cloud': 'true',
+            'enable_colored_point_cloud': 'false',
             'enable_ir': 'false',
             'color_width': '640',
             'color_height': '480',
@@ -115,12 +121,12 @@ def generate_launch_description():
             'color_image_topic', default_value='/camera/color/image_raw',
             description='vision_node 订阅的彩色图话题'),
         DeclareLaunchArgument(
-            'color_fps', default_value='30',
-            description='彩色帧率；3 核板子吃力时可降到 15'),
+            'color_fps', default_value='20',
+            description='彩色帧率；3 核板子吃力时可降到 10'),
         DeclareLaunchArgument(
-            'depth_fps', default_value='15',
-            description='深度帧率。彩色点云是驱动里逐点 CPU 循环算的，'
-                        '只给 10Hz 的投影用没必要 30'),
+            'depth_fps', default_value='10',
+            description='深度帧率。语义投影只跑 5Hz，10 已足够；'
+                        '彩色点云已关闭，这里不再是 CPU 大头'),
         DeclareLaunchArgument('start_camera', default_value='true'),
         DeclareLaunchArgument('start_vision', default_value='true'),
         DeclareLaunchArgument('start_projection', default_value='true'),

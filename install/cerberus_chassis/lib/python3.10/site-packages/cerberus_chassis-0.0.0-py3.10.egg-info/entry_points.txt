@@ -1,3 +1,0 @@
-[console_scripts]
-chassis_driver = cerberus_chassis.chassis_driver:main
-

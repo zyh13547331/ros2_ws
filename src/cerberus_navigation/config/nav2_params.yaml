@@ -250,12 +250,18 @@ controller_server:
       # 注意 nav2 的 aggregation_type 只认 "last" 和 "product"，
       # 没有 "sum"（写了非法值会静默回退成 last）。
       critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
-      BaseObstacle.scale: 0.02
+      # 【撞柱子的主因，已修正】BaseObstacle 的分数 = costmap 代价(0~254) × scale。
+      # 原值 0.02 时：贴着柱子走（255×0.02≈5 分）比偏离全局路径 0.15m
+      # （PathDist 0.15×32≈4.8 分）还便宜 → DWB 宁可蹭柱子也不绕，表现就是
+      # “路径贴着柱子、车头一偏就撞”。改成 0.10 后贴柱≈25 分，远高于绕行代价。
+      BaseObstacle.scale: 0.10
       PathAlign.scale: 32.0
       PathAlign.forward_point_distance: 0.1
       GoalAlign.scale: 24.0
       GoalAlign.forward_point_distance: 0.1
-      PathDist.scale: 32.0
+      # 原值 32：横向偏离路径 0.3m 就要罚 9.6 分，跟“撞柱子”一个量级。
+      # 降到 20，给绕障留出余地，同时仍能拉住车不跑偏。
+      PathDist.scale: 20.0
       GoalDist.scale: 24.0
       RotateToGoal.scale: 32.0
       RotateToGoal.slowing_factor: 5.0
@@ -279,7 +285,7 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      footprint: "[[0.1425, 0.1280], [0.1425, -0.1280], [-0.1425, -0.1280], [-0.1425, 0.1280]]"
+      footprint: &robot_footprint "[[0.1425, 0.1280], [0.1425, -0.1280], [-0.1425, -0.1280], [-0.1425, 0.1280]]"
       plugins: ["obstacle_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
@@ -292,7 +298,9 @@ local_costmap:
         # 之前为了过窄缝改成 0.10 是行不通的：降低膨胀半径不会把缝隙变宽，
         # 只会让车敢往里面冲。想过窄缝请改 cost_scaling_factor（调大 →
         # 中远距离代价衰减更快），而不是动这个半径。
-        inflation_radius: 0.20
+        # 0.20 → 0.26：柱子在“内切半径 0.138 + 跟踪误差”之外就开始有高代价，
+        # 给 AMCL 定位误差和履带打滑留出余量（原来只多 6cm，一偏就贴上）。
+        inflation_radius: 0.26
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
@@ -378,7 +386,7 @@ global_costmap:
       # 内的东西，车开到那儿才发现有障瞬 → 绕圈、反复倒车、最后放弃。
       # 改 true 后未知 = NO_INFORMATION，规划只走已知自由区。
       track_unknown_space: true
-      footprint: "[[0.1425, 0.1280], [0.1425, -0.1280], [-0.1425, -0.1280], [-0.1425, 0.1280]]"
+      footprint: *robot_footprint
       resolution: 0.05
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       static_layer:
@@ -403,7 +411,10 @@ global_costmap:
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
-        inflation_radius: 0.20
+        # 0.20 → 0.30：全局路径由 NavFn 按代价图选路，膨胀太小会让它
+        # 直接从柱子边上穿过去，局部再想绕已经晚了。加宽后路径先天居中。
+        # 代价：宽度 < 0.6m 的通道会变成不可通行（大工作室里没有这种门）。
+        inflation_radius: 0.30
       always_send_full_costmap: True
 
 planner_server:
@@ -427,6 +438,12 @@ planner_server:
       # 必须跟 global_costmap.track_unknown_space: true 配对。
       # true 时未知区域可通行，等于允许“侦侦”着穿过没扫过的地方。
       allow_unknown: false
+      # 【全局路径贴着柱子的原因】NavFn 默认 cost_penalty=0.01，几乎无视
+      # 代价图的膨胀代价：253 的格子在潜在场里只值 2.5（基础代价是 50），
+      # 所以规划器只看“哪条最短路”，柱子边缘的格子照样走。
+      # 0.2 让膨胀代价与距离代价同量级，路径会主动从柱子外侧绕。
+      # 若发现路径绕得太夸张（该走直的地方也在兜圈子），往下调到 0.1。
+      cost_penalty: 0.2
 
 smoother_server:
   ros__parameters:

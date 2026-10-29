@@ -88,17 +88,20 @@ Responsibilities are kept strictly separate:
 
 | Node | Topic | Job |
 |---|---|---|
-| `astra_camera` | `/camera/color/image_raw`, `/camera/color/camera_info`, `/camera/depth_registered/points` | data source only |
+| `astra_camera` | `/camera/color/image_raw`, `/camera/color/camera_info`, `/camera/depth/points` | data source only |
 | `vision_node` | `/cerberus/detections` | YOLOv5 detection only |
 | `semantic_projection_node` | `/semantic_obstacles` | bbox + depth -> 3D obstacle points |
 | Nav2 | local costmap `semantic` source | avoidance decisions |
 
-Note the cloud topic name: the driver node itself publishes
-`depth/color/points`, but `astro_pro_plus.launch.xml` remaps it to the ROS 1
-style `/camera/depth_registered/points`, which is what everything else must
-subscribe to. It only exists when the camera is launched with
-`depth_registration:=true`. If `semantic_projection_node` sees no cloud at all,
-it prints a one-shot hint listing this mismatch after 5 seconds.
+The cloud is the **plain XYZ** cloud (`/camera/depth/points`), not the colored
+one. The projection node only needs `x/y/z` and `camera_info`, while the
+colored cloud costs the driver an extra per-pixel RGB lookup (307200 points per
+frame) and measured 66% CPU on the 3-core board — enough to starve the chassis
+`/imu` and `/odom` publishers. With `depth_registration:=true` the depth image
+is remapped into the color optical frame and `getDepthCameraInfo()` returns the
+color intrinsics (`r_intr_p`), so the XYZ cloud is still registered to the color
+image. Do not subscribe `/camera/depth/color/points` unless you also enable
+`enable_colored_point_cloud`.
 
 Build and run everything at once:
 
