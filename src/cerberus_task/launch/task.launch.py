@@ -32,8 +32,9 @@ from launch.actions import DeclareLaunchArgument, LogInfo, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-# 已经写好的模式节点：mode -> (package, executable, node_name)
-# patrol / waypoint 目前直接借用 Nav2（速度源 cmd_vel），没有独立节点；
+# 已经写好的目标生成节点：mode -> (package, executable, node_name)
+# follow_person 将检测目标送入 Nav2；Nav2 负责规划并发布速度。
+# patrol / waypoint 直接借用 Nav2（速度源 cmd_vel），没有独立任务节点；
 # 以后补上只需在这个表里加一行，仲裁器和整机链路都不用动。
 MODE_NODES = {
     'follow': ('cerberus_task', 'follow_person', 'follow_person'),
@@ -85,8 +86,8 @@ def _launch(context):
             output='screen',
         ))
     elif mode in ('patrol', 'waypoint'):
-        # Nav2 的 controller_server -> velocity_smoother 本来就发在 cmd_vel 上，
-        # 仲裁器把这个话题当成本模式的速度源，所以这里不用再起节点。
+        # Nav2 的 controller_server -> velocity_smoother 发布 cmd_vel，
+        # 仲裁器按当前模式转发该速度源。
         actions.append(LogInfo(msg=(
             f'task: 模式 {mode} 直接复用 Nav2（速度源 cmd_vel）。'
             f'请另开终端用 navigate_to_pose 下发目标点')))
@@ -94,11 +95,7 @@ def _launch(context):
         actions.append(LogInfo(msg=(
             f'task: 模式 {mode} 无对应节点，只起仲裁器')))
 
-    # 为什么跟随节点只在 follow 模式下起：
-    # 它订阅 4 个话题、20Hz 跑控制律，idle 时纯属白烧 CPU（3 核板子很敏感）。
-    # 代价是切到 follow 时有约 1s 的节点启动时间，期间仲裁器因 source_timeout
-    # 把车停住 —— 这正是想要的默认行为（宁可慢一秒，不要突然窜出去）。
-    # 想做到"切模式零空窗"，改成无条件起 follow_person 即可。
+    # follow_person 只在启动模式为 follow 时启动；切到 follow 不会动态创建节点。
     return actions
 
 

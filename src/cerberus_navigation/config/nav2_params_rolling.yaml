@@ -1,0 +1,532 @@
+# AMCL 定位参数。只在加载了已保存地图（navigation.launch.py 的 map:=）时使用：
+# map_server 读 yaml 发 /map，amcl 用 /scan 在图上定位并发布 map->odom。
+# 雷达实际量程 0.1~10m，这里必须对齐，否则似然场计算会错。
+amcl:
+  ros__parameters:
+    use_sim_time: false
+    # 履带转向必然打滑，比轮式大得多。0.2 会让粒子分布过窄、死信里程计，
+    # 打滑后位姿不跟着修正。alpha1（旋转->旋转噪声）与 alpha4（旋转->平移
+    # 噪声）是对滑移最敏感的两个，这里放大到 0.35。
+    alpha1: 0.35
+    alpha2: 0.25
+    alpha3: 0.25
+    alpha4: 0.35
+    alpha5: 0.2
+    base_frame_id: base_footprint
+    beam_skip_distance: 0.5
+    beam_skip_error_threshold: 0.9
+    beam_skip_threshold: 0.3
+    do_beamskip: false
+    global_frame_id: map
+    lambda_short: 0.1
+    laser_likelihood_max_dist: 2.0
+    laser_max_range: 10.0
+    laser_min_range: 0.1
+    laser_model_type: likelihood_field
+    max_beams: 60
+    max_particles: 2000
+    min_particles: 500
+    odom_frame_id: odom
+    pf_err: 0.05
+    pf_z: 0.99
+    # 原来是 0.0/0.0，等于把 amcl 的自动恢复彻底关了：
+    # 定位一旦飘掉（被行人挡住、履带打滑、被抬了一下）就永远回不来，
+    # 只能手动重新发 /initialpose，表现就是“导航完全乱了”。
+    # 开启后持续性误差会触发慢速/快速重采样注入粒子。
+    recovery_alpha_fast: 0.1
+    recovery_alpha_slow: 0.001
+    resample_interval: 1
+    # 履带差速底盘；换成全向底盘改 nav2_amcl::OmniMotionModel
+    robot_model_type: nav2_amcl::DifferentialMotionModel
+    save_pose_rate: 0.5
+    sigma_hit: 0.2
+    tf_broadcast: true
+    # 1.0s 太大了：amcl 会把 map->odom 外推到未来 1 秒，转弯时位姿与点云
+    # 会明显对不上，DWB 看到的是错位的障碍。0.5s 对 0.2m/s 的车铬铬够。
+    transform_tolerance: 0.5
+    update_min_a: 0.1
+    update_min_d: 0.1
+    z_hit: 0.5
+    z_max: 0.05
+    z_rand: 0.5
+    z_short: 0.05
+    scan_topic: scan
+    # 初始位姿固定为 (0,0,0)：车每次上电都摆在地图的建图起点、朝向一致，
+    # 所以直接让 amcl 用固定值初始化，不需要上位机再手动指定。
+    # 启动后 map->odom 会立即出现，不会再有
+    #   "AMCL cannot publish a pose. Please set the initial pose..."
+    # 注意：如果哪天车不在这个位置/朝向上，必须先改这里的值（或启动后手动
+    # 发一次 /initialpose 覆盖），否则会从一个错误位置开始定位且不会报错。
+    set_initial_pose: true
+    always_reset_initial_pose: false
+    initial_pose:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+      yaw: 0.0
+
+# 静态地图服务。yaml_filename 由 launch 的 map:= 参数重写，这里留空。
+map_server:
+  ros__parameters:
+    use_sim_time: false
+    yaml_filename: ""
+    topic_name: map
+    frame_id: map
+
+bt_navigator:
+  ros__parameters:
+    use_sim_time: false
+    # 【滚动模式】代价地图在 odom，行为树的全局坐标系也必须一致，
+    # 否则 BT 会在 map 里算目标、planner 在 odom 里规划，直接报错
+    global_frame: odom
+    robot_base_frame: base_footprint
+    odom_topic: /odom
+    # 20ms(50Hz) 对 3 核板子太重。日志里 "Behavior Tree tick rate 50.00 was
+    # exceeded!" 刷了 288 次，说明每个 tick 都超过 20ms，BT 线程一直被占满。
+    # BT 只负责推进状态机，不需要 50Hz；改 50ms(20Hz)，失败重试时的空转
+    # 次数和日志量都降到 1/2.5。控制频率由 controller_server 独立保证，不受影响。
+    bt_loop_duration: 50
+    # 单位毫秒。这是行为树里每个 action/service 节点等待对端应答的超时，
+    # 超时后该节点直接返回 FAILURE，整个目标立刻 abort。
+    # nav2 默认 20ms 是给 x86 开发机用的；本车 3 核板子上实测刷了
+    #   57 次 "Timed out while waiting for action server to acknowledge
+    #          goal request for follow_path/compute_path_to_pose/spin/wait/backup"
+    #   32 次 "Node timed out while executing service call to
+    #          local_costmap/clear_entirely_local_costmap"
+    # 覆盖了全部 7 种 BT 节点，结果是 12 个目标 0 个成功、每个目标 1~2 秒就失败。
+    # 放大到 1000ms（有 6 倍以上余量；实测最坏单周期耗时约 160ms）。
+    # 代价：对端真的没响应时，BT 线程会在 tick() 里阻塞最多 1 秒才判失败。
+    default_server_timeout: 1000
+    wait_for_service_timeout: 1000
+    # 本车专用的行为树。恢复动作的耗时写在那份 XML 里（Spin/Wait/BackUp
+    # 的时长和重试次数），不在这个 yaml 里。
+    # 这里留空串只是个占位：navigation.launch.py 会用 RewrittenYaml 把它
+    # 改写成 install 后 share/cerberus_navigation/behavior_trees/
+    # cerberus_navigate_to_pose.xml 的绝对路径。
+    # （RewrittenYaml 只替换已存在的 key，所以这行不能删。）
+    # 注意：不要给 default_nav_through_poses_bt_xml 也填空串——那是另一棵树，
+    # 空路径会让 bt_navigator 在 configure 阶段找不到文件。本车不用它，
+    # 所以完全不写，让 nav2 用它自己的默认值。
+    default_nav_to_pose_bt_xml: ""
+    # 'default_nav_through_poses_bt_xml' and 'default_nav_to_pose_bt_xml' are use defaults:
+    # nav2_bt_navigator/navigate_to_pose_w_replanning_and_recovery.xml
+    # nav2_bt_navigator/navigate_through_poses_w_replanning_and_recovery.xml
+    # They can be set here or via a RewrittenYaml remap from a parent launch file to Nav2.
+    plugin_lib_names:
+      - nav2_compute_path_to_pose_action_bt_node
+      - nav2_compute_path_through_poses_action_bt_node
+      - nav2_smooth_path_action_bt_node
+      - nav2_follow_path_action_bt_node
+      - nav2_spin_action_bt_node
+      - nav2_wait_action_bt_node
+      - nav2_assisted_teleop_action_bt_node
+      - nav2_back_up_action_bt_node
+      - nav2_drive_on_heading_bt_node
+      - nav2_clear_costmap_service_bt_node
+      - nav2_is_stuck_condition_bt_node
+      - nav2_goal_reached_condition_bt_node
+      - nav2_goal_updated_condition_bt_node
+      - nav2_globally_updated_goal_condition_bt_node
+      - nav2_is_path_valid_condition_bt_node
+      - nav2_initial_pose_received_condition_bt_node
+      - nav2_reinitialize_global_localization_service_bt_node
+      - nav2_rate_controller_bt_node
+      - nav2_distance_controller_bt_node
+      - nav2_speed_controller_bt_node
+      - nav2_truncate_path_action_bt_node
+      - nav2_truncate_path_local_action_bt_node
+      - nav2_goal_updater_node_bt_node
+      - nav2_recovery_node_bt_node
+      - nav2_pipeline_sequence_bt_node
+      - nav2_round_robin_node_bt_node
+      - nav2_transform_available_condition_bt_node
+      - nav2_time_expired_condition_bt_node
+      - nav2_path_expiring_timer_condition
+      - nav2_distance_traveled_condition_bt_node
+      - nav2_single_trigger_bt_node
+      - nav2_goal_updated_controller_bt_node
+      - nav2_is_battery_low_condition_bt_node
+      - nav2_navigate_through_poses_action_bt_node
+      - nav2_navigate_to_pose_action_bt_node
+      - nav2_remove_passed_goals_action_bt_node
+      - nav2_planner_selector_bt_node
+      - nav2_controller_selector_bt_node
+      - nav2_goal_checker_selector_bt_node
+      - nav2_controller_cancel_bt_node
+      - nav2_path_longer_on_approach_bt_node
+      - nav2_wait_cancel_bt_node
+      - nav2_spin_cancel_bt_node
+      - nav2_back_up_cancel_bt_node
+      - nav2_assisted_teleop_cancel_bt_node
+      - nav2_drive_on_heading_cancel_bt_node
+      - nav2_is_battery_charging_condition_bt_node
+
+bt_navigator_navigate_through_poses_rclcpp_node:
+  ros__parameters:
+    use_sim_time: false
+
+bt_navigator_navigate_to_pose_rclcpp_node:
+  ros__parameters:
+    use_sim_time: false
+
+controller_server:
+  ros__parameters:
+    use_sim_time: false
+    # 15Hz 在这块板子上根本跑不到：日志里 24 秒内刷了 50+ 次
+    # “Control loop missed its desired rate of 15.0000Hz”，只会把日志洗掉。
+    # 降到 10Hz。DWB 每个周期要做 (vx_samples × vtheta_samples × 轨迹步数)
+    # 次代价图查询，频率降 1/3 等于直接省 1/3 算力。
+    # 0.20m/s 下 100ms 的控制周期 = 2cm 位移，完全够用。
+    controller_frequency: 10.0
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.5
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 0.3
+    progress_checker_plugin: "progress_checker"
+    goal_checker_plugins: ["general_goal_checker"] # "precise_goal_checker"
+    controller_plugins: ["FollowPath"]
+
+    # Progress checker parameters
+    # 原值 0.5m / 10s 是 TurtleBot 的默认值（那车 0.3m/s+）。本车最高 0.20m/s，
+    # 光起步原地转向就可能吃掉 2~3s，再加加速、减速、绕障，十秒内走不到 0.5m
+    # 很常见 → 直接 ABORT “Failed to make progress”，表现为“走不到点”。
+    # 改为 0.15m / 20s：仍然能抦住真正卡死（顶墙不动），但不会误杀正常满速。
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      required_movement_radius: 0.15
+      movement_time_allowance: 20.0
+    # Goal checker parameters
+    #precise_goal_checker:
+    #  plugin: "nav2_controller::SimpleGoalChecker"
+    #  xy_goal_tolerance: 0.25
+    #  yaw_goal_tolerance: 0.25
+    #  stateful: True
+    general_goal_checker:
+      stateful: True
+      plugin: "nav2_controller::SimpleGoalChecker"
+      xy_goal_tolerance: 0.15
+      yaw_goal_tolerance: 0.15
+    # DWB parameters
+    FollowPath:
+      plugin: "dwb_core::DWBLocalPlanner"
+      # 逐帧打印大量候选轨迹评分，3 核板子上是纯浪费（还会洗掉有用的日志）
+      debug_trajectory_details: False
+      min_vel_x: 0.0
+      min_vel_y: 0.0
+      # 【2026-11-05】0.20 -> 0.28：底盘固件硬上限 CHASSIS_MAX_WHEEL_MMPS=300mm/s
+      # 就是 0.30m/s，DWB 卡在 0.20 让跟随永远用不到底盘一半的能力。
+      max_vel_x: 0.28
+      max_vel_y: 0.0
+      # 0.8 -> 0.9：跟随目标横向移动时角速度是瓶颈，放宽到 0.9rad/s(51°/s)
+      max_vel_theta: 0.9
+      min_speed_xy: 0.0
+      max_speed_xy: 0.28
+      min_speed_theta: 0.0
+      # Add high threshold velocity for turtlebot 3 issue.
+      # https://github.com/ROBOTIS-GIT/turtlebot3_simulations/issues/75
+      acc_lim_x: 0.5
+      acc_lim_y: 0.0
+      # 1.5 -> 2.5：0->0.9rad/s 的起转时间从 0.60s 压到 0.36s，
+      # 这是"人一快就转不过来"的直接原因之一
+      acc_lim_theta: 2.5
+      decel_lim_x: -0.5
+      decel_lim_y: 0.0
+      decel_lim_theta: -2.5
+      # 采样量是 DWB 的主要算力消耗：代价查询次数 ≈
+      #   vx_samples × vtheta_samples × (sim_time / linear_granularity)
+      # 原值 20 × 20 × (1.7/0.05=34) = 13600 次/周期；
+      # 改后 12 × 12 × (1.2/0.05=24) = 3456 次/周期，降 4 倍。
+      # 轨迹精度略降，但 0.20m/s、0.8rad/s 的小车上 12 档速度采样已经够用。
+      vx_samples: 12
+      vy_samples: 5
+      vtheta_samples: 12
+      sim_time: 1.2
+      linear_granularity: 0.05
+      angular_granularity: 0.025
+      transform_tolerance: 0.2
+      xy_goal_tolerance: 0.25
+      trans_stopped_velocity: 0.05
+      short_circuit_trajectory_evaluation: True
+      stateful: True
+      # 已知局限（暂时不动）：BaseObstacle 继承 MapGridCritic，默认
+      # aggregation_type: "last"，只取每条轨迹【终点】所在格子的代价，
+      # 中间位姿贴不贴墙不罚。所以“贴着障碍蹭过去”在评分上不吃亏。
+      # 想治得换 ObstacleFootprint（逐位姿检查完整 footprint），但它比
+      # BaseObstacle 贵 20~30 倍；这块 3 核板子 load 已经很高，
+      # 现在加它很可能重新触发 EKF/controller 的超时。等 CPU 有余量再说。
+      # 注意 nav2 的 aggregation_type 只认 "last" 和 "product"，
+      # 没有 "sum"（写了非法值会静默回退成 last）。
+      critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
+      # 【撞柱子的主因，已修正】BaseObstacle 的分数 = costmap 代价(0~254) × scale。
+      # 原值 0.02 时：贴着柱子走（255×0.02≈5 分）比偏离全局路径 0.15m
+      # （PathDist 0.15×32≈4.8 分）还便宜 → DWB 宁可蹭柱子也不绕，表现就是
+      # “路径贴着柱子、车头一偏就撞”。改成 0.10 后贴柱≈25 分，远高于绕行代价。
+      BaseObstacle.scale: 0.10
+      PathAlign.scale: 32.0
+      PathAlign.forward_point_distance: 0.1
+      GoalAlign.scale: 24.0
+      GoalAlign.forward_point_distance: 0.1
+      # 原值 32：横向偏离路径 0.3m 就要罚 9.6 分，跟“撞柱子”一个量级。
+      # 降到 20，给绕障留出余地，同时仍能拉住车不跑偏。
+      PathDist.scale: 20.0
+      GoalDist.scale: 24.0
+      RotateToGoal.scale: 32.0
+      RotateToGoal.slowing_factor: 5.0
+      RotateToGoal.lookahead_time: -1.0
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      # 曾经改到 8.0（与雷达同频）以降低快照陈旧度，但实测把板子压死了：
+      # 配合 observation_persistence 后，射线追踪量约是原来的 10 倍，
+      # 日志里 controller 连续刷 “Control loop missed 15Hz”、
+      # ekf 每周期要 50~160ms，最终 “Failed to make progress” abort。
+      # 退到 5.0。0.2m/s 下 200ms 快照陈旧 = 4cm 位移，可以接受；
+      # 等 CPU 有余量再考虑提高。
+      update_frequency: 5.0
+      publish_frequency: 2.0
+      global_frame: odom
+      robot_base_frame: base_footprint
+      use_sim_time: false
+      # 等 TF 的容忍度（秒）。默认 0.3。
+      # 【2026-10-29】Nav2 刚启动时 EKF 才跑十几秒，odom->base_footprint 的
+      # 时间戳一度比当前时间滞 0.6s。ObstacleLayer 的 tf2 MessageFilter 需要
+      # 精确到 scan.stamp 时刻的变换，0.3s 等不到就整帧丢弃 —— 更坑的是
+      # 一旦丢弃，bufferCloud() 就不会被调用，ObservationBuffer 的 last_update_
+      # 停在创建时刻，日志一路刷 “/scan observation buffer has not been updated
+      # for 457 seconds”，控制器拿不到激光直接 Aborting handle，车完全不动。
+      # 0.6 > 0.3，所以要抬到 0.5（仍小于 EKF 一个周期外的抖动上限）。
+      transform_tolerance: 0.5
+      rolling_window: true
+      width: 3
+      height: 3
+      resolution: 0.05
+      footprint: "[[0.1425, 0.1280], [0.1425, -0.1280], [-0.1425, -0.1280], [-0.1425, 0.1280]]"
+      plugins: ["obstacle_layer", "inflation_layer"]
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 3.0
+        # 不能小于 footprint 的内切半径。本车 footprint 半宽 0.128，加
+        # footprint_padding 0.01 后内切半径为 0.138。设成 0.10 时
+        # 0.10~0.138m 之间的格子代价为 0，而 0.138m 内必然碰撞，
+        # 等于告诉 DWB “贴到 10cm 没问题” → 日志里刷
+        # “Collision Ahead - Exiting Spin/DriveOnHeading”。
+        # 之前为了过窄缝改成 0.10 是行不通的：降低膨胀半径不会把缝隙变宽，
+        # 只会让车敢往里面冲。想过窄缝请改 cost_scaling_factor（调大 →
+        # 中远距离代价衰减更快），而不是动这个半径。
+        # 0.20 → 0.26：柱子在“内切半径 0.138 + 跟踪误差”之外就开始有高代价，
+        # 给 AMCL 定位误差和履带打滑留出余量（原来只多 6cm，一偏就贴上）。
+        inflation_radius: 0.26
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: True
+        # 顺序有讲究：semantic 必须写在 scan 后面。
+        # 同一周期里后处理的源覆盖先处理的（marking 用 updateWithMax，
+        # clearing 用 updateWithTrueOverwrite），于是
+        #   - 有目标时：语义圆盘覆盖激光的“这里是空的”；
+        #   - 目标离开后：语义不再发点，下一周期激光的清除就把它擦掉，不留鬼影。
+        observation_sources: scan semantic
+        scan:
+          topic: /scan
+          max_obstacle_height: 2.0
+          clearing: True
+          marking: True
+          data_type: "LaserScan"
+          # 窗口 3x3m、车在中心 → 任何方向最远只有 1.5m。原来写的
+          # 2.5 / 3.0 全部被窗口裁掉，实际从没生效过（从大窗口模板抄来的）。
+          # 改成与窗口半径一致，免得以后误以为它们在起作用。
+          raytrace_max_range: 1.5
+          raytrace_min_range: 0.0
+          obstacle_max_range: 1.5
+          obstacle_min_range: 0.0
+          # 关键：本车雷达约 34% 的光束在 10m 内没有回波。
+          # 驱动原来把这些 bin 发成 0.0（resize 的默认值），配合 range_min=0.1
+          # 被下游当“非法距离”丢掉，所以这个开关以前完全不起作用。
+          # 现在已把驱动 params/X4.yaml 的 invalid_range_is_inf 打开，这些 bin
+          # 发 inf，这里为 true 才会走 ObstacleLayer::laserScanValidInfCallback
+          # （把 inf 换成 range_max），这些射线才能按 raytrace_max_range 清除。
+          # 两个开关必须成对：驱动侧 invalid_range_is_inf + 这里 inf_is_valid。
+          # 只开这里、驱动仍发 0.0 的话本参数无效（但无害）。
+          # 后果（要避免的）：关着时，窗口里一旦被标出鬼影（有人走过、反光），
+          # 要清掉它必须有同一方向、有限距离、且比它更远的回波；而空旷方向
+          # 恰恰全被丢弃 → 鬼影只能等 rolling window 自己滚出去，1.5m 要滚 7.5s。
+          inf_is_valid: True
+          # 【已关闭】曾用 0.5（最近约 4 帧一起参与标记/清除）让障碍轮廓变密，
+          # 确实有效，但代价是把每帧云的 raytrace 重复 4 遍：
+          # 4 帧 × 621 射线 × 8Hz ≈ 10 倍原始开销，3 核板子直接被压死
+          # （controller 连续错过 15Hz、ekf 周期 50~160ms、最后
+          #  “Failed to make progress” abort）。
+          # 清鬼影不靠它——靠的是上面的 inf_is_valid；持久化只是让轮廓更密。
+          # CPU 有余量后可以试 0.25（约 2 帧，开销 2 倍）。
+          observation_persistence: 0.0
+          # 雷达 8Hz（周期 0.125s）。超过 0.3s 没新帧就当数据失效，
+          # 防止驱动卡住 / TF 断掉时代价地图还在用最后一帧旧数据盲开。
+          expected_update_rate: 0.3
+        # 深度相机 + YOLO 的语义障碍（cerberus_vision/semantic_projection_node）。
+        # 存在意义：激光平面离地 19cm，椅子底座/桌腿/人腿之间的空档全在平面
+        # 以下，2D 雷达永远看不见；这里由相机把这块占地补上。
+        # 相机没开时本源只是没有数据，不报错（expected_update_rate 不设 = 不检查）。
+        semantic:
+          topic: /semantic_obstacles
+          data_type: "PointCloud2"
+          marking: True
+          # 只标不清。点云里有一部分是节点合成的地面圆盘，不是真实回波；
+          # 让这个源去做射线清除会把“圆盘和相机之间”真实障碍的格子一起擦掉。
+          # 清鬼影交给 scan 源（它排在前面，语义不发点时下一周期就清掉）。
+          clearing: False
+          min_obstacle_height: 0.0
+          max_obstacle_height: 1.8
+          # 0.0 = 不做“数据超时”检查：相机没开时本源只是没数据，不应报警。
+          expected_update_rate: 0.0
+          # 与窗口半径一致，窗口外的东西本来也看不见。
+          obstacle_max_range: 1.5
+          obstacle_min_range: 0.0
+          raytrace_max_range: 0.0
+          raytrace_min_range: 0.0
+      always_send_full_costmap: True
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      update_frequency: 1.0
+      publish_frequency: 1.0
+      # 【滚动模式】坐标系用 odom：只依赖 odom->base_footprint，
+      # 不需要 map，也就不需要 AMCL / SLAM / 静态地图
+      global_frame: odom
+      robot_base_frame: base_footprint
+      use_sim_time: false
+      # 同 local_costmap：启动初期 TF 滞后可达 0.6s，默认 0.3 会把激光全丢掉
+      transform_tolerance: 0.5
+      # 不用 static_layer：全局图跟着车走，只保留激光与语义障碍源。
+      # 代价：只能看见以车为中心的这一块，长距离绕远路看不到全局
+      rolling_window: true
+      # 注意：Nav2 Humble 里 costmap 的 width/height 声明为 int，
+      # 写成 5.0 会抛 InvalidParameterTypeException 直接 abort，必须是整数
+      width: 5
+      height: 5
+      # 滚动窗口外没有任何信息，必须当成自由空间，否则一出门就报无可用路径
+      track_unknown_space: false
+      # 直接写字面值：rcl 的 YAML 解析器不支持别名(*anchor)，
+      # 单独 --params-file 加载该文件时会报 "Will not support aliasing" 并 abort
+      footprint: "[[0.1425, 0.1280], [0.1425, -0.1280], [-0.1425, -0.1280], [-0.1425, 0.1280]]"
+      resolution: 0.05
+      plugins: ["obstacle_layer", "inflation_layer"]
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: True
+        observation_sources: scan
+        scan:
+          topic: /scan
+          max_obstacle_height: 2.0
+          clearing: True
+          marking: True
+          data_type: "LaserScan"
+          raytrace_max_range: 3.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 2.5
+          obstacle_min_range: 0.0
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 3.0
+        # 0.20 → 0.30：全局路径由 NavFn 按代价图选路，膨胀太小会让它
+        # 直接从柱子边上穿过去，局部再想绕已经晚了。加宽后路径先天居中。
+        # 代价：宽度 < 0.6m 的通道会变成不可通行（大工作室里没有这种门）。
+        inflation_radius: 0.30
+      always_send_full_costmap: True
+
+planner_server:
+  ros__parameters:
+    expected_planner_frequency: 5.0
+    use_sim_time: false
+    planner_plugins: ["GridBased"]
+    GridBased:
+      plugin: "nav2_navfn_planner/NavfnPlanner"
+      tolerance: 0.25
+      # 必须暂时改回 false（Dijkstra）。
+      # 用 true 时日志里反复出现：
+      #   Failed to create a plan from potential when a legal potential was
+      #   found. This shouldn't happen.
+      # 而且起点终点都在静态地图的空闲格子上、相距只有 0.76m，照样失败
+      # （9 个目标 0 个成功），所以不是目标点在障碍里，是 NavFn 的 A* 本身
+      # 在那个场景下算不出路径。
+      # 真正想要的 A* 应该换成 nav2_smac_planner/SmacPlanner2D（系统里已装），
+      # 但先把基线恢复到“能规划”再优化，不要两个变量一起动。
+      use_astar: false
+      # 必须跟 global_costmap.track_unknown_space: true 配对。
+      # true 时未知区域可通行，等于允许“侦侦”着穿过没扫过的地方。
+      allow_unknown: false
+      # 【全局路径贴着柱子的原因】NavFn 默认 cost_penalty=0.01，几乎无视
+      # 代价图的膨胀代价：253 的格子在潜在场里只值 2.5（基础代价是 50），
+      # 所以规划器只看“哪条最短路”，柱子边缘的格子照样走。
+      # 0.2 让膨胀代价与距离代价同量级，路径会主动从柱子外侧绕。
+      # 若发现路径绕得太夸张（该走直的地方也在兜圈子），往下调到 0.1。
+      cost_penalty: 0.2
+
+smoother_server:
+  ros__parameters:
+    use_sim_time: false
+    smoother_plugins: ["simple_smoother"]
+    simple_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+      tolerance: 1.0e-10
+      # 1000 次迭代的代价跟路径长度成正比；障碍多时路径曲折，容易顶到上限。
+      # 200 次已足够把拐角磨平，代价降到 1/5。
+      max_its: 200
+      do_refinement: True
+
+behavior_server:
+  ros__parameters:
+    costmap_topic: local_costmap/costmap_raw
+    footprint_topic: local_costmap/published_footprint
+    cycle_frequency: 10.0
+    behavior_plugins: ["spin", "backup", "drive_on_heading", "assisted_teleop", "wait"]
+    spin:
+      plugin: "nav2_behaviors/Spin"
+    backup:
+      plugin: "nav2_behaviors/BackUp"
+    drive_on_heading:
+      plugin: "nav2_behaviors/DriveOnHeading"
+    wait:
+      plugin: "nav2_behaviors/Wait"
+    assisted_teleop:
+      plugin: "nav2_behaviors/AssistedTeleop"
+    global_frame: odom
+    robot_base_frame: base_footprint
+    transform_tolerance: 0.1
+    use_sim_time: false
+    simulate_ahead_time: 2.0
+    max_rotational_vel: 1.0
+    min_rotational_vel: 0.4
+    rotational_acc_lim: 3.2
+
+robot_state_publisher:
+  ros__parameters:
+    use_sim_time: false
+
+waypoint_follower:
+  ros__parameters:
+    use_sim_time: false
+    loop_rate: 20
+    stop_on_failure: false
+    waypoint_task_executor_plugin: "wait_at_waypoint"
+    wait_at_waypoint:
+      plugin: "nav2_waypoint_follower::WaitAtWaypoint"
+      enabled: True
+      waypoint_pause_duration: 200
+
+velocity_smoother:
+  ros__parameters:
+    use_sim_time: false
+    smoothing_frequency: 10.0
+    scale_velocities: False
+    feedback: "OPEN_LOOP"
+    # 【2026-11-05】这里的角加速度是整条链最紧的一环（原 1.5），
+    # 它把 DWB 的 2.5 又削回 1.5，0->0.9rad/s 要 0.6s。同步放到 2.5。
+    max_velocity: [0.28, 0.0, 0.9]
+    min_velocity: [-0.10, 0.0, -0.9]
+    max_accel: [0.6, 0.0, 2.5]
+    max_decel: [-0.6, 0.0, -2.5]
+    odom_topic: "odom"
+    odom_duration: 0.1
+    deadband_velocity: [0.0, 0.0, 0.0]
+    velocity_timeout: 1.0

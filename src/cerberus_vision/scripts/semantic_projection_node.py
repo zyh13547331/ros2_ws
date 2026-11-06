@@ -40,7 +40,7 @@ from rclpy.qos import (
     ReliabilityPolicy,
 )
 from rclpy.time import Time
-from sensor_msgs.msg import CameraInfo, PointCloud2, PointField
+from sensor_msgs.msg import CameraInfo, Image, PointCloud2, PointField
 from std_msgs.msg import Header
 from tf2_ros import Buffer, TransformException, TransformListener
 
@@ -157,6 +157,29 @@ class SemanticProjectionNode(Node):
         # depth_registration:=true 时它已在彩色光学系，且 camera_info 是彩色内参。
         self.pointcloud_topic = self.declare_parameter(
             'pointcloud_topic', '/camera/depth/points').value
+        # 【2026-11-05】深度来源默认改成深度图（image），不再用点云（cloud）。
+        #
+        # 原因：/camera/depth/points 是 640x480=307200 点，单帧 4.92MB，
+        # 即使驱动已把频率压到 2.5Hz 也要占 12.3MB/s 的 DDS 带宽，
+        # 并把 astra_camera 挤到 57% CPU，连带彩色流掉到 11Hz、深度流掉到
+        # 4Hz —— 视觉检测实际只剩 2.8Hz，跟随就卡。
+        #
+        # 而本节点只需要「检测框内」的点：depth_registration:=true 时深度图
+        # 已经配准到彩色光学系、像素与彩色图一一对应，直接裁 ROI 比解析整帧
+        # 点云快两个数量级；深度图 21Hz 也比点云 2.5Hz 新得多，障碍更及时。
+        #
+        # 回退：depth_source:=cloud（此时需要 enable_point_cloud:=true）
+        self.depth_source = str(
+            self.declare_parameter('depth_source', 'image').value).strip().lower()
+        if self.depth_source not in ('image', 'cloud'):
+            raise ValueError(
+                "depth_source must be 'image' or 'cloud', got %r"
+                % self.depth_source)
+        self.depth_topic = self.declare_parameter(
+            'depth_topic', '/camera/depth/image_raw').value
+        # 16UC1 单位换算：0.001 = 毫米转米（与 follow_person 同名参数一致）
+        self.depth_units = float(
+            self.declare_parameter('depth_units', 0.001).value)
         self.camera_info_topic = self.declare_parameter(
             'camera_info_topic', '/camera/color/camera_info').value
         self.output_topic = self.declare_parameter(
@@ -228,6 +251,14 @@ class SemanticProjectionNode(Node):
         self._cloud = None
         self._detections = None
         self._sequence = 0
+        # 深度图路线（depth_source:=image）的状态
+        self._depth_img = None
+        self._depth_stamp = None
+        self._depth_frame = ''
+        self._depth_sequence = 0
+        self._processed_depth = 0
+        self._depth_warned = False
+        self._depth_timeout_warned = False
         self._processed_sequence = 0
         self._empty_warned = False
         self._cloud_warned = False
@@ -244,16 +275,24 @@ class SemanticProjectionNode(Node):
                        durability=DurabilityPolicy.VOLATILE))
         self.create_subscription(
             DetectionArray, self.detections_topic, self._on_detections, 10)
-        self.create_subscription(
-            PointCloud2, self.pointcloud_topic, self._on_cloud, _points_qos())
+        if self.depth_source == 'image':
+            self.create_subscription(
+                Image, self.depth_topic, self._on_depth, _points_qos())
+        else:
+            self.create_subscription(
+                PointCloud2, self.pointcloud_topic, self._on_cloud,
+                _points_qos())
 
         self.publisher = self.create_publisher(PointCloud2, self.output_topic, 10)
         self.create_timer(1.0 / self.process_rate, self._process)
 
+        source = (f'image={self.depth_topic}'
+                  if self.depth_source == 'image'
+                  else f'cloud={self.pointcloud_topic}')
         self.get_logger().info(
-            'semantic projection started: detections=%s cloud=%s info=%s -> %s '
+            'semantic projection started: detections=%s %s info=%s -> %s '
             '(base_frame=%s)'
-            % (self.detections_topic, self.pointcloud_topic,
+            % (self.detections_topic, source,
                self.camera_info_topic, self.output_topic, self.base_frame))
 
     # ------------------------------------------------------------------ 回调
@@ -275,9 +314,36 @@ class SemanticProjectionNode(Node):
         self._cloud = message
         self._sequence += 1
 
+    def _on_depth(self, message: Image):
+        """收一帧深度图，只保最新。"""
+        if message.encoding not in ('16UC1', 'mono16'):
+            if not self._depth_warned:
+                self._depth_warned = True
+                self.get_logger().error(
+                    f'{self.depth_topic} 编码是 {message.encoding}，期望 16UC1'
+                    '（毫米）。语义投影需要真实深度，rgb8/bgr8 的调试图不能用。')
+            return
+        try:
+            # step 可能大于 width*2（行尾 padding），先按 step 解再裁宽
+            raw = np.frombuffer(message.data, dtype=np.uint16)
+            img = raw.reshape(message.height, message.step // 2)
+            img = img[:, :message.width]
+        except Exception as exc:  # noqa: BLE001 - 编码异常不应带崩节点
+            if not self._depth_warned:
+                self._depth_warned = True
+                self.get_logger().error(f'解析 {self.depth_topic} 失败：{exc}')
+            return
+        self._depth_img = img
+        self._depth_stamp = message.header.stamp
+        self._depth_frame = message.header.frame_id
+        self._depth_sequence += 1
+
     # ------------------------------------------------------------------ 主循环
 
     def _process(self):
+        if self.depth_source == 'image':
+            self._process_from_image()
+            return
         if self._sequence == self._processed_sequence:
             # 一直没收到点云：多半是话题名不对（驱动 remap 过），提示一次
             if not self._cloud_warned and self._sequence == 0:
@@ -396,6 +462,137 @@ class SemanticProjectionNode(Node):
                 '没做 depth_registration），本次不发障碍')
 
         self._publish(cloud.header.stamp, points)
+
+    def _process_from_image(self):
+        """深度图路线：直接裁检测框 ROI，再反投影成相机光学系 3D 点。
+
+        比点云路线省掉整帧 307200 点的解析和「3D 反推像素」，
+        只处理检测框内的像素（通常几千个），快两个数量级；
+        深度图也只有 0.61MB/帧，是点云 4.92MB 的 1/8。
+
+        depth_registration:=true 时深度图已配准到彩色光学系，
+        且 camera_info 给的是彩色内参，所以 (u,v,d) 反投影出来的点
+        与点云路线里的 xyz 处在同一坐标系，后续 TF 投影完全一致。
+        """
+        if self._depth_sequence == self._processed_depth:
+            if not self._depth_timeout_warned and self._depth_sequence == 0:
+                waited = (
+                    self.get_clock().now() - self._start_time).nanoseconds / 1e9
+                if waited > 5.0:
+                    self._depth_timeout_warned = True
+                    self.get_logger().warn(
+                        f'5s 内没收到 {self.depth_topic} 的深度图。'
+                        '请确认 astra_camera 已启动且带 depth_registration:=true；'
+                        '用 ros2 topic list | grep depth 看实际话题名。')
+            return
+        img = self._depth_img
+        stamp = self._depth_stamp
+        frame = self._depth_frame
+        if img is None or stamp is None or self.camera_info is None:
+            return
+        self._processed_depth = self._depth_sequence
+
+        detections = self._fresh_detections()
+        if not detections:
+            # 没检测到东西也要发空云，否则代价地图上会残留上一次的标记
+            self._publish(stamp, np.zeros((0, 3), dtype=np.float32))
+            return
+
+        k = self.camera_info.k
+        fx, fy, cx, cy = k[0], k[4], k[2], k[5]
+        if fx <= 0.0 or fy <= 0.0:
+            self.get_logger().warn(
+                'camera_info 内参无效（fx/fy <= 0），跳过',
+                throttle_duration_sec=10.0)
+            return
+
+        transform = self._lookup_transform(frame, stamp)
+        height, width = img.shape[:2]
+        # 先换算成原始整数单位再比较，避免整幅 ROI 转 float 的开销
+        lo = int(self.min_range / self.depth_units)
+        hi = int(self.max_range / self.depth_units)
+
+        blocks = []
+        summaries = []
+        for detection in detections[:self.max_objects]:
+            u0 = max(0, int(math.floor(detection.x_min)))
+            u1 = min(width - 1, int(math.ceil(detection.x_max)))
+            v0 = max(0, int(math.floor(detection.y_min)))
+            v1 = min(height - 1, int(math.ceil(detection.y_max)))
+            if u1 <= u0 or v1 <= v0:
+                continue
+            roi = img[v0:v1 + 1, u0:u1 + 1]
+            valid = (roi >= lo) & (roi <= hi)
+            if int(valid.sum()) < self.min_points:
+                summaries.append('%s@no-depth' % detection.class_name)
+                continue
+            vs, us = np.nonzero(valid)
+            z = roi[valid].astype(np.float32) * np.float32(self.depth_units)
+            x = ((us.astype(np.float32) + u0 - np.float32(cx))
+                 * z / np.float32(fx))
+            y = ((vs.astype(np.float32) + v0 - np.float32(cy))
+                 * z / np.float32(fy))
+            selected = np.stack([x, y, z], axis=1)
+
+            # 只留近端那一层，去掉框里带进来的背景（判据与点云路线一致）
+            near = float(np.percentile(selected[:, 2], self.near_percentile))
+            selected = selected[selected[:, 2] <= near + self.depth_band]
+            if selected.shape[0] < self.min_points:
+                summaries.append('%s@bg-only' % detection.class_name)
+                continue
+
+            center_cam = np.median(selected, axis=0).astype(np.float64)
+            distance = float(np.linalg.norm(center_cam))
+            if transform is None:
+                summaries.append(
+                    '%s@%.2fm(no-tf)' % (detection.class_name, distance))
+                continue
+
+            center_base = _apply(transform, center_cam.reshape(1, 3))[0]
+            margin = self._margin_for(detection.class_name)
+
+            if self.disc_enabled:
+                disc = self._disc_points(margin)
+                if disc.shape[0] > 0:
+                    block = np.empty((disc.shape[0], 3), dtype=np.float32)
+                    block[:, 0] = center_base[0] + disc[:, 0]
+                    block[:, 1] = center_base[1] + disc[:, 1]
+                    block[:, 2] = self.disc_height
+                    blocks.append(block)
+
+            if self.publish_surface_points:
+                surface = _apply(transform, selected.astype(np.float64))
+                keep = (
+                    (surface[:, 2] >= self.surface_min_height) &
+                    (surface[:, 2] <= self.surface_max_height)
+                )
+                surface = surface[keep]
+                if surface.shape[0] > 0:
+                    blocks.append(
+                        surface[::self.surface_stride].astype(np.float32))
+
+            summaries.append(
+                '%s@%.2fm xy=(%.2f,%.2f) r=%.2f'
+                % (detection.class_name, distance,
+                   center_base[0], center_base[1], margin))
+
+        if blocks:
+            points = np.concatenate(blocks, axis=0)
+        else:
+            points = np.zeros((0, 3), dtype=np.float32)
+
+        if summaries:
+            self.get_logger().info(
+                'semantic: %s -> %d pts'
+                % (' | '.join(summaries), points.shape[0]),
+                throttle_duration_sec=1.0)
+        elif points.shape[0] == 0 and not self._empty_warned:
+            self._empty_warned = True
+            self.get_logger().info(
+                'semantic: 检测框内没有足够的有效深度点（目标太近/太远），'
+                '本次不发障碍')
+
+        self._publish(stamp, points)
 
     # ------------------------------------------------------------------ 工具
 

@@ -9,6 +9,25 @@ semantic_projection:
     # 而彩色点云要多花驱动 20%+ 的 CPU 去逐点填 rgb（3 核板子扛不住）。
     # depth_registration:=true 时深度图已重映射到彩色光学系，
     # 且 camera_info 用的是彩色内参 r_intr_p，所以两者是一致的。
+    # ===== 深度来源 =====
+    # image = 直接读深度图（默认，推荐）
+    # cloud = 读 /camera/depth/points 点云（旧方案，仅在 image 出问题时回退）
+    #
+    # 【2026-11-05 默认改 image】点云方案的代价：
+    #   /camera/depth/points 是 640x480 = 307200 点，单帧 4.92MB，
+    #   即便驱动只发 2.5Hz 也占 12.3MB/s 的 DDS 带宽，
+    #   并把 astra_camera 顶到 57% CPU，连带彩色流掉到 11Hz、深度流掉到 4Hz。
+    #   结果 vision_node 实际只有 2.8Hz 检测，跟随明显卡顿。
+    # 而本节点只需要「检测框内」的点：深度图只有 0.61MB/帧、21Hz，
+    #   depth_registration:=true 时像素与彩色图一一对应，直接裁 ROI 再反投影，
+    #   计算量比解析整帧点云小两个数量级，且数据新得多（障碍更及时）。
+    # 用 image 时可以同时把 bringup 的 use_point_cloud:=false，省掉整块点云开销。
+    depth_source: image
+    depth_topic: /camera/depth/image_raw
+    # 16UC1 单位换算：0.001 = 毫米转米（与 follow_person 同名参数一致）
+    depth_units: 0.001
+
+    # 仅 depth_source:=cloud 时使用
     pointcloud_topic: /camera/depth/points
     camera_info_topic: /camera/color/camera_info
     output_topic: /semantic_obstacles
@@ -26,10 +45,11 @@ semantic_projection:
     stamp_delay: 0.05
 
     # ===== 处理节奏 =====
-    # 5Hz：3 核板子上没必要逐帧算，而且发布频率越低，局部代价地图的
-    # 重标记次数越少。语义障碍本来就是为了补激光看不见的低矮目标，
-    # 0.2m/s 下 200ms 一次完全够（50ms 才 1cm 位移）。
-    process_rate: 5.0
+    # 2.5Hz：3 核板子上这个节点实测吃掉 19% CPU（每次都要扫 307200 点的
+    # 点云），降到 2.5Hz 后同等工作量减半。语义障碍是为了补激光看不见的
+    # 低矮目标，0.2m/s 下 400ms 才 8cm 位移，够用。
+    # 代价地图障碍层对该源不检查数据超时，不会被它拖成“观测过期”告警。
+    process_rate: 2.5
     # Astra Pro Plus 的有效深度范围大致 0.3~6m，超出的一律丢。
     min_range: 0.30
     max_range: 6.0
@@ -49,7 +69,7 @@ semantic_projection:
     publish_surface_points: true
     surface_min_height: 0.02
     surface_max_height: 1.80
-    surface_stride: 2
+    surface_stride: 4
 
     # ===== 按类别膨胀 =====
     # 这才是本节点存在的意义：激光平面离地 19cm，椅子底座、桌腿、

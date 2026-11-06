@@ -121,12 +121,14 @@ def generate_launch_description():
             'color_image_topic', default_value='/camera/color/image_raw',
             description='vision_node 订阅的彩色图话题'),
         DeclareLaunchArgument(
-            'color_fps', default_value='20',
-            description='彩色帧率；3 核板子吃力时可降到 10'),
+            'color_fps', default_value='30',
+            description='彩色帧率。【必须是 30】本相机 UVC 只支持 640x480@30，'
+                        '其他值会让驱动 Invalid mode 后段错误退出。'
+                        '要降 CPU 请调 infer_interval，不要降帧率'),
         DeclareLaunchArgument(
-            'depth_fps', default_value='10',
-            description='深度帧率。语义投影只跑 5Hz，10 已足够；'
-                        '彩色点云已关闭，这里不再是 CPU 大头'),
+            'depth_fps', default_value='30',
+            description='深度帧率。本设备深度也只有 640x480@30，'
+                        '写其他值会被静默回退到 30'),
         DeclareLaunchArgument('start_camera', default_value='true'),
         DeclareLaunchArgument('start_vision', default_value='true'),
         DeclareLaunchArgument('start_projection', default_value='true'),

@@ -172,10 +172,8 @@ def generate_launch_description():
     ])
 
     # 多功能任务层（跟随人 / 巡检 / 点到点）。默认关闭，保持现有链路完全不变。
-    # 打开后底盘不再直接订 cmd_vel，而是订 mode_manager 输出的 cmd_vel_mux：
-    #   各模式 -> cmd_vel_<mode> -> mode_manager -> cmd_vel_mux -> 底盘
-    # 这是必须的，否则 Nav2 的 cmd_vel 和跟随节点的 cmd_vel_follow
-    # 会同时占用底盘，谁后发谁生效，车会抽搐。
+    # 打开后底盘不再直接订 cmd_vel，而是订 mode_manager 输出的 cmd_vel_mux；
+    # 模式节点只向 Nav2 提交目标，避免 Nav2 与跟随控制器争抢底盘速度。
     use_task = LaunchConfiguration('use_task')
     task_mode = LaunchConfiguration('task_mode')
     chassis_cmd_vel = PythonExpression([
@@ -286,17 +284,24 @@ def generate_launch_description():
     #   /camera/depth/points 依然是「配准到彩色」的，投回彩色图不会偏。
     # 必须开 depth_registration：语义投影要用彩色相机内参把点云投回图像。
     use_camera = LaunchConfiguration('use_camera')
+    # 点云开关。跟随避障使用语义投影时需要配准点云；纯导航且关闭语义投影时
+    # 可手动关闭以节省 USB 带宽和 CPU。
+    use_point_cloud = LaunchConfiguration('use_point_cloud')
+    use_semantic_projection = LaunchConfiguration('use_semantic_projection')
     camera = IncludeLaunchDescription(
         AnyLaunchDescriptionSource(
             os.path.join(astra_dir, 'launch', 'astro_pro_plus.launch.xml')
         ),
         launch_arguments=[
             ('depth_registration', 'true'),
-            ('enable_point_cloud', 'true'),
+            ('enable_point_cloud', use_point_cloud),
             ('enable_colored_point_cloud', 'false'),
             ('enable_ir', 'false'),
             ('color_fps', LaunchConfiguration('color_fps')),
             ('depth_fps', LaunchConfiguration('depth_fps')),
+            # Launch configurations are shared across includes; the chassis
+            # sets publish_tf=false because EKF owns odom->base_footprint.
+            ('publish_tf', 'true'),
         ],
         condition=IfCondition(use_camera),
     )
@@ -329,11 +334,84 @@ def generate_launch_description():
         mode = LaunchConfiguration('localization').perform(context).strip().lower()
         acts = []
 
-        if mode not in ('amcl', 'slam_toolbox'):
+        # 跟随目标要交给 Nav2 规划时必须同时有定位、传感器和语义代价地图。
+        # 任务层用局部跟随（follow_person.use_nav2=false）时不需要 Nav2，
+        # 可用 follow_force_nav2:=false 跳过这部分，省下大量 CPU。
+        follow_mode = (
+            LaunchConfiguration('use_task').perform(context).strip().lower()
+            in ('true', '1', 'yes')
+            and LaunchConfiguration('task_mode').perform(
+                context).strip().lower() == 'follow')
+        if follow_mode:
+            force_nav2 = LaunchConfiguration('follow_force_nav2').perform(
+                context).strip().lower() in ('true', '1', 'yes')
+            required = (
+                ('use_camera', 'true'),
+                ('use_vision', 'true'),
+            )
+            if force_nav2:
+                # 【2026-11-05】不再强制 use_point_cloud。
+                # semantic_projection 已改成直接读深度图（depth_source:=image），
+                # 不再需要 /camera/depth/points。而那个点云是 640x480=307200 点、
+                # 单帧 4.92MB @2.5Hz = 12.3MB/s DDS，把 astra_camera 挤到 57% CPU、
+                # 彩色流掉到 11Hz / 深度流掉到 4Hz，视觉检测实际只剩 2.8Hz。
+                # 现在点云可以关掉，Nav2 的绕障能力一点不少。
+                required = (('use_navigation', 'true'),) + required + (
+                    ('use_semantic_projection', 'true'),
+                )
+            for name, value in required:
+                if LaunchConfiguration(name).perform(context).strip().lower() \
+                        not in ('true', '1', 'yes'):
+                    acts.append(LogInfo(msg=(
+                        f'bringup: follow 依赖 {name}，已强制启用')))
+                    acts.append(SetLaunchConfiguration(name, value))
+            if force_nav2:
+                acts.append(LogInfo(msg=(
+                    'bringup: follow 使用相机/深度生成 map 系目标，'
+                    '由 Nav2 结合 /scan 与 /semantic_obstacles 规划避障。')))
+            else:
+                # 局部跟随不需要 Nav2，也不要点云/语义投影。这里主动关掉，
+                # 让 follow_force_nav2:=false 一条参数就够，不必再记住
+                # 额外传 use_navigation:=false。
+                #
+                # 实测依据（Orange Pi AI Pro，3 核，load 20+）：
+                #   Nav2 全套（bt_navigator 13% + controller 11.5% +
+                #   lifecycle_manager 11.2% + behavior 10.3% + planner 10% +
+                #   smoother 8.4% + waypoint 7.7% + velocity_smoother 7.2%）
+                #   ≈ 79% CPU；
+                #   semantic_projection 32% CPU；
+                #   /camera/depth/points 单帧 4.92MB @2.5Hz = 12.3MB/s DDS。
+                # 这三项一并关掉后，astra_camera 不再被点云拖住，
+                # 彩色流从 11Hz 回升、深度流从 4Hz 回升，跟随才真的顺。
+                for name in ('use_navigation', 'use_point_cloud',
+                             'use_semantic_projection'):
+                    acts.append(SetLaunchConfiguration(name, 'false'))
+                acts.append(LogInfo(msg=(
+                    'bringup: follow_force_nav2:=false，已关闭 Nav2 / 点云 / '
+                    '语义投影；跟随由 follow_person 局部控速（task_params.yaml '
+                    '里 use_nav2 需为 false），避障靠 /scan + 深度图非地面检测')))
+
+        if mode not in ('amcl', 'slam_toolbox', 'none'):
             acts.append(LogInfo(msg='[bringup][ERROR] localization:=' + mode
-                                + ' 无效，只支持 amcl / slam_toolbox，本次按 amcl 处理'))
+                                + ' 无效，只支持 amcl / slam_toolbox / none，'
+                                '本次按 amcl 处理'))
             acts.append(SetLaunchConfiguration('localization', 'amcl'))
             mode = 'amcl'
+
+        # ---- none 分支：不要全局地图 ----
+        # 全局代价地图改成滚动窗口 + odom 坐标系，只依赖 odom->base_footprint，
+        # 不开 map_server / amcl / slam_toolbox。
+        # 用于“视觉跟随只需要局部避障”的场景。
+        if mode == 'none':
+            acts.append(SetLaunchConfiguration('map', ''))
+            acts.append(LogInfo(msg=(
+                'bringup: localization:=none，全局代价地图滚动（odom 系），'
+                '不启动地图与定位')))
+            # 必须立刻返回：SetLaunchConfiguration 要等动作列表执行后才生效，
+            # 若继续往下走，后面 amcl 分支用 LaunchConfiguration('map') 读到的
+            # 仍是原始值（room_1025.yaml），会把 map 又传下去并打印
+            # “定位后端 = amcl”，与上面的 none 日志自相矛盾。
+            return acts
 
         if mode == 'slam_toolbox':
             raw = LaunchConfiguration('slam_map').perform(context).strip()
@@ -417,13 +495,13 @@ def generate_launch_description():
     # amcl 靠 map 非空，slam_toolbox 靠 localization 的取值。
     nav_ok = PythonExpression([
         "'true' if ('", use_navigation, "'.lower() in ('true','1','yes'))"
-        " and ('", map_yaml, "' != '' or '", localization, "' == 'slam_toolbox')"
-        " else 'false'",
+        " and ('", map_yaml, "' != '' or '", localization, "' in "
+        "('slam_toolbox','none')) else 'false'",
     ])
     map_missing = PythonExpression([
         "'true' if ('", use_navigation, "'.lower() in ('true','1','yes'))"
-        " and ('", map_yaml, "' == '' and '", localization, "' != 'slam_toolbox')"
-        " else 'false'",
+        " and ('", map_yaml, "' == '' and '", localization, "' not in "
+        "('slam_toolbox','none')) else 'false'",
     ])
 
     # initial_pose:="x,y,yaw" —— 可选的手动覆盖。
@@ -471,8 +549,15 @@ def generate_launch_description():
                 "' == 'true' else 'map'",
             ])),
         ],
+        # 只有真要开导航（或显式要求）时才起定位节点。
+        # 以前这里只看 localization 取值，于是 use_navigation:=false 时
+        # slam_toolbox 定位节点依然会起来：它找不到 map_start_pose，
+        # 日志刷 "Map starting pose not specified"，定位慢慢收敛到错误位置，
+        # 全局代价地图于是和地图对不上 —— 而这些在只用底盘/跟随时毫无意义。
         condition=IfCondition(PythonExpression([
-            "'", localization, "' == 'slam_toolbox'",
+            "'true' if ('", localization, "' == 'slam_toolbox')",
+            " and ('", use_navigation, "'.lower() in ('true','1','yes'))",
+            " else 'false'",
         ])),
     )
 
@@ -518,6 +603,10 @@ def generate_launch_description():
 
     # Nav2 用定位节点发的 map->odom、底盘的 odom->base_footprint、
     # 雷达 /scan 和 chassis_driver 的 /cmd_vel 接口。
+    static_nav2_params = os.path.join(
+        navigation_dir, 'config', 'nav2_params.yaml')
+    rolling_nav2_params = os.path.join(
+        navigation_dir, 'config', 'nav2_params_rolling.yaml')
     navigation = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(navigation_dir, 'launch', 'navigation.launch.py')
@@ -527,11 +616,25 @@ def generate_launch_description():
             ('use_sim_time', 'false'),
             ('autostart', 'true'),
             # 只有 amcl 分支才把 map 传下去 —— 非空时 navigation 会额外起
-            # map_server + amcl。slam_toolbox 分支必须给空串，否则两个节点
-            # 抢 map->odom，位姿会持续抖动。
+            # map_server + amcl。slam_toolbox / none 分支必须给空串，
+            # 否则两个节点抢 map->odom，位姿会持续抖动。
             ('map', PythonExpression([
-                "'' if '", localization, "' == 'slam_toolbox' else '", map_yaml, "'",
+                "'' if '", localization, "' in ('slam_toolbox','none') else '",
+                map_yaml, "'",
             ])),
+            # none 分支用滚动全局代价地图（odom 系），不需要静态地图
+            ('nav2_params', PythonExpression([
+                "'", rolling_nav2_params, "' if '", localization,
+                "' == 'none' else '", static_nav2_params, "'",
+            ])),
+            # 本层 26s 只负责把「定位链 + 导航链」整体拉起来，两条链内部
+            # 还要再错峰 8s：先让 map_server + amcl 把 map->odom 建起来，
+            # 再起 Nav2。两条链同时展开时 planner_server 的 global_costmap
+            # 会永久阻塞在 activate 等 map 坐标系（实测刷 127 条
+            # "Timed out waiting for transform ... frame does not exist"
+            # 整整 63 秒），因为 Costmap2DROS::activate() 那个等待是无限
+            # 循环，Humble 没暴露超时参数。详见 navigation.launch.py。
+            ('navigation_delay', '8.0'),
         ],
     )
 
@@ -554,8 +657,8 @@ def generate_launch_description():
 
     # ---- 多功能任务层 ----
     # 必须晚于视觉（follow_person 要有 /cerberus/detections 和 camera_info）
-    # 和 Nav2（patrol/waypoint 靠它有 cmd_vel）。开始就停在 idle，
-    # 要用时再用服务切，避免一上电就去找人。
+    # 和 Nav2（follow/patrol/waypoint 都依赖它）。初始模式由 task_mode 决定；
+    # follow 模式在所有依赖启动后进入任务层。
     #
     # cerberus_task 没编译时不能把整机一起搞挂：这里降级成一条提示，
     # 其余部分照常启动（use_task 不生效，底盘继续直接订 cmd_vel）。
@@ -651,7 +754,12 @@ def generate_launch_description():
                          'semantic_projection_params.yaml'),
         ],
         output='screen',
-        condition=IfCondition(use_vision),
+        # 没点云就没东西可投影；follow 模式会保证两者启用。
+        condition=IfCondition(PythonExpression([
+            "'true' if ('", use_vision, "'.lower() in ('true','1','yes'))",
+            " and ('", use_semantic_projection,
+            "'.lower() in ('true','1','yes')) else 'false'",
+        ])),
     )
 
     vision_delayed = TimerAction(
@@ -721,16 +829,41 @@ def generate_launch_description():
                         'vision_node 订阅它的彩色流，所以默认与视觉一起开；'
                         '纯导航时设 false'),
         DeclareLaunchArgument(
-            'color_fps', default_value='20',
-            description='彩色帧率（vision_node 的输入）。3 核上相机+推理吃力时'
-                        '降到 10；默认 20 是为了给底盘/EKF 留 CPU'),
+            'use_point_cloud', default_value='false',
+            description='是否让相机发布配准点云 /camera/depth/points。'
+                        '【默认 false】307200 点 x 16B x 30Hz ≈ 147MB/s，'
+                        '即使驱动压到 2.5Hz 也占 12.3MB/s DDS，'
+                        '会把 astra_camera 顶到 57% CPU、彩色流拖到 11Hz。'
+                        'semantic_projection 已改成直接读深度图'
+                        '（depth_source:=image），不再需要点云；'
+                        '只有想用 RViz/Foxglove 看点云时才设 true'),
         DeclareLaunchArgument(
-            'depth_fps', default_value='10',
-            description='深度帧率（决定 /camera/depth/points 的频率）。'
-                        '语义投影只跑 5Hz，10 已经够；需要更密的点云再调高'),
+            'use_semantic_projection', default_value='true',
+            description='是否启动语义障碍投影（给 Nav2 代价地图补低矮障碍）。'
+                        '默认走深度图（depth_source: image），不需要点云；'
+                        'follow 模式会保证启用'),
+        DeclareLaunchArgument(
+            'color_fps', default_value='30',
+            description='彩色帧率。【必须是 30】Astra Pro Plus 的 UVC 只支持 '
+                        '640x480@30 这一档 MJPEG；20/15/10 都会让驱动 '
+                        '报 "set uvc ctrl error Invalid mode" 后段错误退出 '
+                        '（exit -11），表现就是 foxglove 没图像、视觉无输入。 '
+                        '想降 CPU 请调 vision 的 infer_interval，不要降帧率'),
+        DeclareLaunchArgument(
+            'depth_fps', default_value='30',
+            description='深度帧率。这台设备的深度同样只有 640x480@30 一档， '
+                        '写其他值会被驱动静默回退到 30（日志：'
+                        '"Default video mode ...@30Hz"），所以直接写 30 免误导'),
         DeclareLaunchArgument(
             'use_navigation', default_value='true',
-            description='是否随整机启动 Nav2 导航 (cerberus_navigation)'),
+            description='是否随整机启动 Nav2 导航 (cerberus_navigation)。'
+                        '任务 follow 模式默认会强制启用；'
+                        '配合 follow_force_nav2:=false 可跳过'),
+        DeclareLaunchArgument(
+            'follow_force_nav2', default_value='true',
+            description='follow 模式下是否强制启用 Nav2/点云/语义投影。'
+                        '任务层用局部跟随(follow_person.use_nav2=false)时'
+                        '设 false，可省大量 CPU，也不会再刷 costmap 扫描超时'),
         DeclareLaunchArgument(
             'use_task', default_value='false',
             description='是否启动多功能任务层 (cerberus_task)。默认 false：'
@@ -784,8 +917,12 @@ def generate_launch_description():
                         '留空则不自动定位，需手动发 /initialpose'),
 
         # ---- 分步上电的延迟（秒），彼此必须递增且留足间隔 ----
-        # 默认节奏：底盘6 -> 雷达12 -> 相机16 -> EKF18 -> 视觉20 -> Nav2?26
-        #           -> RViz34 -> 位姿38
+        # 默认节奏：底盘6 -> 雷达12 -> 相机16 -> EKF18 -> 视觉20
+        #           -> 定位链26 -> 导航链26+8=34 -> RViz34 -> 位姿38 -> 任务44
+        # 注意 34s 这个「导航链实际拉起时刻」：navigation.launch.py 内部
+        # 还会再错峰 8s，好让 map->odom 先存在（否则 planner_server 会卡死
+        # 在 activate）。下面的 set_pose_delay 依赖的是 amcl 而不是 Nav2，
+        # 而 amcl 在 26s 就起来了，所以 38s 不用跟着后移。
         DeclareLaunchArgument(
             'stagger', default_value='true',
             description='分步上电；false 表示所有延迟压成 0（排查用，会拉大电流）'),
@@ -811,7 +948,9 @@ def generate_launch_description():
                         '并早于 navigation_delay(26s)，否则 Nav2 等不到 map->odom'),
         DeclareLaunchArgument(
             'navigation_delay', default_value='26.0',
-            description='Nav2 启动延迟(s)，需晚于 EKF、SLAM 和雷达'),
+            description='Nav2 启动延迟(s)，需晚于 EKF、SLAM 和雷达。'
+                        '这只是把定位链+导航链整体拉起来的时刻，'
+                        '导航链内部还会再等 8s 才真正创建进程'),
         DeclareLaunchArgument(
             'rviz_delay', default_value='34.0',
             description='RViz 启动延迟(s)，纯显示但 CPU 占用高'),
@@ -820,8 +959,9 @@ def generate_launch_description():
             description='自动发初始位姿的延迟(s)，仅当给了 initial_pose 时生效；'
                         '必须晚于 navigation_delay 且留出定位节点激活时间（约 8~12s）'),
         DeclareLaunchArgument(
-            'task_delay', default_value='40.0',
-            description='任务层启动延迟(s)，必须晚于视觉(20s)和 Nav2(26s)；'
+            'task_delay', default_value='44.0',
+            description='任务层启动延迟(s)，必须晚于视觉(20s)和 Nav2'
+                        '（导航链实际拉起时刻 26+8=34s，激活再约 4s）；'
                         '本层一上来停在 idle，早一点晚一点只影响可切模式的时刻'),
 
         # 必须排在所有 DeclareLaunchArgument 之后、任何 include 之前：

@@ -16,14 +16,25 @@ cerberus_vision:
     # 编码为 rgb8），preprocess_image 支持 rgb8/bgr8/yuyv，不需要转换。
     input_topic: "/camera/color/image_raw"
     # 每收到这么多帧才推理一次；增大该值可降低推理负载。
-    infer_interval: 2
+    #
+    # 【2026-11-05】4 -> 3，因为实际输入帧率变了：
+    #   满载 Nav2 模式时相机只出 11.2Hz，11.2/4 = 2.8Hz 检测，跟人明显迟钝；
+    #   关掉 Nav2/点云/语义投影后相机回到 23Hz，23/4 = 5.75Hz；
+    #   改成 3 后 ≈ 7.7Hz，接近设计目标 7.5Hz。
+    # 注意：这里的余量完全取决于相机实际帧率。Astra Pro Plus 是 USB2 设备，
+    # 彩色 23Hz + 深度 13.8Hz 已贴着 480Mbps 总线饱和（合计 ~30MB/s），
+    # 再往上加推理次数只会抢 astra_camera 的 CPU、把出帧率压回去。
+    # 历史：2 -> 10Hz 推理；3 -> 10Hz（20fps 时代）；4 -> 7.5Hz（30fps 理论）。
+    infer_interval: 3
     # 推理并发流数：>1 时每条流一个模型实例交替提交。
     # 实测 310B4 单 AI Core，多流只会串行排队（2 流吞吐不变、延迟×2），故默认 1。
     infer_streams: 1
     # 性能日志：每 5s 打印采集/预处理/NPU 推理耗时。默认关闭，排查性能时再开。
     perf_log: false
     # 仅限制供 rqt 查看用的图像；检测话题仍按推理速度发布。
-    debug_image_fps: 10.0
+    # 10 -> 5：调试图要走 DVPP 缩放 + 编码 + DDS，5fps 已够看框，
+    # 不适需要细节时可以用 rqt 单帧抓。
+    debug_image_fps: 5.0
     # 调试图输出宽度；按原图比例缩放，降低传输和渲染开销。
     debug_image_width: 640
     # 目标置信度下限；低于此值的检测结果会被丢弃。

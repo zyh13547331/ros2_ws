@@ -10,9 +10,12 @@
   <depend>rclpy</depend>
   <depend>cerberus_msgs</depend>
   <depend>geometry_msgs</depend>
+  <depend>action_msgs</depend>
+  <depend>nav2_msgs</depend>
   <depend>sensor_msgs</depend>
   <depend>std_msgs</depend>
   <depend>std_srvs</depend>
+  <depend>tf2_ros</depend>
   <!-- 跟随节点用 numpy 做深度图 ROI 的分位数统计（16UC1 -> float32） -->
   <exec_depend>python3-numpy</exec_depend>
 

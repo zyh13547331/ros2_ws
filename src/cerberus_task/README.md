@@ -8,34 +8,31 @@
   /cerberus/mode    │        mode_manager          │   cmd_vel_mux
   ──── set_mode ───▶│  （速度仲裁 + 模式状态机）    │──────────────▶ chassis_driver
                     └──────────────────────────────┘        （底盘唯一入口）
-                        ▲            ▲            ▲
-              cmd_vel_follow   cmd_vel      （预留）
-                        │            │
-               follow_person       Nav2 (controller→velocity_smoother)
-              （模式 1，已实现）    （模式 2/3 复用）
+                        ▲
+                    cmd_vel
+                        │
+        follow_person ──┴── Nav2 (controller→velocity_smoother)
+        (person target)     (costmaps + obstacle avoidance)
 ```
 
 ## 为什么要有仲裁器
 
-各模式自己驱动小车，但**底盘只能有一个速度来源**。Nav2 往 `cmd_vel` 发速度，
-跟随节点也要发速度，两个发布者挂在同一话题上，谁后发谁生效 —— 车会抽搐。
-
-所以：**任何模式都不许直接写 `cmd_vel`**，各自发到 `cmd_vel_<模式>`，
-由 `mode_manager` 按当前模式选一路转发到 `cmd_vel_mux`，底盘只订 `cmd_vel_mux`。
+所有移动模式都通过 Nav2 规划路径和生成速度；`mode_manager` 仅在当前移动模式
+转发 Nav2 平滑速度 `/cmd_vel` 到 `/cmd_vel_mux`，底盘只订 `/cmd_vel_mux`。
 
 ## 三个模式
 
 | 模式 | 干什么 | 速度来源 | 状态 |
 |---|---|---|---|
-| `follow` | 跟随人搬货小车 | `follow_person` → `cmd_vel_follow` | ✅ 已实现 |
+| `follow` | 跟随人搬货小车 | `follow_person` → `/navigate_to_pose` → Nav2 → `cmd_vel` | ✅ 已实现 |
 | `patrol` | 室内巡检避障 | Nav2 → `cmd_vel` | 速度链路已通，缺航点任务节点 |
 | `waypoint` | 室外点到点 | Nav2 → `cmd_vel` | 速度链路已通，缺航点任务节点 |
 | `idle` | 不动，等指令 | — | ✅ |
 | `estop` | 软急停 | — | ✅ |
 
-patrol 和 waypoint 共用 Nav2 的速度输出，因为它们需要的都是"代价地图 + DWB 避障"，
-差别只在于**谁来决定目标点**。以后写 `patrol_node` / `waypoint_node` 时，
-它们只管发 `navigate_to_pose` 或 `follow_waypoints`，速度链路一行都不用改。
+跟随、patrol 和 waypoint 共用 Nav2 的速度输出和避障代价地图，差别只在于谁决定
+目标点。跟随节点基于相机检测生成 map 系人后方目标；Nav2 结合激光和视觉语义
+障碍规划路径。
 
 ## 对外接口
 
@@ -53,13 +50,13 @@ patrol 和 waypoint 共用 Nav2 的速度输出，因为它们需要的都是"�
 
 ```bash
 # 整机（不带任务层，行为与以前完全一致）
-ros2 launch cerberus_bringup bringup.launch.py slam_map:=.../room_1029
+ros2 launch cerberus_bringup bringup.launch.py
 
-# 整机 + 任务层，上电就跟着人走
-ros2 launch cerberus_bringup bringup.launch.py slam_map:=.../room_1029 \
+# 整机 + 任务层，上电就启用 Nav2 避障跟随（依赖可用地图/定位）
+ros2 launch cerberus_bringup bringup.launch.py \
   use_task:=true task_mode:=follow
 
-# 只有任务层（底盘等已在别的终端起着，注意底盘的 cmd_vel 要 remap）
+# 仅启动任务层时，底盘、相机、视觉、雷达、定位和 Nav2 必须已运行
 ros2 launch cerberus_task task.launch.py mode:=follow
 ```
 
@@ -67,26 +64,45 @@ ros2 launch cerberus_task task.launch.py mode:=follow
 
 ## 运行中切换
 
+`task.launch.py` 只会启动**初始模式**对应的模式节点。要使用跟随，启动时必须
+指定 `mode:=follow`（或整机启动时指定 `task_mode:=follow`）。如果以默认
+`idle` 启动，之后调用服务切到 `follow` 不会动态创建 `follow_person` 节点，
+车辆会保持停止。若最初以 `follow` 启动，运行时切到 `idle` 再切回 `follow`
+则可复用仍在运行的跟随节点。
+
 ```bash
 # 开始跟人
-ros2 service call /cerberus/mode/set_mode cerberus_msgs/srv/SetMode "{mode: follow}"
+ros2 service call /cerberus/mode/set_mode cerberus_msgs/srv/SetMode \
+  "{mode: follow, vision_enabled: true, enable_classes: []}"
 
 # 换成巡检（速度来源切换为 Nav2）
-ros2 service call /cerberus/mode/set_mode cerberus_msgs/srv/SetMode "{mode: patrol}"
+ros2 service call /cerberus/mode/set_mode cerberus_msgs/srv/SetMode \
+  "{mode: patrol, vision_enabled: true, enable_classes: []}"
 
 # 停下
-ros2 service call /cerberus/mode/set_mode cerberus_msgs/srv/SetMode "{mode: idle}"
+ros2 service call /cerberus/mode/set_mode cerberus_msgs/srv/SetMode \
+  "{mode: idle, vision_enabled: false, enable_classes: []}"
 
 # 查状态
 ros2 service call /cerberus/mode/get_mode std_srvs/srv/Trigger "{}"
 ros2 topic echo /cerberus/task/status
 ```
 
-切模式时视觉白名单会自动跟着换（跟随只要 `person`，巡检要 `person/chair/...`），
-省 NPU。不想要这个副作用：
+`SetMode` 的 `vision_enabled` 请求字段当前不由 `mode_manager` 使用；视觉是否开关
+由当前模式及 `auto_vision`、`vision_off_when_idle` 参数决定。非空
+`enable_classes` 可覆盖模式默认白名单，空数组则使用模式默认值。
+
+切模式时视觉白名单会自动跟着换（跟随检测 `person` 作为目标，同时检测
+`chair/bicycle/car` 供语义避障；巡检使用自己的类别白名单），
+省 NPU。`mode_manager` 的这些配置在启动时读取；本节点没有动态参数回调。
+不要用 `ros2 param set` 期望运行中改变它们。若要关闭自动视觉联动，在
+`config/task_params.yaml` 的 `mode_manager.ros__parameters` 下设置
+`auto_vision: false`，然后重启任务层。不想 idle/estop 时关闭视觉，则设置
+`vision_off_when_idle: false`。
 
 ```bash
-ros2 param set /mode_manager auto_vision false
+# 查看当前配置（不修改）
+ros2 param get /mode_manager auto_vision
 ```
 
 ## 模式 1：跟随人
@@ -149,48 +165,50 @@ bearing = atan(x_n)                   # 相对车头方位，左正右负
 深度正常时基本用不到。若确实大面积回退到单目，人站 1m 读一次 `d=`、站 2m 读一次，
 把 `distance_scale` 设成 `真值/读数` 的平均：
 
-```bash
-ros2 param set /follow_person distance_scale 1.15
-```
+在 `config/task_params.yaml` 的 `follow_person.ros__parameters` 下修改
+`distance_scale`，然后重启任务节点使其重新加载参数。`follow_person` 会在启动时
+把参数读入内部控制变量，运行中的 `ros2 param set` 不会改变实际测距。
 
 完全不需要深度时可以用 `use_depth: false` 关掉。
 
-### 控制律
+### 路径规划
 
-```
-err_d = dist - follow_distance        # >0 太远，要前进
-err_a = bearing                       # >0 人在左边
-
-|err_a| > turn_first_angle  → 原地转（v=0），别斜着冲
-否则  v = k_linear * err_d，乘 (1 - |err_a|/angle_slow) 转弯降速
-      w = k_angular * err_a
-两个误差都进死区  →  完全停（人站着不动，车也不该抖）
-```
-
-**只前进不后退**：车尾没有传感器，人贴太近时停车等人自己走开。
+跟随节点将目标人的相机测距结果通过 TF 转换到 `map`，在人后方
+`follow_distance` 生成一个 `NavigateToPose` 目标。目标变化超过
+`goal_update_distance` 且满足更新间隔后，旧目标会取消并提交新目标。
+Nav2 全局/局部代价地图和 DWB 负责路径规划与障碍绕行，经过
+`velocity_smoother` 的 `/cmd_vel` 再由仲裁器转发给底盘。
 
 ### 安全
 
+Nav2 局部代价地图使用 `/scan` 和 `/semantic_obstacles`；视觉投影把白名单内的
+人员、椅子、自行车和汽车合成为障碍点。跟随节点只把 `person` 当跟随目标，
+并在前向雷达数据超时或近障时撤销导航目标。
+这不是安全认证的防撞系统：实车仍须保留实体急停并有人看护。目标检测、TF、
+定位或代价地图异常时不要继续自主运行。
+
 | 情况 | 行为 |
 |---|---|
-| 前向 ±25° 内激光 < 0.35m | 立刻停（人贴着车头时 PID 想往前，但它其实挡路） |
-| 目标丢失 > 2s | 停车 |
-| 目标丢失 > 8s | 原地慢转找人（`search_rotate: true`） |
-| 雷达超时 > 1s | 限速到 50%（不是完全停：教学演示时雷达线松了也能跑） |
-| 模式不是 follow | 一帧 0 速度后彻底闭嘴 |
+| Nav2 局部代价地图中的激光/语义障碍 | DWB 规划可行的避障路径；无可行轨迹时 Nav2 停止/报错 |
+| 前向 ±25° 内激光 < 0.35m | 跟随节点取消当前导航目标 |
+| 雷达超过 1s 未更新 | 跟随节点取消目标，雷达恢复后再继续 |
+| 目标丢失超过 2s | 取消目标并停车，不盲目搜索旋转 |
+| 跟随距离达到目标 | 不再下发导航目标，保持距离 |
+| 模式不是 follow | 取消跟随导航目标；仲裁器不转发 Nav2 速度 |
 
 ### 状态机
 
-`idle` → `searching` → `following` / `turning` / `blocked` / `target_lost`
+`idle` / `no_camera` / `searching` / `no_tf` / `rejected` / `target_lost` /
+`no_scan` / `blocked` / `waiting_nav2` / `no_localization` / `following`
 
 用 `ros2 topic echo /cerberus/task/status` 能看到 `state` 和 `message`
-（`message` 里是 `d=1.02m(depth) b=+0.11rad v=0.12 w=+0.05`，调参时很好用）。
+（会显示测距来源、相对方位和人与机器人的距离）。
 
 ## 加第四个模式要改哪里
 
 1. 写 `cerberus_task/<新模式>.py`，实现三件事：
    - 订阅 `/cerberus/mode/state`，模式不是自己就闭嘴
-   - 发速度到 `cmd_vel_<新模式>`
+   - 向 Nav2 提交导航目标，不直接发布底盘速度
    - 发状态到 `/cerberus/task/status`
 2. `setup.py` 的 `entry_points` 加一行
 3. `mode_manager.py` 的 `MODES` 加名字、`declare_parameter('source_<新模式>')` 加话题

@@ -4,31 +4,27 @@
 --------------
 这辆车要做三件事，每件事出速度的方式完全不同：
 
-  follow    跟随人搬货    视觉 PID 直接出速度，不需要地图
+  follow    跟随人搬货    视觉测人位置，Nav2 规划避障路径
   patrol    室内巡检避障  Nav2 点到点 + 航点队列
   waypoint  室外点到点    Nav2 点到点（后续可换 GPS 航点）
 
-问题在于：Nav2 的 controller_server 会往 cmd_vel 上发速度，跟随节点也要发。
-两个发布者挂在同一个话题上，谁后发谁生效，车会来回抽搐 —— 这是必须先解决
-的基础问题，不是调出来的。
+Nav2 是所有移动模式唯一的速度生成器；模式节点只负责向 Nav2 提交目标。
 
-本办法：任何模式都不直接写 cmd_vel，各自发到自己的专用话题，
-由本节点按当前模式选一路转发到 cmd_vel_mux，底盘只订 cmd_vel_mux。
+本办法：Nav2 将速度发到 cmd_vel，由本节点在移动模式下转发到 cmd_vel_mux，
+底盘只订 cmd_vel_mux。
 于是任何时刻最多只有一个源在驱动底盘；想加第四个模式，只需在
 SOURCES 表里加一行 + 起一个新的 <mode>_node，其余链路完全不动。
 
   源话题                谁在发
   -------------------   ----------------------------------------
-  cmd_vel_follow        follow_person（模式 1）
   cmd_vel                Nav2 经 velocity_smoother 平滑后的输出
-  （可选）cmd_vel_nav     controller_server 的原始输出，未经平滑
+  （内部）cmd_vel_nav    controller_server 的原始输出，未经平滑
   ---------- 下游 ----------
   cmd_vel_mux           本节点输出 -> chassis_driver 订阅
 
-为什么 patrol/waypoint 都指向 Nav2 的 cmd_vel：
+为什么所有移动模式都共用 Nav2 的 cmd_vel：
 Nav2 那套（代价地图 + DWB）本来就是室内避障和室外点到点需要的东西，
-两个模式的差别只在"谁来决定目标点"，不在"怎么走"。所以速度源可以共用，
-以后加 patrol 节点时它只管发 navigate_to_pose/FollowWaypoints，速度链路不用改。
+跟随、巡检和点到点的差别只在"谁来决定目标点"，不在"怎么走"。
 
 注意必须用 cmd_vel（velocity_smoother 的输出）而不是 cmd_vel_nav：
 后者是 controller_server 的原始输出，没有加减速限制。底盘直接吃未经平滑的
@@ -42,7 +38,7 @@ Nav2 那套（代价地图 + DWB）本来就是室内避障和室外点到点需
   话题  /cerberus/task/command     cerberus_msgs/msg/TaskCommand（外部下发）
   话题  /cerberus/task/status      cerberus_msgs/msg/TaskStatus（各模式回报）
 
-切模式时本节点还会顺手把视觉白名单切掉（跟随只要 person，巡检要一堆），
+切模式时本节点还会顺手把视觉白名单切掉（跟随保留人员和常见障碍物，巡检要一堆），
 省 NPU。不想要这个副作用就设 auto_vision:=false。
 
 安全兜底
@@ -68,7 +64,6 @@ MODES = ('idle', 'follow', 'patrol', 'waypoint', 'estop')
 
 # 每个源话题的标签，仅用于日志，和模式名一一对应。
 SOURCE_LABEL = {
-    'cmd_vel_follow': 'follow_person',
     'cmd_vel': 'nav2',
     'cmd_vel_nav': 'nav2-raw',
 }
@@ -94,14 +89,14 @@ class ModeManager(Node):
         # ---- 模式与速度源 ----
         self.declare_parameter('initial_mode', 'idle')
         # 每个模式对应哪个源话题。想换源只改这里，不用改代码。
-        self.declare_parameter('source_follow', 'cmd_vel_follow')
+        self.declare_parameter('source_follow', 'cmd_vel')
         self.declare_parameter('source_patrol', 'cmd_vel')
         self.declare_parameter('source_waypoint', 'cmd_vel')
         # 最终输出，chassis_driver 的 cmd_vel 要 remap 到这个名字
         self.declare_parameter('output_topic', 'cmd_vel_mux')
 
         # ---- 节奏与安全 ----
-        # 20Hz：控制器 10Hz、跟随 20Hz，转发比最快的源还快才不会引入延迟
+        # 20Hz：Nav2 velocity_smoother 以 10Hz 输出，仲裁器保持最新速度
         self.declare_parameter('control_rate', 20.0)
         # 源心跳超时。跟随节点 20Hz 发、Nav2 10Hz 发，0.4s 相当于漏 4~8 帧
         # 才判定断线 —— 既不会被偶发卡顿误伤，又能在真断线时半秒内停下
@@ -143,7 +138,7 @@ class ModeManager(Node):
             'patrol': self.get_parameter('source_patrol').value,
             'waypoint': self.get_parameter('source_waypoint').value,
         }
-        # 同一话题可能被多个模式共用（patrol/waypoint 都用 cmd_vel_nav），
+        # 同一话题可能被多个模式共用（跟随/patrol/waypoint 都用 cmd_vel），
         # 去重后只订阅一次，省 DDS 订阅者
         unique_sources = sorted(set(self.sources.values()))
 
@@ -312,6 +307,17 @@ class ModeManager(Node):
             f'模式切换 {old} -> {mode}'
             + (f'；本次 {old} 期间丢弃了 {dropped}' if dropped else ''))
         self._publish_state()
+
+        # 切到一个"源上根本没人在发"的模式是最常见的困惑来源，
+        # 尤其是启动任务层时 Nav2 没启动：
+        # 此时仲裁器会一直发 0（这是对的，安全），但日志只有一条
+        # "源断线"，看不出根因。所以这里直接点名。
+        src = self.sources.get(mode)
+        if src is not None and self.count_publishers(src) == 0:
+            self.get_logger().warn(
+                f'模式 {mode} 的速度源 {src} 上没有任何发布者。'
+                f'车辆会保持静止（仲裁器会一直发 0 速度）。'
+                f'移动模式需要 Nav2 提供规划速度，请先启动定位与 Nav2')
         return True
 
     def _on_set_mode(self, request, response):

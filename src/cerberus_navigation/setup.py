@@ -18,6 +18,7 @@ setup(
         ]),
         ('share/' + package_name + '/config', [
             'config/nav2_params.yaml',
+            'config/nav2_params_rolling.yaml',
             'config/ekf_params.yaml',
         ]),
         ('share/' + package_name + '/behavior_trees', [

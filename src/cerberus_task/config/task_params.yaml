@@ -2,9 +2,9 @@
 # 多功能任务层参数
 #
 # 三件事共用一套接口：
-#   follow    跟随人搬货小车   —— 本文件 follow_person 段
-#   patrol    室内巡检避障     —— 走 Nav2（速度源 cmd_vel_nav）
-#   waypoint  室外点到点       —— 走 Nav2（速度源 cmd_vel_nav）
+#   follow    跟随人搬货小车   —— 人体目标由 follow_person 转给 Nav2
+#   patrol    室内巡检避障     —— 走 Nav2
+#   waypoint  室外点到点       —— 走 Nav2
 #
 # 运行中切模式不用改这个文件：
 #   ros2 service call /cerberus/mode/set_mode cerberus_msgs/srv/SetMode \
@@ -15,19 +15,33 @@
 
 mode_manager:
   ros__parameters:
-    # 启动时进入的模式。idle=不动；要上电就能跟人就把这里改成 follow
-    initial_mode: idle
+    # 启动时进入的模式。idle=不动；要上电就能跟人就把这里改成 follow。
+    #
+    # 【2026-11-06 重要】这个键的存在本身就会让 task_mode:= 失效！
+    # rcl 的参数来源优先级是：
+    #     -p 命令行  >  --params-file（按出现顺序，后者覆盖前者）
+    # task.launch.py 把模式通过 parameters=[文件, {'initial_mode': mode}]
+    # 传给节点，launch 无法把 dict 塞进命令行，只能写成一个临时 yaml
+    # 文件（/**  通配段）追加在 --params-file 列表末尾。
+    # 一旦命令行上还有任意一个 -p（bringup 会给 Nav2 传 bond_timeout 等，
+    # 这些参数会泄漏到本节点），rcl 就按上面那条顺序合并，结果本文件里
+    # 这个 idle 反而压过了临时文件里的 follow —— 现象就是"每次都回到 idle"，
+    # 而同一文件里的 source_follow 却正常（它没有跨文件冲突）。
+    # 所以这个键必须删掉或注释，让模式只由 launch 的临时文件提供。
+    # 上电固定用某个模式，请用 task_mode:=follow，不要改这里。
+    # initial_mode: idle
 
     # ---- 每个模式的速度来源 ----
-    # 谁都不许直接写 cmd_vel，全部发到自己的专用话题，由仲裁器转发。
-    # 想接第四个模式：加一个命令行入口 + 在 source_<新模式> 里写话题名，
-    # mode_manager 代码一行都不用改。
+    # follow / patrol / waypoint 默认都由 Nav2 生成经 velocity_smoother 平滑的 cmd_vel。
+    # 仲裁器只在当前模式下转发，避免其它模式的 Nav2 目标驱动车辆。
+    #
+    # follow 分两段：
+    #   1) Nav2 负责路径规划与激光/语义障碍避障（滚动全局代价地图，odom 系）
+    #   2) follow_person 把 Nav2 的输出速度按「人距车多远」限幅，再发到
+    #      cmd_vel_follow
+    # 所以仲裁器必须读跟随节点的出口，不能直接读 Nav2 的 cmd_vel，
+    # 否则 0.5~1.0m 的速度曲线会被绕过。
     source_follow: cmd_vel_follow
-    # patrol / waypoint 都用 Nav2 经 velocity_smoother 平滑后的 cmd_vel
-    # （不是 controller_server 的原始 cmd_vel_nav：那个没有加减速限制）。
-    # 代价地图 + DWB 本来就是室内避障和室外点到点要用的东西，
-    # 区别只在谁决定目标点。以后写 patrol 节点时，它只管发
-    # navigate_to_pose / follow_waypoints，速度链路不用改。
     source_patrol: cmd_vel
     source_waypoint: cmd_vel
 
@@ -36,7 +50,7 @@ mode_manager:
     output_topic: cmd_vel_mux
 
     # ---- 节奏 ----
-    # 20Hz：比最快的源（跟随 20Hz / Nav2 10Hz）不快，转发不引入额外延迟
+    # 20Hz：Nav2 velocity_smoother 以 10Hz 输出，仲裁器保持最新速度
     control_rate: 20.0
     # 源心跳超时。节点崩了车必须自己停下来，这是唯一的安全网
     source_timeout: 0.4
@@ -45,9 +59,12 @@ mode_manager:
 
     # ---- 兜底限幅 ----
     # 必须 >= 各模式自己的限幅，否则会把正常指令削掉，表现为"车总比设定慢"
-    max_linear: 0.20
+    # 【2026-11-05】0.20 -> 0.30：底盘固件硬上限 CHASSIS_MAX_WHEEL_MMPS=300mm/s
+    # 就是 0.30m/s，这里必须放到等于物理上限，不能再当瓶颈。
+    max_linear: 0.30
     max_linear_reverse: 0.10
-    max_angular: 0.80
+    # 0.80 -> 0.90：转向是跟随最紧缺的自由度，不能用仲裁层削它
+    max_angular: 0.90
 
     # ---- 视觉联动 ----
     # 切模式顺手切视觉白名单，省 NPU。设 false 就完全不碰视觉节点
@@ -56,7 +73,8 @@ mode_manager:
     # 否则每次切回来都要等 1~2s 视觉重新开流
     vision_off_when_idle: true
     # 各模式的类别白名单（auto_vision 为 true 且调用方没指定时才生效）
-    classes_follow: ['person']
+    # 跟随目标只取 person；同时检测常见障碍以供语义点云进入 Nav2 costmap
+    classes_follow: ['person', 'chair', 'bicycle', 'car']
     classes_patrol: ['person', 'chair', 'bicycle', 'car']
     classes_waypoint: ['person', 'car']
 
@@ -71,26 +89,20 @@ follow_person:
     depth_topic: /camera/depth/image_raw
     scan_topic: /scan
     mode_state_topic: /cerberus/mode/state
-    # 专用速度话题。千万别改成 cmd_vel —— 那样会和 Nav2 抢底盘
-    cmd_vel_topic: cmd_vel_follow
     status_topic: /cerberus/task/status
 
     # ---- 跟谁 ----
     target_class: person
     min_confidence: 0.45
-    # 框位置平滑系数。20Hz 下 0.35 ≈ 100ms 时间常数，走路时腿的摆动正好被滤掉；
-    # 调大更跟手但车会左右点头，调小更稳但转弯滞后
+    # 目标位置平滑系数；减轻检测框抖动导致的 Nav2 目标频繁重规划
     ema_alpha: 0.35
 
     # ---- 跟随距离与死区 ----
-    # 期望保持的距离。搬货场景 0.8~1.2m 比较合适：
-    # 太近会频繁进"人挡路"的急停，太远认不准人
+    # 期望保持的距离。局部跟随下速度曲线由下面的 speed_ramp_* 决定，
+    # 这个值只在 use_nav2=true（交给 Nav2 生成目标点）时用。
     follow_distance: 1.00
-    # 距离死区：误差小于它就不动（0.15m ≈ 一步的一半），
-    # 否则人会看到车在原地鬼畜地追一停一
-    distance_deadband: 0.15
-    # 角度死区 rad，0.10 ≈ 5.7°
-    angle_deadband: 0.10
+    # 【已由 speed_ramp_* 取代】仅保留以兼容旧参数文件，当前不参与控制
+    distance_deadband: 0.05
     # 测距可接受窗口，两条路共用
     min_distance: 0.35
     max_distance: 4.0
@@ -124,39 +136,160 @@ follow_person:
     # scale = 真值/读数 的平均。读数偏小就调大。
     # 深度正常工作时基本用不到它，留作降级时的备用
     distance_scale: 1.0
-    # 相机离地高度 m，必须和 URDF 里的 camera_z 一致，否则距离全偏
-    camera_height: 0.150
-    # 现场标定系数：让人站 1m 和 2m 各读一次，scale = 真值/读数 的平均。
-    # 读数偏小就调大（相机装歪、人没站直都会让读数偏小）
-    distance_scale: 1.0
+    # 相机安装偏角（rad）。把车正对人，读 /cerberus/task/status 里稳态的
+    # b 值 x，把 bearing_offset 设为 -x 即可校正。默认 0 = 不修正
+    bearing_offset: 0.0
 
-    # ---- 控制增益 ----
-    # 距离误差 0.5m 时希望 0.6m/s -> k_linear = 1.2，再被 max_linear 削到 0.15
-    k_linear: 1.20
-    k_angular: 1.50
-    # 跟随比导航慢：搬货时车上可能放着东西，撞一下代价比慢一点大得多
-    max_linear: 0.15
-    max_angular: 0.70
-    # 方位偏差超过这个就别往前冲了，先原地转（rad，0.5 ≈ 29°）
-    turn_first_angle: 0.50
-    # 转弯降速：|bearing| 达到这个值时前进速度降到 0
-    angle_slow: 0.60
+    # ---- 局部跟随（直控）----
+    # true  = 交给 Nav2：需要代价地图坐标系（这里配 odom + 滚动全局图），
+    #         由 Nav2 根据激光/语义障碍规划绕障，本节点只发目标点。
+    # false = 只用「距离 + 方位 + 前向激光」直接控速，不向 Nav2 发目标。
+    #         此时 mode_manager 的 source_follow 要改成 cmd_vel_follow。
+    #
+    # 【2026-11-05 保持 true】主动绕障和被动停车是两回事：
+    #   Nav2 会规划路径绕过椅子/拐角后继续跟；直控只会减速停住，
+    #   人一绕过去车就跟丢（状态变 target_lost 或一直 blocked）。
+    # 跟人场景里人会绕家具、过门洞，绕障是刚需，所以保留 Nav2。
+    #
+    # CPU 已经不再靠「关 Nav2」来省，而是靠：
+    #   * semantic_projection 改用深度图（depth_source:=image），
+    #     不再需要 307200 点的 /camera/depth/points（单帧4.92MB）；
+    #   * bringup 不再强制 use_point_cloud:=true，astra_camera 少 一大块开销；
+    #   * 目标更新改成直接抢占重发，不再 cancel+send 两次往返；
+    #   * goal_update_* 调快，转向限幅放开。
+    # 确实不需要绕障（空旷场地纯跟人）时，可改 false 并用
+    #   follow_force_nav2:=false 一起关掉 Nav2，省再一半 CPU。
+    use_nav2: true
+    # 局部模式的速度出口，必须与 mode_manager.source_follow 一致
+    cmd_vel_topic: cmd_vel_follow
+    # 本节点自己的限幅；mode_manager 还会再限一次（0.30 / 0.90）
+    # 【2026-11-05】0.15 -> 0.28：0.15m/s 只有底盘物理上限(0.30)的一半，
+    # 人正常步速 1.0~1.4m/s，车最快 0.15 根本追不上，表现为"人稍快就掉队"。
+    # 留 0.02 余量：固件会把超过 300mm/s 的单帧目标在 STM32 侧裁掉，
+    # 贴着上限下发反而会触发裁幅告警。
+    max_linear: 0.28
+    max_angular: 0.90
+    # 【已由 speed_ramp_* 取代】仅保留以兼容旧参数文件，当前不参与控制
+    linear_gain: 0.8
+    # 1.5 -> 2.2：直控模式下这是唯一的转向增益，1.5 时偏 30° 只给 0.78rad/s
+    angular_gain: 2.2
+    # 方位死区：车头正对目标时不抖
+    angular_deadband: 0.05
+    # 方位差大于此角先原地转向，不边走边转（避免斜切到人身上）
+    # 0.60(34°) -> 0.38(22°)：阈值太大时人一偏就停平移、只转不走，
+    # 表现是"走走停停、跟不上"。22° 以内允许边走边转，转弯半径仍够大
+    turn_in_place_angle: 0.38
+    # 前向激光余量小于此值时按比例减速；设 0 关闭减速
+    slow_margin: 0.50
+
+    # ---- 障碍防护（局部模式）----
+    # 雷达只能看到一个平面（离地 19cm），椅子/桌腿/鞋在平面以上，只能靠深度图补。
+    # 判据：同一像素行上地面理论距离 = camera_height/sin(θ)，
+    # 实测明显小于它 = 站着高于地面的东西。
+    obstacle_check: true
+    obstacle_stride: 4          # 深度图抽样步长，越小越准也越贵
+    obstacle_stop: 0.45         # m，小于此立即停车
+    obstacle_slow: 0.90         # m，小于此开始减速
+    obstacle_ground_ratio: 0.75 # 实测 < 地面距离×此值 才判为非地面
+    obstacle_margin: 0.25       # 还要比地面理论距离再近这么多米（压噪声）
+    obstacle_min_points: 8
+    # 剔除目标框左右各这么多列，避免把跟随对象的腿当障碍
+    obstacle_box_margin_px: 24
+
+    # ---- 检测中断 ----
+    # 检测一断就停车；下面 lost_timeout(2s) 只用来判定状态字是否算丢失
+    # 0.5 -> 0.7：视觉推理只有 7.5Hz，负载高时实测会掉到 4Hz(0.25s 间隔)，
+    # 再叠加 DDS 抖动，0.5s 阈值会偶发误停车。0.7s 仍能在人离开时及时刹住
+    detection_timeout: 0.7
+
+    # ---- 速度爬升曲线 ----
+    # 距离在 [speed_ramp_min, speed_ramp_max] 之间时，速度从 0 线性升到
+    # max_linear；更近就停，更远恒为 max_linear。人走得慢时靠近自动减速。
+    # 【2026-11-05】0.50/1.00 -> 0.60/0.95：原来要退到 1.00m 才满速，
+    # 而 follow_distance 正好也是 1.00m，等于"保持在期望距离时永远只输出
+    # 一半速度"。改成 0.95m 就满速，人在期望距离附近时车会真的追。
+    speed_ramp_min: 0.60     # m，此距离速度为 0
+    speed_ramp_max: 0.95     # m，此距离达到 max_linear
+    # Nav2 模式下，跟随节点读这个速度再按距离限幅转发；
+    # 超过 nav_cmd_timeout 没更新就发 0（不用旧速度盲走）
+    nav_cmd_vel_topic: cmd_vel
+    # 0.30 -> 0.60：Nav2 输出 10Hz，系统 load 25 时实测常掉到 3~4Hz，
+    # 0.30s 的超时会把正常的速度帧判成过期并发 0，表现就是走走停停（一顿一顿）。
+    # 0.60s 仍远小于 mode_manager 的 source_timeout，安全网还在
+    nav_cmd_timeout: 0.60
+
+    # ---- 丢目标后的搜索旋转 ----
+    # 超过 lost_timeout 还没看到人，就原地慢慢转找人
+    search_enabled: true
+    search_angular: 0.35     # rad/s 基础上限，约 20s 转一圈
+    search_duration: 20.0    # s，累计转满这么久就停车（被挡住的时间不计入）
+    search_direction: 1.0    # 正=左转，负=右转。仅在无任何方位线索时兜底
+    # 【2026-11-06】按方向找人。原来 search_direction 是写死的常量：人往
+    # 右边走出画面，车却固定向左转，20s 预算基本白烧，越找越远。
+    # 相机半 FOV 只有 30.6°（fx=542.8, cx=320.4），人在 1.2m 处可见横向
+    # 半宽 0.71m，1.2m/s 侧移 0.6s 就出画 —— 出画前最后的 bearing 及其
+    # 变化率是唯一可靠线索，必须用上。
+    search_follow_bearing: true
+    # 丢失前若观察到人快速侧移，搜索角速度按 |bearing_rate| × 此系数提高
+    # （上限仍受 max_angular 约束）。1.2m/s 侧移在 1.2m 距离上约 1.0rad/s，
+    # 还用 0.35 慢转是追不上的。
+    search_bearing_gain: 1.0
+    # 车体旋转扫掠半径 = sqrt(0.1425^2+0.128^2) = 0.192m。
+    # 必须 > 0.192（否则物理上会撞），但**必须 < safety_stop(0.35)**：
+    # 人刚走开时雷达还能测到 0.35~0.40m，若设成 0.40 则四面最小值恒小于它，
+    # 判定 blocked 而永远不转 —— 表现就是「丢了人但不找人」。
+    search_clearance: 0.25   # m，四周激光余量不足则暂停旋转
+
+    # ---- 底盘轮速饱和补偿 ----
+    # 底盘固件对左右轮【各自】夹到 ±300mm/s。边前进边转向时
+    # vl=v-w*track/2、vr=v+w*track/2，快的一侧先顶到上限，另一侧照走，
+    # 于是实际角速度低于指令值且无人知晓。实测 v=0.28 w=0.90 时实际只有
+    # w=0.54（60%）；纯原地旋转不受影响，可达 300/105.5=2.844rad/s。
+    # 越限时按同一比例同时缩小 v 和 w，让角速度真实生效。
+    # track_mm 必须与 chassis_driver 一致，wheel_limit_mmps 对应
+    # CHASSIS_MAX_WHEEL_MMPS。
+    track_mm: 211.0
+    wheel_limit_mmps: 300.0
+
+    # ---- 加速度限制 ----
+    # 阶跃起步在履带上会打滑，轮速和 EKF 也会跟着跳；停车不走这条（立即归零）
+    max_accel: 0.5              # m/s^2
+    max_decel: 1.0              # m/s^2
+    # 3.0 -> 4.5：0->0.9rad/s 的起转时间从 0.30s 压到 0.20s。
+    # 履带车转向不打滑（打滑主要发生在直线起步），可以比线加速度放开一些
+    max_angular_accel: 4.5      # rad/s^2
+
+    # ---- Nav2 跟随目标（use_nav2=true 时生效）----
+    # 人在 map 中移动超过此距离才撤销并更新当前 NavigateToPose 目标
+    # 【2026-11-05】0.40 -> 0.15：这是"卡卡的"最主要原因。原来人移动 40cm
+    # 才更新目标，而人 1.2m/s 走 1 秒就是 1.2m，车永远在追一个滞后一秒的点。
+    # 0.15 与 Nav2 goal checker 的 xy_goal_tolerance 同量级，再小没有意义。
+    goal_update_distance: 0.15
+    # 限制动态目标重规划频率，降低移动目标导致的取消/重发抖动
+    # 1.0 -> 0.30：每次更新是 cancel+resend 两次 action 往返，1s 太慢；
+    # 0.30s 对 3 核板子仍有余量（action 往返本身约 20~40ms）
+    goal_update_interval: 0.30
+    goal_retry_interval: 1.0
+    navigate_to_pose_action: /navigate_to_pose
+    # 目标坐标系。滚动全局代价地图模式下必须是 odom；
+    # 用静态地图 + AMCL 时改回 map。
+    global_frame: odom
+    base_frame: base_footprint
     control_rate: 20.0
+    # 目标点至少比车头前移这么多。必须大于 Nav2 goal checker 的
+    # xy_goal_tolerance(0.15~0.25m)，否则目标会被判"已到达"而不发速度
+    # 0.45 -> 0.30：0.45m 的前置量让车总在追一个远处点，转向被拉平、
+    # 靠近人时又突然要刹。0.30 既安全高于 0.15 容差，又让轨迹更贴身
+    goal_min_advance: 0.30
 
     # ---- 安全 ----
-    # 前向扇区半角（度）。25° 覆盖车身宽度 + 一点余量
+    # 前向扇区半角（度），近障时撤销导航目标
     safety_arc_deg: 25.0
-    # 扇区内激光小于这个距离就停车。0.35m ≈ 车身半长 + 一个脚掌
+    # 扇区内激光小于这个距离就撤销导航目标
     safety_stop: 0.35
     max_scan_range: 8.0
     scan_timeout: 1.0
-    # 雷达超时后的限速比例。1.0=照常跑（不推荐），0.0=直接停
-    no_scan_speed_ratio: 0.5
 
     # ---- 目标丢失 ----
-    # 单帧漏检不算丢，超过这个时长才判"人不见了"
+    # 单帧漏检不算丢，超过这个时长取消 Nav2 目标并停车
     lost_timeout: 2.0
-    # 丢了之后原地慢慢转着找人（教室里很实用：人绕过桌子，车自己转过来）
-    search_rotate: true
-    search_timeout: 8.0
-    search_angular: 0.45
