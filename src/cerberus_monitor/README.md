@@ -45,6 +45,62 @@ ros2 launch cerberus_monitor monitor.launch.py broker_host:=192.168.1.10 device_
 节点不因 broker 不可达而退出：MQTT 采用非阻塞连接 + 1~30s 指数退避自动重连，
 重连后自动恢复订阅。断线期间上行按 QoS 语义处理（QoS 0 丢弃、QoS>0 缓存待重连发送）。
 
+## remote_bridge（业务逻辑，独立节点）
+
+`monitor_node` 只搬数据；**所有业务判断在 `remote_bridge`**：解析命令、去重、
+仲裁优先级，再调用 `mode_manager` / Nav2 / `chassis_driver` 的真实接口。
+两者进程分离、MQTT client_id 不同（bridge 自动加 `-bridge` 后缀，避免互踢）。
+
+```bash
+ros2 launch cerberus_monitor monitor.launch.py with_bridge:=true
+```
+
+### 下行命令
+
+同一主题 `<prefix>/<device_id>/command`，统一信封：
+
+```json
+{"msg_id":"uuid","ts":1762400000.1,"ttl_ms":3000,"priority":2,
+ "command_type":"nav.goto_indoor","task_id":"t-001",
+ "payload":{"x":1.2,"y":0.3,"yaw_deg":90}}
+```
+
+| command_type | payload | 说明 |
+|---|---|---|
+| `mode.set` | `{mode}` | `idle/follow/patrol/waypoint/estop` |
+| `mode.get` | `{}` | 查询模式 |
+| `follow.start` / `follow.stop` | `{}` | 等价于切 `follow` / `idle` |
+| `nav.goto_indoor` | `{x,y,yaw\|yaw_deg,frame_id}` | 单点导航 |
+| `nav.waypoints` | `{points:[{x,y,yaw}],loops}` | 多点导航，`stop_on_failure=true` |
+| `nav.goto_outdoor` | `{lat,lon}` | **始终返回 UNSUPPORTED**（无 GPS 融合） |
+| `nav.cancel` / `task.cancel` | `{}` | 取消当前目标 |
+| `task.pause` / `task.resume` | `{}` | 暂停 = 取消；恢复 = 重发上次目标 |
+| `task.status` | `{}` | 返回模式/急停/接管等状态 |
+| `teleop.enable` | `{max_v,max_w}` | 进入人工接管（只能收紧上限） |
+| `teleop.cmd` | `{vx,wz}` | 10~20Hz；默认不回 ack |
+| `teleop.disable` | `{}` | 退出接管并切 `idle` |
+| `safety.estop` / `safety.clear_estop` / `safety.clear_fault` | `{}` | 底盘锁存急停 |
+| `localization.relocalize` | `{x,y,yaw}` | 发布 `/initialpose` |
+| `config.set` | `{teleop_max_v,teleop_max_w}` | 仅本节点可热改项 |
+| `media.start` / `media.stop` / `media.snapshot` | — | **UNSUPPORTED**，视频走 WebRTC |
+
+### 上行
+
+| 主题 | 内容 |
+|---|---|
+| `.../ack` | 每条命令的受理结果（`ok/code/message`），`teleop.cmd` 默认除外 |
+| `.../event` | 执行结果与状态迁移：`goal_started/finished`、`mode_result`、`estop` |
+| `.../telemetry` | 周期健康度：`ppp0`/IP、load、温度、内存、磁盘、模式、接管状态 |
+
+### 已知边界
+
+- `teleop.enable` 在 `use_task:=true` 时不会自动生效：`mode_manager` 的
+  `idle` 会 20Hz 输出 0 覆盖人工速度，且它没有 `teleop` 模式。需要在
+  `mode_manager` 增加一个 `teleop` 源，或把 `teleop_mode` 设成会转发
+  `teleop_topic` 的已有模式。
+- `task.resume` 是重发上次目标，不是断点续跑（Nav2 无此语义）。
+- 视频不在本节点：WebRTC 信令与推流应在媒体服务侧，`media.*` 只占位。
+
 ## 依赖
 
 `python3-paho-mqtt`（Ubuntu 22.04 上是 paho-mqtt 2.x，代码同时兼容 1.x）。

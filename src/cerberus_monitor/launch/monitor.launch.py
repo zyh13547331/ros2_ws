@@ -12,6 +12,7 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
+from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
@@ -42,6 +43,11 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'params_file', default_value=default_params,
             description='参数文件路径，默认为包内 config/monitor_params.yaml'),
+        # 业务逻辑桥默认关闭：只跑遥测搬运时行为与以前完全一致，
+        # 需要远程派发任务/人工控制时再显式打开。
+        DeclareLaunchArgument(
+            'with_bridge', default_value='false',
+            description='是否同时启动 remote_bridge（MQTT 命令 -> ROS 业务接口）'),
     ]
     for key in _STR_KEYS:
         declare_args.append(DeclareLaunchArgument(
@@ -77,4 +83,15 @@ def generate_launch_description():
         parameters=[LaunchConfiguration('params_file'), overrides],
     )
 
-    return LaunchDescription(declare_args + [monitor_node])
+    # 业务逻辑桥：独立进程、独立 MQTT client_id，参数取 yaml 里的
+    # remote_bridge 段。它只解释命令，不做遥测搬运。
+    bridge_node = Node(
+        package='cerberus_monitor',
+        executable='remote_bridge',
+        name='remote_bridge',
+        output='screen',
+        parameters=[LaunchConfiguration('params_file')],
+        condition=IfCondition(LaunchConfiguration('with_bridge')),
+    )
+
+    return LaunchDescription(declare_args + [monitor_node, bridge_node])

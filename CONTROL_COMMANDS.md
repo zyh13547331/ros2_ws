@@ -4,6 +4,9 @@
 监控/MQTT 和常用排查命令。命令默认在机器人本机执行，ROS 2 发行版为
 Humble，工作区为 `~/ros2_ws`。
 
+已验证的目标平台为 Orange Pi AI Pro 8T（RDK X5），Ubuntu 22.04、aarch64。
+板端系统和资源状态会随镜像/运行负载变化，使用第 0 节命令现场确认。
+
 > **功能边界：** 底盘速度控制、软件急停、Nav2 导航、视觉运行时控制和 MQTT
 > 命令转发已有实现。`cerberus_task` 包也在工程中并可选启用，包含速度仲裁、
 > 跟随模式和模式切换；整机默认 `use_task:=false`。巡检/航点模式复用 Nav2
@@ -14,12 +17,43 @@ Humble，工作区为 `~/ros2_ws`。
 
 ## 0. 打开终端与查看命令
 
-每个新终端先加载 ROS 和工作区环境：
+从开发机连接开发板时，在开发机终端运行（将占位符换成板端可达的地址）：
+
+```bash
+ssh HwHiAiUser@<开发板IP>
+```
+
+确认提示符已进入开发板后，在每个新板端终端加载 ROS 和工作区环境：
 
 ```bash
 source /opt/ros/humble/setup.bash
 source ~/ros2_ws/install/setup.bash
 ```
+
+确认当前终端确实在板端，并查看系统、CPU、内存和磁盘：
+
+```bash
+hostname
+tr -d '\0' </proc/device-tree/model; echo
+uname -a
+cat /etc/os-release
+lscpu | grep -E 'Architecture|CPU\(s\)|Core|Thread'
+free -h
+df -h /
+```
+
+检查 Ascend/ACLLite 安装路径、ROS 发行版和运行中的节点：
+
+```bash
+printf 'ROS_DISTRO=%s\n' "$ROS_DISTRO"
+ls -ld /usr/local/Ascend/ascend-toolkit/latest "$HOME/ACLLite"
+ros2 pkg list | grep '^cerberus'
+ros2 node list
+```
+
+`ros2 node list` 只显示当前 ROS 域中正在运行且可发现的节点；空列表不代表
+软件包未安装。没有活动节点时，可继续用 `ros2 pkg list` 和 `ros2 pkg prefix`
+检查安装情况。
 
 列出已安装的包/启动文件/参数：
 
@@ -194,14 +228,16 @@ ros2 launch cerberus_bringup bringup.launch.py \
 | `task_mode` | `idle` | 任务层初始模式：`idle/follow/patrol/waypoint/estop` |
 | `use_ekf` | `true` | 是否用轮速和 IMU 发布融合里程计 TF |
 | `use_vision` / `use_camera` | `true` / `true` | 视觉处理/深度相机开关；follow 会强制开启 |
-| `use_point_cloud` / `use_semantic_projection` | `true` / `true` | 相机点云与语义障碍投影；follow 会强制开启 |
+| `use_point_cloud` | `false` | 相机配准点云；默认关闭以节省带宽和 CPU |
+| `use_semantic_projection` | `true` | 是否将视觉障碍投影到 Nav2 代价地图 |
 | `color_fps` / `depth_fps` | `30` / `30` | 相机彩色/深度帧率；本设备只支持 640x480@30，不要降 |
 | `localization` | `slam_toolbox` | `slam_toolbox` 或 `amcl` |
 | `slam_map` | 默认房间前缀 | SLAM Toolbox `.posegraph`/`.data` 前缀 |
 | `map` | 默认地图 YAML | AMCL 使用的地图 YAML |
 | `global_map` | 空 | SLAM Toolbox 定位配对的全局栅格 YAML；默认尝试 `<slam_map>.yaml` |
 | `initial_pose` | 空 | 初始位姿 `x,y,yaw` |
-| `task_delay` | `40` 秒 | 任务层启动延时，安排在 Nav2 之后；仅 `use_task:=true` 时有用 |
+| `follow_force_nav2` | `true` | follow 默认强制使用 Nav2；局部跟随时按第 4 节设置为 `false` |
+| `task_delay` | `44` 秒 | 任务层启动延时，安排在 Nav2 之后；仅 `use_task:=true` 时有用 |
 | `rviz` | `false` | 是否启动 RViz |
 | `stagger` | `true` | 是否按启动延时分步启动 |
 | `chassis_delay` / `lidar_delay` | `6` / `12` 秒 | 底盘/雷达延时 |
@@ -475,11 +511,12 @@ ros2 launch cerberus_navigation ekf.launch.py
 启动。开启后底盘订阅 `/cmd_vel_mux`，Nav2/跟随节点的速度须经仲裁器转发，
 不要绕过仲裁器直接给底盘发 `/cmd_vel`。
 
-follow 使用 Nav2 对人员目标做路径规划，所以依赖可用的地图与定位。`task_mode:=follow`
-时 bringup 会确保 Nav2、相机、视觉检测、点云和语义障碍投影开启；若显式关闭，
-会记录强制启用提示。定位地图/posegraph 无效时 Nav2 不会启动，跟随状态会显示
-等待 Nav2 或定位 TF，车辆应保持停止。Nav2 局部代价地图融合 `/scan` 与
-`/semantic_obstacles`；语义障碍是补充，不替代激光和实体急停。
+默认 follow 使用 Nav2 对人员目标做路径规划，因此需要有效的地图和定位。
+`task_mode:=follow` 时 bringup 默认强制启用 Nav2、相机、视觉检测和语义障碍投影；
+相机配准点云默认关闭，语义投影直接使用深度图。定位地图/posegraph 无效时 Nav2
+可能无法正常启动，跟随状态会显示等待 Nav2 或定位 TF，车辆应保持停止。Nav2
+局部代价地图融合 `/scan` 与 `/semantic_obstacles`；语义障碍是补充，不替代激光和
+实体急停。
 
 ```bash
 # 跟随避障：需要有效地图/定位，默认启动链路已包含 Nav2 和语义障碍感知
@@ -555,9 +592,36 @@ ros2 topic info --verbose /cmd_vel_mux
 供语义障碍投影使用；只有 `person` 会作为跟随目标。状态中 `waiting_nav2`、
 `no_localization`、`no_scan`、
 `no_tf` 可分别帮助定位 Nav2 action、定位 TF、雷达或相机 TF 的问题。
-跟随节点会提交 `/navigate_to_pose`；Nav2 平滑速度从 `/cmd_vel` 经仲裁器转发到
-`/cmd_vel_mux`。若车不动，检查 `/cmd_vel` 和 `/cmd_vel_mux` 的发布/订阅者、
-定位与 costmap 状态、底盘急停/故障，以及 chassis_driver 是否订阅 `cmd_vel_mux`。
+默认 Nav2 跟随速度链路为：Nav2 平滑速度 `/cmd_vel` -> 跟随节点按人距限幅后的
+`/cmd_vel_follow` -> 模式仲裁器 `/cmd_vel_mux` -> 底盘。若车不动，检查这三个话题
+的发布/订阅者、定位与 costmap 状态、底盘急停/故障，以及 chassis_driver 是否订阅
+`cmd_vel_mux`。
+
+#### 不依赖地图的局部跟随
+
+空旷、无需绕行全局障碍的场景可改用局部跟随：跟随节点根据相机深度/检测和前向
+雷达直接产生受限速度，不提交 Nav2 目标，因此无需地图、定位或 Nav2。它不能像
+Nav2 那样规划绕过障碍；障碍检查和停车只是补充保护，不能替代现场看护或实体急停。
+
+先将 `src/cerberus_task/config/task_params.yaml` 中
+`follow_person.ros__parameters.use_nav2` 改为 `false`，然后重建并重新加载工作区：
+
+```bash
+cd ~/ros2_ws
+colcon build --packages-select cerberus_task
+source install/setup.bash
+```
+
+停止旧 launch 后，用以下参数启动；相机、雷达、视觉仍须正常工作：
+
+```bash
+ros2 launch cerberus_bringup bringup.launch.py \
+  use_task:=true task_mode:=follow follow_force_nav2:=false
+```
+
+局部跟随仍通过 `cmd_vel_follow`、`cmd_vel_mux` 到达底盘。改回 Nav2 跟随时，将
+`use_nav2` 恢复为 `true` 并重建；启动时不要关闭 `use_navigation` 或
+`follow_force_nav2`。
 
 运行中切模式和查询模式：
 
@@ -700,7 +764,7 @@ ros2 topic echo /semantic_obstacles --once
 
 ## 6. MQTT 远程监控与任务命令
 
-启动 MQTT 桥：
+启动 MQTT 桥（默认配置见 `src/cerberus_monitor/config/monitor_params.yaml`）：
 
 ```bash
 ros2 launch cerberus_monitor monitor.launch.py
@@ -712,6 +776,10 @@ MQTT 参数还可通过 launch 参数覆盖：`broker_host`、`broker_port`、`k
 `qos`、`username`、`password`、`device_id`、`mqtt_client_id`、
 `mqtt_topic_prefix`、`position_interval`、`task_status_topic`、`odom_topic`、
 `task_command_topic`、`params_file`。
+
+当前默认 broker 为 `10.50.240.172:1883`，设备标识为 `cerberus_01`，用户名和
+密码为空（匿名连接），位姿每 2 秒上报一次。部署到其他网络或 broker 时应通过
+launch 参数或独立参数文件覆盖；不要把真实凭据提交到仓库。
 
 默认 MQTT 主题：
 
@@ -747,6 +815,7 @@ MQTT 参数还可通过 launch 参数覆盖：`broker_host`、`broker_port`、`k
 | 名称 | 类型 | 用途 |
 |---|---|---|
 | `/cmd_vel` | `geometry_msgs/msg/Twist` | 默认底盘速度输入；Nav2 平滑速度输出 |
+| `/cmd_vel_follow` | `geometry_msgs/msg/Twist` | follow 节点按目标距离限幅后的速度源 |
 | `/cmd_vel_mux` | `geometry_msgs/msg/Twist` | 启用 `cerberus_task` 后仲裁器到达底盘的唯一速度输入 |
 | `/odom` | `nav_msgs/msg/Odometry` | 底盘里程计 |
 | `/imu` | `sensor_msgs/msg/Imu` | IMU 数据 |
@@ -763,7 +832,6 @@ MQTT 参数还可通过 launch 参数覆盖：`broker_host`、`broker_port`、`k
 | `/camera/color/camera_info` | `sensor_msgs/msg/CameraInfo` | 跟随测距所需相机内参 |
 | `/camera/depth/image_raw` | `sensor_msgs/msg/Image` | 跟随深度测距输入（可降级为单目地面法） |
 | `/cerberus/mode/state` | `std_msgs/msg/String` | 任务层当前模式；follow 节点据此启停 |
-| `/cmd_vel` | `geometry_msgs/msg/Twist` | Nav2 velocity_smoother 的速度输出；任务层启用时由仲裁器转发 |
 | `/semantic_obstacles` | `sensor_msgs/msg/PointCloud2` | 语义投影障碍点云 |
 | `/task_command` | `cerberus_msgs/msg/TaskCommand` | MQTT 桥默认下行 ROS 话题 |
 | `/cerberus/task/command` | `cerberus_msgs/msg/TaskCommand` | 任务层监听的命令话题；目前只记录、不执行地点导航 |

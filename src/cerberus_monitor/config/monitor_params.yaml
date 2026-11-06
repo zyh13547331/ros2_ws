@@ -30,3 +30,56 @@ cerberus_monitor:
     task_status_topic: task_status    # 订阅：任务状态（上行到 MQTT）
     odom_topic: odom                  # 订阅：里程计（周期上报位姿）
     task_command_topic: task_command  # 发布：MQTT 下发的任务命令
+
+
+# ============================================================================
+# 远程业务逻辑桥（remote_bridge）。与上面的 cerberus_monitor 是两个节点：
+#   cerberus_monitor 只搬数据，remote_bridge 才解释命令并调 ROS 接口。
+# 两份 broker_* 必须一致，否则一个连 A 一个连 B。
+# 该段只在 launch 传 with_bridge:=true 时被加载。
+# ============================================================================
+remote_bridge:
+  ros__parameters:
+    # ---- MQTT ----
+    broker_host: 10.50.240.172
+    broker_port: 1883
+    keepalive: 60
+    qos: 1
+    username: ""
+    password: ""
+    device_id: cerberus_01
+    # 留空会落成 <device_id>-bridge，避免与 monitor_node 同 client_id 互踢
+    mqtt_client_id: ""
+    mqtt_topic_prefix: cerberus
+    # 留空 = <prefix>/<device_id>/command（与 monitor_node 共用下行入口）
+    command_topic: ""
+
+    # ---- ROS 接口 ----
+    mode_service: /cerberus/mode/set_mode
+    get_mode_service: /cerberus/mode/get_mode
+    mode_state_topic: /cerberus/mode/state
+    estop_service: /chassis/estop
+    clear_fault_service: /chassis/clear_fault
+    navigate_to_pose_action: /navigate_to_pose
+    follow_waypoints_action: /follow_waypoints
+    initial_pose_topic: /initialpose
+    teleop_topic: cmd_vel
+
+    # ---- 行为 ----
+    indoor_mode: patrol        # 室内点导航前先切到此模式，让仲裁器转发速度
+    outdoor_mode: waypoint
+    outdoor_enabled: false     # 无 GPS/RTK 融合，保持拒绝并返回 UNSUPPORTED
+    teleop_max_v: 0.20         # m/s，硬上限；远程只能收紧不能放大
+    teleop_max_w: 0.80         # rad/s
+    # 人工接管时自动切到的模式；留空 = 不切。
+    # 注意：mode_manager 的 MODES 里没有 teleop，启用任务层时会被拒绝，
+    # 需要先在 mode_manager 里加一个 teleop 速度源，或把此值设成已有模式。
+    teleop_mode: ""
+    teleop_timeout: 0.5        # s，超时自动停车
+    ack_teleop_cmd: false      # 20Hz 指令默认不回 ack，避免流量翻倍
+
+    # ---- 节奏 ----
+    dispatch_rate: 50.0        # 命令队列消费频率 Hz
+    telemetry_interval: 30.0   # 遥测上报周期 s，<=0 关闭
+    dedup_size: 200            # msg_id 去重窗口
+    queue_size: 100

@@ -36,6 +36,8 @@ setup(
         'console_scripts': [
             # 可执行文件名与节点名同为 monitor_node：ros2 run cerberus_monitor monitor_node
             'monitor_node = cerberus_monitor.monitor_node:main',
+            # 业务逻辑与遥测搬运分开：remote_bridge 解释命令并调 ROS 接口
+            'remote_bridge = cerberus_monitor.remote_bridge:main',
         ],
     },
 )

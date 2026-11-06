@@ -10,6 +10,12 @@
   <depend>rclpy</depend>
   <depend>cerberus_msgs</depend>
   <depend>nav_msgs</depend>
+  <!-- remote_bridge 直接调用模式/急停服务与 Nav2 动作 -->
+  <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>action_msgs</depend>
+  <depend>nav2_msgs</depend>
 
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
