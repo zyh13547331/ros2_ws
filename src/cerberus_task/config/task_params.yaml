@@ -44,6 +44,11 @@ mode_manager:
     source_follow: cmd_vel_follow
     source_patrol: cmd_vel
     source_waypoint: cmd_vel
+    # 远程人工接管。必须与 cerberus_monitor 的 teleop_topic 一致，
+    # 两边默认都是 cmd_vel_teleop（system.launch.py 里也是同名参数）。
+    # 没有这一行时，remote_bridge 发的 cmd_vel 会被仲裁器当成非激活源丢掉，
+    # 然后再发 0，表现就是“网页上按前进，车不动”。
+    source_teleop: cmd_vel_teleop
 
     # 仲裁后的唯一出口。chassis_driver 的 cmd_vel 必须 remap 到这个名字，
     # bringup.launch.py 的 use_task:=true 会自动传。
@@ -77,6 +82,8 @@ mode_manager:
     classes_follow: ['person', 'chair', 'bicycle', 'car']
     classes_patrol: ['person', 'chair', 'bicycle', 'car']
     classes_waypoint: ['person', 'car']
+    # teleop 不动白名单（空列表 = 保持当前），操作时视觉继续给人看
+    classes_teleop: []
 
 follow_person:
   ros__parameters:

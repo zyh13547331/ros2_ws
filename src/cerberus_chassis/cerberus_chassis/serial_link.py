@@ -17,7 +17,7 @@ class SerialLink:
 
     def __init__(self, port: str, baud: int, seq_file: Optional[str] = None):
         self.ser = serial.Serial(port, baud, timeout=0.05)  # 读超时 50ms
-        self.parser = FrameStreamParser("up")  # 上行帧解析器（57 字节、type 0x01）
+        self.parser = FrameStreamParser("up")  # 上行帧解析器（60 字节、type 0x01）
         self.lock_ = threading.Lock()  # 保护 seq_
         self.running_ = False  # 接收线程运行标志
         self.thread_: Optional[threading.Thread] = None  # 接收线程

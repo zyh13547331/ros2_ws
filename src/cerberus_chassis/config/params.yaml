@@ -22,3 +22,5 @@ chassis_driver:
     imu_rate: 50.0         # /imu（角速度由 yaw 差分估计，频率过低会变粗糙）
     gps_rate: 1.0          # /gps/fix
     ultrasonic_rate: 10.0  # /ultrasonic/left|center|right
+    battery_rate: 1.0      # /battery_state（电压/电量来自上行帧 batt_mv/batt_pct，
+                           # 固件 100ms 采样一次，发太快没有意义）

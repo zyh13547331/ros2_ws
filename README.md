@@ -9,7 +9,7 @@
 |---|---|
 | `cerberus_msgs` | 任务和视觉功能使用的 ROS 消息、服务接口 |
 | `cerberus_description` | 机器人 URDF/Xacro、状态发布和模型可视化 |
-| `cerberus_chassis` | 底盘串口驱动、安全管理、传感器和里程计发布 |
+| `cerberus_chassis` | 底盘串口驱动、安全管理、传感器/里程计/电池状态发布 |
 | `cerberus_mapping` | SLAM Toolbox 建图、地图和 RViz 配置 |
 | `cerberus_navigation` | Nav2 与 robot_localization EKF 的启动和参数 |
 | `cerberus_vision` | 使用 Ascend NPU/DVPP 和 YOLOv5 的视觉节点 |
@@ -85,6 +85,27 @@ source install/setup.bash
 ```bash
 ros2 launch cerberus_bringup bringup.launch.py
 ```
+
+## 底盘传感器与电源
+
+`cerberus_chassis` 解析 STM32 上行遥测帧后对外发布 `/odom`、`/imu`、
+`/gps/fix`、`/ultrasonic/*`、`/battery_state` 和 `/diagnostics`。
+
+电池电压由固件用 PA4（ADC1_IN4）采样分压后的电压，并装入上行帧尾
+（`off 54 batt_mv` u16、`off 56 batt_pct` u8）；驱动默认以 1 Hz 发布
+`sensor_msgs/msg/BatteryState` 到 `/battery_state`，同时在 `/diagnostics` 里
+给出 `batt_mv` / `batt_v` / `batt_pct`。`batt_mv=0`（`present=false`）表示
+ADC 采样未就绪，`batt_pct=0xFF`（`percentage=NaN`）表示电量未知。
+
+电量百分比由固件 `SYSTEM/power/power_mon.h` 中的分压比与空/满电压阈值决定，
+换电池必须同步修改这几个宏；否则电压读数正确而百分比没有意义。分压比还要
+保证满电时 PA4 电压不超过 3.3 V。
+
+GPS 电源（PA15 `GPSON_OFF`）由固件启动时固定使能，协议中既没有开关命令也不
+上报该引脚状态，因此无法从 ROS 侧区分「GPS 断电」和「GPS 无定位」。判断 GPS
+是否工作请看 `/gps/fix` 是否有输出、`/diagnostics` 里的 `gps_sat`；需要直接看
+电源使能位时用固件调试串口的 `PWR` 行。命令与排查步骤见
+`CONTROL_COMMANDS.md` 第 2 章「电池与电源监视」。
 
 ## 工作区文件管理
 

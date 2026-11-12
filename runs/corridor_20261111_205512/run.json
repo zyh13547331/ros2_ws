@@ -1,0 +1,8 @@
+{
+  "scenario": "corridor",
+  "baseline": false,
+  "ellipse_enabled": "True",
+  "started_at": "2026-11-11T20:57:11+08:00",
+  "hostname": "orangepiaipro",
+  "ros_domain_id": "0"
+}

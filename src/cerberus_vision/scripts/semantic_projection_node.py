@@ -4,12 +4,13 @@
 
 职责边界（只做一件事）：
   - 不做检测（cerberus_vision/vision_node 做）
-  - 不做跟踪（后续 ByteTrack）
+  - 不做跟踪（cerberus_vision/byte_tracker_node 做，输出 /cerberus/tracks）
   - 不做避障决策（Nav2 做）
   - 不直接发 /cmd_vel（底盘做）
 
 链路：
   /camera/color/image_raw       -> vision_node        -> /cerberus/detections
+  /cerberus/detections          -> byte_tracker_node  -> /cerberus/tracks
   /camera/depth/points          -> 本节点  }          -> /semantic_obstacles
   /camera/color/camera_info     -> 本节点  }
 
@@ -19,8 +20,9 @@
   2. 取近端分位数（默认 15%）作为目标表面距离，只保留该距离 + depth_band 以内的
      点，把框里带进来的背景（墙、柜子）剔掉。
   3. 表面点转到 base_frame，按高度裁掉地面和天花板，作为真实几何发布。
-  4. 再按类别在目标 xy 处铺一片半径 margin 的地面圆盘，补上「相机看不到的部分」
+  4. 再按类别在目标 xy 处铺一片地面足迹，补上「相机看不到的部分」
      （椅子底座、人腿之间的空档）。这才是解决 19cm 激光平面看不见低处障碍的关键。
+     有 track_id 且估出速度时，足迹是沿速度方向拉伸的椭圆（见 _footprint_block）。
 
 为什么圆盘要铺在地面而不是目标实际高度：
   2D 代价地图只关心俯视占据，圆盘铺在 disc_height（默认 0.10m）既能过
@@ -184,6 +186,13 @@ class SemanticProjectionNode(Node):
             'camera_info_topic', '/camera/color/camera_info').value
         self.output_topic = self.declare_parameter(
             'output_topic', '/semantic_obstacles').value
+        # 静态类别专用话题。全局代价地图订阅这一条而不是 /semantic_obstacles：
+        # 全局 costmap 只有 1Hz，人一进全局图就会导致每帧重规划、路径抖动；
+        # 而椅子这类「不动但可能被挪走」的目标正是全局规划必须看得见的。
+        # 置空表示不发布（省 DDS）。
+        self.static_output_topic = str(self.declare_parameter(
+            'static_output_topic',
+            '/semantic_obstacles_static').value).strip()
         # 输出坐标系。必须是「x 朝前、y 朝左、z 朝上」的车体系，
         # 否则 disc_height 就失去了“离地高度”的含义。
         self.base_frame = self.declare_parameter(
@@ -206,6 +215,48 @@ class SemanticProjectionNode(Node):
         # 检测结果有效期：vision_node 停了以后不能让旧框一直标在地图上。
         self.detection_timeout = float(
             self.declare_parameter('detection_timeout', 2.0).value)
+        # 【2026-11-10】检测保持时间。YOLO 10~15Hz，本节点 4Hz 输出：
+        # 只取「最新一帧检测」时，只要碰上 YOLO 偶尔漏检的那一帧，
+        # 整帧就发空点云 -> 代价地图在 0 / 几千点之间闪，DWB 跟着抖。
+        # 空帧时短暂沿用最近一次非空结果（默认 0.4s），超时才真正清空。
+        self.detection_hold = float(
+            self.declare_parameter('detection_hold', 0.4).value)
+
+        # ===== 跟踪输入（cerberus_vision/byte_tracker_node）=====
+        # 有 track_id 才能把同一目标的多帧 3D 位置串起来估速度，
+        # 从而把固定圆盘换成沿速度拉伸的椭圆。跟踪节点没起来时
+        # 自动退回 detections_topic（此时只有圆盘，功能不退化）。
+        self.tracks_topic = self.declare_parameter(
+            'tracks_topic', '/cerberus/tracks').value
+        self.tracks_timeout = float(
+            self.declare_parameter('tracks_timeout', 1.0).value)
+
+        # ===== 时变椭圆 =====
+        # 半短轴沿用 margin_*（安全包络），半长轴 = 包络 + 速度 × 半个时域，
+        # 椭圆中心前移半个时域，覆盖「现在 -> v*T 之后」而不是前后各一半。
+        self.ellipse_enabled = bool(
+            self.declare_parameter('ellipse_enabled', True).value)
+        # 预测时域（s）。0.9 覆盖 1m/s 的人走 0.9m；
+        # 太大 -> 预测区跑到激光盲区外、代价地图窗口(3m)边缘；
+        # 太小 -> 等于没预测。
+        self.ellipse_horizon = float(
+            self.declare_parameter('ellipse_horizon', 0.9).value)
+        # 长轴上限。局部代价地图是 3x3m，半轴超过 1.4m 就会被窗口裁掉，
+        # 裁掉后椭圆变成一条贴着窗口边的怪形状，DWB 反而更糊涂。
+        self.ellipse_max_major = float(
+            self.declare_parameter('ellipse_max_major', 1.40).value)
+        # 低于这个速度就退回圆盘：站着不动的人没有“方向”，
+        # 硬拉椭圆只会把方向噪声放大成错误占位。
+        self.ellipse_min_speed = float(
+            self.declare_parameter('ellipse_min_speed', 0.15).value)
+        # 恒速估计的一阶低通系数（0.45 约 2~3 帧收敛）。
+        # 不用卡尔曼：目标运动模型就是常速，检测框抖动靠低通足够，
+        # 而卡尔曼的初始协方差没调好时前几帧速度会乱飞。
+        self.velocity_alpha = float(
+            self.declare_parameter('velocity_alpha', 0.45).value)
+        # 米制速度限幅（m/s）。ID 串人时会瞬间算出几十 m/s 的假速度。
+        self.velocity_clip = float(
+            self.declare_parameter('velocity_clip', 2.0).value)
 
         self.publish_surface_points = bool(
             self.declare_parameter('publish_surface_points', True).value)
@@ -220,6 +271,24 @@ class SemanticProjectionNode(Node):
         self.disc_height = float(self.declare_parameter('disc_height', 0.10).value)
         self.point_spacing = float(
             self.declare_parameter('point_spacing', 0.10).value)
+        # 【2026-11-10】单目地面兜底。
+        # 实测深色椅面/网布/3m 外目标的深度回波几乎为 0（框内 0~2% 有效
+        # 像素），这类目标会在点云里彻底消失，车直接碾上去。
+        # 此时用检测框底边 + 相机高度按针孔模型估距离，照样铺地面足迹。
+        self.mono_fallback = bool(
+            self.declare_parameter('mono_fallback', True).value)
+        # 相机光学中心离地高（m），与 URDF/launch 的 camera_z 一致
+        self.camera_height = float(
+            self.declare_parameter('camera_height', 0.15).value)
+        # 框底边至少比地平线（v=cy）低这么多像素才可信；
+        # 越接近地平线 Z = fy*h/(v-cy) 越发散，宁可不标也不要乱标。
+        self.mono_min_below_px = float(
+            self.declare_parameter('mono_min_below_px', 8.0).value)
+        # 单目只在近距离可信：实测 2.1m 处框底边 18.5px 对应算出来 4.4m
+        # （真值 3.56m，误差 25%），距离越远误差越大。超过这个距离直接放弃，
+        # 把这块交给深度/后续激光（宁可不标，也不要把圆盘铺到错的格子上）。
+        self.mono_max_range = float(
+            self.declare_parameter('mono_max_range', 2.5).value)
 
         # 按类别膨胀半径。person 1.0 / bicycle|car 0.7 / 其他 0.5。
         self.margin_person = float(self.declare_parameter('margin_person', 1.0).value)
@@ -228,6 +297,37 @@ class SemanticProjectionNode(Node):
         self.margin_car = float(self.declare_parameter('margin_car', 0.7).value)
         self.margin_default = float(
             self.declare_parameter('margin_default', 0.5).value)
+        # 【2026-11-10】静态类别的补洞半径。
+        # 椅子/矮箱的真实几何由 surface points 提供（相机实际看到的底座、
+        # 顶面），这个圆盘只用来补「腿之间、被挡住的那一小块」。
+        # 原来静态类沿用 margin_default=0.5，等于把 0.4m 见方的底座铺成
+        # 1m 直径的圆，面积虚胖 4~6 倍：窄处直接堵路，一旦进全局代价地图
+        # 还会把过道永久吃掉。
+        self.margin_static = float(
+            self.declare_parameter('margin_static', 0.18).value)
+        # 允许使用「时变椭圆」的类别白名单。只有真正会走动的目标才配得上
+        # 速度方向；椅子也会被 ByteTrack 跟踪，track_id 抖动时偶尔算出
+        # 0.2m/s，就会给它拉出一根随机方向的长条。用白名单把这条路堵死。
+        # 室外要加 car/motorbike/bus/truck，在 yaml 里直接加即可。
+        raw_classes = self.declare_parameter(
+            'ellipse_classes', ['person', 'bicycle']).value
+        if isinstance(raw_classes, str):
+            raw_classes = raw_classes.replace(',', ' ').split()
+        self.ellipse_classes = {
+            str(name).strip().lower() for name in raw_classes
+            if str(name).strip()}
+        # 「静态但可能被挪走」的类别：只进 /semantic_obstacles_static（全局图）。
+        # 与 ellipse_classes 互斥——会动的目标不进全局，静止的目标不拉椭圆。
+        # 改类别只需改 yaml，不用动代码；名字要和 COCO 的 class_name 一致。
+        raw_static = self.declare_parameter(
+            'static_classes',
+            ['chair', 'couch', 'bench', 'suitcase', 'backpack',
+             'dining table', 'potted plant']).value
+        if isinstance(raw_static, str):
+            raw_static = raw_static.replace(',', ' ').split()
+        self.static_classes = {
+            str(name).strip().lower() for name in raw_static
+            if str(name).strip()}
         self.max_objects = int(self.declare_parameter('max_objects', 8).value)
 
         if self.process_rate <= 0.0:
@@ -264,6 +364,17 @@ class SemanticProjectionNode(Node):
         self._cloud_warned = False
         self._start_time = self.get_clock().now()
         self._disc_cache = {}
+        # (major, minor, 角度桶) -> 椭圆采样点；角度量化为 15°，
+        # 避免每帧重建几百个点（速度方向每帧都在微调）
+        self._ellipse_cache = {}
+        # 跟踪话题的最新一帧（DetectionArray，带 track_id）
+        self._tracks = None
+        self._tracks_stamp = None
+        # track_id -> (stamp_s, x, y, vx, vy)，车体系恒速估计
+        self._track_motion = {}
+        # 最近一次「非空」检测及其到达时刻，供 detection_hold 使用
+        self._last_detections = None
+        self._last_detections_at = None
 
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
@@ -275,6 +386,8 @@ class SemanticProjectionNode(Node):
                        durability=DurabilityPolicy.VOLATILE))
         self.create_subscription(
             DetectionArray, self.detections_topic, self._on_detections, 10)
+        self.create_subscription(
+            DetectionArray, self.tracks_topic, self._on_tracks, 10)
         if self.depth_source == 'image':
             self.create_subscription(
                 Image, self.depth_topic, self._on_depth, _points_qos())
@@ -284,16 +397,25 @@ class SemanticProjectionNode(Node):
                 _points_qos())
 
         self.publisher = self.create_publisher(PointCloud2, self.output_topic, 10)
+        # 静态子集话题。没有订阅者时 rclpy 仍会序列化，但这里只有几百个点，
+        # 比让全局图订阅全量（含人）代价小得多。
+        self.static_publisher = None
+        if self.static_output_topic:
+            self.static_publisher = self.create_publisher(
+                PointCloud2, self.static_output_topic, 10)
         self.create_timer(1.0 / self.process_rate, self._process)
 
         source = (f'image={self.depth_topic}'
                   if self.depth_source == 'image'
                   else f'cloud={self.pointcloud_topic}')
+        static = (f'，静态子集 -> {self.static_output_topic}'
+                  if self.static_publisher is not None else '，静态子集未发布')
         self.get_logger().info(
             'semantic projection started: detections=%s %s info=%s -> %s '
-            '(base_frame=%s)'
+            '(base_frame=%s)%s'
             % (self.detections_topic, source,
-               self.camera_info_topic, self.output_topic, self.base_frame))
+               self.camera_info_topic, self.output_topic, self.base_frame,
+               static))
 
     # ------------------------------------------------------------------ 回调
 
@@ -308,6 +430,19 @@ class SemanticProjectionNode(Node):
 
     def _on_detections(self, message: DetectionArray):
         self._detections = message
+        self._remember(message)
+
+    def _on_tracks(self, message: DetectionArray):
+        """ByteTrack 的输出：同一份检测，多了 track_id 与像素速度。"""
+        self._tracks = message
+        self._tracks_stamp = self.get_clock().now()
+        self._remember(message)
+
+    def _remember(self, message: DetectionArray):
+        """记住最近一次非空检测，供 detection_hold 沿用。"""
+        if message.detections:
+            self._last_detections = message
+            self._last_detections_at = self.get_clock().now()
 
     def _on_cloud(self, message: PointCloud2):
         # 只保留最新一帧，处理端按 process_rate 取用；积压直接丢掉。
@@ -393,8 +528,11 @@ class SemanticProjectionNode(Node):
         pixel_v = fy * valid_points[:, 1] / point_depth + cy
 
         transform = self._lookup_transform(cloud.header.frame_id, cloud.header.stamp)
+        stamp_s = self._stamp_seconds(cloud.header.stamp)
+        self._prune_tracks(stamp_s)
 
         blocks = []
+        static_blocks = []
         summaries = []
         for detection in detections[:self.max_objects]:
             inside = (
@@ -420,16 +558,15 @@ class SemanticProjectionNode(Node):
                 continue
 
             center_base = _apply(transform, center_cam.reshape(1, 3))[0]
-            margin = self._margin_for(detection.class_name)
+            margin = self._footprint_radius(detection)
+            static = self._is_static(detection.class_name)
 
             if self.disc_enabled:
-                disc = self._disc_points(margin)
-                if disc.shape[0] > 0:
-                    block = np.empty((disc.shape[0], 3), dtype=np.float32)
-                    block[:, 0] = center_base[0] + disc[:, 0]
-                    block[:, 1] = center_base[1] + disc[:, 1]
-                    block[:, 2] = self.disc_height
+                block = self._footprint_block(detection, center_base, stamp_s)
+                if block.shape[0] > 0:
                     blocks.append(block)
+                    if static:
+                        static_blocks.append(block)
 
             if self.publish_surface_points:
                 surface = _apply(transform, selected.astype(np.float64))
@@ -439,7 +576,10 @@ class SemanticProjectionNode(Node):
                 )
                 surface = surface[keep]
                 if surface.shape[0] > 0:
-                    blocks.append(surface[::self.surface_stride].astype(np.float32))
+                    sampled = surface[::self.surface_stride].astype(np.float32)
+                    blocks.append(sampled)
+                    if static:
+                        static_blocks.append(sampled)
 
             summaries.append(
                 '%s@%.2fm xy=(%.2f,%.2f) r=%.2f'
@@ -461,7 +601,10 @@ class SemanticProjectionNode(Node):
                 'semantic: 检测框内没有足够的有效深度点（目标太近/太远，或点云'
                 '没做 depth_registration），本次不发障碍')
 
-        self._publish(cloud.header.stamp, points)
+        static_points = (np.concatenate(static_blocks, axis=0)
+                         if static_blocks else
+                         np.zeros((0, 3), dtype=np.float32))
+        self._publish(cloud.header.stamp, points, static_points)
 
     def _process_from_image(self):
         """深度图路线：直接裁检测框 ROI，再反投影成相机光学系 3D 点。
@@ -491,11 +634,15 @@ class SemanticProjectionNode(Node):
         if img is None or stamp is None or self.camera_info is None:
             return
         self._processed_depth = self._depth_sequence
+        stamp_s = self._stamp_seconds(stamp)
+        self._prune_tracks(stamp_s)
 
         detections = self._fresh_detections()
         if not detections:
-            # 没检测到东西也要发空云，否则代价地图上会残留上一次的标记
-            self._publish(stamp, np.zeros((0, 3), dtype=np.float32))
+            # 没检测到东西也要发空云，否则代价地图上会残留上一次的标记。
+            # 空云要同时发给静态话题：全局图只订它，不带空包就会一直留着旧椅子
+            empty = np.zeros((0, 3), dtype=np.float32)
+            self._publish(stamp, empty, empty)
             return
 
         k = self.camera_info.k
@@ -513,6 +660,7 @@ class SemanticProjectionNode(Node):
         hi = int(self.max_range / self.depth_units)
 
         blocks = []
+        static_blocks = []
         summaries = []
         for detection in detections[:self.max_objects]:
             u0 = max(0, int(math.floor(detection.x_min)))
@@ -523,25 +671,33 @@ class SemanticProjectionNode(Node):
                 continue
             roi = img[v0:v1 + 1, u0:u1 + 1]
             valid = (roi >= lo) & (roi <= hi)
-            if int(valid.sum()) < self.min_points:
-                summaries.append('%s@no-depth' % detection.class_name)
-                continue
-            vs, us = np.nonzero(valid)
-            z = roi[valid].astype(np.float32) * np.float32(self.depth_units)
-            x = ((us.astype(np.float32) + u0 - np.float32(cx))
-                 * z / np.float32(fx))
-            y = ((vs.astype(np.float32) + v0 - np.float32(cy))
-                 * z / np.float32(fy))
-            selected = np.stack([x, y, z], axis=1)
+            selected = None
+            if int(valid.sum()) >= self.min_points:
+                vs, us = np.nonzero(valid)
+                z = roi[valid].astype(np.float32) * np.float32(
+                    self.depth_units)
+                x = ((us.astype(np.float32) + u0 - np.float32(cx))
+                     * z / np.float32(fx))
+                y = ((vs.astype(np.float32) + v0 - np.float32(cy))
+                     * z / np.float32(fy))
+                candidate = np.stack([x, y, z], axis=1)
+                # 只留近端那一层，去掉框里带进来的背景（判据与点云路线一致）
+                near = float(np.percentile(
+                    candidate[:, 2], self.near_percentile))
+                candidate = candidate[candidate[:, 2] <= near + self.depth_band]
+                if candidate.shape[0] >= self.min_points:
+                    selected = candidate
 
-            # 只留近端那一层，去掉框里带进来的背景（判据与点云路线一致）
-            near = float(np.percentile(selected[:, 2], self.near_percentile))
-            selected = selected[selected[:, 2] <= near + self.depth_band]
-            if selected.shape[0] < self.min_points:
-                summaries.append('%s@bg-only' % detection.class_name)
-                continue
+            # 深度回波不足（深色/网面/太远/玻璃）：走单目地面兜底。
+            mono = selected is None
+            if mono:
+                center_cam = self._mono_center(detection, fx, fy, cx, cy)
+                if center_cam is None:
+                    summaries.append('%s@no-depth' % detection.class_name)
+                    continue
+            else:
+                center_cam = np.median(selected, axis=0).astype(np.float64)
 
-            center_cam = np.median(selected, axis=0).astype(np.float64)
             distance = float(np.linalg.norm(center_cam))
             if transform is None:
                 summaries.append(
@@ -549,18 +705,18 @@ class SemanticProjectionNode(Node):
                 continue
 
             center_base = _apply(transform, center_cam.reshape(1, 3))[0]
-            margin = self._margin_for(detection.class_name)
+            margin = self._footprint_radius(detection)
+            static = self._is_static(detection.class_name)
 
             if self.disc_enabled:
-                disc = self._disc_points(margin)
-                if disc.shape[0] > 0:
-                    block = np.empty((disc.shape[0], 3), dtype=np.float32)
-                    block[:, 0] = center_base[0] + disc[:, 0]
-                    block[:, 1] = center_base[1] + disc[:, 1]
-                    block[:, 2] = self.disc_height
+                block = self._footprint_block(detection, center_base, stamp_s)
+                if block.shape[0] > 0:
                     blocks.append(block)
+                    if static:
+                        static_blocks.append(block)
 
-            if self.publish_surface_points:
+            # 单目兜底没有真实表面点，只发地面足迹
+            if self.publish_surface_points and not mono:
                 surface = _apply(transform, selected.astype(np.float64))
                 keep = (
                     (surface[:, 2] >= self.surface_min_height) &
@@ -568,13 +724,16 @@ class SemanticProjectionNode(Node):
                 )
                 surface = surface[keep]
                 if surface.shape[0] > 0:
-                    blocks.append(
-                        surface[::self.surface_stride].astype(np.float32))
+                    sampled = surface[::self.surface_stride].astype(np.float32)
+                    blocks.append(sampled)
+                    if static:
+                        static_blocks.append(sampled)
 
             summaries.append(
-                '%s@%.2fm xy=(%.2f,%.2f) r=%.2f'
+                '%s@%.2fm xy=(%.2f,%.2f) r=%.2f%s'
                 % (detection.class_name, distance,
-                   center_base[0], center_base[1], margin))
+                   center_base[0], center_base[1], margin,
+                   '(mono)' if mono else ''))
 
         if blocks:
             points = np.concatenate(blocks, axis=0)
@@ -592,12 +751,43 @@ class SemanticProjectionNode(Node):
                 'semantic: 检测框内没有足够的有效深度点（目标太近/太远），'
                 '本次不发障碍')
 
-        self._publish(stamp, points)
+        static_points = (np.concatenate(static_blocks, axis=0)
+                         if static_blocks else
+                         np.zeros((0, 3), dtype=np.float32))
+        self._publish(stamp, points, static_points)
 
     # ------------------------------------------------------------------ 工具
 
     def _fresh_detections(self):
-        message = self._detections
+        """取最新一帧检测。优先用带 track_id 的跟踪结果。
+
+        跟踪节点（cerberus_vision/byte_tracker_node）没启动时，
+        /cerberus/tracks 一直没数据，这里自动退回 /cerberus/detections，
+        只是拿不到速度，圆盘退化为原来的固定圆。
+        """
+        message = None
+        if self._tracks is not None and self._tracks.detections:
+            age = 0.0
+            if self._tracks_stamp is not None:
+                age = (self.get_clock().now()
+                       - self._tracks_stamp).nanoseconds * 1e-9
+            if age <= self.tracks_timeout:
+                message = self._tracks
+        if message is None:
+            message = self._detections
+        if message is None or not message.detections:
+            # 【2026-11-10】空帧不立即清空：短暂沿用最近一次非空结果。
+            # 否则 YOLO 偶尔漏检一帧就发一次空点云，表现为
+            # 「width 一会 0 一会几千」，代价地图与 DWB 都跟着抖。
+            held = self._last_detections
+            held_age = float('inf')
+            if held is not None and self._last_detections_at is not None:
+                held_age = (self.get_clock().now()
+                            - self._last_detections_at).nanoseconds * 1e-9
+            if held is not None and held_age <= self.detection_hold:
+                message = held
+            else:
+                return []
         if message is None or not message.detections:
             return []
         stamp = message.header.stamp
@@ -608,6 +798,10 @@ class SemanticProjectionNode(Node):
             return []
         return list(message.detections)
 
+    def _is_static(self, class_name: str) -> bool:
+        """是否属于「静态但可被挪走」的类别（进全局代价地图的子集）。"""
+        return str(class_name).strip().lower() in self.static_classes
+
     def _margin_for(self, class_name: str) -> float:
         if class_name == 'person':
             return self.margin_person
@@ -616,6 +810,47 @@ class SemanticProjectionNode(Node):
         if class_name in ('car', 'motorbike', 'bus', 'truck'):
             return self.margin_car
         return self.margin_default
+
+    def _ellipse_allowed(self, class_name: str) -> bool:
+        """只有白名单内的类别允许用椭圆（人流/车流）。"""
+        return str(class_name).strip().lower() in self.ellipse_classes
+
+    def _footprint_radius(self, detection) -> float:
+        """足迹半径：会动的类按安全包络，静态类只补遮挡缺口。
+
+        静态类的真实几何由 surface points 提供（相机看到的椅子底座、矮箱
+        顶面），所以这里只需要一个小圆盘把「腿之间 / 被前面物体挡住的那块」
+        填上。用大半径会把虚胖面积也带进代价地图。
+        """
+        if self._ellipse_allowed(detection.class_name):
+            return self._margin_for(detection.class_name)
+        return self.margin_static
+
+    def _mono_center(self, detection, fx, fy, cx, cy):
+        """深度缺失时的单目地面兜底：用检测框底边 + 相机高度估距离。
+
+        针孔模型下，地面点（相机光学系 y 朝下，地面 y = +camera_height）
+        投影到 v = cy + fy * camera_height / Z，所以
+            Z = fy * camera_height / (v_bottom - cy)
+        只在该值落在 [min_range, max_range] 内时才采纳；贴地平线时 Z 发散，
+        所以要求底边至少比 cy 低 mono_min_below_px 像素。
+
+        误差来源：目标不是贴地的（椅子腿悬空、人抬脚）、相机 pitch 未标定。
+        实测 1~2.5m 内误差约 ±0.3m，所以只用小半径圆盘，不用椭圆。
+        """
+        if not self.mono_fallback or fx <= 0.0 or fy <= 0.0:
+            return None
+        below = float(detection.y_max) - cy
+        if below < self.mono_min_below_px:
+            return None
+        distance = fy * self.camera_height / below
+        if not self.min_range <= distance <= min(self.max_range,
+                                                 self.mono_max_range):
+            return None
+        u = 0.5 * (float(detection.x_min) + float(detection.x_max))
+        return np.array(
+            [(u - cx) * distance / fx, self.camera_height, distance],
+            dtype=np.float64)
 
     def _disc_points(self, radius: float) -> np.ndarray:
         """预生成半径 radius 的地面圆盘采样点（按 point_spacing 铺满）。"""
@@ -639,6 +874,135 @@ class SemanticProjectionNode(Node):
         points = np.concatenate(chunks, axis=0)
         self._disc_cache[radius] = points
         return points
+
+    @staticmethod
+    def _stamp_seconds(stamp) -> float:
+        return float(stamp.sec) + float(stamp.nanosec) * 1e-9
+
+    def _velocity_for(self, detection, center_base, stamp_s):
+        """按 track_id 估车体系恒速，返回 (vx, vy)；还不确定时返回 None。
+
+        为什么不用卡尔曼：目标运动模型就是常速，两次观测差分加一阶低通
+        足够压住检测框抖动，也没有「初始协方差设错 -> 前几帧速度乱飞」的坑。
+        supervision 的卡尔曼是像素系 (x,y,a,h)，只服务框外推，换不出米制速度，
+        所以这里必须用深度反投影后的 3D 位置自己算。
+        """
+        track_id = int(getattr(detection, 'track_id', 0) or 0)
+        if track_id == 0 or stamp_s <= 0.0:
+            return None
+        previous = self._track_motion.get(track_id)
+        vx = vy = 0.0
+        usable = False
+        if previous is not None:
+            last_stamp, last_x, last_y, last_vx, last_vy = previous
+            dt = stamp_s - last_stamp
+            if 0.03 < dt < 1.5:
+                limit = self.velocity_clip
+                measured_x = _clip((center_base[0] - last_x) / dt, limit)
+                measured_y = _clip((center_base[1] - last_y) / dt, limit)
+                alpha = self.velocity_alpha
+                vx = last_vx + alpha * (measured_x - last_vx)
+                vy = last_vy + alpha * (measured_y - last_vy)
+                usable = True
+            # 间隔过长（丢帧/切模式）：旧差分没意义，清零重新起算
+        self._track_motion[track_id] = (
+            stamp_s, float(center_base[0]), float(center_base[1]), vx, vy)
+        return (vx, vy) if usable else None
+
+    def _prune_tracks(self, stamp_s: float):
+        """清掉超过 3s 没更新的轨迹，否则长时运行会一直涨内存。"""
+        if len(self._track_motion) < 32:
+            return
+        for track_id in [
+                key for key, value in self._track_motion.items()
+                if stamp_s - value[0] > 3.0]:
+            del self._track_motion[track_id]
+
+    def _ellipse_points(self, major: float, minor: float,
+                        heading: float) -> np.ndarray:
+        """沿 heading 方向拉伸的椭圆采样点（局部系，中心在原点，返回 (N,2)）。
+
+        采样密度必须跟着弧长走：长短轴差 3 倍时，等角度采样会让长轴两端的
+        点隔开 20cm，代价地图上就留出能钻过去的缝。用 Ramanujan 周长近似
+        按弧长分配点数，保证任意位置点距都 <= point_spacing。
+        """
+        if major <= 0.0 or minor <= 0.0:
+            return np.zeros((0, 2), dtype=np.float64)
+        bucket = int(round(heading / (math.pi / 12.0)))  # 15° 一档
+        key = (round(major, 2), round(minor, 2), bucket)
+        cached = self._ellipse_cache.get(key)
+        if cached is not None:
+            return cached
+
+        angle = bucket * (math.pi / 12.0)
+        cos_a, sin_a = math.cos(angle), math.sin(angle)
+        rings = max(1, int(math.ceil(major / self.point_spacing)))
+        chunks = [np.zeros((1, 2), dtype=np.float64)]
+        for ring in range(1, rings + 1):
+            ratio = ring / rings
+            ring_major = major * ratio
+            ring_minor = minor * ratio
+            perimeter = math.pi * (
+                3.0 * (ring_major + ring_minor)
+                - math.sqrt((3.0 * ring_major + ring_minor)
+                            * (ring_major + 3.0 * ring_minor)))
+            count = max(8, int(math.ceil(perimeter / self.point_spacing)))
+            phase = np.linspace(0.0, 2.0 * math.pi, count, endpoint=False)
+            local_x = ring_major * np.cos(phase)
+            local_y = ring_minor * np.sin(phase)
+            chunks.append(np.stack(
+                [local_x * cos_a - local_y * sin_a,
+                 local_x * sin_a + local_y * cos_a], axis=1))
+        points = np.concatenate(chunks, axis=0)
+        if len(self._ellipse_cache) > 128:
+            self._ellipse_cache.clear()
+        self._ellipse_cache[key] = points
+        return points
+
+    def _footprint_block(self, detection, center_base, stamp_s) -> np.ndarray:
+        """按类别铺地面足迹，返回 base_frame 下的点。
+
+        两类目标、两套逻辑：
+          - 会动的（person/bicycle，见 ellipse_classes）：半短轴 = 安全包络，
+            半长轴 = 包络 + 速度 × 半个时域，中心前移半个时域，
+            把「这两帧他会走到哪」也标上，横向只留身位。
+            椭圆不是「避障更强」，是「占位更贴合」：固定圆盘横向纵向一样大，
+            人正面走来时横向也吃掉 0.5m，窄通道里直接把路堵死。
+          - 静态的（椅子/矮箱/桌子）：真实几何已经在 surface points 里
+            （相机看到的底座、顶面），这里只铺 margin_static（0.18m）的
+            小圆盘补「腿之间 / 被挡住的那块」。用大半径会把虚胖面积带进
+            代价地图，窄处堵路。
+        速度估不出来（track_id=0 / 刚出现 / 站着不动）时退回圆盘。
+        """
+        margin = self._footprint_radius(detection)
+        center_x = float(center_base[0])
+        center_y = float(center_base[1])
+
+        footprint = None
+        # 只有白名单内的类才允许椭圆：静态类无论估到什么速度都只铺小圆盘
+        # 补洞，几何交给 surface points，不让方向噪声变成一根长条。
+        if self.ellipse_enabled and self._ellipse_allowed(detection.class_name):
+            velocity = self._velocity_for(detection, center_base, stamp_s)
+            if velocity is not None:
+                vx, vy = velocity
+                speed = math.hypot(vx, vy)
+                if speed >= self.ellipse_min_speed:
+                    shift = 0.5 * self.ellipse_horizon
+                    major = min(margin + speed * shift, self.ellipse_max_major)
+                    center_x += vx * shift
+                    center_y += vy * shift
+                    footprint = self._ellipse_points(
+                        major, margin, math.atan2(vy, vx))
+        if footprint is None:
+            footprint = self._disc_points(margin)
+        if footprint.shape[0] == 0:
+            return np.zeros((0, 3), dtype=np.float32)
+
+        block = np.empty((footprint.shape[0], 3), dtype=np.float32)
+        block[:, 0] = center_x + footprint[:, 0]
+        block[:, 1] = center_y + footprint[:, 1]
+        block[:, 2] = self.disc_height
+        return block
 
     def _lookup_transform(self, source_frame: str, stamp):
         if not source_frame:
@@ -672,12 +1036,18 @@ class SemanticProjectionNode(Node):
                 % (source_frame, self.base_frame, last_error))
         return None
 
-    def _publish(self, stamp, points: np.ndarray):
+    def _publish(self, stamp, points: np.ndarray, static_points=None):
+        """发布代价地图点云；static_points 为 None 时不碰静态话题。"""
         if stamp.sec or stamp.nanosec:
             delayed = Time.from_msg(stamp) - Duration(seconds=self.stamp_delay)
         else:
             delayed = self.get_clock().now() - Duration(seconds=self.stamp_delay)
-        self.publisher.publish(_make_cloud(self.base_frame, delayed.to_msg(), points))
+        delayed_msg = delayed.to_msg()
+        self.publisher.publish(
+            _make_cloud(self.base_frame, delayed_msg, points))
+        if self.static_publisher is not None and static_points is not None:
+            self.static_publisher.publish(
+                _make_cloud(self.base_frame, delayed_msg, static_points))
 
 
 def _matrix_from_transform(transform) -> np.ndarray:
@@ -692,6 +1062,11 @@ def _matrix_from_transform(transform) -> np.ndarray:
 
 def _apply(matrix: np.ndarray, points: np.ndarray) -> np.ndarray:
     return points @ matrix[:3, :3].T + matrix[:3, 3]
+
+
+def _clip(value: float, limit: float) -> float:
+    """限幅。速度估计里 ID 串人会瞬间产生几十 m/s 的假值。"""
+    return max(-limit, min(limit, float(value)))
 
 
 def main(args=None):

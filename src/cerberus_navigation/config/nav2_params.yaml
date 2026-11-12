@@ -238,8 +238,15 @@ controller_server:
       vx_samples: 12
       vy_samples: 5
       vtheta_samples: 12
-      sim_time: 1.2
-      linear_granularity: 0.05
+      # 【2026-11-10 配合语义椭圆】1.2 -> 1.6。
+      # 语义投影现在会把「目标未来 0.9s 的占位」也标进代价地图，
+      # 但 BaseObstacle 只按轨迹【终点】打分，rollout 长度必须够长
+      # 才看得见那部分预测：1.6s × 0.28m/s = 0.45m。
+      # 同时把 linear_granularity 0.05 -> 0.06 抵消开销：
+      # 查询数 12×12×(1.6/0.06=27)=3888，与原来 12×12×24=3456 基本持平，
+      # 不至于把 3 核板子重新压到「Control loop missed」的地步。
+      sim_time: 1.6
+      linear_granularity: 0.06
       angular_granularity: 0.025
       transform_tolerance: 0.2
       xy_goal_tolerance: 0.25
@@ -259,7 +266,9 @@ controller_server:
       # 原值 0.02 时：贴着柱子走（255×0.02≈5 分）比偏离全局路径 0.15m
       # （PathDist 0.15×32≈4.8 分）还便宜 → DWB 宁可蹭柱子也不绕，表现就是
       # “路径贴着柱子、车头一偏就撞”。改成 0.10 后贴柱≈25 分，远高于绕行代价。
-      BaseObstacle.scale: 0.10
+      # 【2026-11-10】0.10 -> 0.12：语义足迹从圆盘换成椭圆后横向占位变窄，
+      # 贴着移动的人“掠过去”在评分上变便宜了，所以把贴障单价再抬一点。
+      BaseObstacle.scale: 0.12
       PathAlign.scale: 32.0
       PathAlign.forward_point_distance: 0.1
       GoalAlign.scale: 24.0
@@ -413,7 +422,10 @@ global_costmap:
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        observation_sources: scan
+        # 【2026-11-11】加了语义静态层：激光平面离地 19cm，椅子底座、桌腿、
+        # 矮箱这些「全局规划看得见就不会绕远路」的障碍它扫不到。
+        # 只订静态子集：人不能进全局图（1Hz 全局更新 + 人一动就重规划，路径会抖）。
+        observation_sources: scan semantic_static
         scan:
           topic: /scan
           max_obstacle_height: 2.0
@@ -424,6 +436,28 @@ global_costmap:
           raytrace_min_range: 0.0
           obstacle_max_range: 2.5
           obstacle_min_range: 0.0
+        # 静态语义障碍（cerberus_vision/semantic_projection_node 的静态子集）。
+        # 范围必须比局部图大很多：局部图只关心 3m 内，而全局规划要提前 6~8m
+        # 就绕开走廊里的椅子。注意 obstacle_max_range 不是「传感器量程」，
+        # 是「点离机器人多远以内才接受」，从局部参数照抄 1.5 会静默丢掉远目标。
+        semantic_static:
+          topic: /semantic_obstacles_static
+          data_type: "PointCloud2"
+          marking: True
+          # 与局部图的语义源同样只标不清：静态语义点里混了 0.18m 的补洞圆盘
+          # （合成点），让它做射线清除会把它和相机之间真实障碍的格子一起擦掉。
+          # 静态图本身每个更新周期都会被 static_layer 重写，标记不会跨周期堆积。
+          clearing: False
+          min_obstacle_height: 0.0
+          # 只要地面附近那一层：椅面/桌面之上的点对全局绕障没意义，
+          # 反而会把窄过道的可通行高度误判掉
+          max_obstacle_height: 1.20
+          # 0.0 = 不检查数据超时：相机没开时本源只是没数据，不应报错
+          expected_update_rate: 0.0
+          obstacle_max_range: 6.0
+          obstacle_min_range: 0.0
+          raytrace_max_range: 0.0
+          raytrace_min_range: 0.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0

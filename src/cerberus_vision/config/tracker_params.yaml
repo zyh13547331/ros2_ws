@@ -1,0 +1,31 @@
+byte_tracker:
+  ros__parameters:
+    # ===== 输入输出 =====
+    detections_topic: /cerberus/detections
+    tracks_topic: /cerberus/tracks
+
+    # ===== ByteTrack 关联参数 =====
+    # 高分阈值：置信度高于它的框进入第一轮关联，低于它的留到第二轮
+    # （这就是 ByteTrack 比 SORT 抗遮挡的地方——低分框也参与匹配）。
+    # 0.35 与 vision_params.yaml 里的检测阈值大致对齐；
+    # 调高 -> 更容易漏掉远处/背影的人；调低 -> 误检也会建轨迹。
+    track_activation_threshold: 0.35
+    # 轨迹丢失后保留多少帧才删除。内部 max_time_lost = frame_rate/30*buffer，
+    # 12Hz 下 30 帧 ≈ 1.5s，正好覆盖「人转身/被椅子挡一下」的时间尺度。
+    # 调大 -> 遮挡后能续上同一个 ID，但换人时更容易串 ID。
+    lost_track_buffer: 30
+    # 第一轮关联的 IoU 代价上限（supervision 用的是 1 - IoU 归一化后的阈值，
+    # 0.8 表示允许 20% 的位置变化）。本车 0.2m/s、12Hz，帧间位移很小，
+    # 保持默认即可；人快速横穿时可降到 0.7。
+    minimum_matching_threshold: 0.80
+    # 必须填【实际推理帧率】，不是相机帧率。填小了轨迹丢得快，
+    # 填大了旧轨迹赖着不走。vision_node infer_interval=3 时实测 10~15Hz。
+    frame_rate: 12.0
+
+    # ===== 输出字段 =====
+    # 反查 IoU 低于它就不认这条轨迹，宁可给 track_id=0 也不错配。
+    match_iou: 0.20
+    # 像素速度的一阶低通系数（0.5 = 约 2 帧收敛）
+    velocity_alpha: 0.50
+    # 像素速度限幅，防止 ID 串人瞬间产生几千 px/s 的假速度
+    velocity_clip: 4000.0

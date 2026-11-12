@@ -62,8 +62,50 @@ Responsibilities are kept strictly separate:
 |---|---|---|
 | `astra_camera` | `/camera/color/image_raw`, `/camera/color/camera_info`, `/camera/depth/points` | data source only |
 | `vision_node` | `/cerberus/detections` | YOLOv5 detection only |
+| `byte_tracker_node` | `/cerberus/tracks` | IoU association -> stable `track_id` (ByteTrack) |
 | `semantic_projection_node` | `/semantic_obstacles` | bbox + depth -> 3D obstacle points |
 | Nav2 | local costmap `semantic` source | avoidance decisions |
+
+## Tracking and velocity prediction
+
+`byte_tracker_node` wraps `supervision`'s ByteTrack (two-stage association: high
+score IoU first, low score boxes matched afterwards). It republishes the same
+`DetectionArray` on `/cerberus/tracks` with `track_id`, `vx_px`, `vy_px` filled
+in. Two consumers rely on it:
+
+- `semantic_projection_node` keeps a per-`track_id` history of 3D centres in
+  `base_footprint` and estimates a constant-velocity vector with a first-order
+  low pass, then replaces the ground disc with an ellipse stretched along the
+  velocity (semi-minor = `margin_*`, semi-major = `margin_* + |v|*horizon/2`,
+  centre shifted by `|v|*horizon/2`). Below `ellipse_min_speed` it falls back to
+  the disc, so a standing person is never given a fake heading.
+- `follow_person` locks onto one `track_id`, so two people crossing no longer
+  make the chassis switch targets.
+
+Install the Python dependency once on the board (ByteTrack was removed in
+`supervision` 0.31, so the version is pinned):
+
+```bash
+pip3 install --no-deps supervision==0.30.0
+pip3 install opencv-python-headless   # apt cv2 4.5.4 is numpy-1.x ABI
+```
+
+`--no-deps` matters: numpy/scipy/matplotlib/av in `~/.local` already satisfy the
+package, and letting pip resolve would try to touch the ROS side libraries. If
+`supervision` is missing the node exits with the two commands above and nothing
+else is affected; `use_byte_tracker:=false` skips it entirely.
+
+Velocity is deliberately **constant velocity, no Kalman**: the motion model is
+constant velocity, and a first-order low pass over consecutive observations
+handles detector jitter without the initial-covariance transients of a filter
+whose state (ByteTrack's `x, y, a, h` in pixels) is not in metric units anyway.
+
+The ellipse is only useful because DWB was adjusted with it: `sim_time` 1.2 ->
+1.6 s (`linear_granularity` 0.05 -> 0.06 keeps the query count flat) so the
+rollout reaches the predicted region, and `BaseObstacle.scale` 0.10 -> 0.12 so
+squeezing past a moving person is not cheaper than going around. `BaseObstacle`
+aggregates on trajectory endpoints only; `ObstacleFootprint` would score the
+whole path but costs 20-30x and would starve the 3-core board.
 
 The cloud is the **plain XYZ** cloud (`/camera/depth/points`), not the colored
 one. The projection node only needs `x/y/z` and `camera_info`, while the

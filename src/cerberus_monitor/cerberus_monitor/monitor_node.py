@@ -41,6 +41,10 @@ class MonitorNode(Node):
         self.declare_parameter('qos', 1)
         self.declare_parameter('username', '')
         self.declare_parameter('password', '')
+        # 公网 broker 强制 TLS；本地/内网 broker 保持 false 即可
+        self.declare_parameter('mqtt_tls', False)
+        self.declare_parameter('mqtt_ca_certs', '')
+        self.declare_parameter('mqtt_tls_insecure', False)
         self.declare_parameter('device_id', 'cerberus_01')
         self.declare_parameter('mqtt_client_id', '')
         self.declare_parameter('mqtt_topic_prefix', 'cerberus')
@@ -68,7 +72,10 @@ class MonitorNode(Node):
             broker_host, broker_port, client_id=client_id,
             keepalive=param('keepalive').value, qos=param('qos').value,
             username=param('username').value, password=param('password').value,
-            logger=self.get_logger())
+            logger=self.get_logger(),
+            tls=bool(param('mqtt_tls').value),
+            ca_certs=str(param('mqtt_ca_certs').value),
+            tls_insecure=bool(param('mqtt_tls_insecure').value))
         self.mqtt.connect()
 
         # ---- 上行订阅 ----

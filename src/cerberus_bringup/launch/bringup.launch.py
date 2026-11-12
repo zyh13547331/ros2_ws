@@ -117,13 +117,12 @@ def generate_launch_description():
         return found
 
     # slam_toolbox 的 posegraph 前缀（不带扩展名）。和 yaml 地图一样两处都找一遍。
+    # 不能写死 room_1025：那台机器上 room_1025 只有 cartographer 的 .pbstream
+    # 和 map_saver 的 .pgm/.yaml，没有 .posegraph，写死会让默认启动必然回退。
+    # 这里优先挑「真实存在 posegraph 的」那个，择优顺序与 _map_dirs 一致。
     _slam_candidates = [os.path.join(d, 'room_1025') for d in _map_dirs]
-    default_slam_map = next(
-        (p for p in _slam_candidates
-         if os.path.isfile(p + '.posegraph')), _slam_candidates[0])
 
-    def available_posegraphs():
-        """列出两处地图目录里所有 posegraph 前缀，供报错时提示可选值。"""
+    def _posegraph_prefixes():
         found = []
         for d in _map_dirs:
             if os.path.isdir(d):
@@ -131,6 +130,16 @@ def generate_launch_description():
                           for f in sorted(os.listdir(d))
                           if f.endswith('.posegraph')]
         return found
+
+    default_slam_map = next(
+        (p for p in _posegraph_prefixes()
+         if os.path.isfile(p + '.data')),
+        next((p for p in _slam_candidates
+              if os.path.isfile(p + '.posegraph')), _slam_candidates[0]))
+
+    def available_posegraphs():
+        """列出两处地图目录里所有 posegraph 前缀，供报错时提示可选值。"""
+        return _posegraph_prefixes()
 
     # ---- 定位后端 ----
     # amcl         : map.yaml + map_server + amcl（粒子滤波，CPU 最低）
@@ -288,6 +297,7 @@ def generate_launch_description():
     # 可手动关闭以节省 USB 带宽和 CPU。
     use_point_cloud = LaunchConfiguration('use_point_cloud')
     use_semantic_projection = LaunchConfiguration('use_semantic_projection')
+    use_byte_tracker = LaunchConfiguration('use_byte_tracker')
     camera = IncludeLaunchDescription(
         AnyLaunchDescriptionSource(
             os.path.join(astra_dir, 'launch', 'astro_pro_plus.launch.xml')
@@ -469,6 +479,16 @@ def generate_launch_description():
             ])))
             acts.append(SetLaunchConfiguration('localization', 'amcl'))
             mode = 'amcl'
+            # 回退到 amcl 时必须补一个地图路径：调用方常常只传了 slam_map，
+            # 没传 map，此时 map 仍是 bringup 的默认值（默认不为空）；
+            # 但如果默认值也被父 launch 覆盖成空（父 launch 声明了同名参数时
+            # 会这样），导航会静默不启动，只剩一句「既没有地图也没有 posegraph」。
+            # 这里兜到 default_map，让「有 yaml 就一定能导航」。
+            if not LaunchConfiguration('map').perform(context).strip():
+                if os.path.isfile(default_map):
+                    acts.append(SetLaunchConfiguration('map', default_map))
+                    acts.append(LogInfo(
+                        msg='bringup: 回退 amcl 时 map 为空，已兜底用 ' + default_map))
 
         # ---- amcl 分支：校验 map yaml ----
         raw = LaunchConfiguration('map').perform(context).strip()
@@ -762,9 +782,28 @@ def generate_launch_description():
         ])),
     )
 
+    # ByteTrack 跟踪：/cerberus/detections -> /cerberus/tracks（带 track_id）。
+    # 下游两个用途：语义投影估速度后把圆盘换成椭圆；follow_person 锁目标。
+    # 依赖 pip 包 supervision（pip3 install --no-deps supervision==0.30.0），
+    # 没装时该节点会自己打印安装命令后退出，不影响其他节点。
+    tracker = Node(
+        package='cerberus_vision',
+        executable='byte_tracker_node',
+        name='byte_tracker',
+        parameters=[
+            os.path.join(vision_dir, 'config', 'tracker_params.yaml'),
+        ],
+        output='screen',
+        condition=IfCondition(PythonExpression([
+            "'true' if ('", use_vision, "'.lower() in ('true','1','yes'))",
+            " and ('", use_byte_tracker,
+            "'.lower() in ('true','1','yes')) else 'false'",
+        ])),
+    )
+
     vision_delayed = TimerAction(
         period=delay('vision_delay'),
-        actions=[vision, projection],
+        actions=[vision, projection, tracker],
     )
 
     # 视觉是常驻进程，运行中不用重启就能开关/调参（见 cerberus_vision/README）
@@ -842,6 +881,11 @@ def generate_launch_description():
             description='是否启动语义障碍投影（给 Nav2 代价地图补低矮障碍）。'
                         '默认走深度图（depth_source: image），不需要点云；'
                         'follow 模式会保证启用'),
+        DeclareLaunchArgument(
+            'use_byte_tracker', default_value='true',
+            description='是否启动 ByteTrack 跟踪节点（/cerberus/tracks）。'
+                        '关掉后语义投影退化为固定圆盘，follow_person 退回'
+                        '「位置接近」连续性判据；需要 pip 包 supervision'),
         DeclareLaunchArgument(
             'color_fps', default_value='30',
             description='彩色帧率。【必须是 30】Astra Pro Plus 的 UVC 只支持 '

@@ -1,7 +1,7 @@
 # ROS 发布者封装
 import math
 from rclpy.node import Node
-from sensor_msgs.msg import Imu, NavSatFix, NavSatStatus, Range
+from sensor_msgs.msg import BatteryState, Imu, NavSatFix, NavSatStatus, Range
 
 from cerberus_chassis.x5_protocol import FLAG_IMU_STALE
 
@@ -19,6 +19,7 @@ class Publishers:
         self.pub_us_l = node.create_publisher(Range, 'ultrasonic/left', 10)
         self.pub_us_c = node.create_publisher(Range, 'ultrasonic/center', 10)
         self.pub_us_r = node.create_publisher(Range, 'ultrasonic/right', 10)
+        self.pub_batt = node.create_publisher(BatteryState, 'battery_state', 10)
         # 固件上行帧里没有角速度，用 yaw 差分估计给 EKF 用
         self._last_yaw = None
         self._last_yaw_time = None
@@ -98,6 +99,27 @@ class Publishers:
             gps.status.status = NavSatStatus.STATUS_SBAS_FIX
         gps.status.service = NavSatStatus.SERVICE_GPS
         self.pub_gps.publish(gps)
+
+    def publish_battery(self, f, stamp):
+        """电池电压/电量。固件 batt_mv=0 表示采样未就绪，此时只发 present=False。"""
+        msg = BatteryState()
+        msg.header.stamp = stamp
+        msg.header.frame_id = 'base_link'
+        voltage = f.batt_voltage_v
+        percent = f.batt_percent
+        msg.present = voltage is not None
+        msg.voltage = float('nan') if voltage is None else voltage
+        msg.percentage = float('nan') if percent is None else percent / 100.0
+        if msg.present:
+            msg.cell_voltage = [voltage]
+            msg.power_supply_technology = BatteryState.POWER_SUPPLY_TECHNOLOGY_LION
+            # 只有电压，没有电流传感器，不可判定充/放电
+            msg.power_supply_status = BatteryState.POWER_SUPPLY_STATUS_UNKNOWN
+            msg.power_supply_health = BatteryState.POWER_SUPPLY_HEALTH_GOOD
+        else:
+            msg.power_supply_status = BatteryState.POWER_SUPPLY_STATUS_UNKNOWN
+            msg.power_supply_health = BatteryState.POWER_SUPPLY_HEALTH_UNKNOWN
+        self.pub_batt.publish(msg)
 
     def publish_ultrasonic(self, f, stamp):
         # frame_id 必须与 URDF 里的 link 名一致（ultrasonic_*_link），否则 TF 接不上

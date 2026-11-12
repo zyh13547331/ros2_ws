@@ -23,7 +23,9 @@ from launch_ros.parameter_descriptions import ParameterValue
 _STR_KEYS = (
     'broker_host', 'username', 'password', 'device_id', 'mqtt_client_id',
     'mqtt_topic_prefix', 'task_status_topic', 'odom_topic', 'task_command_topic',
+    'mqtt_ca_certs',
 )
+_BOOL_KEYS = ('mqtt_tls', 'mqtt_tls_insecure')
 _INT_KEYS = ('broker_port', 'keepalive', 'qos')
 _FLOAT_KEYS = ('position_interval',)
 
@@ -36,7 +38,12 @@ def generate_launch_description():
     # 命令行 launch 参数（默认值取自 yaml）仍可覆盖，二者不会打架。
     # 想整体换一套参数时，直接覆盖 params_file 指向另一个 yaml 即可。
     with open(default_params, 'r', encoding='utf-8') as handle:
-        defaults = yaml.safe_load(handle)['cerberus_monitor']['ros__parameters']
+        raw_defaults = yaml.safe_load(handle)
+    defaults = raw_defaults['cerberus_monitor']['ros__parameters']
+    # remote_bridge 是**另一个节点段**，默认值要单独取：
+    # teleop_topic / teleop_mode 只在它下面，monitor_node 不认这两个键。
+    bridge_defaults = raw_defaults.get('remote_bridge', {}).get(
+        'ros__parameters', {})
 
     # 每个 yaml 键都暴露成同名 launch 参数，保证「launch 参数名 == 节点参数名」
     declare_args = [
@@ -48,6 +55,17 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'with_bridge', default_value='false',
             description='是否同时启动 remote_bridge（MQTT 命令 -> ROS 业务接口）'),
+        # 这两个只对 remote_bridge 生效。暴露成 launch 参数是为了让
+        # system.launch.py 能把「网页 -> 人工控制」这条链路一次性配好，
+        # 而不用为了改一个话题名去改 yaml。
+        DeclareLaunchArgument(
+            'teleop_topic',
+            default_value=str(bridge_defaults.get('teleop_topic', 'cmd_vel_teleop')),
+            description='人工控制发布的话题，必须与 mode_manager.source_teleop 一致'),
+        DeclareLaunchArgument(
+            'teleop_mode',
+            default_value=str(bridge_defaults.get('teleop_mode', 'teleop')),
+            description='teleop.enable 时切到的模式，留空表示不切'),
     ]
     for key in _STR_KEYS:
         declare_args.append(DeclareLaunchArgument(
@@ -57,6 +75,10 @@ def generate_launch_description():
         declare_args.append(DeclareLaunchArgument(
             key, default_value=str(defaults[key]),
             description=f'监控桥参数 {key}（整数）'))
+    for key in _BOOL_KEYS:
+        declare_args.append(DeclareLaunchArgument(
+            key, default_value=str(defaults[key]).lower(),
+            description=f'监控桥参数 {key}（true/false）'))
     for key in _FLOAT_KEYS:
         declare_args.append(DeclareLaunchArgument(
             key, default_value=str(defaults[key]),
@@ -67,6 +89,10 @@ def generate_launch_description():
     overrides.update({
         key: ParameterValue(LaunchConfiguration(key), value_type=int)
         for key in _INT_KEYS
+    })
+    overrides.update({
+        key: ParameterValue(LaunchConfiguration(key), value_type=bool)
+        for key in _BOOL_KEYS
     })
     overrides.update({
         key: ParameterValue(LaunchConfiguration(key), value_type=float)
@@ -90,7 +116,11 @@ def generate_launch_description():
         executable='remote_bridge',
         name='remote_bridge',
         output='screen',
-        parameters=[LaunchConfiguration('params_file')],
+        parameters=[
+            LaunchConfiguration('params_file'),
+            {'teleop_topic': LaunchConfiguration('teleop_topic'),
+             'teleop_mode': LaunchConfiguration('teleop_mode')},
+        ],
         condition=IfCondition(LaunchConfiguration('with_bridge')),
     )
 

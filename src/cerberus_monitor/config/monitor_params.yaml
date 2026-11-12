@@ -14,6 +14,12 @@ cerberus_monitor:
     qos: 1                       # 0 最多一次 / 1 至少一次 / 2 恰好一次
     username: ""                 # broker 用户名，空 = 匿名
     password: ""                 # broker 密码，空 = 无密码
+    # 公网 broker（HiveMQ Cloud / EMQX Cloud）强制 TLS，必须开；内网不用。
+    # ca_certs 留空 = 用系统 CA 库（Let's Encrypt 证书开箱即用），
+    # 只有自签证书才填 cafile 路径。tls_insecure 仅供调试，会关掉主机名校验。
+    mqtt_tls: false
+    mqtt_ca_certs: ""
+    mqtt_tls_insecure: false
 
     # ---- 设备标识 ----
     # 决定上下行主题：<mqtt_topic_prefix>/<device_id>/<task_status|position|command>
@@ -47,6 +53,10 @@ remote_bridge:
     qos: 1
     username: ""
     password: ""
+    # 与上面 cerberus_monitor 段保持一致：公网 broker 必须同时开 TLS
+    mqtt_tls: false
+    mqtt_ca_certs: ""
+    mqtt_tls_insecure: false
     device_id: cerberus_01
     # 留空会落成 <device_id>-bridge，避免与 monitor_node 同 client_id 互踢
     mqtt_client_id: ""
@@ -63,7 +73,13 @@ remote_bridge:
     navigate_to_pose_action: /navigate_to_pose
     follow_waypoints_action: /follow_waypoints
     initial_pose_topic: /initialpose
-    teleop_topic: cmd_vel
+    # 人工控制专用话题。不能是 cmd_vel：启用任务层后底盘只订 cmd_vel_mux，
+    # 而 cmd_vel 是 Nav2 的输出，直接往里面写会和规划器抢方向盘。
+    # 这条话题由 mode_manager 的 source_teleop（同名）转发，两边必须一致。
+    teleop_topic: cmd_vel_teleop
+    # 电池电压与底盘状态（state/flags/fault_code/超声年龄/GPS 星数）的来源。
+    # chassis_driver 1Hz 发布，bridge 折入 telemetry 的 power / chassis 字段。
+    diagnostics_topic: /diagnostics
 
     # ---- 行为 ----
     indoor_mode: patrol        # 室内点导航前先切到此模式，让仲裁器转发速度
@@ -72,14 +88,17 @@ remote_bridge:
     teleop_max_v: 0.20         # m/s，硬上限；远程只能收紧不能放大
     teleop_max_w: 0.80         # rad/s
     # 人工接管时自动切到的模式；留空 = 不切。
-    # 注意：mode_manager 的 MODES 里没有 teleop，启用任务层时会被拒绝，
-    # 需要先在 mode_manager 里加一个 teleop 速度源，或把此值设成已有模式。
-    teleop_mode: ""
+    # mode_manager 已有 teleop 模式与 cmd_vel_teleop 源，
+    # 不切的话仲裁器会一直发 0，人工控制等于无效。
+    teleop_mode: teleop
     teleop_timeout: 0.5        # s，超时自动停车
     ack_teleop_cmd: false      # 20Hz 指令默认不回 ack，避免流量翻倍
 
     # ---- 节奏 ----
     dispatch_rate: 50.0        # 命令队列消费频率 Hz
-    telemetry_interval: 30.0   # 遥测上报周期 s，<=0 关闭
+    telemetry_interval: 2.0    # 遥测上报周期 s，<=0 关闭。
+                               # 30s 时看板上电量半分钟才走一格，体感像"卡住"；
+                               # 2s 约 21MB/天（4G 套餐可忽略），配合云 broker 端到端延迟 ~100ms。
+                               # 纯省流量可改回 10~30s。
     dedup_size: 200            # msg_id 去重窗口
     queue_size: 100

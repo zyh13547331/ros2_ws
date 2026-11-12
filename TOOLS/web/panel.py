@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Cerberus 网页控制面板（单文件，只依赖 paho-mqtt）。
+
+为什么不用 Flask / rosbridge
+----------------------------
+车上已经有 remote_bridge 把 MQTT 命令翻译成 ROS 服务/动作，所以网页只需要
+一个 MQTT 客户端 + 一个静态页。多引一个 Web 框架、多开一个 rosbridge 端口，
+在 3 核板子上都是纯负担；标准库 http.server 足够支撑一个人点按钮。
+
+链路
+----
+    浏览器 --HTTP--> 本进程 --MQTT--> remote_bridge --ROS--> mode_manager / Nav2
+    浏览器 <--SSE/轮询-- 本进程 <--MQTT-- <prefix>/<device>/telemetry|ack|event
+
+用法
+----
+  # 在本机（或车上）起面板，broker 指向实际 broker
+  python3 TOOLS/web/panel.py --host 0.0.0.0 --port 8080 \
+      --broker 127.0.0.1 --device cerberus_01
+
+  # 浏览器打开 http://<车IP>:8080
+  # 没配 broker 时页面仍能打开，只是显示"未连接"——便于先验证 UI
+
+安全
+----
+* 默认只监听 127.0.0.1；要给局域网访问必须显式 --host 0.0.0.0。
+* 不做鉴权。放到公网前必须自己加反向代理 + 认证，或者干脆只挂 Tailscale。
+* 急停按钮发的是 safety.estop（会调 /chassis/estop 锁存），不是"发 0 速度"。
+"""
+
+import argparse
+import json
+import os
+import threading
+import time
+import uuid
+from collections import deque
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+try:
+    import paho.mqtt.client as mqtt
+except ImportError:  # 允许无 MQTT 时只预览 UI
+    mqtt = None
+
+# 命令优先级必须与 remote_bridge.PRIORITY 保持一致：
+# 急停 0、人工控制 1、业务命令 2、查询 3。
+PRIORITY = {
+    'safety.estop': 0,
+    'safety.clear_estop': 0,
+    'teleop.enable': 1,
+    'teleop.cmd': 1,
+    'teleop.disable': 1,
+    'follow.start': 2,
+    'follow.stop': 2,
+    'mode.set': 2,
+    'nav.cancel': 2,
+}
+
+STATE_LOCK = threading.Lock()
+STATE = {
+    'connected': False,
+    'telemetry': {},
+    'acks': [],
+    'events': [],
+    'task_status': {},
+    'last_error': '',
+}
+ACKS = deque(maxlen=20)
+EVENTS = deque(maxlen=20)
+
+
+# --------------------------------------------------------------- MQTT 侧
+
+class Bridge:
+    """极薄的 MQTT 封装：发命令 + 收状态。回调线程里只改内存，不碰 ROS。"""
+
+    def __init__(self, broker, port, device, prefix, username, password,
+                 client_id):
+        self.prefix = prefix.strip('/')
+        self.device = device
+        self.cmd_topic = f'{self.prefix}/{device}/command'
+        self.client = None
+        if mqtt is None:
+            STATE['last_error'] = '未安装 paho-mqtt，无法连接 broker'
+            return
+
+        self.client = mqtt.Client(client_id=client_id, clean_session=True)
+        if username:
+            self.client.username_pw_set(username, password)
+        self.client.on_connect = self._on_connect
+        self.client.on_disconnect = self._on_disconnect
+        self.client.on_message = self._on_message
+        try:
+            self.client.connect(broker, port, keepalive=30)
+        except Exception as exc:      # noqa: BLE001 - 页面要能显示原因
+            STATE['last_error'] = f'连接 broker {broker}:{port} 失败：{exc}'
+            return
+        self.client.loop_start()
+
+    # ---- 回调 ----
+    def _on_connect(self, client, userdata, flags, rc):
+        with STATE_LOCK:
+            STATE['connected'] = rc == 0
+            STATE['last_error'] = '' if rc == 0 else f'MQTT rc={rc}'
+        if rc == 0:
+            for suffix in ('telemetry', 'ack', 'event', 'task_status'):
+                client.subscribe(f'{self.prefix}/{self.device}/{suffix}', qos=1)
+
+    def _on_disconnect(self, client, userdata, rc):
+        with STATE_LOCK:
+            STATE['connected'] = False
+
+    def _on_message(self, client, userdata, msg):
+        try:
+            payload = json.loads(msg.payload.decode('utf-8'))
+        except (UnicodeDecodeError, ValueError):
+            payload = {'raw': msg.payload[:200].decode('utf-8', 'replace')}
+        suffix = msg.topic.rsplit('/', 1)[-1]
+        with STATE_LOCK:
+            if suffix == 'telemetry':
+                STATE['telemetry'] = payload
+            elif suffix == 'ack':
+                ACKS.appendleft(payload)
+            elif suffix == 'event':
+                EVENTS.appendleft(payload)
+            elif suffix == 'task_status':
+                STATE['task_status'] = payload
+            STATE['acks'] = list(ACKS)
+            STATE['events'] = list(EVENTS)
+
+    # ---- 发送 ----
+    def send(self, command_type, payload=None, ttl_ms=3000):
+        if self.client is None or not STATE['connected']:
+            return False, '未连接 broker'
+        envelope = {
+            'msg_id': str(uuid.uuid4()),
+            'ts': time.time(),
+            'ttl_ms': ttl_ms,
+            'priority': PRIORITY.get(command_type, 2),
+            'command_type': command_type,
+            'task_id': f'web-{int(time.time()) % 100000}',
+            'payload': payload or {},
+        }
+        # teleop.cmd 20Hz 级别，不给它 ack，避免流量翻倍（与桥的约定一致）
+        info = self.client.publish(self.cmd_topic, json.dumps(envelope), qos=1)
+        return info.rc == 0, ''
+
+
+# ------------------------------------------------------------------ HTTP 侧
+
+PAGE = """<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cerberus 控制台</title>
+<style>
+ :root{--bg:#0f1115;--card:#181c24;--fg:#e6e9ef;--dim:#8b93a7;--ok:#3fb950;--bad:#f85149;--warn:#d29922}
+ *{box-sizing:border-box} body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+ header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #232838}
+ #dot{width:10px;height:10px;border-radius:50%;background:var(--bad)}
+ main{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;padding:16px}
+ .card{background:var(--card);border:1px solid #232838;border-radius:12px;padding:14px}
+ h2{margin:0 0 10px;font-size:14px;letter-spacing:.08em;color:var(--dim);text-transform:uppercase}
+ button{width:100%;padding:12px;margin:0 0 8px;border-radius:9px;border:1px solid #2d3446;background:#232a38;color:var(--fg);font-size:15px;cursor:pointer}
+ button:hover{background:#2b3345} button:active{transform:translateY(1px)}
+ button.stop{background:#3d1519;border-color:#7d2027}
+ button.go{background:#14321c;border-color:#2b6a3a}
+ .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+ .pad button{margin:0;font-size:18px}
+ kbd{font-family:ui-monospace,monospace;background:#11151d;padding:1px 5px;border-radius:4px;color:var(--dim)}
+ pre{margin:6px 0 0;font-size:12px;color:var(--dim);white-space:pre-wrap;word-break:break-all;max-height:180px;overflow:auto}
+ .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px}
+ .kv b{color:var(--dim);font-weight:500}
+</style></head><body>
+<header><div id="dot"></div><b>Cerberus</b><span id="conn" style="color:var(--dim)">连接中…</span>
+<span style="flex:1"></span><span id="mode" style="color:var(--warn)">模式 —</span></header>
+<main>
+ <section class="card"><h2>任务</h2>
+  <button class="go" onclick="cmd('follow.start')">跟随我</button>
+  <button onclick="cmd('mode.set',{mode:'patrol'})">巡逻</button>
+  <button onclick="cmd('nav.cancel')">取消导航</button>
+  <button onclick="cmd('mode.set',{mode:'idle'})">停止</button>
+ </section>
+ <section class="card"><h2>人工控制</h2>
+  <div class="pad">
+   <span></span><button data-t="f">▲</button><span></span>
+   <button data-t="l">◀</button><button data-t="s">■</button><button data-t="r">▶</button>
+   <span></span><button data-t="b">▼</button><span></span>
+  </div>
+  <pre>按住方向键走，松开即停。急停按钮会锁存底盘。</pre>
+ </section>
+ <section class="card"><h2>安全</h2>
+  <button class="stop" onclick="cmd('safety.estop')">急停</button>
+  <button onclick="cmd('safety.clear_estop')">解除急停</button>
+  <pre id="err"></pre>
+ </section>
+ <section class="card"><h2>状态</h2><div class="kv" id="tele"></div></section>
+ <section class="card"><h2>回执 / 事件</h2><pre id="log"></pre></section>
+</main>
+<script>
+let teleopOn=false, timer=null, active=null;
+const V=0.18, W=0.8;
+async function cmd(t,p){await post('/api/command',{command_type:t,payload:p||{}});}
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!j.ok){document.getElementById('err').textContent=j.message||'发送失败';}}
+async function tele(vx,wz){
+  if(!teleopOn){await post('/api/command',{command_type:'teleop.enable',payload:{}});teleopOn=true;}
+  await post('/api/teleop',{vx,wz});
+}
+function hold(btn){
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();active=btn.dataset.t;startTimer();});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,()=>{if(active===btn.dataset.t){stopTimer();}}));
+}
+function startTimer(){stopTimer(false);tick();timer=setInterval(tick,100);}
+function stopTimer(disable=true){if(timer){clearInterval(timer);timer=null;}active=null;tele(0,0);if(disable&&teleopOn){post('/api/command',{command_type:'teleop.disable',payload:{}});teleopOn=false;}}
+function tick(){const m={f:[V,0],b:[-V*0.5,0],l:[0,W],r:[0,-W],s:[0,0]}[active||'s'];tele(m[0],m[1]);}
+document.querySelectorAll('.pad button').forEach(hold);
+document.addEventListener('keydown',e=>{const k={ArrowUp:'f',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}[e.key];if(k&&active!==k){active=k;startTimer();}});
+document.addEventListener('keyup',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))stopTimer();});
+let last='';
+async function poll(){
+  try{
+    const r=await fetch('/api/state'); const s=await r.json();
+    document.getElementById('dot').style.background=s.connected?'var(--ok)':'var(--bad)';
+    document.getElementById('conn').textContent=s.connected?'已连接':'未连接';
+    const t=s.telemetry||{};
+    document.getElementById('mode').textContent='模式 '+(t.mode||s.mode||'—');
+    document.getElementById('tele').innerHTML=Object.entries({mode:t.mode,estop:t.estop,teleop:t.teleop,mqtt:t.mqtt_connected,
+      battery:t.battery&&t.battery.percentage,batt_v:t.power&&t.power.batt_v,gps_sat:t.chassis&&t.chassis.gps_sat,
+      x:t.pose&&t.pose.x,y:t.pose&&t.pose.y}).map(([k,v])=>`<b>${k}</b><span>${v===undefined?'—':v}</span>`).join('');
+    document.getElementById('err').textContent=s.last_error||'';
+    const log=[...(s.events||[]).map(e=>'event '+JSON.stringify(e)),...(s.acks||[]).map(a=>'ack '+JSON.stringify(a))].join('\\n');
+    if(log!==last){last=log;document.getElementById('log').textContent=log;}
+  }catch(e){document.getElementById('conn').textContent='面板断开';}
+}
+setInterval(poll,500); poll();
+</script></body></html>
+"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    bridge = None
+
+    def log_message(self, fmt, *args):      # 静音默认访问日志
+        return
+
+    def _send(self, code, body, ctype='application/json'):
+        data = body.encode('utf-8') if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header('Content-Type', ctype + '; charset=utf-8')
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):                        # noqa: N802 - BaseHTTPRequestHandler 约定
+        if self.path in ('/', '/index.html'):
+            self._send(200, PAGE, 'text/html')
+        elif self.path.startswith('/api/state'):
+            with STATE_LOCK:
+                snapshot = json.loads(json.dumps(STATE, default=str))
+            self._send(200, json.dumps(snapshot))
+        else:
+            self._send(404, '{"ok":false,"message":"not found"}')
+
+    def do_POST(self):                       # noqa: N802
+        length = int(self.headers.get('Content-Length') or 0)
+        try:
+            body = json.loads(self.rfile.read(length) or b'{}')
+        except ValueError:
+            self._send(400, '{"ok":false,"message":"bad json"}')
+            return
+
+        if self.path == '/api/teleop':
+            vx = float(body.get('vx', 0.0))
+            wz = float(body.get('wz', 0.0))
+            ok, msg = self.bridge.send(
+                'teleop.cmd', {'vx': vx, 'wz': wz}, ttl_ms=1500)
+        elif self.path == '/api/command':
+            ctype = str(body.get('command_type', '')).strip()
+            if not ctype:
+                self._send(400, '{"ok":false,"message":"缺少 command_type"}')
+                return
+            ok, msg = self.bridge.send(ctype, body.get('payload') or {})
+        else:
+            self._send(404, '{"ok":false,"message":"not found"}')
+            return
+
+        self._send(200 if ok else 503,
+                   json.dumps({'ok': ok, 'message': msg}))
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Cerberus 网页控制面板')
+    parser.add_argument('--host', default='127.0.0.1',
+                        help='监听地址；要给局域网访问设 0.0.0.0')
+    parser.add_argument('--port', type=int, default=8080)
+    parser.add_argument('--broker', default=os.environ.get('MQTT_HOST', '127.0.0.1'))
+    parser.add_argument('--broker-port', type=int,
+                        default=int(os.environ.get('MQTT_PORT', '1883')))
+    parser.add_argument('--device', default=os.environ.get('DEVICE_ID', 'cerberus_01'))
+    parser.add_argument('--prefix', default=os.environ.get('MQTT_PREFIX', 'cerberus'))
+    parser.add_argument('--username', default=os.environ.get('MQTT_USER', ''))
+    parser.add_argument('--password', default=os.environ.get('MQTT_PASS', ''))
+    parser.add_argument('--client-id', default=f'cerberus-web-{os.getpid()}')
+    args = parser.parse_args()
+
+    Handler.bridge = Bridge(args.broker, args.broker_port, args.device,
+                            args.prefix, args.username, args.password,
+                            args.client_id)
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    print(f'面板已启动：http://{args.host}:{args.port}  '
+          f'(broker {args.broker}:{args.broker_port}, device {args.device})')
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if Handler.bridge.client is not None:
+            Handler.bridge.client.loop_stop()
+
+
+if __name__ == '__main__':
+    main()

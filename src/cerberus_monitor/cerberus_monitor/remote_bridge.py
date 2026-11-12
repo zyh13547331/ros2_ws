@@ -54,6 +54,7 @@ from collections import OrderedDict
 import rclpy
 from action_msgs.msg import GoalStatus
 from cerberus_msgs.srv import SetMode
+from diagnostic_msgs.msg import DiagnosticArray
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, Twist
 from nav2_msgs.action import FollowWaypoints, NavigateToPose
 from rclpy.action import ActionClient
@@ -113,7 +114,7 @@ GOAL_STATUS_NAME = {
     GoalStatus.STATUS_ABORTED: 'ABORTED',
 }
 
-VALID_MODES = ('idle', 'follow', 'patrol', 'waypoint', 'estop')
+VALID_MODES = ('idle', 'follow', 'patrol', 'waypoint', 'estop', 'teleop')
 
 
 def _clamp(value, low, high):
@@ -207,6 +208,10 @@ class RemoteBridge(Node):
         self.declare_parameter('qos', 1)
         self.declare_parameter('username', '')
         self.declare_parameter('password', '')
+        # 公网 broker 强制 TLS；本地/内网 broker 保持 false 即可
+        self.declare_parameter('mqtt_tls', False)
+        self.declare_parameter('mqtt_ca_certs', '')
+        self.declare_parameter('mqtt_tls_insecure', False)
         self.declare_parameter('device_id', 'cerberus_01')
         self.declare_parameter('mqtt_client_id', '')
         self.declare_parameter('mqtt_topic_prefix', 'cerberus')
@@ -223,6 +228,10 @@ class RemoteBridge(Node):
         self.declare_parameter('follow_waypoints_action', '/follow_waypoints')
         self.declare_parameter('initial_pose_topic', '/initialpose')
         self.declare_parameter('teleop_topic', 'cmd_vel')
+        # 电池电压/底盘状态来自底盘驱动的诊断话题（由 chassis_driver 1Hz 发布）。
+        # 拿它一个话题就能拿到 batt_mv/batt_v/batt_pct/state/flags/fault_code 等，
+        # 不必再单独订阅 /battery_state 和底盘遥测。
+        self.declare_parameter('diagnostics_topic', '/diagnostics')
 
         # ---- 行为参数 ----
         # 室内单点/多点导航要先把仲裁器切到会转发 cmd_vel 的模式，
@@ -243,7 +252,8 @@ class RemoteBridge(Node):
 
         # ---- 节奏与去重 ----
         self.declare_parameter('dispatch_rate', 50.0)
-        self.declare_parameter('telemetry_interval', 30.0)
+        # 遥测看板要实时，2s 一次；30s 时电量半分钟才动一格，像卡住
+        self.declare_parameter('telemetry_interval', 2.0)
         self.declare_parameter('dedup_size', 200)
         self.declare_parameter('queue_size', 100)
 
@@ -274,7 +284,7 @@ class RemoteBridge(Node):
         self.outdoor_enabled = bool(param('outdoor_enabled').value)
         self.ack_teleop_cmd = bool(param('ack_teleop_cmd').value)
         self.telemetry_interval = _as_float(
-            param('telemetry_interval').value, 30.0)
+            param('telemetry_interval').value, 2.0)
         dedup_size = max(10, _as_int(param('dedup_size').value, 200))
         queue_size = max(10, _as_int(param('queue_size').value, 100))
 
@@ -291,6 +301,10 @@ class RemoteBridge(Node):
         self._active_goal = None        # 当前 action goal handle
         self._active_kind = ''
         self._last_goal = None          # (kind, goal_msg)，供 task.resume 重发
+        # 最近一帧底盘诊断（key -> 字符串值），telemetry 里再转成数字
+        self._diag_values = {}
+        self._diag_level = None
+        self._diag_message = ''
 
         # ---- MQTT ----
         self.mqtt = MqttClient(
@@ -301,7 +315,10 @@ class RemoteBridge(Node):
             qos=param('qos').value,
             username=str(param('username').value),
             password=str(param('password').value),
-            logger=self.get_logger())
+            logger=self.get_logger(),
+            tls=bool(param('mqtt_tls').value),
+            ca_certs=str(param('mqtt_ca_certs').value),
+            tls_insecure=bool(param('mqtt_tls_insecure').value))
         self.mqtt.subscribe(self.topic_command, self._on_mqtt_message)
         self.mqtt.connect()
 
@@ -329,6 +346,9 @@ class RemoteBridge(Node):
         self.create_subscription(
             String, str(param('mode_state_topic').value),
             self._on_mode_state, 10)
+        self.create_subscription(
+            DiagnosticArray, str(param('diagnostics_topic').value),
+            self._on_diagnostics, 10)
 
         # ---- 定时器 ----
         self.create_timer(1.0 / max(1.0, _as_float(
@@ -863,6 +883,27 @@ class RemoteBridge(Node):
         self._mode = str(msg.data).strip().lower()
         self._mode_state_at = time.monotonic()
 
+    def _on_diagnostics(self, msg):
+        """缓存底盘诊断（chassis_driver 1Hz 发布）。
+
+        只做「摊平成 key -> 字符串」，类型转换放到 _publish_telemetry 里做：
+        这里跑在 ROS 回调线程，越简单越不容易卡住 1Hz 的诊断流。
+        """
+        if not msg.status:
+            return
+        values = {}
+        for st in msg.status:
+            for kv in st.values:
+                values[kv.key] = kv.value
+        self._diag_values = values
+        # DiagnosticStatus.level 在 rclpy 里是 byte（uint8），不是 int：
+        # 直接 int(level) 会抛 ValueError: invalid literal ... b'\x00'
+        level = msg.status[0].level
+        if isinstance(level, (bytes, bytearray)):
+            level = level[0] if len(level) else 0
+        self._diag_level = int(level)
+        self._diag_message = str(msg.status[0].message)
+
     def _mode_manager_alive(self):
         return (self._mode_state_at > 0.0
                 and time.monotonic() - self._mode_state_at < 3.0)
@@ -1001,6 +1042,36 @@ class RemoteBridge(Node):
         except (OSError, AttributeError):
             load1 = None
 
+        # 底盘诊断 -> 结构化字段。诊断里的值全是字符串，这里统一转类型，
+        # 转换失败（含固件侧报的 'None'）一律给 None，不要塞 'None' 给前端。
+        diag = self._diag_values
+        if diag:
+            batt_v = _as_float(diag.get('batt_v'), None)
+            power = {
+                'batt_mv': _as_int(diag.get('batt_mv'), None),
+                'batt_v': None if batt_v is None else round(batt_v, 2),
+                'batt_pct': _as_int(diag.get('batt_pct'), None),
+            }
+            chassis = {
+                'state': diag.get('state'),
+                'flags': diag.get('flags'),
+                'fault_code': diag.get('fault_code'),
+                'reset_reason': diag.get('reset_reason'),
+                'link_alive': str(diag.get('link_alive', '')).lower() == 'true',
+                'us_age_ms': _as_int(diag.get('us_age_ms'), None),
+                'imu_age_ms': _as_int(diag.get('imu_age_ms'), None),
+                'gps_fix': _as_int(diag.get('gps_fix'), None),
+                'gps_sat': _as_int(diag.get('gps_sat'), None),
+                'speed_left_mmps': _as_int(diag.get('speed_left_mmps'), None),
+                'speed_right_mmps': _as_int(diag.get('speed_right_mmps'), None),
+                'level': self._diag_level,
+                'message': self._diag_message,
+            }
+        else:
+            # 还没收到过诊断帧：底盘驱动没起来，或话题名不匹配
+            power = None
+            chassis = None
+
         payload = {
             'device_id': self.device_id,
             'ts': time.time(),
@@ -1010,6 +1081,8 @@ class RemoteBridge(Node):
             'teleop': self._teleop,
             'paused': self._paused,
             'active_goal': self._active_kind or None,
+            'power': power,
+            'chassis': chassis,
             'net': {
                 'iface': iface,
                 'ip': _read_iface_ip(iface),

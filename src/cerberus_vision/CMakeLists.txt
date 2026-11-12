@@ -113,6 +113,12 @@ install(PROGRAMS scripts/semantic_projection_node.py
   DESTINATION lib/${PROJECT_NAME}
   RENAME semantic_projection_node
 )
+# ByteTrack 跟踪节点（纯 Python，依赖 pip 包 supervision，见脚本头部说明）。
+# 同样要 RENAME：去掉 .py 才能被 ros2 run / launch 按 executable 名找到。
+install(PROGRAMS scripts/byte_tracker_node.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME byte_tracker_node
+)
 install(DIRECTORY launch/
   DESTINATION share/${PROJECT_NAME}/launch
   FILES_MATCHING PATTERN "*.py")

@@ -4,6 +4,7 @@
   astra_camera            -> /camera/color/image_raw、/camera/color/camera_info、
                              /camera/depth/points（配准后的纯 xyz 点云）
   vision_node             -> /cerberus/detections（只做检测）
+  byte_tracker_node       -> /cerberus/tracks（检测 + 稳定的 track_id）
   semantic_projection     -> /semantic_obstacles（检测框 + 深度 = 3D 障碍点）
   Nav2                    -> 消费 /semantic_obstacles 做避障决策
 
@@ -42,6 +43,7 @@ def generate_launch_description():
 
     params_file = LaunchConfiguration('projection_params_file')
     vision_params_file = LaunchConfiguration('vision_params_file')
+    tracker_params_file = LaunchConfiguration('tracker_params_file')
     color_topic = LaunchConfiguration('color_image_topic')
 
     # 相机：必须开硬件深度配准（D2C），否则点云和彩色图对不上。
@@ -89,6 +91,19 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration('start_projection')),
     )
 
+    # ByteTrack：给检测框分配稳定 track_id。
+    # 有了它，语义投影才能估速度把圆盘换成椭圆，follow_person 才能锁定目标。
+    # 依赖 pip 包 supervision（pip3 install --no-deps supervision==0.30.0），
+    # 没装时节点会自己报错退出并打印安装命令，不影响其他节点。
+    tracker = Node(
+        package='cerberus_vision',
+        executable='byte_tracker_node',
+        name='byte_tracker',
+        parameters=[tracker_params_file],
+        output='screen',
+        condition=IfCondition(LaunchConfiguration('start_tracking')),
+    )
+
     mount_tf = Node(
         package='tf2_ros',
         executable='static_transform_publisher',
@@ -118,6 +133,11 @@ def generate_launch_description():
                 vision_share, 'config', 'vision_params.yaml'),
             description='vision_node 参数文件'),
         DeclareLaunchArgument(
+            'tracker_params_file',
+            default_value=os.path.join(
+                vision_share, 'config', 'tracker_params.yaml'),
+            description='ByteTrack 跟踪节点参数文件'),
+        DeclareLaunchArgument(
             'color_image_topic', default_value='/camera/color/image_raw',
             description='vision_node 订阅的彩色图话题'),
         DeclareLaunchArgument(
@@ -132,6 +152,7 @@ def generate_launch_description():
         DeclareLaunchArgument('start_camera', default_value='true'),
         DeclareLaunchArgument('start_vision', default_value='true'),
         DeclareLaunchArgument('start_projection', default_value='true'),
+        DeclareLaunchArgument('start_tracking', default_value='true'),
         DeclareLaunchArgument(
             'publish_mount_tf', default_value='true',
             description='独立运行时补 base_footprint -> camera_link；'
@@ -147,5 +168,6 @@ def generate_launch_description():
         camera,
         vision,
         projection,
+        tracker,
         mount_tf,
     ])

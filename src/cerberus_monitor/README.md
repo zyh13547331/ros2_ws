@@ -90,7 +90,35 @@ ros2 launch cerberus_monitor monitor.launch.py with_bridge:=true
 |---|---|
 | `.../ack` | 每条命令的受理结果（`ok/code/message`），`teleop.cmd` 默认除外 |
 | `.../event` | 执行结果与状态迁移：`goal_started/finished`、`mode_result`、`estop` |
-| `.../telemetry` | 周期健康度：`ppp0`/IP、load、温度、内存、磁盘、模式、接管状态 |
+| `.../telemetry` | 周期健康度：`ppp0`/IP、load、温度、内存、磁盘、模式、接管状态、**电池**、**底盘状态** |
+
+`telemetry` 的 `power` / `chassis` 来自 `diagnostics_topic`（默认 `/diagnostics`），
+由 `chassis_driver` 1 Hz 发布。未收到过诊断帧时两个字段为 `null`：
+
+```json
+{
+  "device_id": "cerberus_01",
+  "mode": "idle",
+  "estop": false,
+  "teleop": false,
+  "power": {"batt_mv": 11210, "batt_v": 11.21, "batt_pct": 34},
+  "chassis": {
+    "state": "RUN", "flags": "LINK_OK,MOTION_EN", "fault_code": "NONE",
+    "reset_reason": "POR", "link_alive": true,
+    "us_age_ms": 40, "imu_age_ms": 30, "gps_fix": 1, "gps_sat": 9,
+    "speed_left_mmps": 0, "speed_right_mmps": 0,
+    "level": 0, "message": "ok"
+  },
+  "net": {"iface": "eth0", "ip": "192.168.1.20", "cellular": false},
+  "cpu": {"load1": 0.8, "temp_c": 52.0},
+  "mem": {"total_mb": 3800, "used_pct": 41.2},
+  "disk_used_pct": 63.5
+}
+```
+
+`level` 为 `diagnostic_msgs` 的级别（0=OK、1=WARN、2=ERROR），`batt_pct=null`
+表示固件报电量未知（`batt_pct=0xFF`），`batt_mv=0` 表示 ADC 未就绪。
+`diagnostics_topic` 可改成别的诊断源，null 说明话题名不匹配或底盘驱动没起。
 
 ### 已知边界
 

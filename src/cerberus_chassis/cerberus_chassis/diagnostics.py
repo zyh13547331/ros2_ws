@@ -91,6 +91,9 @@ class ChassisDiagnostics:
                 'imu_age_ms': f.imu_age_ms,
                 'gps_fix': f.gps_fix,
                 'gps_sat': f.gps_sat,
+                'batt_mv': f.batt_mv,          # 0 = ADC 采样未就绪
+                'batt_v': f.batt_voltage_v,    # None = 未就绪
+                'batt_pct': f.batt_percent,    # None = 未知（固件报 0xFF）
                 'rx_err_cnt': f.rx_err_cnt,
                 'tx_drop_cnt': f.tx_drop_cnt,
             })

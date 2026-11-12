@@ -91,6 +91,12 @@ class FollowPerson(Node):
 
         # ---- 话题 ----
         self.declare_parameter('detections_topic', '/cerberus/detections')
+        # ByteTrack（cerberus_vision/byte_tracker_node）的输出：同一份检测，
+        # 多了 track_id。有它就用它——多人交叉时靠 ID 锁定目标，
+        # 比下面 _pick 里「横坐标接近」的连续性奖励可靠得多。
+        self.declare_parameter('tracks_topic', '/cerberus/tracks')
+        # 跟踪结果超过这么久没更新就退回无 ID 的原始检测
+        self.declare_parameter('tracks_timeout', 0.8)
         self.declare_parameter('camera_info_topic', '/camera/color/camera_info')
         # 深度图（16UC1 或 32FC1）。bringup 里 depth_registration:=true，
         # 所以它已配准到彩色光学系，像素坐标和彩色图一一对应，
@@ -373,6 +379,10 @@ class FollowPerson(Node):
         self.target_raw = None
         # 上一帧选中目标的横向像素中心，用于多人在场时锁定同一个人
         self._prev_u = None
+        # ByteTrack 锁定的目标 ID（0 = 还没锁定/跟踪节点没起）
+        self._locked_track_id = 0
+        # 最近一次收到 /cerberus/tracks 的时刻，用于判断能否信任带 ID 的检测
+        self._tracks_stamp = float('-inf')
         # 最近一帧雷达：整帧距离 + 对应角度表。只存前向最小值不够用——
         # 人偏到侧前方时要查「转向后」那个方向的障碍。
         self._scan_ranges = None
@@ -457,6 +467,10 @@ class FollowPerson(Node):
             self.get_parameter('detections_topic').value,
             self._on_detections, 10)
         self.create_subscription(
+            DetectionArray,
+            self.get_parameter('tracks_topic').value,
+            self._on_tracks, 10)
+        self.create_subscription(
             CameraInfo, self.get_parameter('camera_info_topic').value,
             self._on_camera_info, 10)
         # ydlidar 用 SensorDataQoS 发布 /scan；保持 BEST_EFFORT 才能兼容。
@@ -511,6 +525,8 @@ class FollowPerson(Node):
                 self.target = None
                 self.target_raw = None
                 self._prev_u = None
+                self._locked_track_id = 0
+                self._tracks_stamp = float('-inf')
                 self._target_transform_error = ''
                 self._search_started = None
                 self._search_elapsed = 0.0
@@ -624,7 +640,17 @@ class FollowPerson(Node):
                 f'深度图已就绪：{msg.encoding} {msg.width}x{msg.height}')
         self.depth_stamp = time.monotonic()
 
-    def _on_detections(self, msg):
+    def _on_tracks(self, msg):
+        """带 track_id 的检测优先：同一目标靠 ID 锁定，不靠位置推断。"""
+        self._tracks_stamp = time.monotonic()
+        self._on_detections(msg, from_tracks=True)
+
+    def _on_detections(self, msg, from_tracks=False):
+        if (not from_tracks
+                and time.monotonic() - self._tracks_stamp
+                <= float(self.get_parameter('tracks_timeout').value)):
+            # 跟踪节点在跑，无 ID 的原始检测是重复信息，忽略它
+            return
         if self.intr is None:
             return
         persons = [d for d in msg.detections
@@ -751,9 +777,11 @@ class FollowPerson(Node):
     def _pick(self, persons):
         """在多个 person 里挑一个主目标。
 
-        打分 = 置信度 × 居中程度，再加"与上一帧横坐标接近"的连续性奖励。
-        连续性奖励是为了多人在场（教室里很常见）时不来回跳 —— 一旦跳了，
-        车会突然转向另一个人，比跟丢还危险。
+        打分 = 置信度 × 居中程度，再加两类连续性奖励：
+          - 有 track_id 时：**同一个 ID 直接加权**（最强、最可靠）；
+          - 没有 track_id 时：与上一帧横坐标接近（退化的连续性判断）。
+        多人交叉时位置判据会直接跳人，ID 判据不会——车突然转向另一个人，
+        比跟丢还危险。
         """
         _, _, cx, _ = self.intr
         best = None
@@ -762,7 +790,12 @@ class FollowPerson(Node):
             u = 0.5 * (det.x_min + det.x_max)
             center = 1.0 - min(1.0, abs(u - cx) / max(cx, 1.0))
             score = det.confidence * (0.5 + 0.5 * center)
-            if self._prev_u is not None:
+            track_id = int(getattr(det, 'track_id', 0) or 0)
+            if track_id and track_id == self._locked_track_id:
+                # 锁定有效：给一个远大于其他项的加成，只要这个 ID 还在视野里
+                # 就不会被另一个更靠近画面中心的人抢走
+                score += 1.0
+            elif self._prev_u is not None:
                 # 横坐标差小于画面 1/4 宽 -> 认为还是同一个人
                 if abs(u - self._prev_u) < 0.25 * max(cx, 1.0):
                     score += 0.25
@@ -771,6 +804,17 @@ class FollowPerson(Node):
                 best_score = score
         if best is not None:
             self._prev_u = 0.5 * (best.x_min + best.x_max)
+            best_track = int(getattr(best, 'track_id', 0) or 0)
+            if best_track:
+                if best_track != self._locked_track_id:
+                    self.get_logger().info(
+                        f'跟随目标锁定为 track_id={best_track}'
+                        f'（原 ID {self._locked_track_id}）')
+                self._locked_track_id = best_track
+            elif self._locked_track_id:
+                # 本帧没有任何带 ID 的框（跟丢或跟踪节点没起），
+                # 保持锁定不变，等 ID 回来
+                pass
         return best
 
     def _project(self, det):
@@ -995,6 +1039,16 @@ class FollowPerson(Node):
             return
 
         desired = self._desired_goal
+        # 竞态保护：响应回来之前，另一条路径（换目标 / cancel_on_accept）
+        # 可能已经把 _goal_request_xy 清成 None，于是 _sent_goal_xy 也是 None。
+        # 以前这里直接下标取值会抛 TypeError，把整个跟随节点带崩 ——
+        # 现象是「车突然彻底不动，/cerberus/task/status 也收不到了」，
+        # 而 /cerberus/mode/state 仍显示 follow，很容易误判成感知问题。
+        if self._sent_goal_xy is None:
+            self.get_logger().warn(
+                '目标已被接受，但目标坐标在此之前被清空，取消这个目标')
+            self._cancel_current_goal()
+            return
         moved = math.hypot(
             desired.pose.position.x - self._sent_goal_xy[0],
             desired.pose.position.y - self._sent_goal_xy[1])

@@ -268,8 +268,8 @@ ros2 launch cerberus_chassis chassis_driver.launch.py \
 
 启用 EKF 时必须 `publish_tf:=false`，避免底盘和 EKF 同时发布
 `odom -> base_footprint`。底盘配置文件还包括 `odom_rate`、`imu_rate`、
-`gps_rate`、`ultrasonic_rate`、`seq_file` 和 `imu_invert_yaw`；这几个发布频率
-可在参数 YAML 中调整。若单独启用 `cerberus_task`，底盘速度输入必须改为
+`gps_rate`、`ultrasonic_rate`、`battery_rate`、`seq_file` 和 `imu_invert_yaw`；
+这几个发布频率可在参数 YAML 中调整。若单独启用 `cerberus_task`，底盘速度输入必须改为
 `cmd_vel_mux`，否则仲裁器输出无人接收：
 
 ```bash
@@ -349,6 +349,53 @@ ros2 topic hz /gps/fix
 任务层 `estop` 是仲裁器输出零速度，不能代替底盘锁存急停或实体急停按钮。
 
 `/gps/fix` 在固件无定位时不发布；配置频率默认 1 Hz。
+
+### 电池与电源监视
+
+底盘固件用 PA4（ADC1_IN4）采样电池分压后电压，把电压和电量装进上行遥测帧
+（`off 54 batt_mv` u16 / `off 56 batt_pct` u8），上位机侧解析后以 1 Hz 发布：
+
+```bash
+# 标准电池消息：voltage(V)、percentage(0~1)、present
+ros2 topic echo /battery_state
+ros2 topic echo /battery_state --field voltage
+ros2 topic hz /battery_state
+
+# 诊断里同时有原始值和换算值
+ros2 topic echo /diagnostics | grep -A1 batt
+```
+
+`present=false` 表示固件还没采到有效电压（ADC 未就绪或采样失败，此时
+`batt_mv=0`）。`percentage=NaN` 表示固件只给出电压、电量未知（`batt_pct=0xFF`）。
+发布频率由 `battery_rate` 参数控制，默认 1 Hz。
+
+电压阈值和分压比在固件 `SYSTEM/power/power_mon.h` 里，换电池必须同步修改，
+否则电压正确但电量百分比没有意义：
+
+| 宏 | 含义 | 当前默认 |
+|---|---|---|
+| `BATT_VDIV_RATIO` | 分压比 (R上+R下)/R下 | 12.4（稳压源定标值） |
+| `BATT_EMPTY_MV` | 电量 0% 对应电压 | 10500 |
+| `BATT_FULL_MV` | 电量 100% 对应电压 | 12600 |
+| `BATT_LOW_MV` | 低压告警阈值，0 = 关闭 | 10800 |
+
+当前电池为 3S 锂电（满电 12.6 V，空电 10.5 V），上面三个电压阈值即按此配置。
+分压比必须用万用表实测校准，不能只按电阻标称值推算：
+
+```
+新分压比 = 旧分压比 × 万用表实测电池电压 ÷ 遥测报的电压
+```
+
+本项目用 12.60 V 稳压源定标：`11.7 × 12.60 ÷ 11.88 = 12.4`。**必须用稳压源**，
+不要用电池 + 万用表现场凑：电池端电压随负载漂移 ±0.15 V，两仪不同步读会把
+误差算进比值（实测三次分别算出 12.49 / 11.98 / 11.66，偏差达 7%）。
+分压比 12.4 时 ADC 满量程对应 40.9 V；`batt_mv` 是 u16，上限 65.5 V，
+分压比再大要重新核算溢出。
+
+GPS 电源（PA15 GPSON_OFF）由固件 `Power_Init()` 固定使能，协议里没有开关
+命令也不上报该引脚状态，因此无法从 ROS 侧判断 GPS 是否供电。需要确认 GPS 是否
+工作，看 `/gps/fix` 是否有数据或 `/diagnostics` 里的 `gps_sat`；需要直接看电源
+使能位，用固件调试串口的 `PWR` 行（`PWR batt:... low:0 gps_pwr:1`）。
 
 ## 3. 建图与地图保存
 
@@ -787,7 +834,59 @@ launch 参数或独立参数文件覆盖；不要把真实凭据提交到仓库�
 |---|---|---|
 | ROS -> MQTT | `cerberus/<device_id>/position` | 周期上报 `/odom` 的位置和四元数；是 odom 局部坐标 |
 | ROS -> MQTT | `cerberus/<device_id>/task_status` | 上报任务状态话题的任务编号、状态、进度和说明 |
+| ROS -> MQTT | `cerberus/<device_id>/telemetry` | 周期健康度 + 电池 + 底盘状态，见下表 |
+| ROS -> MQTT | `cerberus/<device_id>/ack` | 每条下行命令的受理结果（来自 `remote_bridge`） |
+| ROS -> MQTT | `cerberus/<device_id>/event` | 导航/模式/急停的执行结果与状态迁移 |
 | MQTT -> ROS | `cerberus/<device_id>/command` | JSON 转成 `cerberus_msgs/msg/TaskCommand` 并发布到 `task_command` |
+
+### 上行数据在哪里看
+
+上行数据只发到 broker，**不进 ROS 话题**，所以 `ros2 topic echo` 看不到。
+用 MQTT 客户端直接订阅：
+
+```bash
+# 看全部上行（-v 会打印主题名）
+mosquitto_sub -h 10.50.240.172 -t 'cerberus/cerberus_01/#' -v
+
+# 只看遥测，取一帧后退出
+mosquitto_sub -h 10.50.240.172 -t 'cerberus/cerberus_01/telemetry' -C 1 | python3 -m json.tool
+
+# 多台设备一起看
+mosquitto_sub -h 10.50.240.172 -t 'cerberus/+/telemetry' -v
+```
+
+`telemetry` 周期由 `telemetry_interval` 控制（默认 2 s，约 21 MB/天；纯省流量可改回 10~30 s）：
+
+```bash
+ros2 launch cerberus_monitor monitor.launch.py with_bridge:=true
+timeout 40 mosquitto_sub -h 10.50.240.172 -t 'cerberus/+/telemetry' -v
+```
+
+`telemetry` 中包含电池与底盘状态（来自 `/diagnostics`）：
+
+```json
+{
+  "device_id": "cerberus_01",
+  "mode": "idle",
+  "estop": false,
+  "teleop": false,
+  "power": {"batt_mv": 11210, "batt_v": 11.21, "batt_pct": 34},
+  "chassis": {
+    "state": "RUN", "flags": "LINK_OK,MOTION_EN", "fault_code": "NONE",
+    "link_alive": true, "us_age_ms": 40, "imu_age_ms": 30,
+    "gps_fix": 1, "gps_sat": 9,
+    "speed_left_mmps": 0, "speed_right_mmps": 0,
+    "level": 0, "message": "ok"
+  },
+  "net": {"iface": "ppp0", "ip": "10.1.2.3", "cellular": true},
+  "cpu": {"load1": 0.8, "temp_c": 52.0},
+  "mem": {"total_mb": 3800, "used_pct": 41.2},
+  "disk_used_pct": 63.5
+}
+```
+
+`power` / `chassis` 为 `null` 表示还没收到过诊断帧（底盘驱动没起，或
+`diagnostics_topic` 不匹配）。`batt_pct` 为 `null` 表示固件报电量未知。
 
 下行 JSON 字段为 `task_id`、`command_type`、`target_location`、`order_id`、
 `payload`，例如：
@@ -802,13 +901,13 @@ launch 参数或独立参数文件覆盖；不要把真实凭据提交到仓库�
 }
 ```
 
-> **当前仅转发，不会驱动车辆导航。** MQTT 桥默认向 ROS `/task_command` 发布；
-> `mode_manager` 订阅的是 `/cerberus/task/command`，而且只记录指令，不解析
-> `command_type/target_location` 或调用 Nav2。两边目前未接通任务执行器。
-> MQTT 桥默认订阅 `/task_status`，跟随节点发布的话题是
-> `/cerberus/task/status`；需要上报跟随状态时可启动桥时设置
-> `task_status_topic:=/cerberus/task/status`。不要把 MQTT 示例当成已实现的
-> 网页/地点导航。
+> **下行有两层，别弄混。** `monitor_node` 只把 JSON 转成
+> `cerberus_msgs/msg/TaskCommand` 发到 `/task_command`，**不会驱动车**；真正能控车的是
+> `remote_bridge`（`with_bridge:=true`）：它解析信封里的 `command_type`，直接调
+> `mode_manager` 服务、Nav2 action、底盘急停服务。所以带完整命令信封
+> （`msg_id`/`ttl_ms`/`priority`/`command_type`/`payload`）的报文会被两个节点同时
+> 收到——`remote_bridge` 执行，`monitor_node` 另行转发。命令清单见
+> `src/cerberus_monitor/README.md`。
 
 ## 7. 常用话题与服务速查
 
@@ -820,15 +919,17 @@ launch 参数或独立参数文件覆盖；不要把真实凭据提交到仓库�
 | `/odom` | `nav_msgs/msg/Odometry` | 底盘里程计 |
 | `/imu` | `sensor_msgs/msg/Imu` | IMU 数据 |
 | `/gps/fix` | `sensor_msgs/msg/NavSatFix` | 原始 GPS；无 fix 时不发布 |
+| `/battery_state` | `sensor_msgs/msg/BatteryState` | 电池电压/电量，默认 1 Hz；`present=false` 表示采样未就绪 |
 | `/ultrasonic/left`、`/ultrasonic/center`、`/ultrasonic/right` | `sensor_msgs/msg/Range` | 超声数据 |
-| `/diagnostics` | `diagnostic_msgs/msg/DiagnosticArray` | 底盘链路、故障、GPS fix/卫星数等 |
+| `/diagnostics` | `diagnostic_msgs/msg/DiagnosticArray` | 底盘链路、故障、GPS fix/卫星数、电池 `batt_mv/batt_v/batt_pct` 等 |
 | `/odometry/filtered` | `nav_msgs/msg/Odometry` | EKF 融合里程计 |
 | `/map` | `nav_msgs/msg/OccupancyGrid` | 静态地图或 SLAM 地图，依当前启动模式而定 |
 | `/slam_toolbox/map` | `nav_msgs/msg/OccupancyGrid` | SLAM Toolbox 局部栅格图；有全局静态图时用于观察 |
 | `/scan` | `sensor_msgs/msg/LaserScan` | 雷达扫描 |
 | `/initialpose` | `geometry_msgs/msg/PoseWithCovarianceStamped` | AMCL/SLAM Toolbox 初始位姿输入 |
 | `/local_costmap/costmap` | `nav_msgs/msg/OccupancyGrid` | Nav2 局部代价地图 |
-| `/cerberus/detections` | `cerberus_msgs/msg/DetectionArray` | YOLO 检测 |
+| `/cerberus/detections` | `cerberus_msgs/msg/DetectionArray` | YOLO 检测（无 track_id） |
+| `/cerberus/tracks` | `cerberus_msgs/msg/DetectionArray` | ByteTrack 输出：同一份检测 + `track_id`/`vx_px`/`vy_px` |
 | `/camera/color/camera_info` | `sensor_msgs/msg/CameraInfo` | 跟随测距所需相机内参 |
 | `/camera/depth/image_raw` | `sensor_msgs/msg/Image` | 跟随深度测距输入（可降级为单目地面法） |
 | `/cerberus/mode/state` | `std_msgs/msg/String` | 任务层当前模式；follow 节点据此启停 |

@@ -48,7 +48,8 @@ class MqttClient:
     """
 
     def __init__(self, broker_host, broker_port, client_id='cerberus_pi',
-                 keepalive=60, qos=1, username='', password='', logger=None):
+                 keepalive=60, qos=1, username='', password='', logger=None,
+                 tls=False, ca_certs='', tls_insecure=False):
         self.broker_host = broker_host
         self.broker_port = int(broker_port)
         self.keepalive = int(keepalive)
@@ -70,6 +71,17 @@ class MqttClient:
         if username:
             # password 为空时传 None，避免部分 broker 把空密码当错误凭据
             self.client.username_pw_set(username, password or None)
+
+        # 公网 broker（HiveMQ Cloud / EMQX Cloud 等）强制 TLS，本地 broker 不用。
+        # ca_certs 留空 = 用系统 CA 库（Let's Encrypt 签的证书开箱即用），
+        # 自签证书才需要填 --cafile 路径。tls_insecure 仅供调试，会关掉主机名校验。
+        if tls:
+            try:
+                self.client.tls_set(ca_certs=(ca_certs or None))
+                if tls_insecure:
+                    self.client.tls_insecure_set(True)
+            except (ValueError, OSError) as exc:
+                self.logger.error(f'MQTT TLS setup failed: {exc}')
 
         # 重连退避：1s 起，指数增长到 30s 封顶，broker 挂了也不会疯狂重试
         self.client.reconnect_delay_set(min_delay=1, max_delay=30)

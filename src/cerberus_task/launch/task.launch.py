@@ -40,7 +40,7 @@ MODE_NODES = {
     'follow': ('cerberus_task', 'follow_person', 'follow_person'),
 }
 
-VALID_MODES = ('idle', 'follow', 'patrol', 'waypoint', 'estop')
+VALID_MODES = ('idle', 'follow', 'patrol', 'waypoint', 'estop', 'teleop')
 
 
 def _launch(context):

@@ -60,12 +60,16 @@ from std_msgs.msg import String
 from std_srvs.srv import Trigger
 
 # 允许的模式。idle = 松开手刹但不给速度；estop = 软急停，拒绝任何速度。
-MODES = ('idle', 'follow', 'patrol', 'waypoint', 'estop')
+# teleop = 远程人工接管，转发 cmd_vel_teleop（cerberus_monitor/remote_bridge 发）。
+# 没有 teleop 模式时，人工控制帧会被仲裁器当成「非激活源」丢掉并改发 0，
+# 表现就是网页上按前进、车不动——这是必须存在的第四个速度源。
+MODES = ('idle', 'follow', 'patrol', 'waypoint', 'estop', 'teleop')
 
 # 每个源话题的标签，仅用于日志，和模式名一一对应。
 SOURCE_LABEL = {
     'cmd_vel': 'nav2',
     'cmd_vel_nav': 'nav2-raw',
+    'cmd_vel_teleop': 'teleop',
 }
 
 
@@ -92,6 +96,9 @@ class ModeManager(Node):
         self.declare_parameter('source_follow', 'cmd_vel')
         self.declare_parameter('source_patrol', 'cmd_vel')
         self.declare_parameter('source_waypoint', 'cmd_vel')
+        # 远程人工接管的源。必须与 cerberus_monitor 的 teleop_topic 一致，
+        # system.launch.py 里两边默认都是 cmd_vel_teleop。
+        self.declare_parameter('source_teleop', 'cmd_vel_teleop')
         # 最终输出，chassis_driver 的 cmd_vel 要 remap 到这个名字
         self.declare_parameter('output_topic', 'cmd_vel_mux')
 
@@ -119,6 +126,9 @@ class ModeManager(Node):
         self.declare_parameter('classes_patrol',
                                ['person', 'chair', 'bicycle', 'car'])
         self.declare_parameter('classes_waypoint', ['person', 'car'])
+        # teleop 默认不改白名单（空列表 = 保持当前），人工开的时候视觉
+        # 继续给操作员看着，关掉反而更危险。
+        self.declare_parameter('classes_teleop', [])
 
         self.mode = 'idle'
         self.output_topic = self.get_parameter(
@@ -137,6 +147,7 @@ class ModeManager(Node):
             'follow': self.get_parameter('source_follow').value,
             'patrol': self.get_parameter('source_patrol').value,
             'waypoint': self.get_parameter('source_waypoint').value,
+            'teleop': self.get_parameter('source_teleop').value,
         }
         # 同一话题可能被多个模式共用（跟随/patrol/waypoint 都用 cmd_vel），
         # 去重后只订阅一次，省 DDS 订阅者

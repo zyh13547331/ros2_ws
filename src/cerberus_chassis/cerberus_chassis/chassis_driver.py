@@ -59,6 +59,7 @@ class ChassisDriver(Node):
         self.declare_parameter('imu_rate', 50.0)       # /imu
         self.declare_parameter('gps_rate', 1.0)        # /gps/fix
         self.declare_parameter('ultrasonic_rate', 10.0)  # /ultrasonic/*
+        self.declare_parameter('battery_rate', 1.0)    # /battery_state
 
         # 模块初始化
         self.serial = SerialLink(
@@ -77,7 +78,7 @@ class ChassisDriver(Node):
         # 发布降频用的周期表与上次发布时间（秒）。见上面参数声明处的说明。
         self._pub_period = {
             key: 1.0 / max(0.1, float(self.get_parameter(key + '_rate').value))
-            for key in ('odom', 'imu', 'gps', 'ultrasonic')
+            for key in ('odom', 'imu', 'gps', 'ultrasonic', 'battery')
         }
         self._pub_last = {}
         self.pubs = Publishers(
@@ -183,6 +184,8 @@ class ChassisDriver(Node):
             self.pubs.publish_gps(f, now)
         if self._due('ultrasonic', now_s):
             self.pubs.publish_ultrasonic(f, now)
+        if self._due('battery', now_s):
+            self.pubs.publish_battery(f, now)
 
     def _due(self, key: str, now_s: float) -> bool:
         """按 _pub_period 判断这一路该不该发，返回 True 时同时记下时间。"""
