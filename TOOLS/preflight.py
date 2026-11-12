@@ -55,6 +55,9 @@ class Preflight(Node):
         # 预检会错误地“通过”，然后白录 90 秒。必须用 odom 实证。
         self.odom_pts = []
         self.odom_fb = 0.0
+        # 原地转向时 linear.x 和位移都≈0，但底盘确实在执行。
+        # 只看 vx 会把“正在转身找人”误判成“底盘不动”，所以也记录 wz。
+        self.odom_fw = 0.0
         self.det_frames = 0
         self.track_frames = 0
 
@@ -84,6 +87,7 @@ class Preflight(Node):
         p = msg.pose.pose.position
         self.odom_pts.append((p.x, p.y))
         self.odom_fb = max(self.odom_fb, abs(float(msg.twist.twist.linear.x)))
+        self.odom_fw = max(self.odom_fw, abs(float(msg.twist.twist.angular.z)))
 
     def odom_span(self):
         if len(self.odom_pts) < 2:
@@ -95,13 +99,23 @@ class Preflight(Node):
         self.mode = str(msg.data).strip()
 
     def tf_ok(self):
-        try:
-            self.tf_buffer.lookup_transform(
-                'map', 'base_footprint', Time(), Duration(seconds=0.3))
-            return True
-        except TransformException as exc:
-            self.tf_error = str(exc)
-            return False
+        """TF 会偶发断裂，不能只看一次。
+
+        实测在 3 核板上：AMCL 全局重定位后位姿跳变、或 scan 回调被 CPU 拖延时，
+        map->odom 会短暂缺失，此时 tf2 会报 "they are not part of the same tree"。
+        单次 lookup(0.3s) 的误判率相当高，这里重试 5 轮、每轮等 1 秒。
+        """
+        last_error = ''
+        for _ in range(5):
+            try:
+                self.tf_buffer.lookup_transform(
+                    'map', 'base_footprint', Time(), Duration(seconds=1.0))
+                return True
+            except TransformException as exc:
+                last_error = str(exc)
+                rclpy.spin_once(self, timeout_sec=0.3)
+        self.tf_error = last_error
+        return False
 
 
 def main():
@@ -132,7 +146,7 @@ def main():
     print(f'cmd_vel_mux   : {node.mux_msgs} 帧，max|vx|={node.max_vx:.3f} m/s，'
           f'max|wz|={node.max_wz:.3f} rad/s')
     print(f'odom 实际运动 : 位移 {node.odom_span():.3f} m，'
-          f'反馈 max|vx|={node.odom_fb:.3f} m/s')
+          f'反馈 max|vx|={node.odom_fb:.3f} m/s，max|wz|={node.odom_fw:.3f} rad/s')
     print(f'map->base     : ' + ('OK' if node.tf_ok() else
                                  f'失败（{node.tf_error}）'))
 
@@ -151,9 +165,11 @@ def main():
     if args.min_vx > 0.0 and node.max_vx < args.min_vx and node.max_wz < 0.10:
         problems.append(f'|vx|={node.max_vx:.3f}、|wz|={node.max_wz:.3f}，'
                         f'车既不走也不转')
-    elif node.mux_msgs and node.odom_span() < 0.02 and node.odom_fb < 0.02:
-        # 指令有、但里程计一动不动 —— 底盘没执行，光看 cmd_vel 会误判为通过
-        problems.append('指令已下发，但 odom 位移与反馈速度都近似 0：'
+    elif (node.mux_msgs and node.odom_span() < 0.02
+          and node.odom_fb < 0.02 and node.odom_fw < 0.05):
+        # 指令有、但里程计一动不动 —— 底盘没执行，光看 cmd_vel 会误判为通过。
+        # 注意要放行“原地转向”：此时位移和 vx 都≈0，但 wz 不为零。
+        problems.append('指令已下发，但 odom 位移、反馈线速度与角速度都近似 0：'
                         '底盘没有执行（串口/MCU/电机供电/急停）')
 
     for warn in warns:

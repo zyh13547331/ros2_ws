@@ -1,8 +1,0 @@
-{
-  "scenario": "smoke",
-  "baseline": false,
-  "ellipse_enabled": "False",
-  "started_at": "2026-11-11T19:29:14+08:00",
-  "hostname": "orangepiaipro",
-  "ros_domain_id": "0"
-}

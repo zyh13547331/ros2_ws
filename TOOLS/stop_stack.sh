@@ -11,12 +11,23 @@ set -o pipefail
 
 TERM_WAIT=8
 
-echo "== TERM 节点 =="
+echo "== 1) 停止 launch 主进程（阻止 respawn）=="
+# 踩过的坑：system.launch.py 带 respawn，先 TERM 子节点会被立刻重启一遍，
+# 永远杀不完；必须先让 launch 主进程退出，再清理它留下的子节点。
+if pgrep -f 'bin/ros2[ ]launch' >/dev/null 2>&1; then
+	pkill -TERM -f 'bin/ros2[ ]launch' 2>/dev/null
+	sleep 3
+	echo "   launch 主进程已停止"
+else
+	echo "   没有 launch 在运行（可能是孤儿节点）"
+fi
+
+echo "== 2) TERM 节点 =="
 pkill -TERM -f '/opt/ros/humble/lib/' 2>/dev/null
 pkill -TERM -f 'ros2_ws/install/' 2>/dev/null
 sleep "$TERM_WAIT"
 
-echo "== 检查残留 =="
+echo "== 3) 检查残留 =="
 LEFT=$(pgrep -f '/opt/ros/humble/lib/|ros2_ws/install/' 2>/dev/null | grep -vx "$$" | wc -l)
 if [ "$LEFT" -gt 0 ]; then
 	echo "仍有 $LEFT 个进程，再等一轮"

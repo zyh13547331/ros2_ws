@@ -105,14 +105,36 @@ if [ "$WITH_IMAGES" = "1" ]; then
 fi
 
 # 基线对照：圆盘基线的定义是「同一个节点、同一个跟踪链路，只关椭圆」。
-# 用 ros2 param set 现场改，避免出现「基线是另一份代码」这种不可比的情况。
+# 用 sp_param.py 现场改（rclpy 直连 DDS，不经 daemon），
+# 避免出现「基线是另一份代码」这种不可比的情况。
 if [ "$BASELINE" = "1" ]; then
   echo "[baseline] 关闭时变椭圆（退化回固定圆盘）"
-  ros2 param set /semantic_projection ellipse_enabled false >/dev/null 2>&1 \
-    || echo "[baseline] 警告：/semantic_projection 不在线，椭圆未关闭"
+  if python3 TOOLS/sp_param.py set ellipse_enabled false --timeout 15 >/dev/null 2>&1; then
+    # 回读确认：set 返回成功不代表值真的生效
+    CLOSED=$(python3 TOOLS/sp_param.py get ellipse_enabled --timeout 15 2>/dev/null \
+      | awk '/value is:/{print $NF}')
+    case "$CLOSED" in
+      False|false) echo "[baseline] 已关闭并回读确认" ;;
+      *)
+        echo "[baseline][错误] 关闭后回读=$CLOSED，这一组记不成 baseline，已中止。" >&2
+        python3 TOOLS/sp_param.py set ellipse_enabled true --timeout 15 >/dev/null 2>&1
+        exit 2
+        ;;
+    esac
+  else
+    echo "[baseline] 警告：/semantic_projection 不在线，椭圆未关闭" >&2
+  fi
   ELLIPSE=false
 else
-  ELLIPSE=$(ros2 param get /semantic_projection ellipse_enabled 2>/dev/null | awk '{print $NF}')
+  # 走 rclpy 直连：本机 ros2 daemon 挂在时 `ros2 param get` 要 46s 才超时，
+  # 而 rclpy 不受影响。仍保留重试，覆盖节点刚启动、服务还没起来的瞬间。
+  ELLIPSE=
+  for _ in 1 2 3; do
+    ELLIPSE=$(python3 TOOLS/sp_param.py get ellipse_enabled --timeout 15 2>/dev/null \
+      | awk '/value is:/{print $NF}')
+    [ -n "$ELLIPSE" ] && break
+    sleep 1
+  done
   ELLIPSE=${ELLIPSE:-unknown}
   # 踩过的坑：上一组 baseline 把椭圆关了、没复位，下一组“Ours”实际录成了圆盘。
   # 事后从 bag 里看不出来，只能靠这里拦住。
@@ -125,7 +147,7 @@ else
         echo "[警告] ellipse_enabled=$ELLIPSE，但指定了 --force，继续录（这一组不能当 Ours 用）" >&2
       else
         echo "[错误] 当前 ellipse_enabled=$ELLIPSE，这一组会录成固定圆盘，与 Ours 不可比，已中止。" >&2
-        echo "       先执行：ros2 param set /semantic_projection ellipse_enabled true" >&2
+        echo "       先执行：python3 TOOLS/sp_param.py set ellipse_enabled true" >&2
         echo "       确需强行录制请加 --force" >&2
         exit 2
       fi
@@ -136,7 +158,7 @@ fi
 # 录完把椭圆恢复，避免影响下一组
 restore_params() {
   if [ "$BASELINE" = "1" ]; then
-    ros2 param set /semantic_projection ellipse_enabled true >/dev/null 2>&1 \
+    python3 TOOLS/sp_param.py set ellipse_enabled true --timeout 15 >/dev/null 2>&1 \
       && echo "[baseline] 已恢复 ellipse_enabled=true"
   fi
 }

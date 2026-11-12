@@ -1,0 +1,8 @@
+{
+  "scenario": "crossing_lane",
+  "baseline": true,
+  "ellipse_enabled": "false",
+  "started_at": "2026-11-12T20:53:29+08:00",
+  "hostname": "orangepiaipro",
+  "ros_domain_id": "0"
+}

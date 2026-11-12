@@ -952,7 +952,12 @@ class FollowPerson(Node):
 
         goal = PoseStamped()
         goal.header.frame_id = self.global_frame
-        goal.header.stamp = self.get_clock().now().to_msg()
+        # stamp 必须留 0（未定义），不能填 now()。
+        # Nav2 planner 用 goal.header.stamp 去查 map->odom 的 TF
+        # （transformPoseInTargetFrame）；若填成"发送时刻"，goal 存活
+        # 几十秒后这个时间就落在 tf buffer 之外，planner 每个 BT tick 都报
+        # Extrapolation into the past 并 abort，表现为「有目标但车完全不动、
+        # cmd_vel 恒为 0」。stamp=0 表示"取最新可用变换"，不会腐烂。
         goal.pose.position.x = goal_x
         goal.pose.position.y = goal_y
         goal.pose.orientation.z = math.sin(yaw / 2.0)
@@ -995,6 +1000,11 @@ class FollowPerson(Node):
                 or not self._goal_client.server_is_ready()):
             return
         action_goal = NavigateToPose.Goal()
+        # 同上：stamp 保持 0，不要每帧刷新成 now()。
+        # 刷新后如果 _send_desired_goal 只被调一次（目标稳定时就会这样），
+        # 时间戳同样会腐烂。0 才是正确值。
+        self._desired_goal.header.stamp.sec = 0
+        self._desired_goal.header.stamp.nanosec = 0
         action_goal.pose = self._desired_goal
         self._goal_request_xy = (
             self._desired_goal.pose.position.x,
