@@ -1,0 +1,182 @@
+semantic_projection:
+  ros__parameters:
+    # ===== 输入 =====
+    # vision_node 的输出（YOLOv5 检测框，像素坐标，对应 /camera/color/image_raw）
+    detections_topic: /cerberus/detections
+    # 对齐到彩色图的点云。必须让 astra_camera 带 depth_registration:=true 启动，
+    # 否则拿到的是深度光学系，和彩色图有视差，用彩色相机内参投影会偏。
+    # 用纯 xyz（/camera/depth/points）而不是彩色点云：本节点只用 xyz，
+    # 而彩色点云要多花驱动 20%+ 的 CPU 去逐点填 rgb（3 核板子扛不住）。
+    # depth_registration:=true 时深度图已重映射到彩色光学系，
+    # 且 camera_info 用的是彩色内参 r_intr_p，所以两者是一致的。
+    # ===== 深度来源 =====
+    # image = 直接读深度图（默认，推荐）
+    # cloud = 读 /camera/depth/points 点云（旧方案，仅在 image 出问题时回退）
+    #
+    # 【2026-11-05 默认改 image】点云方案的代价：
+    #   /camera/depth/points 是 640x480 = 307200 点，单帧 4.92MB，
+    #   即便驱动只发 2.5Hz 也占 12.3MB/s 的 DDS 带宽，
+    #   并把 astra_camera 顶到 57% CPU，连带彩色流掉到 11Hz、深度流掉到 4Hz。
+    #   结果 vision_node 实际只有 2.8Hz 检测，跟随明显卡顿。
+    # 而本节点只需要「检测框内」的点：深度图只有 0.61MB/帧、21Hz，
+    #   depth_registration:=true 时像素与彩色图一一对应，直接裁 ROI 再反投影，
+    #   计算量比解析整帧点云小两个数量级，且数据新得多（障碍更及时）。
+    # 用 image 时可以同时把 bringup 的 use_point_cloud:=false，省掉整块点云开销。
+    depth_source: image
+    depth_topic: /camera/depth/image_raw
+    # 16UC1 单位换算：0.001 = 毫米转米（与 follow_person 同名参数一致）
+    depth_units: 0.001
+
+    # 仅 depth_source:=cloud 时使用
+    pointcloud_topic: /camera/depth/points
+    camera_info_topic: /camera/color/camera_info
+    output_topic: /semantic_obstacles
+
+    # ===== 坐标系 =====
+    # 必须是「x 朝前、y 朝左、z 朝上」的车体系。下面的 disc_height、
+    # surface_min/max_height 都以这个系的 z 为“离地高度”。
+    # 临时调试若想绕开 TF，可以改成 camera_color_optical_frame，
+    # 但那是光学系（z 朝前、y 朝下），所有“高度”参数都会失去意义。
+    base_frame: base_footprint
+    tf_timeout: 0.05
+    # 发布时把时间戳往前推 50ms。代价地图的 ObservationBuffer 要求
+    # “点云时间戳对应的 TF 已存在”，而深度帧时间戳常比最近一帧
+    # odom->base_footprint 新 0~50ms，直接用会被 tf2 判成外插，整帧丢掉。
+    stamp_delay: 0.05
+
+    # ===== 处理节奏 =====
+    # 这个参数直接影响两件事：CPU 占用，和「速度估计的采样间隔」。
+    # 点云路线下每次都要扫 307200 点，2.5Hz 就吃掉 19% CPU；
+    # 深度图路线只裁框内 ROI，便宜两个数量级，才敢提到 4Hz。
+    # 代价地图障碍层对该源不检查数据超时，不会被它拖成“观测过期”告警。
+    # 【2026-11-10】2.5 -> 4.0：现在要算「同一 track_id 的帧间位移」来估速度，
+    # 采样太疏（400ms 一帧）会让速度滞后一两拍，人在拐弯时椭圆方向跟不上。
+    # 深度图路线本来就便宜（只裁框内 ROI），提到 4HzCPU 仍可接受；
+    # 回退点云路线（depth_source:=cloud）时请改回 2.5。
+    process_rate: 4.0
+    # Astra Pro Plus 的有效深度范围大致 0.3~6m，超出的一律丢。
+    min_range: 0.30
+    max_range: 6.0
+    # 框内有效点少于这个数就认为不是真目标（远处目标点很少）。
+    min_points: 12
+    # 取近端 15% 分位数当作目标表面距离，再只保留
+    # “表面 + depth_band” 以内的点，用来把检测框里捎带进来的背景剔掉。
+    near_percentile: 15.0
+    depth_band: 0.60
+    # 检测结果超过这个时间就当作失效（vision_node 挂掉后不能让旧框一直标在图上）
+    detection_timeout: 2.0
+    # 【2026-11-10】检测保持时间（s）。YOLO 10~15Hz、本节点 4Hz：
+    # 只取「最新一帧」时，碰上 YOLO 偶尔漏检的那一帧就整帧发空点云，
+    # 表现为 /semantic_obstacles 的 width 一会 0 一会几千，代价地图和 DWB
+    # 都跟着抖。空帧时短暂沿用最近一次非空检测，超时才真清空。
+    # 调大 -> 目标走了以后残影更久；调小 -> 闪烁回来。0.3~0.6 合理。
+    detection_hold: 0.4
+
+    # ===== 语义增强：置信度与跟踪一致性 =====
+    # 低于 low_confidence 的检测不当致命障碍：包络先按
+    # low_confidence_margin_scale 缩小，只占中等代价区域，误检不会把过道整块吃掉。
+    low_confidence: 0.55
+    low_confidence_margin_scale: 0.6
+    # 同一 track_id 连续出现多少帧才投影。单帧误检不进代价地图，
+    # 代价是目标出现后晚 2~3 帧（约 0.2~0.3s）才被避让；为 1 则关闭该过滤。
+    track_min_hits: 3
+
+    # ===== 跟踪输入（cerberus_vision/byte_tracker_node）=====
+    # 有 track_id 才能把同一目标的多帧 3D 位置串起来估速度，从而把固定圆盘
+    # 换成沿速度拉伸的椭圆。跟踪节点没启动时本节点自动退回 detections_topic，
+    # 只是拿不到速度，功能退化为原来的固定圆盘，不会报错。
+    tracks_topic: /cerberus/tracks
+    # 跟踪结果超过这个时间就不再采用（比如跟踪节点挂了），改用原始检测
+    tracks_timeout: 1.0
+
+    # ===== 时变椭圆 =====
+    # 半短轴沿用下面的 margin_*（安全包络），
+    # 半长轴 = 包络 + |v| × horizon/2，椭圆中心前移 |v| × horizon/2，
+    # 即覆盖「目标现在 → horizon 之后的位置」，而不是向前后各伸一半。
+    # 站着不动 / 估不出速度 -> 退回固定圆盘（半径还是 margin_*）。
+    ellipse_enabled: true
+    # 预测时域（s）。0.9 覆盖 1m/s 的人走 0.9m；
+    # 调大容易把预测区顶到 3x3m 代价地图窗口边缘，调小等于没预测。
+    ellipse_horizon: 0.9
+    # 长轴上限。局部代价地图半宽 1.5m，超过 1.4m 就被窗口裁掉，
+    # 裁完会变成贴着窗口边的怪形状，DWB 反而更糊涂。
+    ellipse_max_major: 1.40
+    # 低于这个速度（m/s）就退回圆盘：站着的人没有方向，
+    # 硬拉椭圆只会把方向噪声放大成错误占位。
+    ellipse_min_speed: 0.15
+    # 恒速估计的一阶低通系数（0.45 约 2~3 帧收敛）
+    velocity_alpha: 0.45
+    # 米制速度限幅（m/s）；track_id 串人时会瞬间算出几十 m/s 的假速度
+    velocity_clip: 2.0
+
+    # ===== 真实表面点 =====
+    # 相机实际看到的几何，按 base_frame 的 z 裁掉地面和上方远处，
+    # 避免把地板当成障碍。surface_stride 每 N 个点取 1 个，
+    # 307200 点全发会撑爆 DDS。
+    publish_surface_points: true
+    surface_min_height: 0.02
+    surface_max_height: 1.80
+    surface_stride: 4
+
+    # ===== 按类别膨胀 =====
+    # 这才是本节点存在的意义：激光平面离地 19cm，椅子底座、桌腿、
+    # 人腿之间的空档在 2D 雷达看来是空的，相机看得见但只看到“一部分”。
+    # 所以在目标 xy 处铺一片地面足迹，把整块占地补上。
+    #
+    # 【2026-11-10】分两类处理：
+    #   会动的（ellipse_classes）-> margin_* 是安全包络，可能变椭圆；
+    #   静态的（椅子/矮箱等）-> 真实几何靠 surface points，
+    #                         圆盘只负责补齐遮挡缺口，半径用 margin_static。
+    # margin 是半径：1.0 表示“离目标中心 1m 以内都算障碍”，
+    # 窄通道（<2m）里 person 会把路堵死，实测过窄环境请往下调。
+    # person 已从 1.0 降到 0.5（相当于保持半个身位），bicycle/car 待实测后再定。
+    disc_enabled: true
+    disc_height: 0.10
+    point_spacing: 0.10
+
+    # ===== 单目地面兜底 =====
+    # 实测深色椅面、网布、3m 外目标的深度回波几乎为 0（框内 0~2% 有效像素），
+    # 这类目标原本会在点云里彻底消失，车直接碾上去。
+    # 开启后用检测框底边 + 相机高度按 Z = fy*h/(v_bottom-cy) 估距离，
+    # 照样铺地面足迹（日志里带 "(mono)" 标记）。
+    # 精度约 ±0.3m，所以只用小半径圆盘，不参与椭圆。
+    mono_fallback: true
+    # 相机光学中心离地高度（m），必须与 URDF / launch 的 camera_z 一致
+    camera_height: 0.135
+    # 框底边至少低于地平线（v=cy）这么多像素才可信，否则 Z 会发散
+    mono_min_below_px: 8.0
+    # 单目只在近距离可信：实测 3.5m 处误差 25%（算 4.4m），1.5m 内约 ±0.2m。
+    # 超过这个距离直接放弃（宁可不标，也不要把圆盘铺到错的格子上）。
+    mono_max_range: 2.5
+    # 静态子集话题：只含「不动但可能被挪走」的类别，给全局代价地图用。
+    # 全局图不能订 /semantic_obstacles：里面有人，1Hz 全局更新下人一动
+    # 就重规划，路径会抖；而椅子正是全局规划必须提前看见的东西。
+    # 置空 = 不发布。
+    static_output_topic: /semantic_obstacles_static
+    # 哪些类别算「静态」。必须与 ellipse_classes 互斥；名字按 COCO class_name。
+    # 加 car/motorbike 之前先想清楚：室外车是会动的，进了全局图就会留下
+    # 滞后 1s 的假障碍，宁可让它只走局部避障。
+    static_classes:
+      - chair
+      - couch
+      - bench
+      - suitcase
+      - backpack
+      - dining table
+      - potted plant
+    margin_person: 0.5
+    margin_bicycle: 0.7
+    margin_car: 0.7
+    margin_default: 0.5
+    # 静态类别的补洞半径。0.4m 见方的椅子底座，真实表面点已经标出形状，
+    # 这里只用小圆盘填「四条腿之间、被前方物体挡住的那一小块」。
+    # 0.5 会把底座铺成 1m 直径的圆（面积虚肥4~6 倍），窄处堵路，
+    # 以后若把静态类接进全局代价地图，还会把过道永久吃掉。
+    margin_static: 0.18
+    # 允许使用「时变椭圆」的类别白名单。只有真正会走动的目标才配得上
+    # 速度方向；椅子也会被跟踪，track_id 抖动时偶尔算出 0.2m/s，
+    # 会给它拉出一根随机方向的长条。室外要加 car/motorbike 就在这加。
+    ellipse_classes: [person, bicycle]
+
+    # 一台 640x480 的图里最多处理这么多个目标，防止满屏误检把 CPU 拉满。
+    max_objects: 8

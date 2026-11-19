@@ -104,6 +104,15 @@ set_target_properties(vision_node PROPERTIES
 
 install(TARGETS vision_node DESTINATION lib/${PROJECT_NAME})
 
+# 语义障碍投影节点是纯 Python，无需编译；装到 lib/${PROJECT_NAME} 下，
+# `ros2 run cerberus_vision semantic_projection_node` 即可直接启动。
+# RENAME 必须写：install(PROGRAMS) 默认保留源文件名，装出来会是
+# semantic_projection_node.py，ros2 run 就找不到 semantic_projection_node。
+# 源码仍保留 .py 后缀，方便 py_compile / IDE 识别。
+install(PROGRAMS scripts/semantic_projection_node.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME semantic_projection_node
+)
 # ByteTrack 跟踪节点（纯 Python，依赖 pip 包 supervision，见脚本头部说明）。
 # 同样要 RENAME：去掉 .py 才能被 ros2 run / launch 按 executable 名找到。
 install(PROGRAMS scripts/byte_tracker_node.py

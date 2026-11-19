@@ -8,12 +8,10 @@ Humble，工作区为 `~/ros2_ws`。
 本手册记录的资源状态和性能数据均来自该主控。
 
 > **功能边界：** 底盘速度控制、软件急停、Nav2 导航、视觉运行时控制和远程
-> 命令执行均有实现。`cerberus_task` 可选提供速度仲裁和跟随模式；`waypoint`
-> 无内置调度器，由 `remote_bridge`/语音等外部下发目标。`remote_bridge` 在 `with_bridge:=true` 时可直接调用
+> 命令执行均有实现。`cerberus_task` 可选提供速度仲裁和跟随模式；`waypoint` 无内置调度器，由语音/远程（`remote_bridge`）下发目标。（原 `patrol` 巡检模式已随"商场导购"方向调整移除，历史见 `Ai` 分支。）`remote_bridge` 在 `with_bridge:=true` 时可直接调用
 > Nav2 室内单点/航点动作，并处理遥控和底盘安全命令；基础 `monitor_node` 仍只
 > 转发 `TaskCommand` 消息。网页控制台位于 `TOOLS/web/panel.py`，视频走单独的
 > MJPEG 服务。室外 GPS/RTK 融合和经纬度导航尚未实现。
-> （原 `patrol` 巡检模式与视觉语义避障已随"商场导购"方向调整移除，历史见 `Ai` 分支。）
 
 ## 0. 打开终端与查看命令
 
@@ -146,15 +144,15 @@ cd ~/ros2_ws
 ros2 launch cerberus_bringup bringup.launch.py use_navigation:=false
 ```
 
-只在确认不需要视觉检测（跟随目标）时，才关闭相机和视觉以节省计算资源：
+只在确认不需要相机语义避障时，才关闭相机和视觉以节省计算资源：
 
 ```bash
 ros2 launch cerberus_bringup bringup.launch.py \
   use_vision:=false use_camera:=false
 ```
 
-关闭后 `/cerberus/detections` 不再发布，跟随模式失去目标来源；避障只剩
-激光雷达平面。不要在依赖视觉跟随的环境使用该配置。
+关闭后 `/semantic_obstacles` 不再提供视觉识别的人/椅子等障碍信息，避障只剩
+激光雷达平面；不要在依赖视觉避障的环境使用该配置。
 
 如果相机已在另一个终端启动，可以让 bringup 不重复启动它：
 
@@ -229,6 +227,7 @@ ros2 launch cerberus_bringup bringup.launch.py \
 | `use_ekf` | `true` | 是否用轮速和 IMU 发布融合里程计 TF |
 | `use_vision` / `use_camera` | `true` / `true` | 视觉处理/深度相机开关；follow 会强制开启 |
 | `use_point_cloud` | `false` | 相机配准点云；默认关闭以节省带宽和 CPU |
+| `use_semantic_projection` | `true` | 是否将视觉障碍投影到 Nav2 代价地图 |
 | `color_fps` / `depth_fps` | `30` / `30` | 相机彩色/深度帧率；本设备只支持 640x480@30，不要降 |
 | `localization` | `slam_toolbox` | `slam_toolbox` 或 `amcl` |
 | `slam_map` | 默认房间前缀 | SLAM Toolbox `.posegraph`/`.data` 前缀 |
@@ -558,12 +557,14 @@ ros2 launch cerberus_navigation ekf.launch.py
 不要绕过仲裁器直接给底盘发 `/cmd_vel`。
 
 默认 follow 使用 Nav2 对人员目标做路径规划，因此需要有效的地图和定位。
-`task_mode:=follow` 时 bringup 默认强制启用 Nav2、相机和视觉检测。定位地图/posegraph 无效时 Nav2
+`task_mode:=follow` 时 bringup 默认强制启用 Nav2、相机、视觉检测和语义障碍投影；
+相机配准点云默认关闭，语义投影直接使用深度图。定位地图/posegraph 无效时 Nav2
 可能无法正常启动，跟随状态会显示等待 Nav2 或定位 TF，车辆应保持停止。Nav2
-局部代价地图使用 `/scan` 激光障碍。
+局部代价地图融合 `/scan` 与 `/semantic_obstacles`；语义障碍是补充，不替代激光和
+实体急停。
 
 ```bash
-# 跟随避障：需要有效地图/定位，默认启动链路已包含 Nav2 与视觉检测
+# 跟随避障：需要有效地图/定位，默认启动链路已包含 Nav2 和语义障碍感知
 # use_task 会让底盘改订阅 cmd_vel_mux；task_delay 默认在 Nav2 后启动任务层
 ros2 launch cerberus_bringup bringup.launch.py \
   use_task:=true task_mode:=follow
@@ -632,7 +633,8 @@ ros2 topic info --verbose /cmd_vel_mux
 ```
 
 `/cerberus/mode/state` 必须是 `follow`；检测结果里要有 `class_name: person` 且
-置信度不低于默认 `0.45`。只有 `person` 会作为跟随目标。状态中 `waiting_nav2`、
+置信度不低于默认 `0.45`。跟随视觉白名单默认还包含 `chair`、`bicycle`、`car`，
+供语义障碍投影使用；只有 `person` 会作为跟随目标。状态中 `waiting_nav2`、
 `no_localization`、`no_scan`、
 `no_tf` 可分别帮助定位 Nav2 action、定位 TF、雷达或相机 TF 的问题。
 默认 Nav2 跟随速度链路为：Nav2 平滑速度 `/cmd_vel` -> 跟随节点按人距限幅后的
@@ -689,7 +691,7 @@ ros2 topic echo /cerberus/task/status
 自动联动由 `mode_manager` 的 `auto_vision` 参数决定，idle/estop 时是否关闭由
 `vision_off_when_idle` 决定。
 
-`follow` 会用视觉检测生成 map 系目标，由 Nav2 根据激光代价地图
+`follow` 会用视觉检测/深度信息生成 map 系目标，由 Nav2 根据激光与语义代价地图
 规划绕障；跟随节点还会在前向雷达过近或雷达超时时取消导航目标。该软件链路
 不是安全认证的防撞系统，也不覆盖所有侧方/后方风险；实车测试须有人看护、
 在空旷区域低速进行并确保实体急停可用。
@@ -754,21 +756,29 @@ ros2 topic echo /odom --field pose.pose.position.x --once
 旧的 `verify_ros_chain.sh`（依赖缺失的 `chassis_ros_check.py`）已归档到
 `TOOLS/_archive/`。
 
-## 5. 相机与视觉
+## 5. 相机、视觉和语义障碍
 
-启动视觉检测（默认订阅相机彩色图；相机由 bringup 或单独 launch 启动）：
+整套深度相机 + 检测 + 语义投影：
+
+```bash
+ros2 launch cerberus_vision depth_semantic.launch.py
+```
+
+单独启动视觉节点（默认订阅相机彩色图）：
 
 ```bash
 ros2 launch cerberus_vision vision.launch.py
 ```
 
-> 原 `depth_semantic.launch.py`（相机+检测+语义投影一体）已随方向调整移除，
-> 历史见 `Ai` 分支。
-
 主要启动参数：
 
 | 启动文件 | 参数 | 默认值 | 用途 |
 |---|---|---:|---|
+| `depth_semantic.launch.py` | `start_camera` / `start_vision` / `start_projection` | `true` | 分别启动相机、检测、投影 |
+| 同上 | `color_fps` / `depth_fps` | `30` / `30` | 相机帧率；只支持 640x480@30 |
+| 同上 | `publish_mount_tf` | `true` | 独立启动时补相机静态 TF；bringup 下设 `false` |
+| 同上 | `camera_x/y/z` | `0.1305/0.0/0.135` | 相机安装平移，米（y=0 为左右中线） |
+| 同上 | `camera_roll/pitch/yaw` | `0/0/0` | 相机安装旋转，弧度 |
 | `vision.launch.py` | `model_path` | 包内 `yolov5s.om` | 模型文件路径 |
 | 同上 | `params_file` | 包内参数 YAML | 视觉参数文件 |
 | 同上 | `input_topic` | `/camera/color/image_raw` | ROS 图像输入 |
@@ -802,7 +812,7 @@ ros2 service call /cerberus/vision/set_vision cerberus_msgs/srv/SetVision \
 
 ```bash
 ros2 topic echo /cerberus/detections --once
-ros2 topic echo /cerberus/tracks --once
+ros2 topic echo /semantic_obstacles --once
 ```
 
 ## 6. MQTT 远程监控与任务命令
@@ -930,6 +940,7 @@ timeout 40 mosquitto_sub -h 10.50.240.172 -t 'cerberus/+/telemetry' -v
 | `/camera/depth/image_raw` | `sensor_msgs/msg/Image` | 跟随深度测距输入（可降级为单目地面法） |
 | `/cerberus/mode/state` | `std_msgs/msg/String` | 任务层当前模式；follow 节点据此启停 |
 | `/cerberus/nav/cancel` | `std_msgs/msg/String` | 模式切换时的导航撤销通知，内容为原因；由目标持有者自行 cancel |
+| `/semantic_obstacles` | `sensor_msgs/msg/PointCloud2` | 语义投影障碍点云 |
 | `/task_command` | `cerberus_msgs/msg/TaskCommand` | MQTT 桥默认下行 ROS 话题 |
 | `/cerberus/task/command` | `cerberus_msgs/msg/TaskCommand` | 任务层监听的命令话题；目前只记录、不执行地点导航 |
 | `/task_status` | `cerberus_msgs/msg/TaskStatus` | MQTT 桥默认订阅的任务状态话题 |

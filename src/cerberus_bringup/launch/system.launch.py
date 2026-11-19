@@ -114,6 +114,8 @@ def _setup(context):
         'use_navigation': LaunchConfiguration('use_navigation'),
         'use_vision': LaunchConfiguration('use_vision'),
         'use_camera': LaunchConfiguration('use_camera'),
+        'use_semantic_projection': LaunchConfiguration(
+            'use_semantic_projection'),
         'use_byte_tracker': LaunchConfiguration('use_byte_tracker'),
         'localization': LaunchConfiguration('localization'),
         'backend': LaunchConfiguration('backend'),
@@ -167,6 +169,9 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'use_camera', default_value='true',
             description='是否启动深度相机（相机在别的终端起时设 false）'),
+        DeclareLaunchArgument(
+            'use_semantic_projection', default_value='true',
+            description='是否启动语义障碍投影（/semantic_obstacles）'),
         DeclareLaunchArgument(
             'use_byte_tracker', default_value='true',
             description='是否启动 ByteTrack 跟踪（/cerberus/tracks）'),

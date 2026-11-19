@@ -180,7 +180,7 @@ def generate_launch_description():
         "'false' if '", use_ekf, "'.lower() in ('true', '1', 'yes') else 'true'",
     ])
 
-    # 多功能任务层（跟随人 / 巡检 / 点到点）。默认关闭，保持现有链路完全不变。
+    # 多功能任务层（跟随人 / 点到点）。默认关闭，保持现有链路完全不变。
     # 打开后底盘不再直接订 cmd_vel，而是订 mode_manager 输出的 cmd_vel_mux；
     # 模式节点只向 Nav2 提交目标，避免 Nav2 与跟随控制器争抢底盘速度。
     use_task = LaunchConfiguration('use_task')
@@ -661,7 +661,7 @@ def generate_launch_description():
 
     # ---- 多功能任务层 ----
     # 必须晚于视觉（follow_person 要有 /cerberus/detections 和 camera_info）
-    # 和 Nav2（follow/patrol/waypoint 都依赖它）。初始模式由 task_mode 决定；
+    # 和 Nav2（follow/waypoint 都依赖它）。初始模式由 task_mode 决定；
     # follow 模式在所有依赖启动后进入任务层。
     #
     # cerberus_task 没编译时不能把整机一起搞挂：这里降级成一条提示，
@@ -873,7 +873,7 @@ def generate_launch_description():
                         '要用必须同时编译 cerberus_task'),
         DeclareLaunchArgument(
             'task_mode', default_value='idle',
-            description='任务层上电模式：idle / follow / patrol / waypoint / estop。'
+            description='任务层上电模式：idle / follow / waypoint / estop。'
                         '只有 use_task:=true 时生效。演示跟随用 follow'),
         DeclareLaunchArgument(
             'use_ekf', default_value='true',

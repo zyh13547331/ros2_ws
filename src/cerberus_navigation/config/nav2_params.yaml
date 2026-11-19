@@ -327,9 +327,12 @@ local_costmap:
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        # 语义障碍源已随"商场导购"方向调整移除（原 semantic_projection 链路，
-        # 历史见 Ai 分支）。激光为唯一标记/清除源。
-        observation_sources: scan
+        # 顺序有讲究：semantic 必须写在 scan 后面。
+        # 同一周期里后处理的源覆盖先处理的（marking 用 updateWithMax，
+        # clearing 用 updateWithTrueOverwrite），于是
+        #   - 有目标时：语义圆盘覆盖激光的“这里是空的”；
+        #   - 目标离开后：语义不再发点，下一周期激光的清除就把它擦掉，不留鬼影。
+        observation_sources: scan semantic
         scan:
           topic: /scan
           max_obstacle_height: 2.0
@@ -366,6 +369,27 @@ local_costmap:
           # 雷达 8Hz（周期 0.125s）。超过 0.3s 没新帧就当数据失效，
           # 防止驱动卡住 / TF 断掉时代价地图还在用最后一帧旧数据盲开。
           expected_update_rate: 0.3
+        # 深度相机 + YOLO 的语义障碍（cerberus_vision/semantic_projection_node）。
+        # 存在意义：激光平面离地 19cm，椅子底座/桌腿/人腿之间的空档全在平面
+        # 以下，2D 雷达永远看不见；这里由相机把这块占地补上。
+        # 相机没开时本源只是没有数据，不报错（expected_update_rate 不设 = 不检查）。
+        semantic:
+          topic: /semantic_obstacles
+          data_type: "PointCloud2"
+          marking: True
+          # 只标不清。点云里有一部分是节点合成的地面圆盘，不是真实回波；
+          # 让这个源去做射线清除会把“圆盘和相机之间”真实障碍的格子一起擦掉。
+          # 清鬼影交给 scan 源（它排在前面，语义不发点时下一周期就清掉）。
+          clearing: False
+          min_obstacle_height: 0.0
+          max_obstacle_height: 1.8
+          # 0.0 = 不做“数据超时”检查：相机没开时本源只是没数据，不应报警。
+          expected_update_rate: 0.0
+          # 与窗口半径一致，窗口外的东西本来也看不见。
+          obstacle_max_range: 1.5
+          obstacle_min_range: 0.0
+          raytrace_max_range: 0.0
+          raytrace_min_range: 0.0
       always_send_full_costmap: True
 
 global_costmap:
@@ -398,9 +422,10 @@ global_costmap:
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        # 语义静态层已随"商场导购"方向调整移除（semantic_projection 链路，
-        # 历史见 Ai 分支）。全局图只保留激光动态障碍源 + static_layer 地图。
-        observation_sources: scan
+        # 【2026-11-11】加了语义静态层：激光平面离地 19cm，椅子底座、桌腿、
+        # 矮箱这些「全局规划看得见就不会绕远路」的障碍它扫不到。
+        # 只订静态子集：人不能进全局图（1Hz 全局更新 + 人一动就重规划，路径会抖）。
+        observation_sources: scan semantic_static
         scan:
           topic: /scan
           max_obstacle_height: 2.0
@@ -411,6 +436,28 @@ global_costmap:
           raytrace_min_range: 0.0
           obstacle_max_range: 2.5
           obstacle_min_range: 0.0
+        # 静态语义障碍（cerberus_vision/semantic_projection_node 的静态子集）。
+        # 范围必须比局部图大很多：局部图只关心 3m 内，而全局规划要提前 6~8m
+        # 就绕开走廊里的椅子。注意 obstacle_max_range 不是「传感器量程」，
+        # 是「点离机器人多远以内才接受」，从局部参数照抄 1.5 会静默丢掉远目标。
+        semantic_static:
+          topic: /semantic_obstacles_static
+          data_type: "PointCloud2"
+          marking: True
+          # 与局部图的语义源同样只标不清：静态语义点里混了 0.18m 的补洞圆盘
+          # （合成点），让它做射线清除会把它和相机之间真实障碍的格子一起擦掉。
+          # 静态图本身每个更新周期都会被 static_layer 重写，标记不会跨周期堆积。
+          clearing: False
+          min_obstacle_height: 0.0
+          # 只要地面附近那一层：椅面/桌面之上的点对全局绕障没意义，
+          # 反而会把窄过道的可通行高度误判掉
+          max_obstacle_height: 1.20
+          # 0.0 = 不检查数据超时：相机没开时本源只是没数据，不应报错
+          expected_update_rate: 0.0
+          obstacle_max_range: 6.0
+          obstacle_min_range: 0.0
+          raytrace_max_range: 0.0
+          raytrace_min_range: 0.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0

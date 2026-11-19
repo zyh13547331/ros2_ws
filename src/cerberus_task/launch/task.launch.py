@@ -48,7 +48,7 @@ def _launch(context):
     """按命令行参数生成节点。
 
     用 OpaqueFunction 而不是 IfCondition：模式节点和模式名是一一对应的表，
-    以后加 patrol/waypoint 节点只需改 MODE_NODES，不用在 LaunchDescription
+    以后加 waypoint 等新模式节点只需改 MODE_NODES，不用在 LaunchDescription
     里堆一串条件判断。
     """
     mode = LaunchConfiguration('mode').perform(context).strip().lower()

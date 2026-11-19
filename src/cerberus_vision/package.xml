@@ -21,11 +21,11 @@
   <depend>cerberus_msgs</depend>
   <depend>libopencv-dev</depend>
 
-  <!-- byte_tracker_node.py 与 vision.launch.py（纯 Python） -->
+  <!-- semantic_projection_node.py（纯 Python，用 numpy 直接解 PointCloud2） -->
   <exec_depend>rclpy</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
-  <!-- vision.launch.py 直接 include astra_camera 的 launch -->
+  <!-- depth_semantic.launch.py 直接 include astra_camera 的 launch -->
   <exec_depend>astra_camera</exec_depend>
 
   <export>
