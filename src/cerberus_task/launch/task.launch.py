@@ -34,14 +34,14 @@ from launch_ros.actions import Node
 
 # 已经写好的目标生成节点：mode -> (package, executable, node_name)
 # follow_person 将检测目标送入 Nav2；Nav2 负责规划并发布速度。
-# patrol / waypoint 直接借用 Nav2（速度源 cmd_vel），没有独立任务节点；
-# 以后补上只需在这个表里加一行，仲裁器和整机链路都不用动。
+# waypoint（语音/远程下发目标点）直接借用 Nav2（速度源 cmd_vel），没有独立任务节点；
+# 以后补上任务节点只需在这个表里加一行，仲裁器和整机链路都不用动。
+# 注：patrol 巡逻模式已随"商场导购"方向调整移除，历史见 Ai 分支。
 MODE_NODES = {
     'follow': ('cerberus_task', 'follow_person', 'follow_person'),
-    'patrol': ('cerberus_task', 'patrol_executor', 'patrol_executor'),
 }
 
-VALID_MODES = ('idle', 'follow', 'patrol', 'waypoint', 'estop', 'teleop')
+VALID_MODES = ('idle', 'follow', 'waypoint', 'estop', 'teleop')
 
 
 def _launch(context):
@@ -97,7 +97,6 @@ def _launch(context):
             f'task: 模式 {mode} 无对应节点，只起仲裁器')))
 
     # 模式节点只在「启动时的模式」下创建：运行时切模式不会动态创建节点。
-    # patrol 需要路线文件 config/patrol_route.yaml，可用 -p route_file 覆盖。
     return actions
 
 
@@ -108,7 +107,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
             'mode', default_value='idle',
-            description='上电进入的模式：idle / follow / patrol / waypoint / estop。'
+            description='上电进入的模式：idle / follow / waypoint / estop。'
                         '默认 idle（不动），演示跟随用 mode:=follow'),
         DeclareLaunchArgument(
             'task_params', default_value=default_params,

@@ -50,7 +50,7 @@ YOLO 只给 2D 框。要把人变成"前方 1.0m、偏左 8°"，有两条路，
   * 雷达数据超时 -> 停车
   * 检测中断超过 detection_timeout -> 立即停车，不等 lost_timeout
   * 加速度限幅，避免履带打滑和 EKF 轮速跳变
-  * Nav2 模式下额外由局部代价地图融合 /scan 与 /semantic_obstacles 绕障
+  * Nav2 模式下额外由局部代价地图融合 /scan 绕障
 
 Nav2 模式的目标通过 /navigate_to_pose 发送；局部模式直接发 cmd_vel_follow，
 最终都由 mode_manager 转发到 cmd_vel_mux。
@@ -1279,7 +1279,8 @@ class FollowPerson(Node):
     def _nearest_obstacle(self, det):
         """深度图里的「非地面」最近障碍距离（米），不含跟随目标本人。
 
-        为什么不用 /semantic_obstacles：那个节点会在每个目标脚下铺一片
+        为什么不用语义投影的 /semantic_obstacles（该节点已移除，见 Ai 分支）：
+        它会在每个目标脚下铺一片
         半径 1.0m 的实心地面圆盘（disc_enabled + margin_person），跟随对象
         本人就会在车前 0m 处产生"障碍"，直接把跟随锁死。
 

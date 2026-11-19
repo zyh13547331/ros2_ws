@@ -1,11 +1,11 @@
 # =============================================================================
-# 多功能任务层参数
+# 多功能任务层参数（商场导购方向）
 #
-# 三件事共用一套接口：
+# 两件事共用一套接口：
 #   follow    跟随人搬货小车   —— 人体目标由 follow_person 转给 Nav2
-#   patrol    室内巡检避障     —— 走 Nav2
-#   waypoint  室外点到点       —— 走 Nav2
+#   waypoint  目标点导航       —— 走 Nav2（语音/远程下发目标点）
 #
+# 注：patrol 室内巡检模式已随方向调整移除，历史见 Ai 分支。
 # 运行中切模式不用改这个文件：
 #   ros2 service call /cerberus/mode/set_mode cerberus_msgs/srv/SetMode \
 #     "{mode: follow}"
@@ -32,7 +32,7 @@ mode_manager:
     # initial_mode: idle
 
     # ---- 每个模式的速度来源 ----
-    # follow / patrol / waypoint 默认都由 Nav2 生成经 velocity_smoother 平滑的 cmd_vel。
+    # follow / waypoint 默认都由 Nav2 生成经 velocity_smoother 平滑的 cmd_vel。
     # 仲裁器只在当前模式下转发，避免其它模式的 Nav2 目标驱动车辆。
     #
     # follow 分两段：
@@ -42,7 +42,6 @@ mode_manager:
     # 所以仲裁器必须读跟随节点的出口，不能直接读 Nav2 的 cmd_vel，
     # 否则 0.5~1.0m 的速度曲线会被绕过。
     source_follow: cmd_vel_follow
-    source_patrol: cmd_vel
     source_waypoint: cmd_vel
     # 远程人工接管。必须与 cerberus_monitor 的 teleop_topic 一致，
     # 两边默认都是 cmd_vel_teleop（system.launch.py 里也是同名参数）。
@@ -81,7 +80,6 @@ mode_manager:
     # 各模式的类别白名单（auto_vision 为 true 且调用方没指定时才生效）
     # 跟随目标只取 person；同时检测常见障碍以供语义点云进入 Nav2 costmap
     classes_follow: ['person', 'chair', 'bicycle', 'car']
-    classes_patrol: ['person', 'chair', 'bicycle', 'car']
     classes_waypoint: ['person', 'car']
     # teleop 不动白名单（空列表 = 保持当前），操作时视觉继续给人看
     classes_teleop: []
@@ -319,25 +317,3 @@ follow_person:
     # 单帧漏检不算丢，超过这个时长取消 Nav2 目标并停车
     lost_timeout: 2.0
 
-
-# =============================================================================
-# 巡检 / 航点执行器（mode := patrol 时启动）
-# 任务层里唯一负责「按顺序走完一条路线」的节点；只发 NavigateToPose，
-# 不直接发速度，速度仍由 Nav2 + mode_manager 负责。
-# =============================================================================
-patrol_executor:
-  ros__parameters:
-    # 留空则用 share/cerberus_task/config/patrol_route.yaml
-    route_file: ''
-    # 走完一圈是否从头再来
-    loop: false
-    # 每个航点的默认停留时间（s），可在路线文件里逐点覆盖
-    default_pause: 0.0
-    # 单点失败重试次数；用完仍失败时按 skip_on_failure 处理
-    max_retries: 1
-    skip_on_failure: true
-    # 只在该模式下执行，名字与 mode_manager 保持一致
-    mode_name: patrol
-    global_frame: map
-    navigate_to_pose_action: /navigate_to_pose
-    control_rate: 5.0

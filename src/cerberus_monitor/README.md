@@ -67,7 +67,7 @@ ros2 launch cerberus_monitor monitor.launch.py with_bridge:=true
 
 | command_type | payload | 说明 |
 |---|---|---|
-| `mode.set` | `{mode}` | `idle/follow/patrol/waypoint/estop` |
+| `mode.set` | `{mode}` | `idle/follow/waypoint/estop` |
 | `mode.get` | `{}` | 查询模式 |
 | `follow.start` / `follow.stop` | `{}` | 等价于切 `follow` / `idle` |
 | `nav.goto_indoor` | `{x,y,yaw\|yaw_deg,frame_id}` | 单点导航 |
@@ -130,7 +130,7 @@ ros2 launch cerberus_monitor monitor.launch.py with_bridge:=true
 - 跟随节点只在任务层以 `mode:=follow` 启动时创建。若先以 `idle` 启动任务层，
   之后仅通过 `mode.set`/`follow.start` 切到 follow 不会动态创建 `follow_person`，
   因而没有跟随目标发布者；整机演示入口默认以 follow 启动。
-- `patrol` 模式本身不是巡检调度器。它只让仲裁器转发 Nav2 速度；需由
+- `waypoint` 模式本身不是航点调度器。它只让仲裁器转发 Nav2 速度；需由
   `nav.goto_indoor` 或 `nav.waypoints` 等命令提供导航目标。
 - 模式切换时 `mode_manager` 会在 `/cerberus/nav/cancel` 广播撤销通知，
   `remote_bridge` 收到后取消自己持有的目标；因此切到 idle/estop 不会留下

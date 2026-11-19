@@ -5,8 +5,7 @@
 这辆车要做三件事，每件事出速度的方式完全不同：
 
   follow    跟随人搬货    视觉测人位置，Nav2 规划避障路径
-  patrol    室内巡检避障  Nav2 点到点 + 航点队列
-  waypoint  室外点到点    Nav2 点到点（后续可换 GPS 航点）
+  waypoint  目标点导航    Nav2 点到点（语音/远程下发；后续可换 GPS 航点）
 
 Nav2 是所有移动模式唯一的速度生成器；模式节点只负责向 Nav2 提交目标。
 
@@ -63,10 +62,10 @@ from std_srvs.srv import Trigger
 # teleop = 远程人工接管，转发 cmd_vel_teleop（cerberus_monitor/remote_bridge 发）。
 # 没有 teleop 模式时，人工控制帧会被仲裁器当成「非激活源」丢掉并改发 0，
 # 表现就是网页上按前进、车不动——这是必须存在的第四个速度源。
-MODES = ('idle', 'follow', 'patrol', 'waypoint', 'estop', 'teleop')
+MODES = ('idle', 'follow', 'waypoint', 'estop', 'teleop')
 
 # 这些模式会向 Nav2 派发导航目标，离开时必须广播撤销。
-NAV_MODES = ('follow', 'patrol', 'waypoint')
+NAV_MODES = ('follow', 'waypoint')
 
 # 每个源话题的标签，仅用于日志，和模式名一一对应。
 SOURCE_LABEL = {
@@ -97,7 +96,6 @@ class ModeManager(Node):
         self.declare_parameter('initial_mode', 'idle')
         # 每个模式对应哪个源话题。想换源只改这里，不用改代码。
         self.declare_parameter('source_follow', 'cmd_vel')
-        self.declare_parameter('source_patrol', 'cmd_vel')
         self.declare_parameter('source_waypoint', 'cmd_vel')
         # 远程人工接管的源。必须与 cerberus_monitor 的 teleop_topic 一致，
         # system.launch.py 里两边默认都是 cmd_vel_teleop。
@@ -133,8 +131,6 @@ class ModeManager(Node):
         self.declare_parameter('vision_off_when_idle', True)
         # 各模式的默认类别白名单。不写某模式 = 不改白名单（保持全类别）
         self.declare_parameter('classes_follow', ['person'])
-        self.declare_parameter('classes_patrol',
-                               ['person', 'chair', 'bicycle', 'car'])
         self.declare_parameter('classes_waypoint', ['person', 'car'])
         # teleop 默认不改白名单（空列表 = 保持当前），人工开的时候视觉
         # 继续给操作员看着，关掉反而更危险。
@@ -155,11 +151,10 @@ class ModeManager(Node):
         # 模式 -> 源话题
         self.sources = {
             'follow': self.get_parameter('source_follow').value,
-            'patrol': self.get_parameter('source_patrol').value,
             'waypoint': self.get_parameter('source_waypoint').value,
             'teleop': self.get_parameter('source_teleop').value,
         }
-        # 同一话题可能被多个模式共用（跟随/patrol/waypoint 都用 cmd_vel），
+        # 同一话题可能被多个模式共用（跟随/waypoint 都用 cmd_vel），
         # 去重后只订阅一次，省 DDS 订阅者
         unique_sources = sorted(set(self.sources.values()))
 
@@ -332,7 +327,7 @@ class ModeManager(Node):
         self._publish_state()
 
         # 离开会向 Nav2 派发目标的模式时，通知目标持有人撤销。
-        # 不撤销的话，patrol -> idle 之后 bt_navigator 仍会按旧目标出速度，
+        # 不撤销的话，waypoint -> idle 之后 bt_navigator 仍会按旧目标出速度，
         # 下次切回来还会接着跑一条已经过期的路径。
         if old in NAV_MODES:
             self._cancel_pub.publish(String(data=f'mode {old} -> {mode}'))

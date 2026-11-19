@@ -36,8 +36,6 @@ setup(
             'mode_manager = cerberus_task.mode_manager:main',
             # 模式 1：跟随人搬货小车
             'follow_person = cerberus_task.follow_person:main',
-            # 模式 2：巡检/航点调度（按路线文件依次下发 Nav2 目标）
-            'patrol_executor = cerberus_task.waypoint_executor:main',
         ],
     },
 )

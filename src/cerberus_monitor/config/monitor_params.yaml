@@ -82,7 +82,9 @@ remote_bridge:
     diagnostics_topic: /diagnostics
 
     # ---- 行为 ----
-    indoor_mode: patrol        # 室内点导航前先切到此模式，让仲裁器转发速度
+    # 导航点下发前先切到此模式，让仲裁器转发 Nav2 速度。
+    # patrol 已移除（历史见 Ai 分支），室内/目标点统一用 waypoint。
+    indoor_mode: waypoint
     outdoor_mode: waypoint
     outdoor_enabled: false     # 无 GPS/RTK 融合，保持拒绝并返回 UNSUPPORTED
     teleop_max_v: 0.30         # m/s，硬上限；远程只能收紧不能放大

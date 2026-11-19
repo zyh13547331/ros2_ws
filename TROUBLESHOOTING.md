@@ -15,7 +15,7 @@
 | load average | **空载基线 ≈ 18**（厂商 NPU/媒体驱动的 D 状态线程恒定计入），判读要看 `vmstat` 的 r / us / id |
 | 单套栈稳态 | `r=4`、`us 56%`、`sy 8%`、`id 36%` |
 
-正常话题频率：`/scan` 8.2Hz、`/cmd_vel_mux` 20Hz、`/cerberus/detections` 5~7Hz、`/semantic_obstacles` 3.5Hz。
+正常话题频率：`/scan` 8.2Hz、`/cmd_vel_mux` 20Hz、`/cerberus/detections` 5~7Hz。
 判读实时性看**抖动 std**（正常 <0.005），不是看 load。
 
 ---
@@ -131,15 +131,17 @@ for n in chassis_driver astra_camera_no bt_navigator follow_person mode_manager;
 
 ### 修复
 
-`TOOLS/sp_param.py`：用 rclpy 直接调 `/semantic_projection/get_parameters`，
-完全不经 daemon。输出格式与 `ros2 param get` 一致，脚本里 `awk '/value is:/{print $NF}'` 即可解析。
+`TOOLS/sp_param.py`：用 rclpy 直接调节点的 `get_parameters`/`set_parameters`
+服务（默认节点 `/cerberus_vision`，`--node` 可换），完全不经 daemon。
+输出格式与 `ros2 param get` 一致，脚本里 `awk '/value is:/{print $NF}'` 即可解析。
 
 ```bash
-python3 TOOLS/sp_param.py get ellipse_enabled
-python3 TOOLS/sp_param.py set ellipse_enabled false
+python3 TOOLS/sp_param.py get confidence_threshold
+python3 TOOLS/sp_param.py set infer_interval 3 --node /cerberus_vision
 ```
 
-`record_run.sh` 中 4 处 `ros2 param get/set` 已全部替换。
+（历史：默认节点原为 `/semantic_projection`，该节点及 `record_run.sh` 的
+ellipse 逻辑已随"商场导购"方向调整移除，见 `Ai` 分支。）
 
 ### 彻底修复（需停机）
 

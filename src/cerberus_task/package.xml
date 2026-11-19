@@ -3,7 +3,7 @@
 <package format="3">
   <name>cerberus_task</name>
   <version>0.1.0</version>
-  <description>多功能任务层：模式仲裁器 + 各工作模式（跟随 / 巡检 / 点到点）</description>
+  <description>多功能任务层：模式仲裁器 + 各工作模式（跟随 / 点到点）</description>
   <maintainer email="you@example.com">HwHiAiUser</maintainer>
   <license>Apache-2.0</license>
 

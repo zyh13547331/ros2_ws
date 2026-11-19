@@ -117,7 +117,7 @@ GOAL_STATUS_NAME = {
     GoalStatus.STATUS_ABORTED: 'ABORTED',
 }
 
-VALID_MODES = ('idle', 'follow', 'patrol', 'waypoint', 'estop', 'teleop')
+VALID_MODES = ('idle', 'follow', 'waypoint', 'estop', 'teleop')
 
 
 def _clamp(value, low, high):
@@ -252,9 +252,10 @@ class RemoteBridge(Node):
         self.declare_parameter('scan_topic', '/scan')
 
         # ---- 行为参数 ----
-        # 室内单点/多点导航要先把仲裁器切到会转发 cmd_vel 的模式，
+        # 单点/多点导航要先把仲裁器切到会转发 cmd_vel 的模式，
         # 否则 mode_manager 停在 idle 会一直输出 0 速度。
-        self.declare_parameter('indoor_mode', 'patrol')
+        # 注：patrol 巡逻模式已移除（导购方向），历史默认值见 Ai 分支。
+        self.declare_parameter('indoor_mode', 'waypoint')
         # 室外点：当前没有 GPS/RTK 融合，接口留着但必须明确拒绝
         self.declare_parameter('outdoor_mode', 'waypoint')
         self.declare_parameter('outdoor_enabled', False)

@@ -5,16 +5,17 @@
   本机 ros2 daemon 起不来时（表现为 `ros2 daemon start` 报
   "Timed out waiting for daemon to become ready"），`ros2 param get/set`
   会挂到超时——实测 `--spin-time 30` 仍要 46s 且 exit=124。
-  结果是 record_run.sh 读不到 ellipse_enabled，误判成 unknown 而中止录制。
   rclpy 直连 DDS 不经过 daemon，不受这个故障影响。
 
 用法：
-  python3 TOOLS/sp_param.py get ellipse_enabled
-  python3 TOOLS/sp_param.py set ellipse_enabled false
-  python3 TOOLS/sp_param.py get ellipse_enabled --node /other_node --timeout 5
+  python3 TOOLS/sp_param.py get confidence_threshold
+  python3 TOOLS/sp_param.py set confidence_threshold 0.4 --node /cerberus_vision
+  python3 TOOLS/sp_param.py get infer_interval --node /cerberus_vision --timeout 5
 
 输出刻意与 `ros2 param get` 一致（"Boolean value is: True"），
-这样 record_run.sh 里 `awk '/value is:/{print $NF}'` 无需改动即可解析。
+便于脚本里 `awk '/value is:/{print $NF}'` 解析。
+
+（历史：默认节点原为 /semantic_projection，该节点已随"商场导购"方向调整移除。）
 
 退出码：0 成功；1 服务不可用/调用失败；2 参数不存在
 """
@@ -80,10 +81,10 @@ def _wait_ready(node: Node, client, timeout: float) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description='用 rclpy 读写节点参数（绕过 daemon）')
     parser.add_argument('action', choices=('get', 'set'))
-    parser.add_argument('name', help='参数名，例如 ellipse_enabled')
+    parser.add_argument('name', help='参数名，例如 confidence_threshold')
     parser.add_argument('value', nargs='?', help='set 时的目标值')
-    parser.add_argument('--node', default='/semantic_projection',
-                        help='目标节点名，默认 /semantic_projection')
+    parser.add_argument('--node', default='/cerberus_vision',
+                        help='目标节点名，默认 /cerberus_vision')
     parser.add_argument('--timeout', type=float, default=30.0,
                         help='等待服务与结果的总超时（秒），默认 30')
     args = parser.parse_args()

@@ -4,7 +4,7 @@
 
 职责边界（只做一件事）：
   - 不做检测（cerberus_vision/vision_node 做）
-  - 不做 3D 投影 / 避障（semantic_projection_node、Nav2 做）
+  - 不做 3D 投影 / 避障（由 Nav2 激光代价地图做）
   - 只做：检测框 <-> 轨迹的关联，输出带 track_id 的同一份检测
 
 数据流：

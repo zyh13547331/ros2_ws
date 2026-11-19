@@ -181,7 +181,7 @@ PAGE = """<!doctype html>
 <main>
  <section class="card"><h2>任务</h2>
   <button class="go" onclick="cmd('follow.start')">跟随我</button>
-  <button onclick="cmd('mode.set',{mode:'patrol'})">巡逻</button>
+  <button onclick="cmd('mode.set',{mode:'waypoint'})">目标点</button>
   <button onclick="cmd('nav.cancel')">取消导航</button>
   <button onclick="cmd('mode.set',{mode:'idle'})">停止</button>
  </section>

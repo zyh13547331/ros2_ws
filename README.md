@@ -14,7 +14,7 @@
 | `cerberus_navigation` | Nav2 与 robot_localization EKF 的启动和参数 |
 | `cerberus_vision` | 使用 Ascend NPU/DVPP 和 YOLOv5 的视觉节点 |
 | `cerberus_monitor` | ROS↔MQTT 遥测桥与可选命令桥；配合 `TOOLS/web/panel.py` 提供网页控制台 |
-| `cerberus_task` | 跟随人节点、移动模式管理和速度仲裁；巡检/航点模式没有独立的任务调度节点 |
+| `cerberus_task` | 跟随人节点、移动模式管理和速度仲裁；waypoint 模式没有独立的任务调度节点 |
 | `cerberus_bringup` | 整机启动入口，组合底盘、雷达、建图、导航和视觉 |
 | `ydlidar_ros2_driver` | YDLIDAR 官方 ROS 2 驱动子模块 |
 
@@ -25,9 +25,9 @@
 1. **底盘与传感器**：`cerberus_chassis` 通过串口与 STM32 双向通信，把速度指令换算为左右履带速度，并接收轮速、姿态、GPS、超声波、电池和底盘状态。它发布里程计、传感器话题及诊断信息，提供速度超时停车、软急停和故障清除接口。
 2. **机器人模型与坐标系**：`cerberus_description` 提供履带底盘、相机、雷达、IMU、GPS 和超声波的 URDF/Xacro 模型及 TF。`cerberus_navigation` 用 EKF 融合轮速与 IMU；Nav2 负责全局路径规划、局部 DWB 避障和速度平滑。
 3. **室内建图与定位**：`cerberus_mapping` 可选择 Cartographer 2D 或 SLAM Toolbox 建图。整机 bringup 可使用 SLAM Toolbox 定位或 AMCL 定位，并加载预先保存的室内地图；地图和 SLAM posegraph 是不同格式，不能互换。
-4. **视觉感知与语义避障**：Astra RGB-D 提供彩色图和深度数据；C++ 视觉节点在 Ascend NPU 上运行 YOLOv5s OM 模型，ByteTrack 为检测目标分配轨迹 ID。语义投影把检测框内的深度转换为 3D 障碍物，供 Nav2 代价地图使用，补充二维雷达看不到的低矮物体区域。
+4. **视觉感知**：Astra RGB-D 提供彩色图和深度数据（深度供跟随测距）；C++ 视觉节点在 Ascend NPU 上运行 YOLOv5s OM 模型，ByteTrack 为检测目标分配轨迹 ID。（原"语义投影避障"已随"商场导购"方向调整移除，历史见 `Ai` 分支。）
 5. **视觉跟随**：`follow_person` 选择并锁定 person 目标，优先使用检测框内深度测距，深度不可用时可按相机几何和地面约束估距；在目标后方生成 Nav2 导航目标，并结合雷达新鲜度、近障和目标丢失状态停止跟随。默认目标跟随距离约 1 m。
-6. **任务模式与速度仲裁**：启用任务层后，`mode_manager` 在 idle、follow、patrol、waypoint、teleop、estop 等模式间切换，只转发当前模式的速度源，并做限幅、切换静默和源超时停车。默认整机 `bringup.launch.py` 不启用任务层；`system.launch.py` 默认以 follow 模式启动。`patrol` 由 `patrol_executor` 按 `config/patrol_route.yaml` 依次下发 Nav2 目标，支持失败重试、人工跳过和切模式续跑；`waypoint` 仍只转发 Nav2 速度，需外部下发目标。离开移动模式时 `mode_manager` 广播 `/cerberus/nav/cancel`，由目标持有者自行取消，避免旧目标残留。
+6. **任务模式与速度仲裁**：启用任务层后，`mode_manager` 在 idle、follow、waypoint、teleop、estop 等模式间切换，只转发当前模式的速度源，并做限幅、切换静默和源超时停车。默认整机 `bringup.launch.py` 不启用任务层；`system.launch.py` 默认以 follow 模式启动。`waypoint` 只转发 Nav2 速度，目标点由语音/远程（`remote_bridge`）下发。离开移动模式时 `mode_manager` 广播 `/cerberus/nav/cancel`，由目标持有者自行取消，避免旧目标残留。
 7. **远程监控与网页控制**：`cerberus_monitor` 的基础节点将任务状态和位姿经 MQTT 上报、把 MQTT 命令转成 ROS 任务消息；可选 `remote_bridge` 负责模式切换、室内导航/航点、遥控、急停、重新定位和遥测。`TOOLS/web/panel.py` 提供网页任务按钮、方向键遥控、状态与回执显示；视频由单独的 MJPEG 服务提供，不属于 MQTT 命令桥。
 
 ### 能力边界

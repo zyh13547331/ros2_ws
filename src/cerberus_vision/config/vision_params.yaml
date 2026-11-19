@@ -19,7 +19,7 @@ cerberus_vision:
     #
     # 【2026-11-05】4 -> 3，因为实际输入帧率变了：
     #   满载 Nav2 模式时相机只出 11.2Hz，11.2/4 = 2.8Hz 检测，跟人明显迟钝；
-    #   关掉 Nav2/点云/语义投影后相机回到 23Hz，23/4 = 5.75Hz；
+    #   关掉 Nav2/点云后相机回到 23Hz，23/4 = 5.75Hz；
     #   改成 3 后 ≈ 7.7Hz，接近设计目标 7.5Hz。
     # 注意：这里的余量完全取决于相机实际帧率。Astra Pro Plus 是 USB2 设备，
     # 彩色 23Hz + 深度 13.8Hz 已贴着 480Mbps 总线饱和（合计 ~30MB/s），
@@ -42,8 +42,8 @@ cerberus_vision:
     # 抖动，卡 0.5 时只有一半帧能过阈值，表现为
     #   「语义点云一会有一会没有」「跟踪 ID 频繁断」
     # （ByteTrack 靠低分框做二次关联，丢帧多就接不上）。
-    # 0.30 是 yolov5s 在 COCO 上比较常用的下限；误检由
-    # semantic_projection 的 min_points 与跟踪的两阶段关联过滤。
+    # 0.30 是 yolov5s 在 COCO 上比较常用的下限；误检由跟踪的
+    # 两阶段关联与 follow_person 的连续帧判据过滤。
     # 注意 follow_person 另有 min_confidence: 0.45，跟人不会被这里的下调放宽。
     confidence_threshold: 0.30
     # 非极大值抑制的 IoU 阈值；较低时会更积极地移除重叠框。
