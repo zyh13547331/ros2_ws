@@ -279,17 +279,24 @@ def generate_launch_description():
 
     # 深度相机（Orbbec Astra Pro Plus）。vision_node 订阅彩色流，
     # 不再自己开 /dev/video0（同一路 UVC 不能两边抢），所以要有图就必须起它。
+    # 一个 astra_camera 进程同时供两边：
     #   彩色 -> /camera/color/image_raw + /camera/color/camera_info（vision_node 用）
+    #   配准深度点云 -> /camera/depth/points（semantic_projection 用）
     #
-    # 【2026-11-19】语义投影链路（semantic_projection_node）已随"商场导购"
-    # 方向调整移除（历史见 Ai 分支），深度点云不再有 ROS 侧消费者；
-    # 点云开关仅保留给 RViz/Foxglove 调试用。
     # 【2026-10-28 降负载】原来开的是 enable_colored_point_cloud：
     #   驱动要逐点查 rgb 图填颜色（640x480=307200 次/帧），实测单进程
     #   吃 66% CPU，3 核板子被压到 load 30+，底盘 /imu /odom 都发不出来。
+    #   语义投影只用 xyz + camera_info，颜色用不上，所以改成纯 xyz 点云
+    #   （enable_point_cloud），由 depth_image_proc 生成，开销小得多。
+    #   注意：depth_registration:=true 时 getDepthCameraInfo() 返回的是
+    #   彩色内参 r_intr_p，且深度图 frame_id 是彩色光学系，所以
+    #   /camera/depth/points 依然是「配准到彩色」的，投回彩色图不会偏。
+    # 必须开 depth_registration：语义投影要用彩色相机内参把点云投回图像。
     use_camera = LaunchConfiguration('use_camera')
-    # 点云开关。默认关；只有想看调试点云时才开。
+    # 点云开关。跟随避障使用语义投影时需要配准点云；纯导航且关闭语义投影时
+    # 可手动关闭以节省 USB 带宽和 CPU。
     use_point_cloud = LaunchConfiguration('use_point_cloud')
+    use_semantic_projection = LaunchConfiguration('use_semantic_projection')
     use_byte_tracker = LaunchConfiguration('use_byte_tracker')
     camera = IncludeLaunchDescription(
         AnyLaunchDescriptionSource(
@@ -353,8 +360,15 @@ def generate_launch_description():
                 ('use_vision', 'true'),
             )
             if force_nav2:
-                # 【2026-11-19】语义投影已移除，follow 走 Nav2 时只需要相机+视觉+导航。
-                required = (('use_navigation', 'true'),) + required
+                # 【2026-11-05】不再强制 use_point_cloud。
+                # semantic_projection 已改成直接读深度图（depth_source:=image），
+                # 不再需要 /camera/depth/points。而那个点云是 640x480=307200 点、
+                # 单帧 4.92MB @2.5Hz = 12.3MB/s DDS，把 astra_camera 挤到 57% CPU、
+                # 彩色流掉到 11Hz / 深度流掉到 4Hz，视觉检测实际只剩 2.8Hz。
+                # 现在点云可以关掉，Nav2 的绕障能力一点不少。
+                required = (('use_navigation', 'true'),) + required + (
+                    ('use_semantic_projection', 'true'),
+                )
             for name, value in required:
                 if LaunchConfiguration(name).perform(context).strip().lower() \
                         not in ('true', '1', 'yes'):
@@ -363,10 +377,10 @@ def generate_launch_description():
                     acts.append(SetLaunchConfiguration(name, value))
             if force_nav2:
                 acts.append(LogInfo(msg=(
-                    'bringup: follow 使用相机生成 map 系目标，'
-                    '由 Nav2 结合 /scan 规划避障。')))
+                    'bringup: follow 使用相机/深度生成 map 系目标，'
+                    '由 Nav2 结合 /scan 与 /semantic_obstacles 规划避障。')))
             else:
-                # 局部跟随不需要 Nav2，也不要点云。这里主动关掉，
+                # 局部跟随不需要 Nav2，也不要点云/语义投影。这里主动关掉，
                 # 让 follow_force_nav2:=false 一条参数就够，不必再记住
                 # 额外传 use_navigation:=false。
                 #
@@ -375,15 +389,17 @@ def generate_launch_description():
                 #   lifecycle_manager 11.2% + behavior 10.3% + planner 10% +
                 #   smoother 8.4% + waypoint 7.7% + velocity_smoother 7.2%）
                 #   ≈ 79% CPU；
+                #   semantic_projection 32% CPU；
                 #   /camera/depth/points 单帧 4.92MB @2.5Hz = 12.3MB/s DDS。
-                # 关掉后 astra_camera 不再被点云拖住，
+                # 这三项一并关掉后，astra_camera 不再被点云拖住，
                 # 彩色流从 11Hz 回升、深度流从 4Hz 回升，跟随才真的顺。
-                for name in ('use_navigation', 'use_point_cloud'):
+                for name in ('use_navigation', 'use_point_cloud',
+                             'use_semantic_projection'):
                     acts.append(SetLaunchConfiguration(name, 'false'))
                 acts.append(LogInfo(msg=(
-                    'bringup: follow_force_nav2:=false，已关闭 Nav2 / 点云；'
-                    '跟随由 follow_person 局部控速（task_params.yaml '
-                    '里 use_nav2 需为 false），避障靠 /scan')))
+                    'bringup: follow_force_nav2:=false，已关闭 Nav2 / 点云 / '
+                    '语义投影；跟随由 follow_person 局部控速（task_params.yaml '
+                    '里 use_nav2 需为 false），避障靠 /scan + 深度图非地面检测')))
 
         if mode not in ('amcl', 'slam_toolbox', 'none'):
             acts.append(LogInfo(msg='[bringup][ERROR] localization:=' + mode
@@ -746,8 +762,28 @@ def generate_launch_description():
         condition=IfCondition(use_vision),
     )
 
+    # 语义障碍投影：检测框 + 深度点云 -> /semantic_obstacles。
+    # 与视觉同生共死：没有检测框就没有可投影的东西。
+    # 单帧开销很小（限 10Hz，numpy 向量化），但只在需要时才启。
+    projection = Node(
+        package='cerberus_vision',
+        executable='semantic_projection_node',
+        name='semantic_projection',
+        parameters=[
+            os.path.join(vision_dir, 'config',
+                         'semantic_projection_params.yaml'),
+        ],
+        output='screen',
+        # 没点云就没东西可投影；follow 模式会保证两者启用。
+        condition=IfCondition(PythonExpression([
+            "'true' if ('", use_vision, "'.lower() in ('true','1','yes'))",
+            " and ('", use_semantic_projection,
+            "'.lower() in ('true','1','yes')) else 'false'",
+        ])),
+    )
+
     # ByteTrack 跟踪：/cerberus/detections -> /cerberus/tracks（带 track_id）。
-    # 下游用途：follow_person 锁目标。
+    # 下游两个用途：语义投影估速度后把圆盘换成椭圆；follow_person 锁目标。
     # 依赖 pip 包 supervision（pip3 install --no-deps supervision==0.30.0），
     # 没装时该节点会自己打印安装命令后退出，不影响其他节点。
     tracker = Node(
@@ -767,7 +803,7 @@ def generate_launch_description():
 
     vision_delayed = TimerAction(
         period=delay('vision_delay'),
-        actions=[vision, tracker],
+        actions=[vision, projection, tracker],
     )
 
     # 视觉是常驻进程，运行中不用重启就能开关/调参（见 cerberus_vision/README）
@@ -837,12 +873,19 @@ def generate_launch_description():
                         '【默认 false】307200 点 x 16B x 30Hz ≈ 147MB/s，'
                         '即使驱动压到 2.5Hz 也占 12.3MB/s DDS，'
                         '会把 astra_camera 顶到 57% CPU、彩色流拖到 11Hz。'
-                        '语义投影已移除，无 ROS 侧消费者；'
+                        'semantic_projection 已改成直接读深度图'
+                        '（depth_source:=image），不再需要点云；'
                         '只有想用 RViz/Foxglove 看点云时才设 true'),
+        DeclareLaunchArgument(
+            'use_semantic_projection', default_value='true',
+            description='是否启动语义障碍投影（给 Nav2 代价地图补低矮障碍）。'
+                        '默认走深度图（depth_source: image），不需要点云；'
+                        'follow 模式会保证启用'),
         DeclareLaunchArgument(
             'use_byte_tracker', default_value='true',
             description='是否启动 ByteTrack 跟踪节点（/cerberus/tracks）。'
-                        'follow_person 靠它锁目标 ID；需要 pip 包 supervision'),
+                        '关掉后语义投影退化为固定圆盘，follow_person 退回'
+                        '「位置接近」连续性判据；需要 pip 包 supervision'),
         DeclareLaunchArgument(
             'color_fps', default_value='30',
             description='彩色帧率。【必须是 30】Astra Pro Plus 的 UVC 只支持 '
