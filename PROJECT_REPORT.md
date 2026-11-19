@@ -7,7 +7,7 @@
 
 ## 0. 一页概览
 
-- **平台**：Orange Pi AI Pro 8T（RDK X5 / Ascend 310B），4 核 A 系 CPU，≤10 TOPS NPU，ROS 2 Humble
+- **平台**：Orange AI Pro 8 TOP（Ascend 310B），8 TOPS NPU，ROS 2 Humble
 - **传感器**：2D LiDAR（YDLIDAR）+ Astra RGB-D + STM32 底盘（串口）
 - **已闭环**：室内建图/定位/导航 + 视觉跟随 + 语义避障
 - **未实现**：室外导航（无 GPS 融合）、仿真环境、相机标定流程
@@ -16,6 +16,8 @@
 ---
 
 ## 1. 平台与运行基线
+
+本节 CPU、load average 和话题频率数据均为 Orange AI Pro 8 TOP 上的现场测量记录。
 
 | 项 | 值 |
 |---|---|
@@ -39,9 +41,9 @@
 | `cerberus_vision` | YOLOv5(NPU) + ByteTrack + 深度反投影语义障碍 | ✅ 5~7Hz |
 | `cerberus_mapping` | SLAM Toolbox / Cartographer，3 套实采地图 | ✅ |
 | `cerberus_navigation` | AMCL/EKF + Nav2（DWB、NavFn）+ 双代价地图 | ✅ |
-| `cerberus_task` | 模式仲裁、跟人（Nav2 模式 / 直连模式） | ✅ |
-| `cerberus_bringup` | 整机 launch，分阶段启动 | ✅ |
-| `cerberus_monitor` | ROS↔MQTT 桥、网页控制台 | ⚠️ 命令链路未接通 |
+| `cerberus_task` | 跟随人节点、巡检航点调度、模式仲裁与速度安全转发 | ✅ 跟随与巡检已实现；waypoint 无调度器 |
+| `cerberus_bringup` | 整机 launch，分阶段启动；system launch 可加任务层和远程桥 | ✅ |
+| `cerberus_monitor` | ROS↔MQTT 遥测、可选 remote_bridge；网页控制台在 `TOOLS/web` | ✅ 命令代码已实现；需启用 bridge |
 | 室外导航 | GPS 融合、经纬度航点 | ❌ |
 
 ### 跟随数据流
@@ -209,7 +211,7 @@ ros2 daemon start
 
 ### 贡献点（不依赖"椭圆有效"这一未证结论）
 
-1. 在 ≤10 TOPS NPU + 2D LiDAR + RGB-D 约束下，实现「检测 → 跟踪 → 三维反投影 → 语义避障 → 速度控制」完整闭环
+1. 在 8 TOPS NPU + 2D LiDAR + RGB-D 约束下，实现「检测 → 跟踪 → 三维反投影 → 语义避障 → 速度控制」完整闭环
 2. 设计时变各向异性椭圆占位，完成与 Nav2 代价地图、DWB 控制器的集成
 3. **量化系统失效边界**：给出检测帧率、目标 ID 稳定性和预测式避障有效性的关系
 

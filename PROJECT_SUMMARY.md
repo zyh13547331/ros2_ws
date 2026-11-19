@@ -16,9 +16,9 @@
 | `cerberus_vision` | YOLOv5（Ascend NPU）+ ByteTrack + 深度反投影语义障碍 | ✅ 可用（5~7Hz） |
 | `cerberus_mapping` | SLAM Toolbox / Cartographer 建图，3 套实采地图 | ✅ 可用 |
 | `cerberus_navigation` | AMCL/EKF + Nav2（DWB、NavFn）+ 双代价地图 | ✅ 可用 |
-| `cerberus_task` | 模式仲裁、跟人（Nav2 模式 / 直连模式） | ✅ 可用 |
-| `cerberus_bringup` | 整机 launch，分阶段启动 | ✅ 可用 |
-| `cerberus_monitor` | ROS↔MQTT 桥、网页控制台 | ⚠️ 命令链路未接通 |
+| `cerberus_task` | 跟随人节点、巡检航点调度、模式仲裁与速度安全转发 | ✅ 跟随与巡检已实现；waypoint 无调度节点 |
+| `cerberus_bringup` | 整机 launch，分阶段启动；system launch 可加任务层和远程桥 | ✅ 可用 |
+| `cerberus_monitor` | ROS↔MQTT 遥测、可选 remote_bridge；网页控制台在 `TOOLS/web` | ✅ 命令代码已实现；需启用 bridge 并满足 ROS 依赖 |
 | 室外导航 | GPS 融合、navsat_transform、经纬度航点 | ❌ 未实现 |
 
 ### 跟随链路（已闭环）
@@ -29,10 +29,12 @@ YOLOv5 → /cerberus/detections
       → semantic_projection（深度 ROI 反投影 + 时变椭圆占位）
         ├→ /semantic_obstacles        （局部代价地图）
         └→ /semantic_obstacles_static （全局代价地图）
-      → follow_person（Nav2 目标 / 直连速度）
-      → mode_manager（源仲裁）
+      → follow_person（Nav2 目标 / 局部直连速度）
+      → mode_manager（仅 use_task:=true 时启用，源仲裁）
       → /cmd_vel_mux → chassis_driver → STM32
-```
+  ```
+
+  `bringup.launch.py` 默认不启用任务层；完整跟随演示入口 `system.launch.py` 默认启用 `use_task:=true task_mode:=follow`。巡检/航点模式可转发 Nav2 速度，但 `cerberus_task` 没有独立的航点队列/巡检调度节点；室内目标和航点可由 `remote_bridge` 直接提交给 Nav2。
 
 ---
 
@@ -45,12 +47,15 @@ YOLOv5 → /cerberus/detections
 | 语义障碍入代价地图 | ✅ 链路通 | `/semantic_obstacles` 3.5Hz，Nav2 订阅有效 |
 | 时变椭圆的**效益** | ❌ **未证实** | 见第 3 节 |
 | 室外 | ❌ 零基础 | 无 `gps0` 融合、无 `navsat_transform`、`remote_bridge.py` 直接返回未实现 |
+| 远程室内控制 | ✅ 已实现接口 | `remote_bridge` 支持单点/航点、任务取消/暂停恢复、模式、遥控与底盘安全命令；暂停恢复是重发目标，不是断点续跑 |
 | 仿真 | ❌ 无 | 无 Gazebo/Isaac，换硬件需实机重调 |
 | 相机标定 | ❌ 无流程 | 外参硬编码在 launch，无标定脚本 |
 
 ---
 
 ## 3. 实测数据（如实）
+
+下表为 Orange AI Pro 8 TOP 上的实测记录。样本量有限，结论仅适用于表中测试场景，不足以证明椭圆机制相对基线有统计显著的收益。
 
 场景：`crossing_lane`，单人横穿，60 秒/次。
 采集环境：4 核（已放开 CPU3）、AMCL 定位、`room_1029` 地图。
@@ -88,7 +93,7 @@ YOLOv5 → /cerberus/detections
 
 ### 贡献点（不依赖"椭圆有效"这个未证结论）
 
-1. 在 ≤10 TOPS NPU + 2D LiDAR + RGB-D 的约束下，实现「检测 → 跟踪 → 三维反投影 → 语义避障 → 速度控制」完整闭环
+1. 在 8 TOPS NPU + 2D LiDAR + RGB-D 的约束下，实现「检测 → 跟踪 → 三维反投影 → 语义避障 → 速度控制」完整闭环
 2. 设计时变各向异性椭圆占位，并完成与 Nav2 代价地图、DWB 控制器的集成
 3. **量化系统失效边界**：给出检测帧率、目标 ID 稳定性与预测式避障有效性的关系
 

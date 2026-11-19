@@ -1,0 +1,11 @@
+[Unit]
+Description=Cerberus 定时自检（每 60s 补一次缺失进程）
+
+[Timer]
+OnBootSec=120
+OnUnitActiveSec=60
+AccuracySec=5s
+Unit=cerberus-ensure.service
+
+[Install]
+WantedBy=timers.target

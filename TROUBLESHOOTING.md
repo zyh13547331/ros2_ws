@@ -9,7 +9,7 @@
 
 | 项 | 值 |
 |---|---|
-| 板卡 | Orange Pi AI Pro 8T（RDK X5 / Ascend 310B） |
+| 板卡 | Orange AI Pro 8 TOP（Ascend 310B，8 TOPS NPU） |
 | CPU | 4 核，但厂商 cpuset `/CtrlCPU` 默认把用户态进程绑在 0-2，`nproc` 报 3 |
 | CPU3 | 实测 `busy=0%`，可放开：`echo 0-3 > /sys/fs/cgroup/cpuset/CtrlCPU/cpuset.cpus` |
 | load average | **空载基线 ≈ 18**（厂商 NPU/媒体驱动的 D 状态线程恒定计入），判读要看 `vmstat` 的 r / us / id |

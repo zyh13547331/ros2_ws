@@ -1,0 +1,12 @@
+[Unit]
+Description=Cerberus 健康检查（缺什么补什么）
+After=cerberus-web.service
+
+[Service]
+Type=oneshot
+User=HwHiAiUser
+Group=HwHiAiUser
+Environment=HOME=/home/HwHiAiUser
+WorkingDirectory=/home/HwHiAiUser/ros2_ws
+ExecStart=/bin/bash /home/HwHiAiUser/ros2_ws/TOOLS/web/ensure_all.sh
+TimeoutStartSec=300

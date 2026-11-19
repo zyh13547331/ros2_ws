@@ -4,16 +4,15 @@
 监控/MQTT 和常用排查命令。命令默认在机器人本机执行，ROS 2 发行版为
 Humble，工作区为 `~/ros2_ws`。
 
-已验证的目标平台为 Orange Pi AI Pro 8T（RDK X5），Ubuntu 22.04、aarch64。
-板端系统和资源状态会随镜像/运行负载变化，使用第 0 节命令现场确认。
+目标平台为 Orange AI Pro 8 TOP，运行 Ubuntu 22.04、ROS 2 Humble、aarch64；
+本手册记录的资源状态和性能数据均来自该主控。
 
-> **功能边界：** 底盘速度控制、软件急停、Nav2 导航、视觉运行时控制和 MQTT
-> 命令转发已有实现。`cerberus_task` 包也在工程中并可选启用，包含速度仲裁、
-> 跟随模式和模式切换；整机默认 `use_task:=false`。巡检/航点模式复用 Nav2
-> 速度链路，但还没有自动生成/派发巡检航点的任务节点。MQTT 桥默认发布到
-> `task_command`，而任务层订阅 `/cerberus/task/command`；两者当前没有接通，
-> 也没有把 `target_location` 解析成 Nav2 目标。网页、GPS/RTK 融合和经纬度
-> 导航尚未实现。
+> **功能边界：** 底盘速度控制、软件急停、Nav2 导航、视觉运行时控制和远程
+> 命令执行均有实现。`cerberus_task` 可选提供速度仲裁和跟随模式，`patrol`
+> 由 `patrol_executor` 按路线文件调度航点；`waypoint` 仍无内置调度器。`remote_bridge` 在 `with_bridge:=true` 时可直接调用
+> Nav2 室内单点/航点动作，并处理遥控和底盘安全命令；基础 `monitor_node` 仍只
+> 转发 `TaskCommand` 消息。网页控制台位于 `TOOLS/web/panel.py`，视频走单独的
+> MJPEG 服务。室外 GPS/RTK 融合和经纬度导航尚未实现。
 
 ## 0. 打开终端与查看命令
 
@@ -281,7 +280,7 @@ ros2 launch cerberus_chassis chassis_driver.launch.py \
 
 底盘订阅 `/cmd_vel`（`geometry_msgs/msg/Twist`）。`linear.x` 单位 m/s，
 `angular.z` 单位 rad/s。车体是差速履带；驱动会按轮距换算左右轮速度，底盘
-固件的单轮上限为 ±300 mm/s。
+固件的单轮上限为 ±500 mm/s（整车约 0.50 m/s）。
 
 **先确认周围无人且急停可用。** 以下仅为低速、短时人工测试示例，不要与遥控器
 或 Nav2 同时发布速度：
@@ -746,9 +745,20 @@ source install/setup.bash
 
 ### 底盘链路端到端检查
 
-工作区有 `verify_ros_chain.sh` 包装脚本，但它依赖当前目录中不存在的
-`chassis_ros_check.py`；依赖未补齐前不要运行该脚本。可先用上一节的
-`/diagnostics`、`/cmd_vel` 与 `/odom` 检查命令观察链路。
+底盘链路已于 2026-11-19 实测标定完成（编码器极性修正、轮径 54 mm、
+odom 误差 <3%）。日常检查直接用 `/diagnostics`、`/cmd_vel` 与 `/odom`：
+
+```bash
+# 前进时 speed_left/right 应为正且接近 target_*_mmps
+ros2 topic pub -r 10 -p 50 /cmd_vel geometry_msgs/msg/Twist \
+  "{linear: {x: 0.1}, angular: {z: 0.0}}"
+ros2 topic echo /diagnostics --field status
+# 里程计：重启底盘归零后直行，Δx 与卷尺差 <3%
+ros2 topic echo /odom --field pose.pose.position.x --once
+```
+
+旧的 `verify_ros_chain.sh`（依赖缺失的 `chassis_ros_check.py`）已归档到
+`TOOLS/_archive/`。
 
 ## 5. 相机、视觉和语义障碍
 
@@ -771,7 +781,7 @@ ros2 launch cerberus_vision vision.launch.py
 | `depth_semantic.launch.py` | `start_camera` / `start_vision` / `start_projection` | `true` | 分别启动相机、检测、投影 |
 | 同上 | `color_fps` / `depth_fps` | `30` / `30` | 相机帧率；只支持 640x480@30 |
 | 同上 | `publish_mount_tf` | `true` | 独立启动时补相机静态 TF；bringup 下设 `false` |
-| 同上 | `camera_x/y/z` | `0.1305/-0.058/0.150` | 相机安装平移，米 |
+| 同上 | `camera_x/y/z` | `0.1305/0.0/0.135` | 相机安装平移，米（y=0 为左右中线） |
 | 同上 | `camera_roll/pitch/yaw` | `0/0/0` | 相机安装旋转，弧度 |
 | `vision.launch.py` | `model_path` | 包内 `yolov5s.om` | 模型文件路径 |
 | 同上 | `params_file` | 包内参数 YAML | 视觉参数文件 |
@@ -933,6 +943,7 @@ timeout 40 mosquitto_sub -h 10.50.240.172 -t 'cerberus/+/telemetry' -v
 | `/camera/color/camera_info` | `sensor_msgs/msg/CameraInfo` | 跟随测距所需相机内参 |
 | `/camera/depth/image_raw` | `sensor_msgs/msg/Image` | 跟随深度测距输入（可降级为单目地面法） |
 | `/cerberus/mode/state` | `std_msgs/msg/String` | 任务层当前模式；follow 节点据此启停 |
+| `/cerberus/nav/cancel` | `std_msgs/msg/String` | 模式切换时的导航撤销通知，内容为原因；由目标持有者自行 cancel |
 | `/semantic_obstacles` | `sensor_msgs/msg/PointCloud2` | 语义投影障碍点云 |
 | `/task_command` | `cerberus_msgs/msg/TaskCommand` | MQTT 桥默认下行 ROS 话题 |
 | `/cerberus/task/command` | `cerberus_msgs/msg/TaskCommand` | 任务层监听的命令话题；目前只记录、不执行地点导航 |

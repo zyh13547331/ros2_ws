@@ -4,13 +4,18 @@
 
 | 文件 | 用途 |
 |---|---|
-| `verify_semantic.sh` | 视觉语义链路自检（进程 / 话题频率 / 点云稳定性） |
-| `probe_depth.py` | 单个检测框内的深度有效点数与距离 |
-| `view_semantic_cloud.py` | 终端 ASCII 俯视 `/semantic_obstacles` |
 | `record_run.sh` | **一次实验录一个 bag**，带场景标签与参数快照 |
 | `metrics.py` | **把 bag 算成指标**：卡死率 / 最小间距 / 急刹 / ID switch |
-| `check_global_semantic.py` | **全局语义验收**：椅子进没进全局图、搬走后有没有鬼影 |
+| `inspect_run.py` | 展开单个 bag 的逐帧细节（`metrics.py` 汇总异常时深挖） |
+| `preflight.py` | 录制前的链路自检，不通过则中止 `record_run.sh` |
+| `sp_param.py` | 不经 daemon 直接改/读节点参数（录基线时关椭圆用） |
+| `fake_person.py` | 注入假人目标，调跟随模式 |
+| `topic_once.py` | 读一次任意话题 / 测频率 |
+| `sensor_check.sh` / `start_stack.sh` / `stop_stack.sh` / `reset_stack.sh` | 传感器与整机栈运维 |
 | `web/panel.py` | 网页控制台（跟随 / 巡逻 / 停止 / 急停 / 方向键人工控制） |
+
+> 已完成验收的一次性调试脚本（底盘测速、语义避障验收、网页/4G 排查残留）
+> 移到 `_archive/`，需要时从那里取回。
 
 ## 一条命令拉起全车
 
@@ -41,18 +46,6 @@ python3 TOOLS/metrics.py 'runs/corridor_narrow*' --csv runs/metrics.csv
 ```
 
 指标口径写在 `metrics.py` 顶部，引用数字时请连口径一起引用。
-
-## 全局语义接入验收
-
-```bash
-# 椅子放在走廊中间、且在相机视野内启动
-python3 TOOLS/check_global_semantic.py --duration 20
-```
-
-- `[ OK ] 静态语义已进入全局代价地图` → 椅子进全局图了；
-- `[FAIL] 覆盖率低于 80%` → 先查 `nav2_params.yaml` 里
-  `semantic_static.obstacle_max_range` 是不是被照抄成局部的 1.5（会丢掉远处椅子）；
-- `[FAIL] 格子目标消失后仍是高代价` → 把椅子拿走再看，仍有残留说明全局图留鬼影。
 
 ## 网页控制台
 

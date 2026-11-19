@@ -13,10 +13,47 @@
 | `cerberus_mapping` | SLAM Toolbox 建图、地图和 RViz 配置 |
 | `cerberus_navigation` | Nav2 与 robot_localization EKF 的启动和参数 |
 | `cerberus_vision` | 使用 Ascend NPU/DVPP 和 YOLOv5 的视觉节点 |
-| `cerberus_monitor` | ROS 与 MQTT 之间的状态和命令桥接 |
-| `cerberus_task` | 任务调度预留包；目前还没有任务执行节点 |
+| `cerberus_monitor` | ROS↔MQTT 遥测桥与可选命令桥；配合 `TOOLS/web/panel.py` 提供网页控制台 |
+| `cerberus_task` | 跟随人节点、移动模式管理和速度仲裁；巡检/航点模式没有独立的任务调度节点 |
 | `cerberus_bringup` | 整机启动入口，组合底盘、雷达、建图、导航和视觉 |
 | `ydlidar_ros2_driver` | YDLIDAR 官方 ROS 2 驱动子模块 |
+
+## 系统实现的功能
+
+这是一个运行在 Orange AI Pro 8 TOP 主控上的 ROS 2 履带式移动机器人软件栈，视觉推理由 Ascend NPU/CANN 支持，面向室内建图、定位、导航和视觉跟随。主要数据链路如下：
+
+1. **底盘与传感器**：`cerberus_chassis` 通过串口与 STM32 双向通信，把速度指令换算为左右履带速度，并接收轮速、姿态、GPS、超声波、电池和底盘状态。它发布里程计、传感器话题及诊断信息，提供速度超时停车、软急停和故障清除接口。
+2. **机器人模型与坐标系**：`cerberus_description` 提供履带底盘、相机、雷达、IMU、GPS 和超声波的 URDF/Xacro 模型及 TF。`cerberus_navigation` 用 EKF 融合轮速与 IMU；Nav2 负责全局路径规划、局部 DWB 避障和速度平滑。
+3. **室内建图与定位**：`cerberus_mapping` 可选择 Cartographer 2D 或 SLAM Toolbox 建图。整机 bringup 可使用 SLAM Toolbox 定位或 AMCL 定位，并加载预先保存的室内地图；地图和 SLAM posegraph 是不同格式，不能互换。
+4. **视觉感知与语义避障**：Astra RGB-D 提供彩色图和深度数据；C++ 视觉节点在 Ascend NPU 上运行 YOLOv5s OM 模型，ByteTrack 为检测目标分配轨迹 ID。语义投影把检测框内的深度转换为 3D 障碍物，供 Nav2 代价地图使用，补充二维雷达看不到的低矮物体区域。
+5. **视觉跟随**：`follow_person` 选择并锁定 person 目标，优先使用检测框内深度测距，深度不可用时可按相机几何和地面约束估距；在目标后方生成 Nav2 导航目标，并结合雷达新鲜度、近障和目标丢失状态停止跟随。默认目标跟随距离约 1 m。
+6. **任务模式与速度仲裁**：启用任务层后，`mode_manager` 在 idle、follow、patrol、waypoint、teleop、estop 等模式间切换，只转发当前模式的速度源，并做限幅、切换静默和源超时停车。默认整机 `bringup.launch.py` 不启用任务层；`system.launch.py` 默认以 follow 模式启动。`patrol` 由 `patrol_executor` 按 `config/patrol_route.yaml` 依次下发 Nav2 目标，支持失败重试、人工跳过和切模式续跑；`waypoint` 仍只转发 Nav2 速度，需外部下发目标。离开移动模式时 `mode_manager` 广播 `/cerberus/nav/cancel`，由目标持有者自行取消，避免旧目标残留。
+7. **远程监控与网页控制**：`cerberus_monitor` 的基础节点将任务状态和位姿经 MQTT 上报、把 MQTT 命令转成 ROS 任务消息；可选 `remote_bridge` 负责模式切换、室内导航/航点、遥控、急停、重新定位和遥测。`TOOLS/web/panel.py` 提供网页任务按钮、方向键遥控、状态与回执显示；视频由单独的 MJPEG 服务提供，不属于 MQTT 命令桥。
+
+### 能力边界
+
+- 已有实机验证的核心链路包括室内建图/定位/导航、视觉跟随和语义障碍进入 Nav2 代价地图；性能数据均为 Orange AI Pro 8 TOP 上的实测记录，统计样本量和效果局限见 [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) 与 [PROJECT_REPORT.md](PROJECT_REPORT.md)。
+- 预测式时变椭圆障碍占位已经实现并接入代价地图，但现有实测不足以证明它比固定圆盘有更好的通行效果；跟踪 ID 跳变会使速度估计退化。
+- 室外 GPS/RTK 融合与经纬度导航未实现；远程室外导航命令会返回不支持。没有 Gazebo/Isaac 仿真，也没有相机标定流程。
+- 网页面板默认只监听本机；若配置为 `0.0.0.0`，必须限制在可信局域网或 VPN 内。面板当前没有身份认证，不应直接暴露到公网。
+
+## 整机运行入口
+
+在已安装依赖并构建工作区后，基础整机入口启动机器人、定位和 Nav2；演示入口还会启动任务层及 MQTT 监控桥：
+
+```bash
+ros2 launch cerberus_bringup bringup.launch.py
+ros2 launch cerberus_bringup system.launch.py
+```
+
+`system.launch.py` 默认需要本机或指定地址的 MQTT broker（默认 `127.0.0.1:1883`）。网页面板可单独启动：
+
+```bash
+python3 TOOLS/web/panel.py --host 127.0.0.1 --port 8080 \
+	--broker 127.0.0.1 --device cerberus_01
+```
+
+面板使用 MQTT 命令链路，需要 `remote_bridge` 已运行；打开真实视频还需要相机视频服务。各 launch 参数和硬件依赖见对应功能包文档。
 
 ROS 包内部按标准职责组织：Python 包代码放入同名模块目录，C++ 实现放入
 `src/`、公共头文件放入 `include/<包名>/`，运行参数和启动文件分别放入
@@ -26,7 +63,7 @@ ROS 包内部按标准职责组织：Python 包代码放入同名模块目录，
 ## 外部依赖
 
 这些依赖有意不复制进工作区：ROS 发行版、硬件驱动/工具链和平台二进制与
-Ubuntu、CPU 架构及 RDK X5/Ascend 硬件相关；复制整个系统安装目录既不能保证
+Ubuntu、CPU 架构及 Orange AI Pro 8 TOP / Ascend 硬件相关；复制整个系统安装目录既不能保证
 可移植，也会破坏系统包管理。
 
 | 依赖 | 用途 | 管理方式 |
@@ -36,7 +73,7 @@ Ubuntu、CPU 架构及 RDK X5/Ascend 硬件相关；复制整个系统安装目�
 | OpenCV、pyserial、paho-mqtt、PyYAML | 图像处理、串口、监控 | 使用系统包/rosdep 安装；由包清单声明 |
 | `teleop_twist_keyboard`、`xdpyinfo` | 根目录遥控与 RViz 显示脚本 | 工作区脚本的可选运行依赖，不属于 ROS 功能包自身 |
 | YDLIDAR SDK (`ydlidar_sdk`) | 编译雷达驱动 | 单独安装与所用雷达/架构兼容的 SDK；上游驱动通过 CMake 查找它 |
-| Ascend CANN 与 ACLLite (`Common`、`DVPPLite`、`OMExecute`) | 视觉 NPU 推理和 DVPP 图像处理 | 在 RDK X5 目标机安装并编译；通过 `ASCEND_HOME_PATH`、`ACLLITE_ROOT` 指定路径 |
+| Ascend CANN 与 ACLLite (`Common`、`DVPPLite`、`OMExecute`) | 视觉 NPU 推理和 DVPP 图像处理 | 在 Orange AI Pro 8 TOP 目标机安装并编译；通过 `ASCEND_HOME_PATH`、`ACLLITE_ROOT` 指定路径 |
 | 相机、雷达和底盘串口设备 | 运行时硬件 | 由目标设备提供；设备节点通过参数配置 |
 
 视觉包默认在 `src/cerberus_vision/models/yolov5s.om` 随包提供模型。该 OM
@@ -113,9 +150,8 @@ GPS 电源（PA15 `GPSON_OFF`）由固件启动时固定使能，协议中既没
 新文件忽略。它们目前已有文件被 Git 跟踪；此处没有取消跟踪或删除这些本地
 文件。要改变已有跟踪状态，需另行确认并单独处理。
 
-仓库根目录的 `mapping.sh`、`teleop.sh` 和 `verify_ros_chain.sh` 是工作区级操作
-脚本。`verify_ros_chain.sh` 还引用 `chassis_ros_check.py`，但该文件目前不在
-工作区中；脚本会在启动节点前明确报错并退出，使用前需补齐检查程序。
+仓库根目录的 `mapping.sh`、`teleop.sh`、`save_map.sh` 是工作区级操作脚本。
+一次性验证脚本（`verify_ros_chain.sh` 等）与调试残留已归档到 `TOOLS/_archive/`。
 
 根目录的 `rdk_x5_comm.py` 是不依赖 ROS 的串口调试工具，协议实现随附为
 `x5_protocol.py`；底盘 ROS 包也保留一份同内容模块，以便单独构建和安装。
