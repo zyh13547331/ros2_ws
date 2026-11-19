@@ -122,12 +122,25 @@ ros2 launch cerberus_monitor monitor.launch.py with_bridge:=true
 
 ### 已知边界
 
-- `teleop.enable` 在 `use_task:=true` 时不会自动生效：`mode_manager` 的
-  `idle` 会 20Hz 输出 0 覆盖人工速度，且它没有 `teleop` 模式。需要在
-  `mode_manager` 增加一个 `teleop` 源，或把 `teleop_mode` 设成会转发
-  `teleop_topic` 的已有模式。
+- `teleop.enable` 需要 `mode_manager` 正在运行，并确保 `teleop_topic` 与
+  `mode_manager.source_teleop` 一致（默认均为 `cmd_vel_teleop`）。当前
+  `mode_manager` 已有 `teleop` 模式；默认 `teleop_mode:=teleop` 会在接管时切换，
+  但独立启动监控包不会自动启动任务层。整机远程控制可用
+  `ros2 launch cerberus_bringup system.launch.py`。
+- 跟随节点只在任务层以 `mode:=follow` 启动时创建。若先以 `idle` 启动任务层，
+  之后仅通过 `mode.set`/`follow.start` 切到 follow 不会动态创建 `follow_person`，
+  因而没有跟随目标发布者；整机演示入口默认以 follow 启动。
+- `patrol` 模式本身不是巡检调度器。它只让仲裁器转发 Nav2 速度；需由
+  `nav.goto_indoor` 或 `nav.waypoints` 等命令提供导航目标。
+- 模式切换时 `mode_manager` 会在 `/cerberus/nav/cancel` 广播撤销通知，
+  `remote_bridge` 收到后取消自己持有的目标；因此切到 idle/estop 不会留下
+  仍在执行的旧导航。
 - `task.resume` 是重发上次目标，不是断点续跑（Nav2 无此语义）。
-- 视频不在本节点：WebRTC 信令与推流应在媒体服务侧，`media.*` 只占位。
+- 室外经纬度导航未实现；`nav.goto_outdoor` 会返回 `UNSUPPORTED`。
+- `media.*` 命令不承载视频。网页视频使用独立 MJPEG/ROS 视频服务，见
+  `TOOLS/web/cam_server.py` 与 `TOOLS/web/start_cam_from_ros.sh`。
+- `TOOLS/web/panel.py` 默认只监听 `127.0.0.1`，没有身份认证；若改为监听局域网，
+  应限制在可信网络或 VPN，不要直接暴露到公网。
 
 ## 依赖
 

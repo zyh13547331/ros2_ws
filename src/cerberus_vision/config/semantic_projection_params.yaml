@@ -72,6 +72,15 @@ semantic_projection:
     # 调大 -> 目标走了以后残影更久；调小 -> 闪烁回来。0.3~0.6 合理。
     detection_hold: 0.4
 
+    # ===== 语义增强：置信度与跟踪一致性 =====
+    # 低于 low_confidence 的检测不当致命障碍：包络先按
+    # low_confidence_margin_scale 缩小，只占中等代价区域，误检不会把过道整块吃掉。
+    low_confidence: 0.55
+    low_confidence_margin_scale: 0.6
+    # 同一 track_id 连续出现多少帧才投影。单帧误检不进代价地图，
+    # 代价是目标出现后晚 2~3 帧（约 0.2~0.3s）才被避让；为 1 则关闭该过滤。
+    track_min_hits: 3
+
     # ===== 跟踪输入（cerberus_vision/byte_tracker_node）=====
     # 有 track_id 才能把同一目标的多帧 3D 位置串起来估速度，从而把固定圆盘
     # 换成沿速度拉伸的椭圆。跟踪节点没启动时本节点自动退回 detections_topic，
@@ -133,7 +142,7 @@ semantic_projection:
     # 精度约 ±0.3m，所以只用小半径圆盘，不参与椭圆。
     mono_fallback: true
     # 相机光学中心离地高度（m），必须与 URDF / launch 的 camera_z 一致
-    camera_height: 0.15
+    camera_height: 0.135
     # 框底边至少低于地平线（v=cy）这么多像素才可信，否则 Z 会发散
     mono_min_below_px: 8.0
     # 单目只在近距离可信：实测 3.5m 处误差 25%（算 4.4m），1.5m 内约 ±0.2m。

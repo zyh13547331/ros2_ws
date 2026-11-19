@@ -221,6 +221,17 @@ class SemanticProjectionNode(Node):
         # 空帧时短暂沿用最近一次非空结果（默认 0.4s），超时才真正清空。
         self.detection_hold = float(
             self.declare_parameter('detection_hold', 0.4).value)
+        # ===== 语义增强：置信度与跟踪一致性 =====
+        # 低于 low_confidence 的检测不当致命障碍：包络按 low_confidence_margin_scale
+        # 缩小，只占中等代价区域。误检（tv monitor / chair 误识）不会把过道整块吃掉。
+        self.low_confidence = float(
+            self.declare_parameter('low_confidence', 0.55).value)
+        self.low_confidence_margin_scale = float(
+            self.declare_parameter('low_confidence_margin_scale', 0.6).value)
+        # 同一 track_id 连续出现多少帧才允许投影。单帧误检不进代价地图，
+        # 代价是目标出现后晚 2~3 帧（约 0.2~0.3s）才被避让。
+        self.track_min_hits = int(
+            self.declare_parameter('track_min_hits', 3).value)
 
         # ===== 跟踪输入（cerberus_vision/byte_tracker_node）=====
         # 有 track_id 才能把同一目标的多帧 3D 位置串起来估速度，
@@ -279,7 +290,7 @@ class SemanticProjectionNode(Node):
             self.declare_parameter('mono_fallback', True).value)
         # 相机光学中心离地高（m），与 URDF/launch 的 camera_z 一致
         self.camera_height = float(
-            self.declare_parameter('camera_height', 0.15).value)
+            self.declare_parameter('camera_height', 0.135).value)
         # 框底边至少比地平线（v=cy）低这么多像素才可信；
         # 越接近地平线 Z = fy*h/(v-cy) 越发散，宁可不标也不要乱标。
         self.mono_min_below_px = float(
@@ -372,6 +383,8 @@ class SemanticProjectionNode(Node):
         self._tracks_stamp = None
         # track_id -> (stamp_s, x, y, vx, vy)，车体系恒速估计
         self._track_motion = {}
+        # track_id -> 连续出现帧数，用于过滤单帧误检（track_min_hits）
+        self._track_hits = {}
         # 最近一次「非空」检测及其到达时刻，供 detection_hold 使用
         self._last_detections = None
         self._last_detections_at = None
@@ -436,13 +449,24 @@ class SemanticProjectionNode(Node):
         """ByteTrack 的输出：同一份检测，多了 track_id 与像素速度。"""
         self._tracks = message
         self._tracks_stamp = self.get_clock().now()
-        self._remember(message)
+        self._remember(message, from_tracks=True)
 
-    def _remember(self, message: DetectionArray):
-        """记住最近一次非空检测，供 detection_hold 沿用。"""
+    def _remember(self, message: DetectionArray, from_tracks: bool = False):
+        """记住最近一次非空检测，供 detection_hold 沿用。
+
+        from_tracks 时同时累计每个 track_id 的连续命中帧数，
+        供 track_min_hits 过滤单帧误检（只看跟踪输出，不看原始检测）。
+        """
         if message.detections:
             self._last_detections = message
             self._last_detections_at = self.get_clock().now()
+        if not from_tracks:
+            return
+        for detection in message.detections:
+            track_id = int(getattr(detection, 'track_id', 0) or 0)
+            if track_id:
+                self._track_hits[track_id] = (
+                    self._track_hits.get(track_id, 0) + 1)
 
     def _on_cloud(self, message: PointCloud2):
         # 只保留最新一帧，处理端按 process_rate 取用；积压直接丢掉。
@@ -792,11 +816,29 @@ class SemanticProjectionNode(Node):
             return []
         stamp = message.header.stamp
         if stamp.sec == 0 and stamp.nanosec == 0:
-            return list(message.detections)
+            return self._stable_detections(message.detections)
         age = (self.get_clock().now() - Time.from_msg(stamp)).nanoseconds * 1e-9
         if age > self.detection_timeout:
             return []
-        return list(message.detections)
+        return self._stable_detections(message.detections)
+
+    def _stable_detections(self, detections):
+        """过滤掉还没通过 track_min_hits 的新轨迹，降低单帧误检的占位。
+
+        track_id=0（跟踪节点没起或目标未关联）的检测不过滤，否则
+        没装 ByteTrack 时整套语义避障会直接失效。
+        """
+        if self.track_min_hits <= 1:
+            return list(detections)
+        stable = []
+        for detection in detections:
+            track_id = int(getattr(detection, 'track_id', 0) or 0)
+            if track_id == 0:
+                stable.append(detection)
+                continue
+            if self._track_hits.get(track_id, 0) >= self.track_min_hits:
+                stable.append(detection)
+        return stable
 
     def _is_static(self, class_name: str) -> bool:
         """是否属于「静态但可被挪走」的类别（进全局代价地图的子集）。"""
@@ -821,10 +863,21 @@ class SemanticProjectionNode(Node):
         静态类的真实几何由 surface points 提供（相机看到的椅子底座、矮箱
         顶面），所以这里只需要一个小圆盘把「腿之间 / 被前面物体挡住的那块」
         填上。用大半径会把虚胖面积也带进代价地图。
+
+        置信度低于 low_confidence 时整体收缩，避免误检把过道整块吃掉。
         """
         if self._ellipse_allowed(detection.class_name):
-            return self._margin_for(detection.class_name)
-        return self.margin_static
+            radius = self._margin_for(detection.class_name)
+        else:
+            radius = self.margin_static
+        return radius * self._confidence_scale(detection)
+
+    def _confidence_scale(self, detection) -> float:
+        """低置信度检测的包络收缩系数；高置信度返回 1.0。"""
+        confidence = float(getattr(detection, 'confidence', 1.0))
+        if confidence >= self.low_confidence:
+            return 1.0
+        return self.low_confidence_margin_scale
 
     def _mono_center(self, detection, fx, fy, cx, cy):
         """深度缺失时的单目地面兜底：用检测框底边 + 相机高度估距离。
@@ -917,6 +970,7 @@ class SemanticProjectionNode(Node):
                 key for key, value in self._track_motion.items()
                 if stamp_s - value[0] > 3.0]:
             del self._track_motion[track_id]
+            self._track_hits.pop(track_id, None)
 
     def _ellipse_points(self, major: float, minor: float,
                         heading: float) -> np.ndarray:

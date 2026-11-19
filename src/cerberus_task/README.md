@@ -25,7 +25,7 @@
 | 模式 | 干什么 | 速度来源 | 状态 |
 |---|---|---|---|
 | `follow` | 跟随人搬货小车 | `follow_person` → `/navigate_to_pose` → Nav2 → `cmd_vel` | ✅ 已实现 |
-| `patrol` | 室内巡检避障 | Nav2 → `cmd_vel` | 速度链路已通，缺航点任务节点 |
+| `patrol` | 室内巡检避障 | `patrol_executor` → `/navigate_to_pose` → Nav2 → `cmd_vel` | ✅ 已实现（需路线文件） |
 | `waypoint` | 室外点到点 | Nav2 → `cmd_vel` | 速度链路已通，缺航点任务节点 |
 | `idle` | 不动，等指令 | — | ✅ |
 | `estop` | 软急停 | — | ✅ |
@@ -142,7 +142,7 @@ bearing = atan(x_n)                   # 相对车头方位，左正右负
 ```
 
 成立前提：相机光轴基本水平（URDF 里 `camera_pitch: 0`）、离地高度已知
-（`camera_height: 0.150`，与 URDF `camera_z` 一致）。
+（`camera_height: 0.135`，与 URDF `camera_z` 一致）。
 
 #### 为什么两条都要
 
@@ -162,8 +162,13 @@ bearing = atan(x_n)                   # 相对车头方位，左正右负
 
 #### 单目分支的现场标定
 
-深度正常时基本用不到。若确实大面积回退到单目，人站 1m 读一次 `d=`、站 2m 读一次，
-把 `distance_scale` 设成 `真值/读数` 的平均：
+相机现已装在左右中线（`y=0`）、离地 135mm，`bearing_offset` 应为 **0**、
+`distance_scale` 应为 **1.0**。深度正常时不需要动这两个值。
+
+只有确实存在装配/镜头系统误差时才标定：人站 1m 读一次 `d=`、站 2m 读一次，
+把 `distance_scale` 设成 `真值/读数` 的平均；若稳态方位角恒有偏，再用
+`bearing_offset = -b` 校正。旧偏置相机留下的非 0 值会引入系统性偏差，
+节点启动时会打一条告警。
 
 在 `config/task_params.yaml` 的 `follow_person.ros__parameters` 下修改
 `distance_scale`，然后重启任务节点使其重新加载参数。`follow_person` 会在启动时
@@ -191,18 +196,48 @@ Nav2 局部代价地图使用 `/scan` 和 `/semantic_obstacles`；视觉投影�
 |---|---|
 | Nav2 局部代价地图中的激光/语义障碍 | DWB 规划可行的避障路径；无可行轨迹时 Nav2 停止/报错 |
 | 前向 ±25° 内激光 < 0.35m | 跟随节点取消当前导航目标 |
+| 近障持续超过 `safe_stop_hold`（默认 2s） | 进入 `safe_stop`，停车持续监测；障碍解除后自动恢复，无需人工介入 |
 | 雷达超过 1s 未更新 | 跟随节点取消目标，雷达恢复后再继续 |
 | 目标丢失超过 2s | 取消目标并停车，不盲目搜索旋转 |
+| 检测年龄超过 `uncertain_timeout`（默认 0.25s） | 进入 `uncertain`，降速到 `uncertain_speed_scale` 并保持朝向 |
 | 跟随距离达到目标 | 不再下发导航目标，保持距离 |
 | 模式不是 follow | 取消跟随导航目标；仲裁器不转发 Nav2 速度 |
+| 收到 `/cerberus/nav/cancel` | 立即取消本节点持有的 Nav2 目标 |
+
+### 导航撤销（模式切换时不留旧目标）
+
+`mode_manager` 只转发速度、不持有 Nav2 goal handle，无法自己 cancel。它离开
+`follow`/`patrol`/`waypoint` 时会在 `/cerberus/nav/cancel`
+（`std_msgs/msg/String`，内容为切换原因）广播一条通知；`follow_person`、
+`remote_bridge` 等目标持有者订阅后各自 `cancel_goal_async()`。切模式后
+`switch_blank` 默认静默 0.5s，用于排空 Nav2 收尾阶段的尾速。
 
 ### 状态机
 
 `idle` / `no_camera` / `searching` / `no_tf` / `rejected` / `target_lost` /
-`no_scan` / `blocked` / `waiting_nav2` / `no_localization` / `following`
+`no_scan` / `blocked` / `safe_stop` / `waiting_nav2` / `no_localization` /
+`uncertain` / `following`
 
 用 `ros2 topic echo /cerberus/task/status` 能看到 `state` 和 `message`
 （会显示测距来源、相对方位和人与机器人的距离）。
+
+## 模式 2：巡检航点
+
+`patrol_executor` 按路线文件依次下发 `NavigateToPose`，本节点只决定“下一个去哪”，
+路径与避障仍由 Nav2 负责：
+
+- 路线文件：`config/patrol_route.yaml`（`waypoints: [{x, y, yaw|yaw_deg, label, pause}]`），
+  安装后位于包的 share 目录；也可用参数 `route_file` 指向别处。
+- 失败重试 `max_retries` 次，仍失败按 `skip_on_failure` 跳过或停止。
+- `/cerberus/task/skip`（`std_srvs/srv/Trigger`）人工跳过当前点。
+- 离开 `patrol` 模式会取消当前目标并保留进度，切回来从当前点继续。
+- 目标 `header.stamp` 置 0，避免长时间存活后 TF 外插导致 planner abort。
+
+```bash
+ros2 launch cerberus_bringup bringup.launch.py use_task:=true task_mode:=patrol
+ros2 service call /cerberus/task/skip std_srvs/srv/Trigger "{}"
+ros2 topic echo /cerberus/task/status
+```
 
 ## 加第四个模式要改哪里
 

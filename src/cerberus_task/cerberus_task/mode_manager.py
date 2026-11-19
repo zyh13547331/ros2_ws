@@ -65,6 +65,9 @@ from std_srvs.srv import Trigger
 # 表现就是网页上按前进、车不动——这是必须存在的第四个速度源。
 MODES = ('idle', 'follow', 'patrol', 'waypoint', 'estop', 'teleop')
 
+# 这些模式会向 Nav2 派发导航目标，离开时必须广播撤销。
+NAV_MODES = ('follow', 'patrol', 'waypoint')
+
 # 每个源话题的标签，仅用于日志，和模式名一一对应。
 SOURCE_LABEL = {
     'cmd_vel': 'nav2',
@@ -101,6 +104,11 @@ class ModeManager(Node):
         self.declare_parameter('source_teleop', 'cmd_vel_teleop')
         # 最终输出，chassis_driver 的 cmd_vel 要 remap 到这个名字
         self.declare_parameter('output_topic', 'cmd_vel_mux')
+        # 离开移动模式时广播的导航撤销通知（std_msgs/String，内容为原因）。
+        # 本节点只订阅速度、不持有 Nav2 goal handle，无法直接 cancel；
+        # 由 follow_person / remote_bridge 订阅后各自撤销持有的目标，
+        # 避免模式已经切走、Nav2 行为树还在执行旧目标。
+        self.declare_parameter('cancel_topic', '/cerberus/nav/cancel')
 
         # ---- 节奏与安全 ----
         # 20Hz：Nav2 velocity_smoother 以 10Hz 输出，仲裁器保持最新速度
@@ -108,10 +116,12 @@ class ModeManager(Node):
         # 源心跳超时。跟随节点 20Hz 发、Nav2 10Hz 发，0.4s 相当于漏 4~8 帧
         # 才判定断线 —— 既不会被偶发卡顿误伤，又能在真断线时半秒内停下
         self.declare_parameter('source_timeout', 0.4)
-        # 切模式后静默多久，用来排空旧模式还在管道里的那几帧
-        self.declare_parameter('switch_blank', 0.25)
+        # 切模式后静默多久，用来排空旧模式还在管道里的那几帧。
+        # 0.25 -> 0.5：取消目标到 Nav2 停止出速度之间的往返（action 取消 +
+        # controller 收尾）实测可到 0.3~0.4s，0.25s 会漏掉尾速。
+        self.declare_parameter('switch_blank', 0.5)
         # 兜底限幅，必须 >= 各模式自己的限幅，否则会把正常的指令削掉
-        self.declare_parameter('max_linear', 0.20)
+        self.declare_parameter('max_linear', 0.50)
         self.declare_parameter('max_linear_reverse', 0.10)
         self.declare_parameter('max_angular', 0.80)
 
@@ -169,6 +179,8 @@ class ModeManager(Node):
         self.pub = self.create_publisher(Twist, self.output_topic, 10)
         self.state_pub = self.create_publisher(
             String, '/cerberus/mode/state', 10)
+        self.cancel_topic = str(self.get_parameter('cancel_topic').value)
+        self._cancel_pub = self.create_publisher(String, self.cancel_topic, 10)
 
         # 每个源都订阅上（哪怕当前不用）：动态增删订阅者会带来发现延迟，
         # 切模式的瞬间正好是最需要指令连贯的时候
@@ -318,6 +330,14 @@ class ModeManager(Node):
             f'模式切换 {old} -> {mode}'
             + (f'；本次 {old} 期间丢弃了 {dropped}' if dropped else ''))
         self._publish_state()
+
+        # 离开会向 Nav2 派发目标的模式时，通知目标持有人撤销。
+        # 不撤销的话，patrol -> idle 之后 bt_navigator 仍会按旧目标出速度，
+        # 下次切回来还会接着跑一条已经过期的路径。
+        if old in NAV_MODES:
+            self._cancel_pub.publish(String(data=f'mode {old} -> {mode}'))
+            self.get_logger().info(
+                f'已广播导航撤销 {self.cancel_topic}（{old} -> {mode}）')
 
         # 切到一个"源上根本没人在发"的模式是最常见的困惑来源，
         # 尤其是启动任务层时 Nav2 没启动：

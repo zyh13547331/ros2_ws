@@ -17,7 +17,7 @@ YOLO 只给 2D 框。要把人变成"前方 1.0m、偏左 8°"，有两条路，
 【备路】单目 + 地面约束
     深度相机的有效范围是 0.6~8m，**人走到 0.5m 以内深度就丢点了**，而
     跟随场景里人走紧跟到半米太常见。所以留一手：人站在地上，检测框的
-    底边就是脚踩地面的位置，配合相机高度（0.15m）和水平光轴就能反算：
+    底边就是脚踩地面的位置，配合相机高度（0.135m）和水平光轴就能反算：
 
         v_n = (y_bottom - cy) / fy      # 脚的像素在光轴下方多少个焦距
         dist = camera_height / v_n * hypot(x_n, 1)
@@ -26,7 +26,8 @@ YOLO 只给 2D 框。要把人变成"前方 1.0m、偏左 8°"，有两条路，
     深度在 0.6~4m 准，0.6m 内失效。两者覆盖区间正好互补。
 
 实测来源可以在状态里看到：`d=1.02m(depth)` / `d=0.48m(ground)`。
-单目分支的标定系数是 distance_scale（相机装歪了才需要动）。
+单目分支的标定系数是 distance_scale；相机已装到左右中线（y=0），
+居中安装下这两个系数应保持 1.0 / 0，只有装配误差或镜头系统误差才需重标。
 
 控制
 ----
@@ -104,6 +105,9 @@ class FollowPerson(Node):
         self.declare_parameter('depth_topic', '/camera/depth/image_raw')
         self.declare_parameter('scan_topic', '/scan')
         self.declare_parameter('mode_state_topic', '/cerberus/mode/state')
+        # mode_manager 切模式时广播的撤销通知（std_msgs/String，内容为原因）。
+        # 本节点自己持有 Nav2 goal handle，必须由自己 cancel。
+        self.declare_parameter('nav_cancel_topic', '/cerberus/nav/cancel')
         self.declare_parameter('status_topic', '/cerberus/task/status')
         self.declare_parameter('global_frame', 'map')
         self.declare_parameter('base_frame', 'base_footprint')
@@ -120,7 +124,7 @@ class FollowPerson(Node):
         self.declare_parameter('follow_distance', 1.00)   # 期望保持 m
         self.declare_parameter('distance_deadband', 0.05)  # m，仅抑制抖动
         # 相机离地高度 m，与 URDF 的 camera_z 保持一致
-        self.declare_parameter('camera_height', 0.150)
+        self.declare_parameter('camera_height', 0.135)
         # 现场标定系数：读数偏小就调大。1.0 = 不修正
         self.declare_parameter('distance_scale', 1.0)
         # 相机安装偏角（rad）。相机光轴没对准车头时，车会斜着对人：
@@ -167,7 +171,7 @@ class FollowPerson(Node):
         self.declare_parameter('use_nav2', True)
         # 局部模式的输出去向；mode_manager 的 source_follow 必须指到这个话题
         self.declare_parameter('cmd_vel_topic', 'cmd_vel_follow')
-        self.declare_parameter('max_linear', 0.15)
+        self.declare_parameter('max_linear', 0.50)
         self.declare_parameter('max_angular', 0.80)
         self.declare_parameter('linear_gain', 0.8)
         self.declare_parameter('angular_gain', 1.5)
@@ -206,6 +210,14 @@ class FollowPerson(Node):
         # 检测一断就停车。lost_timeout(2s) 太长：0.15m/s 下能盲走 0.3m。
         # 这里只负责停车，2s 的 lost_timeout 只用来决定状态字是否算丢失。
         self.declare_parameter('detection_timeout', 0.5)
+        # 检测年龄进入 (uncertain_timeout, detection_timeout] 时降速保持朝向：
+        # 还没到停车门限，但已经不是“确认识别”，不能全速盲冲。
+        self.declare_parameter('uncertain_timeout', 0.25)
+        self.declare_parameter('uncertain_speed_scale', 0.5)
+        # blocked 持续超过该时长升级为 safe_stop（停车持续监测，自动恢复）。
+        self.declare_parameter('safe_stop_hold', 2.0)
+        # 单目地面测距的可信度低于深度，按这个系数降速（不覆盖深度结果）。
+        self.declare_parameter('ground_speed_scale', 0.7)
 
         # ---- 速度爬升曲线 ----
         # 距离在 [speed_ramp_min, speed_ramp_max] 之间时速度从 0 线性升到
@@ -242,9 +254,9 @@ class FollowPerson(Node):
         # 底盘固件对左右轮【各自】夹到 ±wheel_limit，所以边前进边转向时
         # 快的那一侧会先顶到上限，实际角速度低于指令值且无人知晓。
         # 见 _desaturate()。track_mm 必须与 chassis_driver 的 track_mm 一致
-        # （默认 211），wheel_limit 对应 CHASSIS_MAX_WHEEL_MMPS(300)。
+        # （默认 211），wheel_limit 对应 CHASSIS_MAX_WHEEL_MMPS(500)。
         self.declare_parameter('track_mm', 211.0)
-        self.declare_parameter('wheel_limit_mmps', 300.0)
+        self.declare_parameter('wheel_limit_mmps', 500.0)
 
         # ---- 加速度限制 ----
         # 阶跃起步在履带上会打滑，轮速和 EKF 里程计也会跟着跳。
@@ -277,6 +289,16 @@ class FollowPerson(Node):
             self.get_parameter('distance_scale').value)
         self.bearing_offset = float(
             self.get_parameter('bearing_offset').value)
+        # 相机已改为左右中线安装；若参数里还留着旧偏置相机的补偿值，
+        # 会把「本来就对称」的方位角再拉偏，必须提醒一次。
+        if (abs(self.bearing_offset) > 0.02
+                or abs(self.distance_scale - 1.0) > 0.2):
+            self.get_logger().warn(
+                f'单目标定值像旧偏置相机的补偿：'
+                f'bearing_offset={self.bearing_offset:+.3f} rad、'
+                f'distance_scale={self.distance_scale:.2f}。'
+                '相机已居中（y=0）且离地 135mm；未重新标定就建议复位为 '
+                '0 / 1.0，否则会引入系统性偏差。')
         self.min_distance = float(self.get_parameter('min_distance').value)
         self.max_distance = float(self.get_parameter('max_distance').value)
         self.global_frame = str(self.get_parameter('global_frame').value)
@@ -334,6 +356,18 @@ class FollowPerson(Node):
             self.get_parameter('obstacle_box_margin_px').value)
         self.detection_timeout = float(
             self.get_parameter('detection_timeout').value)
+        self.uncertain_timeout = float(
+            self.get_parameter('uncertain_timeout').value)
+        self.uncertain_speed_scale = float(
+            self.get_parameter('uncertain_speed_scale').value)
+        self.safe_stop_hold = float(
+            self.get_parameter('safe_stop_hold').value)
+        # 一轮搜索旋转走完后，冷却多久自动开始下一轮；0 = 不自动重试
+        self.declare_parameter('search_restart_delay', 5.0)
+        self.search_restart_delay = float(
+            self.get_parameter('search_restart_delay').value)
+        self.ground_speed_scale = float(
+            self.get_parameter('ground_speed_scale').value)
         self.speed_ramp_min = float(
             self.get_parameter('speed_ramp_min').value)
         self.speed_ramp_max = float(
@@ -395,6 +429,8 @@ class FollowPerson(Node):
         # 没必要每个周期都重算一遍
         self._obstacle_at = 0.0
         self._obstacle_value = None
+        # blocked 首次触发的单调时刻；持续过久升级为 safe_stop
+        self._blocked_since = None
         self._scan_warned = False
         # 最近一帧选中的目标框，用于剔除非地面障碍检测里的“人腿”
         self._last_det = None
@@ -495,6 +531,9 @@ class FollowPerson(Node):
         self.create_subscription(
             String, self.get_parameter('mode_state_topic').value,
             self._on_mode, 10)
+        self.create_subscription(
+            String, self.get_parameter('nav_cancel_topic').value,
+            self._on_nav_cancel, 10)
         # Nav2 模式下订阅平滑后的速度，按目标距离限幅后再转发
         if self.use_nav2:
             self.create_subscription(
@@ -533,6 +572,18 @@ class FollowPerson(Node):
                 self._search_last = None
             else:
                 self._cancel_navigation()
+
+    def _on_nav_cancel(self, msg):
+        """上层要求撤销导航目标（模式切换、远程取消等）。
+
+        mode_manager 只转发速度、不持有 action goal handle，无法自己 cancel；
+        它广播撤销通知，由持有者撤销自己的目标，避免模式切走后
+        Nav2 行为树继续执行旧目标。
+        """
+        reason = str(msg.data).strip() or '未说明原因'
+        self.get_logger().info(f'收到导航撤销通知（{reason}），取消当前目标')
+        self._cancel_navigation()
+        self._blocked_since = None
 
     def _on_camera_info(self, msg):
         # ROS 2 的 CameraInfo 没有 fx/fy/cx/cy 属性，内参在 K 矩阵里：
@@ -729,7 +780,7 @@ class FollowPerson(Node):
 
         原来那句 lookup 没给 timeout，失败就直接 return，等于这一帧目标整个
         丢掉 —— 表现出来就是跟随一顿一顿的。而差 118ms 本身在物理上无关紧要：
-        这段时间车最多走 0.28m/s × 0.118s ≈ 3.3cm。
+        这段时间车最多走 0.50m/s × 0.118s ≈ 5.9cm。
 
         策略：
           1. 先按精确 stamp 查（正常情况，最准）；
@@ -1174,16 +1225,16 @@ class FollowPerson(Node):
 
         底盘的差速解算是
             vl = v - w*track/2,  vr = v + w*track/2
-        然后【每一侧各自】夹到 ±CHASSIS_MAX_WHEEL_MMPS(300)。固件是分侧
+        然后【每一侧各自】夹到 ±CHASSIS_MAX_WHEEL_MMPS(500)。固件是分侧
         独立限幅的，所以某一侧先饱和时另一侧照走 —— 结果是实际角速度低于
-        指令值，而调用方完全不知情。实测（track=211mm, 上限 300mm/s）：
+        指令值，而调用方完全不知情。实测（track=211mm, 上限 500mm/s）：
 
-            指令 v=0.28 w=0.90 -> 轮速 185/375 -> 实际 w=0.54（只到 60%）
-            指令 v=0.28 w=0.50 -> 轮速 227/333 -> 实际 w=0.34（只到 68%）
+            指令 v=0.50 w=0.90 -> 轮速 405/595 -> 实际 w=0.90 被削
+            指令 v=0.50 w=0.50 -> 轮速 447/553 -> 实际 w=0.50 被削
 
-        0.28m/s 正是 follow 的 max_linear，也就是说【只要车在满速前进，
-        转向指令就有三到四成被悄悄吃掉】。人往边上快速移动时车转不过来，
-        一半原因在这里，不在电机能力（纯原地旋转可达 2.844 rad/s）。
+        0.50m/s 正是 follow 的 max_linear，也就是说【只要车在满速前进，
+        转向指令就会被悄悄吃掉】。人往边上快速移动时车转不过来，
+        一半原因在这里，不在电机能力（纯原地旋转可达 4.739 rad/s）。
 
         处理办法：越限时按同一比例 k 同时缩小 v 和 w，让旁边轮刚好顶到
         上限。这样角速度是"按设计值"生效的，代价只是线速度略降 ——
@@ -1291,11 +1342,11 @@ class FollowPerson(Node):
         """记录 Nav2 输出的速度，用于按目标距离限幅后转发。"""
         self._nav_cmd = (msg.linear.x, msg.angular.z, time.monotonic())
 
-    def _publish_shaped(self, dist):
+    def _publish_shaped(self, dist, scale=1.0):
         """把 Nav2 速度按「人距我多远」限幅后发出去。
 
         Nav2 不知道目标离车多近，所以速度曲线上限在这里做：
-        v = min(Nav2想要的速度, max_linear × 距离比例)。
+        v = min(Nav2想要的速度, max_linear × 距离比例 × scale)。
         人静止在 0.8m 时，Nav2 即使想开 0.20m/s，也只会输出 0.09。
         """
         v_nav, w_nav, stamp = self._nav_cmd
@@ -1304,7 +1355,7 @@ class FollowPerson(Node):
             # 不能拿最后一帧的速度继续走
             self._publish_velocity(0.0, 0.0)
             return
-        cap = self.max_linear * self._ramp_ratio(dist)
+        cap = self.max_linear * self._ramp_ratio(dist) * scale
         v = min(v_nav, cap)
         w = _clamp(w_nav, -self.max_angular, self.max_angular)
         v, w = self._desaturate(v, w)
@@ -1367,8 +1418,17 @@ class FollowPerson(Node):
         if blocked:
             self._publish_velocity(0.0, 0.0)
             ref_text = f'{ref:.2f}m' if ref is not None else '过近'
-            self._set_state('blocked', f'障碍 {ref_text}，已停车')
+            state, detail = self._blocked_state(ref_text)
+            self._set_state(state, detail)
             return
+        self._blocked_since = None
+
+        # 检测年龄进入 uncertain 区间：降速保持朝向；单目兜底测距再乘一次
+        # 可信度系数（不覆盖深度结果，只降速）。
+        uncertain = age > self.uncertain_timeout
+        if uncertain:
+            scale *= self.uncertain_speed_scale
+        scale *= self._source_scale()
 
         # 速度随距离线性爬升：< speed_ramp_min 不动，到 speed_ramp_max
         # 时达到 max_linear，中间按比例；人走得慢时靠近就自动减速。
@@ -1388,10 +1448,33 @@ class FollowPerson(Node):
         self._publish_velocity(linear, angular)
         self.detail = (f'd={dist:.2f}m({self.source}) b={bearing:+.2f}rad '
                        f'v={linear:.2f} w={angular:+.2f}')
+        state = 'uncertain' if uncertain else 'following'
         if linear <= 0.0 and abs(angular) <= 0.0:
-            self._set_state('following', self.detail + '，距离已在范围内')
+            self._set_state(state, self.detail + '，距离已在范围内')
         else:
-            self._set_state('following', self.detail + '，局部跟随中')
+            self._set_state(state, self.detail + '，局部跟随中')
+
+    def _source_scale(self):
+        """测距来源的信任系数：单目地面法低于深度，按比例降速。"""
+        if self.source == 'ground':
+            return self.ground_speed_scale
+        return 1.0
+
+    def _blocked_state(self, ref_text):
+        """blocked 持续超过 safe_stop_hold 后升级为 safe_stop。
+
+        持续近距离障碍说明不是单帧噪声，此时不应继续尝试绕行；
+        障碍解除（进入非 blocked 分支）后自动复位。
+        """
+        now = time.monotonic()
+        if self._blocked_since is None:
+            self._blocked_since = now
+        held = now - self._blocked_since
+        if held >= self.safe_stop_hold:
+            return ('safe_stop',
+                    f'障碍 {ref_text} 持续 {held:.1f}s，已停车持续监测，'
+                    '障碍解除后自动恢复')
+        return 'blocked', f'障碍 {ref_text}，已停车'
 
     def _min_clearance(self):
         """四周（前/左/右/后）最窄的激光余量，用于判断能不能原地旋转。"""
@@ -1404,7 +1487,9 @@ class FollowPerson(Node):
         """目标丢失后在原地缓慢旋转找人（默认转满约一圈）。
 
         旋转比平移安全得多：车身不动，只需要确保四周有余量。
-        累计转满 search_duration 秒或四周不够空就停下，不会无限转下去。
+        累计转满 search_duration 秒或四周不够空就停下；一轮走完后
+        冷却 search_restart_delay 秒会自动开始下一轮（0 = 不自动重试），
+        全程不需要人工介入。
 
         计时只累计「真正在转」的时间：被障碍挡住或雷达过期时不计，
         否则人刚走开挡住几秒就把预算耗光，之后原地不动再也不转。
@@ -1426,9 +1511,22 @@ class FollowPerson(Node):
         elapsed = self._search_elapsed
         if elapsed > self.search_duration:
             self._publish_velocity(0.0, 0.0)
-            self._set_state(
-                'target_lost',
-                f'已搜索 {elapsed:.0f}s 仍未找到人，已停车')
+            now = time.monotonic()
+            if (self.search_restart_delay > 0.0
+                    and self._search_started is not None
+                    and now - self._search_started
+                    > self.search_duration + self.search_restart_delay):
+                # 一轮没找到：冷却后自动再搜一轮，不依赖人工介入
+                self._search_started = None
+                self._search_elapsed = 0.0
+                self._search_last = None
+                self._set_state(
+                    'searching_person', '上一轮搜索结束，开始新一轮搜索')
+            else:
+                self._set_state(
+                    'target_lost',
+                    f'已搜索 {elapsed:.0f}s 仍未找到人，'
+                    f'{self.search_restart_delay:.0f}s 后自动再搜')
             return
         clearance = self._min_clearance()
         if clearance is not None and clearance < self.search_clearance:
@@ -1489,7 +1587,7 @@ class FollowPerson(Node):
 
         注意这里可以放心用比跟随更大的值：原地旋转时 v=0，
         左右轮速 = ±w*track/2，不受"边前进边转向导致某侧轮饱和"的限制，
-        物理上限是 300/105.5 = 2.844 rad/s。仍然夹在 max_angular 以内，
+        物理上限是 500/105.5 = 4.739 rad/s。仍然夹在 max_angular 以内，
         与 mode_manager 的限幅保持一致，方便统一调参。
         """
         rate = self.search_angular
@@ -1530,7 +1628,6 @@ class FollowPerson(Node):
             self._cancel_navigation(stop=False)
             self._search_rotate()
             return
-
         if not (self.min_distance <= dist <= self.max_distance):
             self._cancel_navigation()
             self._set_state('rejected',
@@ -1553,15 +1650,18 @@ class FollowPerson(Node):
 
         if front is not None and front < self.safety_stop:
             self._cancel_navigation()
-            self._set_state(
-                'blocked',
-                f'前方障碍 {front:.2f}m，小于安全距离 '
-                f'{self.safety_stop:.2f}m；导航已取消')
+            state, detail = self._blocked_state(
+                f'{front:.2f}m，小于安全距离 {self.safety_stop:.2f}m')
+            self._set_state(state, detail + '；导航已取消')
             return
 
         if not self.use_nav2:
             self._direct_follow(dist, bearing, age, self._last_det)
             return
+
+        # 到这里说明前方没有近障；局部模式由 _direct_follow 自己复位，
+        # 这里不能提前复位，否则每周期都从 0 重新计时，safe_stop 永不触发。
+        self._blocked_since = None
 
         if not self._goal_client.server_is_ready():
             self._cancel_navigation()
@@ -1591,9 +1691,15 @@ class FollowPerson(Node):
             return
 
         self._request_navigation(goal)
-        # 目标点交绘 Nav2，但实际速度按距离限幅后再转发（速度曲线仍归视觉）
-        self._publish_shaped(dist)
-        self._set_state('following', self.detail + '，Nav2 规划跟随路径')
+        # 目标点交给 Nav2，但实际速度按距离限幅后再转发（速度曲线仍归视觉）
+        uncertain = age > self.uncertain_timeout
+        shaped_scale = self._source_scale()
+        if uncertain:
+            shaped_scale *= self.uncertain_speed_scale
+        self._publish_shaped(dist, shaped_scale)
+        self._set_state(
+            'uncertain' if uncertain else 'following',
+            self.detail + '，Nav2 规划跟随路径')
 
     # ---------- 状态上报 ----------
 

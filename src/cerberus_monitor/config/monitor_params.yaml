@@ -85,7 +85,7 @@ remote_bridge:
     indoor_mode: patrol        # 室内点导航前先切到此模式，让仲裁器转发速度
     outdoor_mode: waypoint
     outdoor_enabled: false     # 无 GPS/RTK 融合，保持拒绝并返回 UNSUPPORTED
-    teleop_max_v: 0.20         # m/s，硬上限；远程只能收紧不能放大
+    teleop_max_v: 0.30         # m/s，硬上限；远程只能收紧不能放大
     teleop_max_w: 0.80         # rad/s
     # 人工接管时自动切到的模式；留空 = 不切。
     # mode_manager 已有 teleop 模式与 cmd_vel_teleop 源，

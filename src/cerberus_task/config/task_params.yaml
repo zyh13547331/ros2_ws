@@ -59,14 +59,15 @@ mode_manager:
     control_rate: 20.0
     # 源心跳超时。节点崩了车必须自己停下来，这是唯一的安全网
     source_timeout: 0.4
-    # 切模式后静默多久，把旧模式还在管道里的那几帧排空
-    switch_blank: 0.25
+    # 切模式后静默多久，把旧模式还在管道里的那几帧排空。
+    # 0.25 -> 0.5：目标取消到 Nav2 停出速度的往返实测 0.3~0.4s。
+    switch_blank: 0.5
 
     # ---- 兜底限幅 ----
     # 必须 >= 各模式自己的限幅，否则会把正常指令削掉，表现为"车总比设定慢"
-    # 【2026-11-05】0.20 -> 0.30：底盘固件硬上限 CHASSIS_MAX_WHEEL_MMPS=300mm/s
-    # 就是 0.30m/s，这里必须放到等于物理上限，不能再当瓶颈。
-    max_linear: 0.30
+    # 底盘固件单轮上限 CHASSIS_MAX_WHEEL_MMPS=500mm/s -> 整车 0.50m/s，
+    # 这里放到等于物理上限，不再当瓶颈。
+    max_linear: 0.50
     max_linear_reverse: 0.10
     # 0.80 -> 0.90：转向是跟随最紧缺的自由度，不能用仲裁层削它
     max_angular: 0.90
@@ -96,6 +97,9 @@ follow_person:
     depth_topic: /camera/depth/image_raw
     scan_topic: /scan
     mode_state_topic: /cerberus/mode/state
+    # mode_manager 离开移动模式时广播的导航撤销通知。
+    # 本节点持有 Nav2 goal handle，收到后自己 cancel。
+    nav_cancel_topic: /cerberus/nav/cancel
     status_topic: /cerberus/task/status
 
     # ---- 跟谁 ----
@@ -138,13 +142,15 @@ follow_person:
 
     # ---- 单目标定（兼底路线用）----
     # 相机离地高度 m，必须和 URDF 里的 camera_z 一致，否则单目测距全偏
-    camera_height: 0.150
+    camera_height: 0.135
     # 单目分支的现场标定系数：让人站 1m 和 2m 各读一次，
     # scale = 真值/读数 的平均。读数偏小就调大。
-    # 深度正常工作时基本用不到它，留作降级时的备用
+    # 相机已居中安装（y=0），正常应保持 1.0；只有装配/镜头系统误差才重标。
     distance_scale: 1.0
-    # 相机安装偏角（rad）。把车正对人，读 /cerberus/task/status 里稳态的
-    # b 值 x，把 bearing_offset 设为 -x 即可校正。默认 0 = 不修正
+    # 相机光轴与车头轴线的偏角（rad）。居中安装后应为 0。
+    # 旧偏置相机（偏右 58mm）曾用此值校正；若沿用旧值会引入系统性偏转。
+    # 确实有装配偏角时：调正车的行驶方向，读 /cerberus/task/status 的稳态 b，
+    # 把 bearing_offset 设为 -b。
     bearing_offset: 0.0
 
     # ---- 局部跟随（直控）----
@@ -169,12 +175,10 @@ follow_person:
     use_nav2: true
     # 局部模式的速度出口，必须与 mode_manager.source_follow 一致
     cmd_vel_topic: cmd_vel_follow
-    # 本节点自己的限幅；mode_manager 还会再限一次（0.30 / 0.90）
-    # 【2026-11-05】0.15 -> 0.28：0.15m/s 只有底盘物理上限(0.30)的一半，
-    # 人正常步速 1.0~1.4m/s，车最快 0.15 根本追不上，表现为"人稍快就掉队"。
-    # 留 0.02 余量：固件会把超过 300mm/s 的单帧目标在 STM32 侧裁掉，
-    # 贴着上限下发反而会触发裁幅告警。
-    max_linear: 0.28
+    # 本节点自己的限幅；mode_manager 还会再限一次（0.50 / 0.90）
+    # 底盘物理上限 0.50m/s（单轮 500mm/s），这里放到同值；
+    # 真正限制跟随时速的是下面的 speed_ramp_* 距离曲线。
+    max_linear: 0.50
     max_angular: 0.90
     # 【已由 speed_ramp_* 取代】仅保留以兼容旧参数文件，当前不参与控制
     linear_gain: 0.8
@@ -208,6 +212,20 @@ follow_person:
     # 0.5 -> 0.7：视觉推理只有 7.5Hz，负载高时实测会掉到 4Hz(0.25s 间隔)，
     # 再叠加 DDS 抖动，0.5s 阈值会偶发误停车。0.7s 仍能在人离开时及时刹住
     detection_timeout: 0.7
+
+    # ---- 目标状态分级 ----
+    # 检测年龄超过 uncertain_timeout（但还没到 detection_timeout）时降速保持
+    # 朝向：还没到停车门限，但已不是“确认识别”，不能全速盲冲。
+    uncertain_timeout: 0.25
+    uncertain_speed_scale: 0.5
+    # blocked 持续超过 safe_stop_hold 升级为 safe_stop：停车持续监测，
+    # 障碍解除后自动恢复，不需要人工复位。
+    safe_stop_hold: 2.0
+    # 一轮搜索旋转（search_duration）走完后，冷却多少秒自动再搜一轮；
+    # 0 = 不自动重试（只等人自己回到视野）。默认全自动，无需人工介入。
+    search_restart_delay: 5.0
+    # 单目地面测距的可信度低于深度，按此系数降速；不覆盖深度结果。
+    ground_speed_scale: 0.7
 
     # ---- 速度爬升曲线 ----
     # 距离在 [speed_ramp_min, speed_ramp_max] 之间时，速度从 0 线性升到
@@ -248,15 +266,15 @@ follow_person:
     search_clearance: 0.25   # m，四周激光余量不足则暂停旋转
 
     # ---- 底盘轮速饱和补偿 ----
-    # 底盘固件对左右轮【各自】夹到 ±300mm/s。边前进边转向时
+    # 底盘固件对左右轮【各自】夹到 ±500mm/s。边前进边转向时
     # vl=v-w*track/2、vr=v+w*track/2，快的一侧先顶到上限，另一侧照走，
-    # 于是实际角速度低于指令值且无人知晓。实测 v=0.28 w=0.90 时实际只有
-    # w=0.54（60%）；纯原地旋转不受影响，可达 300/105.5=2.844rad/s。
+    # 于是实际角速度低于指令值且无人知晓。纯原地旋转不受影响，
+    # 可达 500/105.5=4.739rad/s。
     # 越限时按同一比例同时缩小 v 和 w，让角速度真实生效。
     # track_mm 必须与 chassis_driver 一致，wheel_limit_mmps 对应
     # CHASSIS_MAX_WHEEL_MMPS。
     track_mm: 211.0
-    wheel_limit_mmps: 300.0
+    wheel_limit_mmps: 500.0
 
     # ---- 加速度限制 ----
     # 阶跃起步在履带上会打滑，轮速和 EKF 也会跟着跳；停车不走这条（立即归零）
@@ -300,3 +318,26 @@ follow_person:
     # ---- 目标丢失 ----
     # 单帧漏检不算丢，超过这个时长取消 Nav2 目标并停车
     lost_timeout: 2.0
+
+
+# =============================================================================
+# 巡检 / 航点执行器（mode := patrol 时启动）
+# 任务层里唯一负责「按顺序走完一条路线」的节点；只发 NavigateToPose，
+# 不直接发速度，速度仍由 Nav2 + mode_manager 负责。
+# =============================================================================
+patrol_executor:
+  ros__parameters:
+    # 留空则用 share/cerberus_task/config/patrol_route.yaml
+    route_file: ''
+    # 走完一圈是否从头再来
+    loop: false
+    # 每个航点的默认停留时间（s），可在路线文件里逐点覆盖
+    default_pause: 0.0
+    # 单点失败重试次数；用完仍失败时按 skip_on_failure 处理
+    max_retries: 1
+    skip_on_failure: true
+    # 只在该模式下执行，名字与 mode_manager 保持一致
+    mode_name: patrol
+    global_frame: map
+    navigate_to_pose_action: /navigate_to_pose
+    control_rate: 5.0

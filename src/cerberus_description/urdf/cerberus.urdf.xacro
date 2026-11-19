@@ -318,14 +318,13 @@
 
          安装位置按实测改下面三个 property：
            camera_x     前后位置（+x 朝前）。沿用原来那台相机的位置，即贴前脸
-           camera_y     左右位置（+y 朝左）。按实测：相机中心距车最右沿 70mm，
-                        车总宽 = 履带中心距 + 单条带宽 = 0.256，右沿在 y=-0.128，
-                        所以 y = -(0.128 - 0.070) = -0.058
-           camera_z     离地高度，实测 150mm
+           camera_y     左右位置（+y 朝左）。已改到车体左右中线：y = 0
+                        （原来是偏右 58mm，现在不再偏置）
+           camera_z     离地高度。原为 150mm，现下降 15mm -> 135mm
            camera_pitch 俯仰（弧度，负值 = 镜头朝下。朝下一点能更早看到地面和低矮障碍） -->
     <xacro:property name="camera_x"     value="${round(body_length/2 - 0.012, 4)}"/>
-    <xacro:property name="camera_y"     value="${round(-(overall_width/2 - 0.070), 4)}"/>
-    <xacro:property name="camera_z"     value="0.150"/>
+    <xacro:property name="camera_y"     value="0.0"/>
+    <xacro:property name="camera_z"     value="0.135"/>
     <xacro:property name="camera_pitch" value="0.0"/>
 
     <link name="camera_link">

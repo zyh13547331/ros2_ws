@@ -38,6 +38,7 @@ from launch_ros.actions import Node
 # 以后补上只需在这个表里加一行，仲裁器和整机链路都不用动。
 MODE_NODES = {
     'follow': ('cerberus_task', 'follow_person', 'follow_person'),
+    'patrol': ('cerberus_task', 'patrol_executor', 'patrol_executor'),
 }
 
 VALID_MODES = ('idle', 'follow', 'patrol', 'waypoint', 'estop', 'teleop')
@@ -85,9 +86,9 @@ def _launch(context):
             parameters=[params_file],
             output='screen',
         ))
-    elif mode in ('patrol', 'waypoint'):
-        # Nav2 的 controller_server -> velocity_smoother 发布 cmd_vel，
-        # 仲裁器按当前模式转发该速度源。
+    elif mode == 'waypoint':
+        # 室外点到点没有独立调度器：Nav2 的 controller_server ->
+        # velocity_smoother 发布 cmd_vel，仲裁器按当前模式转发该速度源。
         actions.append(LogInfo(msg=(
             f'task: 模式 {mode} 直接复用 Nav2（速度源 cmd_vel）。'
             f'请另开终端用 navigate_to_pose 下发目标点')))
@@ -95,7 +96,8 @@ def _launch(context):
         actions.append(LogInfo(msg=(
             f'task: 模式 {mode} 无对应节点，只起仲裁器')))
 
-    # follow_person 只在启动模式为 follow 时启动；切到 follow 不会动态创建节点。
+    # 模式节点只在「启动时的模式」下创建：运行时切模式不会动态创建节点。
+    # patrol 需要路线文件 config/patrol_route.yaml，可用 -p route_file 覆盖。
     return actions
 
 

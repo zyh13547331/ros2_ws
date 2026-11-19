@@ -157,11 +157,11 @@ def generate_launch_description():
             'publish_mount_tf', default_value='true',
             description='独立运行时补 base_footprint -> camera_link；'
                         'bringup 里跑请设为 false'),
-        # 相机安装位置（实测值，与 cerberus.urdf.xacro 里的 camera_* property
-        # 保持一致）。离地 150mm，距车最右沿 70mm。
+        # 相机安装位置（与 cerberus.urdf.xacro 里的 camera_* property 一致）。
+        # 已改到车体左右中线（y=0），离地高度由 150mm 降至 135mm。
         DeclareLaunchArgument('camera_x', default_value='0.1305'),
-        DeclareLaunchArgument('camera_y', default_value='-0.058'),
-        DeclareLaunchArgument('camera_z', default_value='0.150'),
+        DeclareLaunchArgument('camera_y', default_value='0.0'),
+        DeclareLaunchArgument('camera_z', default_value='0.135'),
         DeclareLaunchArgument('camera_roll', default_value='0.0'),
         DeclareLaunchArgument('camera_pitch', default_value='0.0'),
         DeclareLaunchArgument('camera_yaw', default_value='0.0'),

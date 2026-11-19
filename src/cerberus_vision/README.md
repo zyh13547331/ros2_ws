@@ -155,6 +155,24 @@ bases and other low obstacles are simply invisible to it. Set
 `margin_person` / `margin_bicycle` / `margin_car` / `margin_default` to trade
 safety distance against the narrowest gap the robot still needs to pass.
 
+### Confidence and track consistency
+
+Two guards keep single-frame false positives out of the costmap:
+
+- **Track hits** — a detection is only projected after its `track_id` has been
+  seen in `track_min_hits` consecutive tracking frames (default 3). Detections
+  with `track_id == 0` (ByteTrack not running) are passed through, so semantic
+  avoidance still works without tracking. Set `track_min_hits: 1` to disable.
+- **Confidence shrink** — detections below `low_confidence` (default 0.55) get
+  their footprint radius scaled by `low_confidence_margin_scale` (default 0.6)
+  instead of taking the full `margin_*`. They still appear, but as a narrower
+  medium-cost region rather than a wide lethal patch.
+
+Stale data is still cleared by `detection_timeout` (2 s) plus `detection_hold`
+(0.4 s) for short detector dropouts. There is no per-cell decay inside the
+costmap: the semantic sources are configured as marking-only, and the laser
+`scan` source clears cells once no semantic points are published.
+
 Inspect the output:
 
 ```bash

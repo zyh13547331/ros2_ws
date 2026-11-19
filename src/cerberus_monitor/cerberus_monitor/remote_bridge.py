@@ -57,9 +57,12 @@ from cerberus_msgs.srv import SetMode
 from diagnostic_msgs.msg import DiagnosticArray
 from geometry_msgs.msg import PoseStamped, PoseWithCovarianceStamped, Twist
 from nav2_msgs.action import FollowWaypoints, NavigateToPose
+from nav_msgs.msg import Odometry
 from rclpy.action import ActionClient
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
+from rclpy.qos import (HistoryPolicy, QoSProfile, ReliabilityPolicy)
+from sensor_msgs.msg import LaserScan
 from std_msgs.msg import String
 from std_srvs.srv import SetBool, Trigger
 
@@ -138,6 +141,15 @@ def _as_int(value, default):
 def _quat_from_yaw(yaw):
     """yaw(rad) -> (z, w)。差速车只有 yaw，roll/pitch 恒为 0。"""
     return math.sin(yaw * 0.5), math.cos(yaw * 0.5)
+
+
+def _cellular_ip():
+    """蜂窝接口是否已拿到地址（wwan0 = QMI，ppp0 = PPP）。"""
+    for name in ('wwan0', 'ppp0', 'usb0'):
+        ip = _read_iface_ip(name)
+        if ip:
+            return ip
+    return None
 
 
 def _read_default_iface():
@@ -222,6 +234,9 @@ class RemoteBridge(Node):
         self.declare_parameter('mode_service', '/cerberus/mode/set_mode')
         self.declare_parameter('get_mode_service', '/cerberus/mode/get_mode')
         self.declare_parameter('mode_state_topic', '/cerberus/mode/state')
+        # mode_manager 离开移动模式时广播的撤销通知（String，内容为原因）。
+        # 本节点持有 Nav2 goal handle，必须自己 cancel。
+        self.declare_parameter('cancel_topic', '/cerberus/nav/cancel')
         self.declare_parameter('estop_service', '/chassis/estop')
         self.declare_parameter('clear_fault_service', '/chassis/clear_fault')
         self.declare_parameter('navigate_to_pose_action', '/navigate_to_pose')
@@ -232,6 +247,9 @@ class RemoteBridge(Node):
         # 拿它一个话题就能拿到 batt_mv/batt_v/batt_pct/state/flags/fault_code 等，
         # 不必再单独订阅 /battery_state 和底盘遥测。
         self.declare_parameter('diagnostics_topic', '/diagnostics')
+        # 网页要显示车在哪、雷达看到多近，这两个话题顺手上行
+        self.declare_parameter('odom_topic', 'odom')
+        self.declare_parameter('scan_topic', '/scan')
 
         # ---- 行为参数 ----
         # 室内单点/多点导航要先把仲裁器切到会转发 cmd_vel 的模式，
@@ -241,7 +259,7 @@ class RemoteBridge(Node):
         self.declare_parameter('outdoor_mode', 'waypoint')
         self.declare_parameter('outdoor_enabled', False)
         # 人工接管的限速（最终仍会被 mode_manager 的 max_* 再夹一次）
-        self.declare_parameter('teleop_max_v', 0.20)
+        self.declare_parameter('teleop_max_v', 0.30)
         self.declare_parameter('teleop_max_w', 0.80)
         # 人工接管时自动切到哪个模式；留空表示不切（由调用方自己保证链路）
         self.declare_parameter('teleop_mode', '')
@@ -347,8 +365,28 @@ class RemoteBridge(Node):
             String, str(param('mode_state_topic').value),
             self._on_mode_state, 10)
         self.create_subscription(
+            String, str(param('cancel_topic').value),
+            self._on_nav_cancel, 10)
+        self.create_subscription(
             DiagnosticArray, str(param('diagnostics_topic').value),
             self._on_diagnostics, 10)
+
+        # ---- 位姿 / 雷达（给网页看真实数据） ----
+        self._latest_odom = None
+        self._scan_min = None
+        self._scan_points = 0
+        self._scan_seen = 0.0
+        self._scan_count = 0
+        self._scan_window = time.time()
+        self._scan_hz = 0.0
+        self.create_subscription(
+            Odometry, str(param('odom_topic').value), self._on_odom, 10)
+        # 雷达驱动是 BEST_EFFORT，订阅端不匹配就一帧收不到
+        scan_qos = QoSProfile(depth=1,
+                              reliability=ReliabilityPolicy.BEST_EFFORT,
+                              history=HistoryPolicy.KEEP_LAST)
+        self.create_subscription(
+            LaserScan, str(param('scan_topic').value), self._on_scan, scan_qos)
 
         # ---- 定时器 ----
         self.create_timer(1.0 / max(1.0, _as_float(
@@ -984,6 +1022,14 @@ class RemoteBridge(Node):
         self._event('goal_finished', f'导航结束：{name}',
                     kind=kind, status=name)
 
+    def _on_nav_cancel(self, message):
+        """模式管理器广播撤销时，撤销本节点持有的导航目标。"""
+        if self._active_goal is None:
+            return
+        reason = str(message.data).strip() or '未说明原因'
+        self.get_logger().info(f'收到导航撤销通知（{reason}），取消当前目标')
+        self._cancel_active_goal()
+
     def _cancel_active_goal(self):
         handle = self._active_goal
         if handle is None:
@@ -1028,6 +1074,47 @@ class RemoteBridge(Node):
         future.add_done_callback(_done)
 
     # ================= 遥测 =================
+
+    # ---- 位姿 / 雷达 ----
+    def _on_odom(self, msg):
+        """只缓存最新一帧，上报节奏跟 telemetry_interval 走。"""
+        self._latest_odom = msg
+
+    def _on_scan(self, msg):
+        vals = [r for r in msg.ranges
+                if msg.range_min < r < msg.range_max and r == r]
+        self._scan_min = min(vals) if vals else None
+        self._scan_points = len(vals)
+        self._scan_seen = time.time()
+        self._scan_count += 1
+
+    def _pose_payload(self):
+        if self._latest_odom is None:
+            return None
+        pose = self._latest_odom.pose.pose
+        tw = self._latest_odom.twist.twist
+        return {
+            'x': round(pose.position.x, 2),
+            'y': round(pose.position.y, 2),
+            'yaw': round(math.degrees(
+                2.0 * math.atan2(pose.orientation.z, pose.orientation.w)), 1),
+            'vx': round(tw.linear.x, 2),
+            'wz': round(tw.angular.z, 2),
+        }
+
+    def _sensors_payload(self):
+        now = time.time()
+        if now - self._scan_window >= 2.0:
+            self._scan_hz = round(self._scan_count / (now - self._scan_window), 1)
+            self._scan_count = 0
+            self._scan_window = now
+        return {
+            'scan_hz': self._scan_hz,
+            'scan_min_m': None if self._scan_min is None else round(self._scan_min, 2),
+            'scan_points': self._scan_points,
+            'scan_age_s': (round(now - self._scan_seen, 1)
+                           if self._scan_seen else None),
+        }
 
     def _publish_telemetry(self):
         iface = _read_default_iface()
@@ -1081,12 +1168,16 @@ class RemoteBridge(Node):
             'teleop': self._teleop,
             'paused': self._paused,
             'active_goal': self._active_kind or None,
+            'pose': self._pose_payload(),
+            'sensors': self._sensors_payload(),
             'power': power,
             'chassis': chassis,
             'net': {
                 'iface': iface,
                 'ip': _read_iface_ip(iface),
-                'cellular': bool(iface and iface.startswith('ppp')),
+                # 4G 拨号后接口叫 wwan0（QMI）或 ppp0（PPP），两种都算蜂窝
+                'cellular': bool(_cellular_ip()),
+                'cellular_ip': _cellular_ip(),
             },
             'cpu': {
                 'load1': None if load1 is None else round(load1, 2),

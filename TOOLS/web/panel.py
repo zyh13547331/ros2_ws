@@ -171,6 +171,10 @@ PAGE = """<!doctype html>
  pre{margin:6px 0 0;font-size:12px;color:var(--dim);white-space:pre-wrap;word-break:break-all;max-height:180px;overflow:auto}
  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px}
  .kv b{color:var(--dim);font-weight:500}
+ .cam{width:100%;border-radius:9px;background:#000;display:block;aspect-ratio:4/3;object-fit:contain}
+ .camrow{display:flex;gap:8px;margin-top:8px}
+ .camrow input{flex:1;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg);font:12px/1 ui-monospace,monospace}
+ .camrow button{width:auto;margin:0;padding:8px 12px;font-size:13px}
 </style></head><body>
 <header><div id="dot"></div><b>Cerberus</b><span id="conn" style="color:var(--dim)">连接中…</span>
 <span style="flex:1"></span><span id="mode" style="color:var(--warn)">模式 —</span></header>
@@ -194,6 +198,14 @@ PAGE = """<!doctype html>
   <button onclick="cmd('safety.clear_estop')">解除急停</button>
   <pre id="err"></pre>
  </section>
+ <section class="card"><h2>视频</h2>
+  <img class="cam" id="cam" alt="视频流未连接" src="">
+  <div class="camrow">
+   <input id="camurl" value="">
+   <button onclick="setCam()">重连</button>
+  </div>
+  <pre>默认抓 http://本机:8090/stream.mjpg（TOOLS/web/cam_server.py）</pre>
+ </section>
  <section class="card"><h2>状态</h2><div class="kv" id="tele"></div></section>
  <section class="card"><h2>回执 / 事件</h2><pre id="log"></pre></section>
 </main>
@@ -216,6 +228,15 @@ function tick(){const m={f:[V,0],b:[-V*0.5,0],l:[0,W],r:[0,-W],s:[0,0]}[active||
 document.querySelectorAll('.pad button').forEach(hold);
 document.addEventListener('keydown',e=>{const k={ArrowUp:'f',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}[e.key];if(k&&active!==k){active=k;startTimer();}});
 document.addEventListener('keyup',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))stopTimer();});
+const camDefault=`http://${location.hostname}:8090/stream.mjpg`;
+function setCam(){
+  const el=document.getElementById('camurl');
+  const u=(el.value||camDefault).trim();
+  el.value=u;
+  document.getElementById('cam').src=u+(u.includes('?')?'&':'?')+'t='+Date.now();
+}
+document.getElementById('camurl').value=camDefault;
+document.getElementById('cam').src=camDefault;
 let last='';
 async function poll(){
   try{
@@ -225,8 +246,11 @@ async function poll(){
     const t=s.telemetry||{};
     document.getElementById('mode').textContent='模式 '+(t.mode||s.mode||'—');
     document.getElementById('tele').innerHTML=Object.entries({mode:t.mode,estop:t.estop,teleop:t.teleop,mqtt:t.mqtt_connected,
-      battery:t.battery&&t.battery.percentage,batt_v:t.power&&t.power.batt_v,gps_sat:t.chassis&&t.chassis.gps_sat,
-      x:t.pose&&t.pose.x,y:t.pose&&t.pose.y}).map(([k,v])=>`<b>${k}</b><span>${v===undefined?'—':v}</span>`).join('');
+      batt_v:t.power&&t.power.batt_v,batt_pct:t.power&&t.power.batt_pct,gps_sat:t.chassis&&t.chassis.gps_sat,
+      scan_hz:t.sensors&&t.sensors.scan_hz,scan_min:t.sensors&&t.sensors.scan_min_m,scan_pts:t.sensors&&t.sensors.scan_points,
+      x:t.pose&&t.pose.x,y:t.pose&&t.pose.y,yaw:t.pose&&t.pose.yaw,
+      net:t.net&&t.net.iface,ip:t.net&&t.net.ip,cellular_4g:t.net&&t.net.cellular_ip,
+      cpu_load:t.cpu&&t.cpu.load1,mem:t.mem&&t.mem.used_pct}).map(([k,v])=>`<b>${k}</b><span>${v==null?'—':v}</span>`).join('');
     document.getElementById('err').textContent=s.last_error||'';
     const log=[...(s.events||[]).map(e=>'event '+JSON.stringify(e)),...(s.acks||[]).map(a=>'ack '+JSON.stringify(a))].join('\\n');
     if(log!==last){last=log;document.getElementById('log').textContent=log;}
