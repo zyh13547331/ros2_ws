@@ -10,3 +10,7 @@
 /__pycache__
 
 runs/
+
+# 迁移临时文件；厂商改动备份（已并入主仓库，仅作还原点）
+.tmp_*.sh
+/TOOLS/migrate_x5/_vendor_backup/

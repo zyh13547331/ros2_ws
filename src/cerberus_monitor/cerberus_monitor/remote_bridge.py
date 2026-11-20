@@ -125,17 +125,26 @@ def _clamp(value, low, high):
 
 
 def _as_float(value, default):
+    # default 允许为 None：遥测里 batt_v 这类字段在诊断未到达时就是 None，
+    # 早期实现直接 float(None) 会让 _publish_telemetry 抛 TypeError，
+    # 把整个 bridge 节点带崩（表现为网页遥控完全无响应）。
     try:
         return float(value)
     except (TypeError, ValueError):
-        return float(default)
+        try:
+            return float(default)
+        except (TypeError, ValueError):
+            return None
 
 
 def _as_int(value, default):
     try:
         return int(value)
     except (TypeError, ValueError):
-        return int(default)
+        try:
+            return int(default)
+        except (TypeError, ValueError):
+            return None
 
 
 def _quat_from_yaw(yaw):

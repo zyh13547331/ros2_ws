@@ -1,0 +1,16 @@
+# cerberus 设备语义化命名（RDK X5）
+# 目的: 代码只认 /dev/cerberus_chassis 和 /dev/cerberus_lidar，
+#       换板/换 USB 口时不用再改 params.yaml / launch。
+#
+# 【安装前必须做】确认 X5 上 40pin UART 的真实节点号：
+#   ls -l /dev/ttyS*
+#   dmesg | grep -i "ttyS\|8250"
+#   stty -F /dev/ttySx 115200 && echo "可打开"   # 打不开的是 serial8250 占位节点
+# 然后把下面的 X5_CHASSIS_TTY 改成实际编号（默认 ttyS3 只是占位，务必改）。
+
+# ---- 底盘串口（板载 UART，需按实际节点号修改）----
+KERNEL=="ttyS3", SUBSYSTEM=="tty", SYMLINK+="cerberus_chassis", MODE="0666", GROUP="dialout"
+
+# ---- 激光雷达（CP2102 USB 转串口，按 VID/PID 匹配，与插入顺序无关）----
+# 10c4:ea60 = Silicon Labs CP210x
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", SYMLINK+="cerberus_lidar", MODE="0666", GROUP="dialout"

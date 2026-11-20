@@ -56,8 +56,12 @@ set +u
 source /opt/ros/humble/setup.bash
 source "$WS/install/setup.bash" 2>/dev/null
 set -u
+# teleop_topic 必须与 mode_manager 的 source_teleop 一致（都是 cmd_vel_teleop），
+# 否则网页速度进了 /cmd_vel，仲裁器在 follow/waypoint 模式下只转发别的源，
+# 表现为「网页按方向键车不动」。teleop_mode=teleop 让接管时自动切模式。
 nohup ros2 run cerberus_monitor remote_bridge --ros-args \
   -p broker_host:="$BROKER" -p device_id:="$DEVICE" \
+  -p teleop_topic:=cmd_vel_teleop -p teleop_mode:=teleop \
   -p telemetry_interval:=2.0 >/tmp/web_bridge.log 2>&1 &
 echo "  remote_bridge pid=$!"
 nohup $PY "$WS/TOOLS/web/panel.py" --host 0.0.0.0 --port "$PORT" \
