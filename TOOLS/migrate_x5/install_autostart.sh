@@ -25,6 +25,9 @@ WORKSPACE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 echo "workspace: $WORKSPACE"
 
 install -d -m 0755 "$LOG_DIR"
+# ROS_LOG_DIR 指向的子目录必须存在，否则 rcl_logging_spdlog 会报
+# "Failed to get logging directory"，节点直接退出
+install -d -m 0755 "$LOG_DIR/ros"
 
 if [[ ! -f "$DEFAULTS" ]]; then
   cat > "$DEFAULTS" <<'EOF'

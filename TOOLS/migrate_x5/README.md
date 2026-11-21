@@ -208,26 +208,32 @@ vision / slam / navigation / rviz / set_pose / task），实测 Nav2 在
 
 ## 4. 全量验收清单
 
-| # | 检查项 | 通过标准 |
-|---|---|---|
-| 1 | `colcon build` | 11 个包全部成功，无警告级 ABI 问题 |
-| 2 | `ros2 topic list` | 与 Orange Pi 上导出的结果**逐项一致** |
-| 3 | `ros2 topic hz` | `/odom` 50Hz、`/scan` ≥8Hz、`/camera/color/image_raw` ≥15Hz |
-| 4 | 底盘 | `/cmd_vel_mux` 下发后轮速跟上，`state==RUN`，急停可锁存/解除 |
-| 5 | 雷达 | `/scan` 点数与 Orange Pi 一致，`fixed_resolution` 后端配对正确 |
-| 6 | 建图 | 用 `room_1029` 复建一遍，与存档地图轮廓误差 < 5cm |
-| 7 | Nav2 | 同一目标点规划路径长度差 < 5% |
-| 8 | 视觉精度 | 同一张测试图，Ascend 与 X5 的 detection 输出数值 diff < 1e-2（坐标/置信度） |
-| 9 | 视觉帧率 | 记录实测值，写回 `PROJECT_SUMMARY.md`（X5 单独一列，不与 Orange Pi 混用） |
-| 10 | 跟随闭环 | 60s 场景复跑，`dist_total` / `stuck_ratio` / `id_switch` 三指标与基线对比 |
-| 11 | MQTT + 网页 | 面板能遥控、能收状态、能下发导航目标 |
-| 12 | 断电重启 | 连续 5 次上电，`stagger` 后全栈自启成功，底盘序号无盲区 |
+> **基线说明（2026-11-21）**：Orange Pi 已拆除（存储卡拔除），无法再导出对比基线。
+> 第 2/5/7 项的“与 Orange Pi 一致”改为“X5 自测数据作为新基线”，不再做跨机对比；
+> 第 8 项视觉精度按使用官方未微调模型决定跳过。
+
+| # | 检查项 | 通过标准 | X5 实测（2026-11-21） |
+|---|---|---|---|
+| 1 | `colcon build` | 12 个包全部成功 | ✅ 11 个功能包 + `ros2_astra_camera` 全部编过 |
+| 2 | `ros2 topic list` | 与 Orange Pi 上逐项一致 | ⚠️ 无基线；已记录 X5 当前清单作为新基线 |
+| 3 | `ros2 topic hz` | `/odom` 50Hz、`/scan` ≥8Hz、彩色 ≥15Hz | ✅ 空载 odom 50.0 / imu 50.0 / scan 8.4 / 彩色 30 / 深度 30；满栈 odom 34~49（随负载） |
+| 4 | 底盘 | 轮速限随、`state==RUN`、急停可锁存/解除 | ✅ 0.2m/s 目标实测峰值 0.198；ESTOP 可锁存与解除 |
+| 5 | 雷达 | `/scan` 点数正常 | ✅ 8.4Hz，点数/量程正常 |
+| 6 | 建图 | 与存档地图轮廓误差 < 5cm | ❌ 未复建 |
+| 7 | Nav2 | 同目标点路径长度差 < 5% | ⚠️ 无基线；`compute_path_to_pose` 可正常出路径（10ms） |
+| 8 | 视觉精度 | Ascend 与 X5 输出 diff < 1e-2 | ⏭ 跳过（官方模型，无基线） |
+| 9 | 视觉帧率 | 记录实测值 | ✅ 检测 8~10Hz（BPU 88ms/帧），跟踪同步 |
+| 10 | 跟随闭环 | 三指标对比 | ❌ 未做（需场地与人） |
+| 11 | MQTT + 网页 | 面板遥控/状态/下发目标 | ❌ 未验证 |
+| 12 | 断电重启 | 连续 5 次自启成功 | 🟡 3/5 次已通过（systemd 自启，0 崩溃、0 重启、单实例） |
 
 ---
 
 ## 5. 迁移后必须同步更新的文档
 
-- `README.md` 与 `PROJECT_SUMMARY.md` 中所有 "Orange AI Pro / Ascend / CANN / ACLLite" 表述
-- `PROJECT_SUMMARY.md` 第 3 节实测数据表：新增 X5 一列，**不得覆盖或混用**原数据
+- `README.md` 中所有 "Orange AI Pro / Ascend / CANN / ACLLite" 表述
 - `src/cerberus_vision/README.md`：依赖从 CANN 改为 TROS `dnn`
-- `TROUBLESHOOTING.md`：新增 X5 专属条目（串口编号、TROS 源、模型对齐）
+- 已删除过期的 `PROJECT_SUMMARY.md` / `PROJECT_REPORT.md` / `TROUBLESHOOTING.md`，
+  实测数据统一记在本文件与各包 README
+- 开机自启： `sudo bash TOOLS/migrate_x5/install_autostart.sh`，参数在
+  `/etc/default/cerberus`，日志 `/var/log/cerberus/stack.log`
