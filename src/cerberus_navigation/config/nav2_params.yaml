@@ -209,7 +209,10 @@ controller_server:
       plugin: "dwb_core::DWBLocalPlanner"
       # 逐帧打印大量候选轨迹评分，3 核板子上是纯浪费（还会洗掉有用的日志）
       debug_trajectory_details: False
-      min_vel_x: 0.0
+      # 0.0 -> 0.10（2026-11-21）：底盘轮速 <90mm/s 时不转（固件 PWM 死区 +
+      # 履带静摩擦），DWB 允许 0 速度候选会让收尾/避障微调阶段只发指令不走。
+      # 底盘侧另有 wheel_deadband_mmps 补偿兜底，这里从规划层就给足速度。
+      min_vel_x: 0.10
       min_vel_y: 0.0
       # 底盘固件单轮上限 CHASSIS_MAX_WHEEL_MMPS=500mm/s -> 整车 0.50m/s，
       # DWB 放到物理上限，留待上层（跟随限速斜坡/仲裁器）再限。
@@ -217,8 +220,10 @@ controller_server:
       max_vel_y: 0.0
       # 0.8 -> 0.9：跟随目标横向移动时角速度是瓶颈，放宽到 0.9rad/s(51°/s)
       max_vel_theta: 0.9
-      min_speed_xy: 0.0
+      min_speed_xy: 0.10
       max_speed_xy: 0.50
+      # 纯转向时轮速 = wz*track/2，track=211mm 下 0.9rad/s 才 95mm/s，
+      # 刚好压到死区边上；由底盘死区补偿保证能转起来，这里不设下限。
       min_speed_theta: 0.0
       # Add high threshold velocity for turtlebot 3 issue.
       # https://github.com/ROBOTIS-GIT/turtlebot3_simulations/issues/75

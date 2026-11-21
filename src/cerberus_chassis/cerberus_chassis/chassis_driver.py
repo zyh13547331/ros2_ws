@@ -39,6 +39,11 @@ class ChassisDriver(Node):
         self.declare_parameter('track_mm', 211)
         # cmd_vel 看门狗超时(s)，0=关闭。判定与恢复见 velocity_intent.py
         self.declare_parameter('cmd_timeout', 0.5)
+        # 轮速死区（mm/s）：低于 wheel_deadband_mmps 的目标会被抬到该值；
+        # 低于 wheel_deadband_floor_mmps 视为噪声直接归零。
+        # 实测这台底盘：90mm/s 轮子仍不转（空载），100mm/s 才起转，取 110 留余量。
+        self.declare_parameter('wheel_deadband_mmps', 110.0)
+        self.declare_parameter('wheel_deadband_floor_mmps', 20.0)
         # 下行序号落盘文件。固件有跨会话重放保护，序号必须续上（见 down_seq.py）
         self.declare_parameter('seq_file', '~/.ros/cerberus_chassis_seq')
         # 是否发布 odom->base_footprint。启用 EKF（robot_localization）时必须置
@@ -89,10 +94,17 @@ class ChassisDriver(Node):
         # Foxglove/tf2_monitor 里看起来像“有两个节点抢 odom”，排查时很干扰
         self.tf_broadcaster = TransformBroadcaster(self) if self.publish_tf else None
         # 速度意图：左右轮目标速度、差速解算与限幅、cmd_vel 看门狗
+        # 轮速死区：底盘电机/固件在低于 ~90mm/s 时轮子完全不转（2026-11-21 实测），
+        # 所以低于死区的目标要抬到死区（否则 Nav2 低速段只发指令不走），
+        # 低于地板值（20mm/s）的当噪声直接归零，避免原地咕涌。
         self.intent = VelocityIntent(
             self.track_mm,
             CHASSIS_MAX_WHEEL_MMPS,
             self.get_parameter('cmd_timeout').value,
+            deadband_mmps=float(self.get_parameter('wheel_deadband_mmps').value),
+            deadband_floor_mmps=float(
+                self.get_parameter('wheel_deadband_floor_mmps').value),
+            logger=self.get_logger(),
         )
         # 诊断上报与状态/故障变化日志
         self.diag = ChassisDiagnostics(self, self.serial, self.safety, self.intent)

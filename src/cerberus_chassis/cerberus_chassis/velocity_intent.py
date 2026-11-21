@@ -19,10 +19,17 @@ class VelocityIntent:
     """
 
     def __init__(self, track_mm: float, max_mmps: int, timeout_s: float,
-                 stall_grace_s: float = 0.3):
+                 stall_grace_s: float = 0.3, deadband_mmps: float = 0.0,
+                 deadband_floor_mmps: float = 0.0, logger=None):
         self.track_mm = track_mm     # 轮距 mm，用于差速解算
         self.max_mmps = max_mmps     # 单轮速度上限 mm/s
         self.timeout_s = timeout_s   # 指令有效期 s，<=0 表示关闭看门狗
+        # 底盘轮速死区（mm/s）：|目标| 落在 (floor, deadband) 之间时抬到 deadband。
+        # 实测这台的电机在 90mm/s 空载下仍不转、100mm/s 才起转（固件 PWM 死区 +
+        # 履带静摩擦），不补偿的话 Nav2 收尾/低速转向会“只发指令不走”。0 = 关闭。
+        self.deadband_mmps = abs(deadband_mmps)
+        self.deadband_floor_mmps = abs(deadband_floor_mmps)
+        self.logger = logger
         # 底盘上报“不受控”后，要持续这么久才真的撤销速度意图，见 observe_motion_allowed()
         self.stall_grace_s = stall_grace_s
         self._lock = threading.Lock()
@@ -69,12 +76,34 @@ class VelocityIntent:
         vl = int(v - w * self.track_mm / 2)
         vr = int(v + w * self.track_mm / 2)
         c = self.max_mmps
+        vl = self._deadband(max(-c, min(c, vl)))
+        vr = self._deadband(max(-c, min(c, vr)))
         with self._lock:
-            self._left = max(-c, min(c, vl))
-            self._right = max(-c, min(c, vr))
+            self._left = vl
+            self._right = vr
             self._last_cmd_time = time.monotonic()
             self._expired = False
             self._not_allowed_since = None
+
+    def _deadband(self, value: int) -> int:
+        """轮速死区补偿：0 保持 0；(floor, deadband) 抬到 deadband，符号不变。
+
+        floor 以下视为噪声直接归零，否则导航控制器在终点附近发出的 1~5mm/s
+        抖动会把原地停车变成“一直以 90mm/s 咕涌”。
+        """
+        if self.deadband_mmps <= 0.0 or value == 0:
+            return value
+        mag = abs(value)
+        if mag < self.deadband_floor_mmps:
+            return 0
+        if mag < self.deadband_mmps:
+            if self.logger is not None:
+                self.logger.warn(
+                    f'轮速 {value}mm/s 落在死区，已抬到 ±{self.deadband_mmps:.0f}'
+                    f'（死区补偿）', throttle_duration_sec=5.0)
+            return int(self.deadband_mmps) if value > 0 else -int(
+                self.deadband_mmps)
+        return value
 
     # 喂狗：记录时刻并清除超时状态
     def feed(self):

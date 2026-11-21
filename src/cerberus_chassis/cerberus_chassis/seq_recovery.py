@@ -19,19 +19,23 @@ class StaleSeqRecovery:
     """
 
     def __init__(self, seq, logger, step: int = 0x4001,
-                 wait_s: float = 2.0, max_attempts: int = 4):
+                 wait_s: float = 2.0, max_attempts: int = 4,
+                 min_suspect_mmps: int = 250):
         self.seq = seq        # DownSeq，恢复时直接前跳它
         self.logger = logger  # rclpy logger，用于告警
-        # 前跳量取 0x4001（16385）：固件只接受「比水位靠前 32768 以内」的那一半，
-        # 前跳 4 次就能覆盖整个 16 位空间（+16385/+32770/+49155/+4），
-        # 必然有一次落进接受窗口。
-        # 之前用 0x8001 是错的：两次前跳只等于 +2，可能永远落在被拒的那半边。
+        # 前跳量 0x4001（16385）：固件只接受水位前 32768 内的那半边，
+        # 前跳 4 次覆盖 +16385/+32770/+49155/+4，必然有一次落进接受窗口。
+        # 原实现用 0x8001 是错的：两次前跳等于 +2，可能永远在被拒的那半边。
         self.step = step
         self.wait_s = wait_s
         self.max_attempts = max_attempts
+        # 只有目标 >= 这个值才怀疑序号：低于它的目标是轮速死区导致的“本来就不转”，
+        # 拿它当证据会陷入“越跳越偏”的死循环（已现场复现过）。
+        self.min_suspect_mmps = int(min_suspect_mmps)
         self.attempts = 0                   # 已前跳次数
         self.since: Optional[float] = None  # 从什么时候开始“被无视”
         self._last_target_at: Optional[float] = None  # 最近一次非零目标时刻
+        self._seen_motion = False           # 本次指令期间是否真的动过
         self.gave_up = False
 
     # 每个上行帧调用一次
@@ -51,20 +55,28 @@ class StaleSeqRecovery:
         now = time.monotonic()
         if chassis_state == 2:      # RUN
             if speed_mmps > 0:
-                if self.attempts:
-                    self.logger.info('底盘已恢复响应，下行序号恢复正常')
-                self._reset()
+                # 轮子真的转了 = 命令被接受，序号没问题。此后不再怀疑，
+                # 否则会把“轮子因死区/受阻不转”误判成序号问题，越跳越偏。
+                if not self._seen_motion:
+                    self._seen_motion = True
+                    if self.attempts:
+                        self.logger.info('底盘已恢复响应，下行序号恢复正常')
+                    self.attempts = 0
+                self.since = None
+                self.gave_up = False
                 return
             if target_mmps >= 50:
-                # 固件不采纳命令时 MOTION_EN 仍是旧值，所以判定不看它
                 self._last_target_at = now
             # 只有“最近确实还在下发非零目标”才算卡住。
             # 不能要求每帧目标都非零：底盘不受控超过 0.3s 时上层会撤销速度意图
-            # （velocity_intent.observe_motion_allowed），目标在 250/0 之间来回跳，
-            # 逐帧判零会让计时永远起不来。
+            # （velocity_intent.observe_motion_allowed），目标在 250/0 之间来回跳。
             if (self._last_target_at is None
-                    or now - self._last_target_at > 1.0):
+                    or now - self._last_target_at > 2.0):
                 self._reset()
+                return
+            # 已经动过、或目标落在轮速死区附近（自身可能就不转）都不当作序号问题
+            if self._seen_motion or target_mmps < self.min_suspect_mmps:
+                self.since = None
                 return
             if self.since is None:
                 self.since = now
@@ -106,5 +118,6 @@ class StaleSeqRecovery:
     def _reset(self):
         self.since = None
         self._last_target_at = None
+        self._seen_motion = False
         self.attempts = 0
         self.gave_up = False
