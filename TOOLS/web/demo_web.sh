@@ -12,7 +12,7 @@
 #   REAL_CHASSIS=1 bash TOOLS/web/demo_web.sh   # 真底盘：不起 fake_chassis，
 #                                    需先自行启动 chassis_driver（订阅 cmd_vel）
 #   bash TOOLS/web/demo_web.sh --stop   # 停止
-#   BROKER=10.50.240.172 bash TOOLS/web/demo_web.sh   # 换远程 broker
+#   BROKER=100.103.205.8 bash TOOLS/web/demo_web.sh   # 换远程 broker
 set -u
 
 WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -45,7 +45,7 @@ if mosquitto_pub -h "$BROKER" -t probe/web/up -m ok -q 1 >/dev/null 2>&1; then
 else
   echo "  FAIL $BROKER:1883 连不上"
   echo "  本机没装 broker，且 sudo 需要密码时，用远程 broker："
-  echo "     BROKER=10.50.240.172 bash TOOLS/web/demo_web.sh"
+  echo "     BROKER=100.103.205.8 bash TOOLS/web/demo_web.sh"
   echo "  或自己装一个： sudo apt install -y mosquitto && sudo systemctl start mosquitto"
   exit 1
 fi

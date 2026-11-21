@@ -1,21 +1,25 @@
 # cerberus_vision
 
-This package runs the bundled YOLOv5s OM model in a C++ ROS 2 node. ACLLite
-handles model execution and DVPP handles image resizing. The node uses bounded
-queues between preprocessing, inference, and postprocessing so old frames are
-dropped instead of building up latency.
+This package runs the bundled YOLO11n BPU model in a C++ ROS 2 node on the RDK
+X5. `hbDNN` (hobot-dnn) handles model execution on the BPU and CPU OpenCV
+handles letterbox resize and the BGR to packed-NV12 conversion. The node uses
+bounded queues between preprocessing, inference, and postprocessing so old
+frames are dropped instead of building up latency.
 
 ## Requirements
 
 - ROS 2 Humble and the `cerberus_msgs` package.
-- Ascend CANN with `ASCEND_HOME_PATH` pointing to its installation.
-- ACLLite's `Common`, `DVPPLite`, and `OMExecute` libraries built under
-  `$HOME/ACLLite`, or `ACLLITE_ROOT` set to their parent directory.
+- RDK X5 TogetheROS (TROS) environment, sourced with
+  `/opt/tros/humble/setup.bash`.
+- The `hobot-dnn` system package, which provides `dnn/hb_dnn.h` under
+  `/usr/include` and `libdnn.so` under `/usr/lib`. Set `HOBOT_SDK` if these
+  live elsewhere.
 
 The ROS node is split by responsibility: `vision_node.cpp` handles ROS and
-pipeline orchestration, `dvpp_preprocessor.cpp` prepares camera images,
-`yolov5_postprocessor.cpp` decodes and annotates detections, and
-`bounded_queue.hpp` provides the bounded pipeline queues.
+pipeline orchestration, `nv12_preprocessor.cpp` prepares camera images, `bpu_inferencer.cpp`
+wraps the hbDNN load/infer calls over ion memory, `yolo_postprocessor.cpp`
+decodes and annotates detections, and `bounded_queue.hpp` provides the bounded
+pipeline queues.
 
 Build from the ROS workspace:
 
@@ -30,7 +34,7 @@ Start the vision node:
 ros2 launch cerberus_vision vision.launch.py
 ```
 
-The launch file uses the bundled `models/yolov5s.om` by default and publishes
+The launch file uses the bundled `models/yolo11n.bin` by default and publishes
 detections on `/cerberus/detections`. It loads defaults from
 `config/vision_params.yaml`; launch arguments can override them, or
 `params_file` can select another YAML file.
@@ -42,9 +46,11 @@ this while `astra_camera` owns the same device. `camera_width`,
 `camera_height`, `camera_fps`, and exposure settings apply to that direct V4L2
 mode. Its default capture request is 1280x720 MJPEG at 30 FPS.
 
-Inference defaults to every second input frame (`infer_interval:=2`) with one
-model stream. Bounded queues discard stale frames instead of accumulating
-latency. `perf_log:=true` enables per-stage timing output for diagnosis.
+Inference defaults to every second input frame (`infer_interval:=2`). The X5
+BPU has two cores that hbDNN schedules internally, so the node runs one
+synchronous inference instance. Bounded queues discard stale frames instead of
+accumulating latency. `perf_log:=true` enables per-stage timing output for
+diagnosis.
 Annotated images on `/cerberus/vision/debug_image` are published only when
 subscribed and are limited to 10 FPS and 640 pixels wide by default; these
 limits do not affect detection output.
@@ -82,12 +88,14 @@ in. Two consumers rely on it:
 - `follow_person` locks onto one `track_id`, so two people crossing no longer
   make the chassis switch targets.
 
-Install the Python dependency once on the board (ByteTrack was removed in
-`supervision` 0.31, so the version is pinned):
+Install the Python dependency once on the board. Version is pinned to 0.22.0:
+it needs the newer keyword names (`track_activation_threshold` etc.) but must
+stay below the releases that pull in `deprecate`, which fails to build on the
+board's Python 3.10:
 
 ```bash
-pip3 install --no-deps supervision==0.30.0
-pip3 install opencv-python-headless   # apt cv2 4.5.4 is numpy-1.x ABI
+pip3 install --no-cache-dir --no-deps supervision==0.22.0
+pip3 install --no-cache-dir defusedxml   # supervision 0.22 imports it at load
 ```
 
 `--no-deps` matters: numpy/scipy/matplotlib/av in `~/.local` already satisfy the

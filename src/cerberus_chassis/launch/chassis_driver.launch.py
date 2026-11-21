@@ -3,7 +3,7 @@
 #
 # 用法：
 #   ros2 launch cerberus_chassis chassis_driver.launch.py
-#   ros2 launch cerberus_chassis chassis_driver.launch.py port:=/dev/ttyAMA2 track_mm:=211
+#   ros2 launch cerberus_chassis chassis_driver.launch.py port:=/dev/ttyS1 track_mm:=211
 #   ros2 launch cerberus_chassis chassis_driver.launch.py params_file:=/path/to/my.yaml
 import os
 
@@ -26,11 +26,11 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'params_file', default_value=default_params_file,
             description='底盘参数文件路径'),
-        # 40pin 脚 7/29 = UART7。ttyAMA0 是内核 console 已弃用；ttyAMA1 未引到排针；
-        # ttyS0~ttyS3 是 serial8250 占位节点，打不开
+        # RDK X5 的 40pin UART1 是 Pin 8(TX)/Pin 10(RX)，对应 /dev/ttyS1。
+        # /dev/ttyS0 是系统调试口，不要用于底盘通信。
         DeclareLaunchArgument(
-            'port', default_value='/dev/ttyAMA2',
-            description='底盘串口(40pin 脚7/29 = /dev/ttyAMA2；/dev/ttyUSB0 是雷达的口，别写错)'),
+            'port', default_value='/dev/ttyS1',
+            description='底盘串口(X5 上是 /dev/ttyS1；备选 ttyS5；/dev/ttyUSB0 是雷达的口，别写错)'),
         DeclareLaunchArgument(
             'baud', default_value='115200',
             description='串口波特率'),

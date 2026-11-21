@@ -12,7 +12,7 @@
 | `cerberus_chassis` | 底盘串口驱动、安全管理、传感器/里程计/电池状态发布 |
 | `cerberus_mapping` | SLAM Toolbox 建图、地图和 RViz 配置 |
 | `cerberus_navigation` | Nav2 与 robot_localization EKF 的启动和参数 |
-| `cerberus_vision` | 使用 Ascend NPU/DVPP 和 YOLOv5 的视觉节点 |
+| `cerberus_vision` | 使用 RDK X5 BPU（hbDNN）与 YOLO11 的视觉节点 |
 | `cerberus_monitor` | ROS↔MQTT 遥测桥与可选命令桥；配合 `TOOLS/web/panel.py` 提供网页控制台 |
 | `cerberus_task` | 跟随人节点、移动模式管理和速度仲裁；航点(waypoint)模式没有独立的任务调度节点 |
 | `cerberus_bringup` | 整机启动入口，组合底盘、雷达、建图、导航和视觉 |
@@ -20,19 +20,19 @@
 
 ## 系统实现的功能
 
-这是一个运行在 Orange AI Pro 8 TOP 主控上的 ROS 2 履带式移动机器人软件栈，视觉推理由 Ascend NPU/CANN 支持，面向室内建图、定位、导航和视觉跟随。主要数据链路如下：
+这是一个运行在 RDK X5 主控上的 ROS 2 履带式移动机器人软件栈，视觉推理由 RDK X5 BPU（hbDNN）支持，面向室内建图、定位、导航和视觉跟随。主要数据链路如下：
 
 1. **底盘与传感器**：`cerberus_chassis` 通过串口与 STM32 双向通信，把速度指令换算为左右履带速度，并接收轮速、姿态、GPS、超声波、电池和底盘状态。它发布里程计、传感器话题及诊断信息，提供速度超时停车、软急停和故障清除接口。
 2. **机器人模型与坐标系**：`cerberus_description` 提供履带底盘、相机、雷达、IMU、GPS 和超声波的 URDF/Xacro 模型及 TF。`cerberus_navigation` 用 EKF 融合轮速与 IMU；Nav2 负责全局路径规划、局部 DWB 避障和速度平滑。
 3. **室内建图与定位**：`cerberus_mapping` 可选择 Cartographer 2D 或 SLAM Toolbox 建图。整机 bringup 可使用 SLAM Toolbox 定位或 AMCL 定位，并加载预先保存的室内地图；地图和 SLAM posegraph 是不同格式，不能互换。
-4. **视觉感知与语义避障**：Astra RGB-D 提供彩色图和深度数据；C++ 视觉节点在 Ascend NPU 上运行 YOLOv5s OM 模型，ByteTrack 为检测目标分配轨迹 ID。语义投影把检测框内的深度转换为 3D 障碍物，供 Nav2 代价地图使用，补充二维雷达看不到的低矮物体区域。
+4. **视觉感知与语义避障**：Astra RGB-D 提供彩色图和深度数据；C++ 视觉节点在 RDK X5 BPU 上运行 YOLO11n 模型，ByteTrack 为检测目标分配轨迹 ID。语义投影把检测框内的深度转换为 3D 障碍物，供 Nav2 代价地图使用，补充二维雷达看不到的低矮物体区域。
 5. **视觉跟随**：`follow_person` 选择并锁定 person 目标，优先使用检测框内深度测距，深度不可用时可按相机几何和地面约束估距；在目标后方生成 Nav2 导航目标，并结合雷达新鲜度、近障和目标丢失状态停止跟随。默认目标跟随距离约 1 m。
 6. **任务模式与速度仲裁**：启用任务层后，`mode_manager` 在 idle、follow、waypoint、teleop、estop 等模式间切换，只转发当前模式的速度源，并做限幅、切换静默和源超时停车。默认整机 `bringup.launch.py` 不启用任务层；`system.launch.py` 默认以 follow 模式启动。`waypoint` 只转发 Nav2 速度，目标点由语音/远程（`remote_bridge`）下发。离开移动模式时 `mode_manager` 广播 `/cerberus/nav/cancel`，由目标持有者自行取消，避免旧目标残留。
 7. **远程监控与网页控制**：`cerberus_monitor` 的基础节点将任务状态和位姿经 MQTT 上报、把 MQTT 命令转成 ROS 任务消息；可选 `remote_bridge` 负责模式切换、室内导航/航点、遥控、急停、重新定位和遥测。`TOOLS/web/panel.py` 提供网页任务按钮、方向键遥控、状态与回执显示；视频由单独的 MJPEG 服务提供，不属于 MQTT 命令桥。
 
 ### 能力边界
 
-- 已有实机验证的核心链路包括室内建图/定位/导航、视觉跟随和语义障碍进入 Nav2 代价地图；性能数据均为 Orange AI Pro 8 TOP 上的实测记录，统计样本量和效果局限见 [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) 与 [PROJECT_REPORT.md](PROJECT_REPORT.md)。
+- 已有实机验证的核心链路包括室内建图/定位/导航、视觉跟随和语义障碍进入 Nav2 代价地图；性能数据均为原 Orange AI Pro 8 TOP 上的实测记录（迁移 X5 后需重新实测并单列，不得混用），统计样本量和效果局限见 [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) 与 [PROJECT_REPORT.md](PROJECT_REPORT.md)。
 - 预测式时变椭圆障碍占位已经实现并接入代价地图，但现有实测不足以证明它比固定圆盘有更好的通行效果；跟踪 ID 跳变会使速度估计退化。
 - 室外 GPS/RTK 融合与经纬度导航未实现；远程室外导航命令会返回不支持。没有 Gazebo/Isaac 仿真，也没有相机标定流程。
 - 网页面板默认只监听本机；若配置为 `0.0.0.0`，必须限制在可信局域网或 VPN 内。面板当前没有身份认证，不应直接暴露到公网。
@@ -63,7 +63,7 @@ ROS 包内部按标准职责组织：Python 包代码放入同名模块目录，
 ## 外部依赖
 
 这些依赖有意不复制进工作区：ROS 发行版、硬件驱动/工具链和平台二进制与
-Ubuntu、CPU 架构及 Orange AI Pro 8 TOP / Ascend 硬件相关；复制整个系统安装目录既不能保证
+Ubuntu、CPU 架构及 RDK X5 / BPU 硬件相关；复制整个系统安装目录既不能保证
 可移植，也会破坏系统包管理。
 
 | 依赖 | 用途 | 管理方式 |
@@ -73,20 +73,19 @@ Ubuntu、CPU 架构及 Orange AI Pro 8 TOP / Ascend 硬件相关；复制整个�
 | OpenCV、pyserial、paho-mqtt、PyYAML | 图像处理、串口、监控 | 使用系统包/rosdep 安装；由包清单声明 |
 | `teleop_twist_keyboard`、`xdpyinfo` | 根目录遥控与 RViz 显示脚本 | 工作区脚本的可选运行依赖，不属于 ROS 功能包自身 |
 | YDLIDAR SDK (`ydlidar_sdk`) | 编译雷达驱动 | 单独安装与所用雷达/架构兼容的 SDK；上游驱动通过 CMake 查找它 |
-| Ascend CANN 与 ACLLite (`Common`、`DVPPLite`、`OMExecute`) | 视觉 NPU 推理和 DVPP 图像处理 | 在 Orange AI Pro 8 TOP 目标机安装并编译；通过 `ASCEND_HOME_PATH`、`ACLLITE_ROOT` 指定路径 |
+| RDK X5 TogetheROS（TROS）与 `hobot-dnn`（`libdnn`、`dnn/hb_dnn.h`） | 视觉 BPU 推理 | 在 X5 目标机安装；CMake 通过 `find_path`/`find_library` 定位，可用 `HOBOT_SDK` 指定根目录 |
 | 相机、雷达和底盘串口设备 | 运行时硬件 | 由目标设备提供；设备节点通过参数配置 |
 
-视觉包默认在 `src/cerberus_vision/models/yolov5s.om` 随包提供模型。该 OM
-模型是面向 Ascend 的编译产物，不是通用 CPU 模型；更换硬件或 CANN 版本时，
-需确认模型兼容性。地图文件由建图流程生成并保存在
+视觉包默认在 `src/cerberus_vision/models/yolo11n.bin` 随包提供模型。该 `.bin`
+是面向 RDK X5 BPU（bayes-e）的量化产物，不是通用 CPU 模型；更换硬件或 OE
+工具链版本时，需确认模型兼容性。地图文件由建图流程生成并保存在
 `src/cerberus_mapping/maps/`。
 
-视觉包默认查找 `/usr/local/Ascend/ascend-toolkit/latest` 和
-`$HOME/ACLLite`。非默认安装位置请在构建前设置：
+视觉包默认查找 `/usr/include/dnn/hb_dnn.h` 与 `/usr/lib/libdnn.so`。非默认
+安装位置请在构建前设置：
 
 ```bash
-export ASCEND_HOME_PATH=/path/to/ascend-toolkit
-export ACLLITE_ROOT=/path/to/ACLLite
+export HOBOT_SDK=/path/to/hobot-sdk
 ```
 
 YDLIDAR 驱动源码在工作区内，但其 SDK 仍需单独安装。当前驱动源码树含有本地
@@ -108,7 +107,7 @@ rosdep update
 rosdep install --from-paths src --ignore-src --rosdistro humble -r -y
 ```
 
-`rosdep` 不会安装 Ascend CANN、ACLLite 或所有厂商提供的 YDLIDAR SDK；这些
+`rosdep` 不会安装 RDK X5 的 TROS/hobot-dnn 或所有厂商提供的 YDLIDAR SDK；这些
 硬件相关依赖需按上一节单独安装。然后构建并加载工作区：
 
 ```bash

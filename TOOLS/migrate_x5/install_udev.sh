@@ -11,18 +11,21 @@ if ! grep -qE 'KERNEL=="ttyS[0-9]+"' "$RULES"; then
 fi
 
 TTY=$(grep -oE 'ttyS[0-9]+' "$RULES" | head -1)
-if [[ "$TTY" == "ttyS3" ]]; then
-  echo "!! 警告: 仍在使用占位默认值 ttyS3"
-  read -r -p "   确认 /dev/$TTY 是底盘串口吗？(y/N) " ans
-  [[ "$ans" == "y" ]] || { echo "已中止，请先修改 99-cerberus.rules"; exit 1; }
+if ! stty -F "/dev/$TTY" 115200 2>/dev/null; then
+  echo "!! /dev/$TTY 打不开（X5 上只有 ttyS1 / ttyS5 可用）"
+  if stty -F /dev/ttyS5 115200 2>/dev/null; then
+    read -r -p "   /dev/ttyS5 可打开，改用它吗？(y/N) " ans
+    if [[ "$ans" == "y" ]]; then
+      sed -i 's/KERNEL=="ttyS[0-9]*"/KERNEL=="ttyS5"/' "$RULES"
+      TTY=ttyS5
+    else
+      exit 1
+    fi
+  else
+    exit 1
+  fi
 fi
-
-if stty -F "/dev/$TTY" 115200 2>/dev/null; then
-  echo "OK: /dev/$TTY 可打开（115200）"
-else
-  echo "!! /dev/$TTY 打不开，可能是 serial8250 占位节点，请换编号后重试"
-  exit 1
-fi
+echo "OK: /dev/$TTY 可打开（115200）"
 
 install -m 0644 "$RULES" /etc/udev/rules.d/99-cerberus.rules
 udevadm control --reload-rules
@@ -40,5 +43,5 @@ fi
 
 echo
 echo "下一步: 把 params.yaml / chassis_driver.py / chassis_driver.launch.py 里的"
-echo "        /dev/ttyAMA2 改成 /dev/cerberus_chassis，"
+echo "        /dev/ttyS1 改成 /dev/cerberus_chassis，"
 echo "        X4.yaml 的 port 改成 /dev/cerberus_lidar"

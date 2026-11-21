@@ -35,7 +35,7 @@ class MonitorNode(Node):
         super().__init__('cerberus_monitor')
 
         # ---- 参数声明（默认值与 config/monitor_params.yaml 保持一致） ----
-        self.declare_parameter('broker_host', '10.50.240.172')
+        self.declare_parameter('broker_host', '100.103.205.8')
         self.declare_parameter('broker_port', 1883)
         self.declare_parameter('keepalive', 60)
         self.declare_parameter('qos', 1)

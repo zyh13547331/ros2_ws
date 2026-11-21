@@ -18,7 +18,7 @@ setup(
         # 安装启动文件与参数文件，否则 ros2 launch 在 install 里找不到
         (os.path.join('share', package_name, 'launch'),
             glob('launch/*.launch.py')),
-        # 参数文件。/dev/ttyAMA2 的权限本来就是 root:dialout，不需要 udev 规则
+        # 参数文件。X5 底盘串口使用 /dev/ttyS1，可用 udev 映射为语义化设备名。
         (os.path.join('share', package_name, 'config'),
             glob('config/*.yaml')),
     ],

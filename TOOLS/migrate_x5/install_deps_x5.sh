@@ -26,9 +26,11 @@ else
   echo "== 1. TROS 源已存在，跳过 =="
 fi
 
-if ls /etc/apt/sources.list.d/ 2>/dev/null | grep -qi 'ros2\|packages\.ros\.org'; then
-  echo "!! 检测到官方 ROS 源，可能导致 ABI 冲突，请先禁用后再继续"
-  ls /etc/apt/sources.list.d/
+# 官方 ROS 源（packages.ros.org）必须保留：X5 上 ros-humble-* 基础包由它提供，
+# tros-humble-* 由 d-robotics 源提供并依赖前者，两者是叠加关系，不是互斥关系。
+if ! grep -rqs 'packages\.ros\.org' /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null; then
+  echo "!! 未检测到官方 ROS 源，ros-humble-* 将无法安装"
+  echo "   请先按 D-Robotics 文档配置 packages.ros.org 后重跑"
   exit 1
 fi
 

@@ -12,7 +12,7 @@ set -u
 
 # ---- 单实例守卫 ----
 # 踩过的坑：上一次 stop_stack.sh 没清干净就再起一套，会出现 2~3 个
-# chassis_driver 同时读 /dev/ttyAMA2、多个 astra_camera 抢同一台相机，
+# chassis_driver 同时读 /dev/ttyS1、多个 astra_camera 抢同一台相机，
 # 表现为 load average 60+、CPU 却只用了 45%，底盘数据全是乱的。
 # 这类故障从 bag 里完全看不出来，只能靠启动前拦住。
 if [ "${FORCE_START:-0}" != "1" ]; then
@@ -24,7 +24,7 @@ if [ "${FORCE_START:-0}" != "1" ]; then
 	fi
 	# launch 已死但节点没退（孤儿）：同样会抢串口，必须拦住
 	if pgrep -x chassis_driver >/dev/null 2>&1; then
-		echo "[拒绝] 检测到残留 chassis_driver（/dev/ttyAMA2 仍被占用）" >&2
+		echo "[拒绝] 检测到残留 chassis_driver（/dev/ttyS1 仍被占用）" >&2
 		echo "       先执行 bash TOOLS/stop_stack.sh" >&2
 		exit 1
 	fi

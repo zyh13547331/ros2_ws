@@ -23,10 +23,12 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
-install(
-  DIRECTORY launch config rviz
-  DESTINATION share/${PROJECT_NAME}
-)
+# launch/config/rviz 里 config、rviz 未随仓库提交，只安装实际存在的目录
+foreach(dir launch config rviz)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${dir}")
+    install(DIRECTORY ${dir} DESTINATION share/${PROJECT_NAME})
+  endif()
+endforeach()
 
 # set_initial_pose.py：给 amcl 发初始位姿的小工具（bringup 的 initial_pose:= 用它）
 install(

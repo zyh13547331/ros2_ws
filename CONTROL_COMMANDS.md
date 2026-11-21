@@ -259,7 +259,7 @@ ros2 launch cerberus_chassis chassis_driver.launch.py
 
 ```bash
 ros2 launch cerberus_chassis chassis_driver.launch.py \
-  port:=/dev/ttyAMA2 baud:=115200 track_mm:=211 \
+  port:=/dev/ttyS1 baud:=115200 track_mm:=211 \
   cmd_timeout:=0.5 publish_tf:=false \
   cmd_vel_topic:=cmd_vel
 ```

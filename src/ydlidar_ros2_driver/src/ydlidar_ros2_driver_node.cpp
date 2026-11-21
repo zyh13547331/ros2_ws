@@ -137,12 +137,14 @@ int main(int argc, char *argv[]) {
   b_optvalue = false;
   node->declare_parameter("auto_intensity", b_optvalue);
   node->get_parameter("auto_intensity", b_optvalue);
-  laser.setAutoIntensity(b_optvalue);
+  // setAutoIntensity() 是 YDLidar-SDK 1.2.x 才有的接口；当前 SDK 1.1.21 不存在该功能，
+  // 即“自动强度位识别”默认就是关闭的，与这里 auto_intensity=false 的语义一致。
+  // laser.setAutoIntensity(b_optvalue);
   //是否启用调试
   b_optvalue = false;
   node->declare_parameter("debug", b_optvalue);
   node->get_parameter("debug", b_optvalue);
-  laser.setEnableDebug(b_optvalue);
+  // laser.setEnableDebug(b_optvalue);   // 同上，SDK 1.2.x 才有
 
   //////////////////////float property/////////////////
   /// unit: °

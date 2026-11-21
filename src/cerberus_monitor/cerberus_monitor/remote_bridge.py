@@ -223,7 +223,7 @@ class RemoteBridge(Node):
         super().__init__('remote_bridge')
 
         # ---- MQTT ----
-        self.declare_parameter('broker_host', '10.50.240.172')
+        self.declare_parameter('broker_host', '100.103.205.8')
         self.declare_parameter('broker_port', 1883)
         self.declare_parameter('keepalive', 60)
         self.declare_parameter('qos', 1)

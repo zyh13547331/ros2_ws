@@ -1,4 +1,4 @@
-"""使用 YAML 默认值和类型化命令行参数启动 Ascend 视觉节点。"""
+"""使用 YAML 默认值和类型化命令行参数启动 RDK X5 BPU 视觉节点。"""
 
 import os
 
@@ -14,7 +14,7 @@ from launch.substitutions import LaunchConfiguration
 def generate_launch_description():
     share_dir = get_package_share_directory('cerberus_vision')
     default_params = os.path.join(share_dir, 'config', 'vision_params.yaml')
-    default_model = os.path.join(share_dir, 'models', 'yolov5s.om')
+    default_model = os.path.join(share_dir, 'models', 'yolo11n.bin')
 
     # 以包内 config/vision_params.yaml 作为默认值来源：修改 yaml 即生效；
     # 命令行 launch 参数（默认值取自 yaml）仍可覆盖，二者不会打架。

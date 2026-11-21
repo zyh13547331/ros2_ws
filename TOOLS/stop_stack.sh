@@ -48,4 +48,4 @@ ros2 daemon stop >/dev/null 2>&1 || true
 echo -n "nodes : "
 timeout 10 ros2 node list 2>/dev/null | wc -l
 echo -n "串口占用 : "
-fuser /dev/ttyAMA2 2>/dev/null || echo 空闲
+fuser /dev/ttyS1 2>/dev/null || echo 空闲

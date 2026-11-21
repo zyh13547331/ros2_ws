@@ -29,15 +29,12 @@ class ChassisDriver(Node):
         super().__init__('chassis_driver')
 
         # 串口参数
-        # port 必须是 /dev/ttyAMA2（40pin 脚 7/29 = UART7）。别用：
-        #   /dev/ttyAMA0  脚 8/10 也能通，但它是内核 console：printk 会灌进底盘 RX，
-        #                 且权限会被 logind 改回 tty，需额外打补丁
-        #   /dev/ttyAMA1  UART2 未引到排针
-        #   /dev/ttyS0~3  serial8250 占位节点，打不开
-        #   /dev/ttyUSB0  那是激光雷达的口
-        # 接线必须交叉：STM32 TX -> 脚 29(URXD7)，STM32 RX -> 脚 7(UTXD7)。
-        # 接成 TX->TX 会完全静默（0 字节），容易误判成“没接好”
-        self.declare_parameter('port', '/dev/ttyAMA2')
+        # RDK X5 的 40pin UART1 对应 /dev/ttyS1；不要误用系统调试口 /dev/ttyS0。
+        # 接线：X5 Pin 8 (TX) -> GD32 PA3 (USART2_RX)
+        #       X5 Pin 10 (RX) -> GD32 PA2 (USART2_TX)
+        #       GND 共地。接口为 3.3V TTL，不要直连 5V 串口信号。
+        # 接成 TX->TX、RX->RX 会完全静默（0 字节），容易误判成“没接好”。
+        self.declare_parameter('port', '/dev/ttyS1')
         self.declare_parameter('baud', 115200)
         self.declare_parameter('track_mm', 211)
         # cmd_vel 看门狗超时(s)，0=关闭。判定与恢复见 velocity_intent.py
@@ -188,11 +185,22 @@ class ChassisDriver(Node):
             self.pubs.publish_battery(f, now)
 
     def _due(self, key: str, now_s: float) -> bool:
-        """按 _pub_period 判断这一路该不该发，返回 True 时同时记下时间。"""
+        """按 _pub_period 判断这一路该不该发，返回 True 时同时记下时间。
+
+        时间基准按周期累加，而不是记成“本次触发时刻”。上行约 104Hz、
+        周期 20ms，若记触发时刻，第 3 帧（19.2ms）不够、第 4 帧（28.8ms）
+        才发，余量被丢掉，实际只有 ~35Hz。累加基准能把余量带到下一轮，
+        稳定落在标称频率上。间隔超过两个周期（断流/卡顿）时重新对齐，
+        避免追帧连发。
+        """
+        period = self._pub_period[key]
         last = self._pub_last.get(key)
-        if last is not None and now_s - last < self._pub_period[key]:
+        if last is not None and now_s - last < period:
             return False
-        self._pub_last[key] = now_s
+        if last is None or now_s - last >= 2.0 * period:
+            self._pub_last[key] = now_s
+        else:
+            self._pub_last[key] = last + period
         return True
 
     # == cmd_vel 回调 ==

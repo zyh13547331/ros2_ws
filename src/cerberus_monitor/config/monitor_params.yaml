@@ -8,7 +8,7 @@
 cerberus_monitor:
   ros__parameters:
     # ---- MQTT broker ----
-    broker_host: 10.50.240.172   # 4G/远程侧的 broker 地址
+    broker_host: 100.103.205.8   # 4G/远程侧的 broker 地址
     broker_port: 1883            # 明文 1883 / TLS 8883
     keepalive: 60                # MQTT 心跳周期 s
     qos: 1                       # 0 最多一次 / 1 至少一次 / 2 恰好一次
@@ -47,7 +47,7 @@ cerberus_monitor:
 remote_bridge:
   ros__parameters:
     # ---- MQTT ----
-    broker_host: 10.50.240.172
+    broker_host: 100.103.205.8
     broker_port: 1883
     keepalive: 60
     qos: 1

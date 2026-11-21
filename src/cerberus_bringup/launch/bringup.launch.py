@@ -69,7 +69,10 @@
 """
 
 import os
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import (
+    get_package_share_directory,
+    PackageNotFoundError,
+)
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
@@ -92,7 +95,22 @@ def generate_launch_description():
     chassis_dir = get_package_share_directory('cerberus_chassis')
     ydlidar_dir = get_package_share_directory('ydlidar_ros2_driver')
     mapping_dir = get_package_share_directory('cerberus_mapping')
-    vision_dir = get_package_share_directory('cerberus_vision')
+    # cerberus_vision 已移植到 X5 BPU（hbDNN + yolo11n.bin）。仍保留容错：
+    # 包不存在时不能直接抛异常，否则 use_vision:=false 也一样起不来整机；
+    # 找不到就把默认值置为 false，视觉相关的 launch/节点全部不启动。
+    # 注意：必须校验 vision.launch.py 真实存在，不能只看包在不在——
+    # 构建期占位目录里 ament 索引有包名但没有 launch 文件。
+    try:
+        _vision_dir = get_package_share_directory('cerberus_vision')
+        vision_dir = (
+            _vision_dir
+            if os.path.exists(
+                os.path.join(_vision_dir, 'launch', 'vision.launch.py'))
+            else ''
+        )
+    except PackageNotFoundError:
+        vision_dir = ''
+    vision_available = bool(vision_dir)
     navigation_dir = get_package_share_directory('cerberus_navigation')
     astra_dir = get_package_share_directory('astra_camera')
 
@@ -558,6 +576,12 @@ def generate_launch_description():
                 # 所以 /slam_toolbox/serialize_map 之类的手感不变
                 'map_file_name': slam_map,
                 'do_loop_closing': False,
+                # 定位模式必须给初始位姿，否则 slam_toolbox 直接 ERROR 后退出
+                # （"Map starting pose not specified"）。posegraph 里记录的位姿
+                # 在这版 slam_toolbox 里不会被当作定位起点，不能依赖它。
+                # 这里给 0,0,0 让节点先活下来；真实位姿用 initial_pose:="x,y,yaw"
+                # 或 RViz 的 2D Pose Estimate 发 /initialpose 覆盖。
+                'map_start_pose': [0.0, 0.0, 0.0],
             },
         ],
         # 有全局静态图时把 slam 自己的局部 /map 挪走，免得和 map_server 抢话题
@@ -758,6 +782,11 @@ def generate_launch_description():
         launch_arguments=[
             ('params_file',
              os.path.join(vision_dir, 'config', 'vision_params.yaml')),
+            # 降级方案：深度相机起不来时（X5 上 OpenNI2 枚举不到深度设备），
+            # 让 vision_node 自己直接读 /dev/video0 的 MJPEG 彩色流。
+            # 此时必须同时 use_camera:=false，否则两边抢同一路 UVC。
+            ('start_camera', LaunchConfiguration('vision_direct_camera')),
+            ('video_device', LaunchConfiguration('vision_video_device')),
         ],
         condition=IfCondition(use_vision),
     )
@@ -784,7 +813,8 @@ def generate_launch_description():
 
     # ByteTrack 跟踪：/cerberus/detections -> /cerberus/tracks（带 track_id）。
     # 下游两个用途：语义投影估速度后把圆盘换成椭圆；follow_person 锁目标。
-    # 依赖 pip 包 supervision（pip3 install --no-deps supervision==0.30.0），
+    # 依赖 pip 包 supervision（`pip3 install --no-cache-dir --no-deps
+    # supervision==0.22.0` + `defusedxml`，原因见 cerberus_vision/README），
     # 没装时该节点会自己打印安装命令后退出，不影响其他节点。
     tracker = Node(
         package='cerberus_vision',
@@ -826,15 +856,18 @@ def generate_launch_description():
     )
 
     # 开了视觉却没开相机 —— 视觉只会安静地等图，不报错，最难查
+    # 例外：vision_direct_camera:=true 时视觉自己读 /dev/video0，不需要本文件起相机
+    vision_direct_camera = LaunchConfiguration('vision_direct_camera')
     camera_missing_warn = LogInfo(
         msg='bringup: use_vision:=true 但 use_camera:=false。'
             'vision_node 订阅的是深度相机的彩色流 /camera/color/image_raw，'
             '相机不在本文件启动就不会有 /cerberus/detections。'
-            '请加 use_camera:=true；若相机已在别的终端起动（必须带 '
-            'depth_registration 且发布彩色点云），可忽略本提示。',
+            '请加 use_camera:=true；若走降级方案则同时加 vision_direct_camera:=true；'
+            '若相机已在别的终端起动，可忽略本提示。',
         condition=IfCondition(PythonExpression([
             "'true' if ('", use_vision, "'.lower() in ('true','1','yes') and '",
-            use_camera, "'.lower() not in ('true','1','yes')) else 'false'",
+            use_camera, "'.lower() not in ('true','1','yes') and '",
+            vision_direct_camera, "'.lower() not in ('true','1','yes')) else 'false'",
         ])),
     )
 
@@ -859,14 +892,25 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument(
-            'use_vision', default_value='true',
+            'use_vision', default_value='true' if vision_available else 'false',
             description='是否随整机启动视觉节点 (cerberus_vision) + 语义障碍投影。'
-                        '默认 true；纯导航、要省 ~30% CPU 时设 false'),
+                        '默认 true；纯导航、要省 ~30% CPU 时设 false。'
+                        'cerberus_vision 未安装时强制为 false'),
         DeclareLaunchArgument(
             'use_camera', default_value='true',
             description='是否随整机启动深度相机 (astra_camera)。'
                         'vision_node 订阅它的彩色流，所以默认与视觉一起开；'
                         '纯导航时设 false'),
+        DeclareLaunchArgument(
+            'vision_direct_camera', default_value='false',
+            description='降级开关：让 vision_node 自己直读 video_device 的彩色流，'
+                        '不经 astra_camera。深度相机不可用（相机不启动或 '
+                        'use_camera:=false）时用这个，否则没有任何图像输入。'
+                        '注意它不能与 use_camera:=true 同时开：同一路 UVC '
+                        '不能被两边同时占用'),
+        DeclareLaunchArgument(
+            'vision_video_device', default_value='/dev/video0',
+            description='vision_direct_camera 为 true 时 vision_node 打开的设备节点'),
         DeclareLaunchArgument(
             'use_point_cloud', default_value='false',
             description='是否让相机发布配准点云 /camera/depth/points。'

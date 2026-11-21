@@ -18,12 +18,13 @@
   而且最容易出问题的「遮挡后 ID 抖动」正是 ByteTrack 的核心设计目标。
 
 依赖（板上已装，装的时候必须 --no-deps）：
-  pip3 install --no-deps supervision==0.30.0
-  为什么钉 0.30.0：ByteTrack 在 0.31.0 被移除了（0.28 起标 deprecated）。
-  --no-deps 是因为它的 numpy/scipy/matplotlib/av 依赖板上 ~/.local 里
-  都已经满足（numpy 2.2.6 / scipy 1.15.3），让 pip 自己解析会去动
-  ROS 侧的库。opencv 需要 pip 版（系统 apt 的 cv2 4.5.4 是按 numpy 1.x
-  编译的，在 numpy 2 下 import 就炸）：pip3 install opencv-python-headless
+  pip3 install --no-cache-dir --no-deps supervision==0.22.0
+  pip3 install --no-cache-dir defusedxml   # 0.22 导入时要它
+  为什么钉 0.22.0：节点用的是新关键字（track_activation_threshold /
+  lost_track_buffer / minimum_matching_threshold），0.18 还是旧名；
+  再往上（≥0.25）会依赖 deprecate 包，它在板子 Python 3.10 上构建失败。
+  --no-deps 是因为 numpy/scipy/matplotlib 板上已有，让 pip 自己解析会去动
+  ROS 侧的库。
 
 关于速度：
   ByteTrack 的卡尔曼状态是像素系 (x, y, a, h)，它的预测只用于
@@ -255,8 +256,8 @@ def main(args=None):
     if sv is None:
         raise SystemExit(
             'byte_tracker: 缺少 supervision。请在板子上执行\n'
-            '  pip3 install --no-deps supervision==0.30.0\n'
-            '  pip3 install opencv-python-headless')
+            '  pip3 install --no-cache-dir --no-deps supervision==0.22.0\n'
+            '  pip3 install --no-cache-dir defusedxml')
     rclpy.init(args=args)
     node = ByteTrackerNode()
     try:

@@ -7,7 +7,7 @@ v4l2-ctl --list-devices 2>/dev/null | head -10
 
 echo
 echo "== 串口（雷达/底盘） =="
-ls -l /dev/ttyUSB* /dev/ttyACM* /dev/ttyAMA2 2>&1 | head -8
+ls -l /dev/ttyUSB* /dev/ttyACM* /dev/ttyS1 2>&1 | head -8
 
 echo
 echo "== USB 设备 =="

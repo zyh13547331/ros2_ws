@@ -137,7 +137,7 @@ def main():
     elif moved < max(0.02, expect):
         print(f'[FAIL] 指令发了但车没走（期望至少 {expect:.2f} m）：'
               f'问题在底盘侧，不在跟随/Nav2。')
-        print('       查：串口 /dev/ttyAMA2 是否被占、MCU 是否 CMD_EXPIRED、'
+        print('       查：串口 /dev/ttyS1 是否被占、MCU 是否 CMD_EXPIRED、'
               '急停是否锁存、电池电压。')
     else:
         print('[OK] 底盘能执行速度指令。')

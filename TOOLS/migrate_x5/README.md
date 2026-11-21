@@ -18,30 +18,72 @@
 
 ## 1. 三个必须先解决的阻塞项
 
-### 1.1 【硬阻塞】没有源模型
+### 1.1 源模型：已解决（走 rdk_model_zoo 官方制品）
 
-`src/cerberus_vision/models/` **只有 `yolov5s.om`，没有 `.onnx` / `.pt`**。
+原 `yolov5s.om` 是 Ascend 编译产物，无法反编译，本地也没有 `.onnx`/`.pt`。
+**已确认权重从未微调**，所以直接用 D-Robotics 官方已量化的 X5 `.bin`，
+不需要校准集、不需要 WSL2 转换。
 
-`.om` 是 Ascend 的编译产物，**无法反编译成 onnx**，也无法转成 BPU 的 `.bin`。
+- [x] 模型选型：**yolo11n**（mAP 高于 yolov5s、参数少 60%、X5 上更快；
+      若远距离/遮挡 person 召回不足，换 `yolo11s_detect_bayese_640x640_nv12.bin`，
+      同 runtime 只换文件）
+- [x] 已下载 `yolo11n_detect_bayese_640x640_nv12.bin`（3.48MB，官方 200 张
+      COCO train2017 max-percentile 校准）到 `src/cerberus_vision/models/`，
+      板上重命名为 `yolo11n.bin`
+- [ ] 真实场景精度对比（验收项 8）：官方校准集是 COCO 通用场景，
+      需实测室内 person 召回；掉点明显才回退到"本地校准图 + hb_mapper 自转"
 
-必须做的准备（在搬迁开始前完成）：
+> 注意：官方历史制品发布 SHA-256 为 null，板上实测 digest 为
+> `a1ec309341be82699d6f89d6c83f83cb8b26955bc3a4f430e6b3cfe12db28392`。
+> Ultralytics 权重许可为 AGPL-3.0，商用交付前确认许可合规。
 
-- [ ] 找回原始 `yolov5s.pt` 训练权重，或导出好的 `yolov5s.onnx`（输入 1×3×640×640，输出 1×25200×85）
-- [ ] 如果两者都已丢失 → 需要重新训练，这是数天级别的成本
-- [ ] 准备 **200–300 张本场景实拍图**作量化校准集（直接用相机录一段再抽帧）
+### 1.2 Astra 深度流：已解决（2026-11-21）
 
-> 这一步没完成，视觉链路在 X5 上无法启动。其余 10 个包不受影响。
+**现象**：`x5` 上 `ros2 launch astra_camera astro_pro_plus.launch.xml` 一直刷
+`Waiting for device connection...`，日志 `Found 0 devices`，彩色/深度话题都不出。
 
-### 1.2 【硬阻塞】Astra 深度流可用性
+**排查结论**（USB 层与内核均正常，问题在 OpenNI2）：
 
-`ros2_astra_camera` 依赖 `libuvc + OpenNI2`，aarch64 理论上可编译，但 X5 内核的 UVC 支持（等时传输、带宽）未经证实。
+- `lsusb` 能看到 `2bc5:060f ORBBEC Depth Sensor`（深度）与 `2bc5:050f`（彩色）；
+  `libusb` 自测可正常 list / open / claim 深度设备，`/dev/bus/usb` 权限也正常。
+- 仓库自带的 OpenNI2 是 **2.2.0 (Build 33, 2021-02)**，它的 `PSLink`/`PS1080`
+  驱动枚举时能拿到 8 个 USB 设备，但**一个都不打开**（LD_PRELOAD 拦截 `libusb_open`
+  零调用；ARM64 二进制里也搜不到 VID/PID 立即数），于是对外报 0 个设备。
 
-- [ ] 搬迁前先用一个最小 `libuvc` 例程在 X5 上抓 1 帧深度图
-- [ ] 若失败 → 退路：`hobot_usb_cam` 只出彩色图，`follow_person` 走已有的"单目几何估距"分支
+**修复**：换成 Orbbec 官方 ROS1 驱动包里自带的 OpenNI2 **2.3.0.88**
+（关键差异：它带 `liborbbec.so` 驱动）。换上后立即枚举成功：
 
-### 1.3 【软阻塞】TROS 与官方 ROS 源不可混装
+```
+2bc5/060f@1/5 | Astra
+```
 
-X5 上用 **TROS Humble**，不要同时启用 `packages.ros.org` 的 jammy 源，同名包 ABI 不兼容。所有 `ros-humble-*` 从 TROS 源装。
+落地方式（板上已做，源码已同步）：
+
+1. `src/ros2_astra_camera/astra_camera/include/openni2` ← 2.3.0.88 头文件
+2. `src/ros2_astra_camera/astra_camera/openni2_redist/arm64` ← 2.3.0.88 运行时
+   （`libOpenNI2.so` + `OpenNI2/Drivers/liborbbec.so`、`libOniFile.so`）
+3. **驱动目录里必须有 `liborbbec.so.0` / `libOniFile.so.0` 两个软链**，
+   否则 `oniInitialize()` 直接返回失败（新库按 `.so.0` 找驱动）
+4. 系统级 `/usr/lib/aarch64-linux-gnu/libOpenNI2.so.0` 同步替换（旧版备份在
+   `/root/openni2_backup_*`）
+
+**实测结果**：`/camera/color/image_raw` 与 `/camera/depth/image_raw` 均 30Hz
+（640x480，`16UC1` 1mm），`depth_registration:=true` 深度内参与彩色完全一致
+（fx=542.8），深度中位数 1.84m、最大 3.20m。
+
+> 坑：`astra_camera` 必须用 2.3 的头文件重新编译。用 2.2 头文件配 2.3 库会在
+> `Trying to open device` 处直接段错误（exit -11）。
+
+### 1.3 源结构：官方 ROS 源 + d-robotics 源必须**同时**存在（不是冲突项）
+
+X5 实机验证结论（2026-11）：
+
+| 源 | 提供 | 说明 |
+|---|---|---|
+| `packages.ros.org` (`ros2.list`) | `ros-humble-*` 基础包（rclcpp 等 190 个） | 不能禁用 |
+| `archive.d-robotics.cc/ubuntu-rdk-x5` (`sunrise.list`) | `tros-humble-*` 厂商包（58 个） | 依赖前者 |
+
+TROS 的 `.deb` 是在官方 Humble 之上编译的，`tros-humble-*` 依赖 `ros-humble-*`，两个源同时启用才是正确配置。此前"同名包 ABI 不兼容"的判断不成立，按此禁用官方源会导致基础 ROS 全废。
 
 ---
 
@@ -75,28 +117,47 @@ sudo bash TOOLS/migrate_x5/install_deps_x5.sh
 
 ```bash
 source /opt/tros/humble/setup.bash
-colcon build --symlink-install --packages-skip cerberus_vision
+colcon build --symlink-install
 source install/setup.bash
 ```
 
-此时应能启动：`cerberus_chassis` + `ydlidar` + `astra` + Nav2 + SLAM，**除了视觉以外的全部功能**。
+此时应能启动：`cerberus_chassis` + `ydlidar` + `astra` + Nav2 + SLAM + 视觉。
+（视觉重写已于 T-3 完成，不再需要 `--packages-skip cerberus_vision`。）
 
-### T-3：视觉重写
+### T-3：视觉重写（已完成，2026-11-20）
 
-按 `src/cerberus_vision/README.md` 里的 API 映射表重写 5 个 C++ 文件：
+`cerberus_vision` 已按 X5 BPU 重写并在板上编译、端到端跑通。实际落地：
 
-| 保留 | 重写 |
+| 保留（未改动） | 替换/新增 |
 |---|---|
-| `yolov5_postprocessor.cpp/.hpp`（纯 float 内存 + NMS，只需改 stride 解析） | `vision_node.cpp`（ACL → `hbDNN*`） |
-| `bounded_queue.hpp` | `dvpp_preprocessor.cpp/.hpp`（DVPP → VPS / `hobot_codec`） |
-| `semantic_projection_node.py`、`byte_tracker_node.py` | `CMakeLists.txt`（删 CANN/ACLLite，加 `dnn`） |
-| — | `models/yolov5s.om` → `models/yolov5s.bin` |
+| `bounded_queue.hpp`、`v4l2_camera.*` | `nv12_preprocessor.*` 替代 `dvpp_preprocessor.*`（CPU letterbox + packed NV12，无 DVPP） |
+| `semantic_projection_node.py`、`byte_tracker_node.py` | `bpu_inferencer.*`（hbDNN 加载/推理，ion 内存） |
+| 话题/服务/参数接口全部不变 | `yolo_postprocessor.*` 替代 `yolov5_postprocessor.*`（anchor-free DFL，6 头） |
+| — | `CMakeLists.txt` 删 CANN/ACLLite，改 find `dnn/hb_dnn.h` + `libdnn` |
+| — | `models/yolov5s.om` → `models/yolo11n.bin`（官方制品，无需转换） |
 
-模型转换：
+关键实现事实（板上验证）：
+
+- 模型输入：packed NV12 640×640，`HB_DNN_IMG_TYPE_NV12`；输出 6 个 F32 NHWC 头
+  （每尺度 cls `[1,g,g,80]` + box `[1,g,g,64]`，stride 8/16/32）。
+- **BPU DMA 只认 ion/hbmem 内存**：输入/输出张量必须 `hbSysAllocCachedMem` 分配，
+  推理前 `hbSysFlushMem(CLEAN)`、读回后 `hbSysFlushMem(INVALIDATE)`。
+  用普通 malloc 内存直接喂 `hbDNNInfer` 会触发 `Fatal BPU[0] error`。
+- letterbox 填充色 127、坐标还原按官方 ultralytics_yolo C++ runtime 的几何，
+  与模型校准约定（full-range NV12 / bt601_video）一致。
+- 板上实测：单帧 BPU ≈ 87ms（yolo11n 单核），流水线约 11.5fps 提交上限。
+  `infer_interval: 3` 下检测频率 ≈ 相机帧率/3。
+- `infer_streams` 参数保留但忽略（X5 双核由 hbDNN 内部调度）。
+
+构建：
 
 ```bash
-bash TOOLS/migrate_x5/convert_yolov5_to_bin.sh /path/to/yolov5s.onnx /path/to/calib_images
+source /opt/ros/humble/setup.bash && source /opt/tros/humble/setup.bash
+colcon build --symlink-install --packages-select cerberus_vision
 ```
+
+不再需要 `--packages-skip cerberus_vision`。模型转换脚本
+`convert_yolov5_to_bin.sh` 仅在未来需要本地重训模型时才用。
 
 ### T-4：全量验收
 
@@ -108,10 +169,10 @@ bash TOOLS/migrate_x5/convert_yolov5_to_bin.sh /path/to/yolov5s.onnx /path/to/ca
 
 | 文件:行 | 现值 | 改为 | 依据 |
 |---|---|---|---|
-| `src/cerberus_chassis/config/params.yaml:4` | `/dev/ttyAMA2` | `/dev/cerberus_chassis` | 见下方 udev 说明 |
-| `src/cerberus_chassis/cerberus_chassis/chassis_driver.py:40` | `/dev/ttyAMA2` | `/dev/cerberus_chassis` | 默认值，与 yaml 保持一致 |
-| `src/cerberus_chassis/launch/chassis_driver.launch.py:32` | `/dev/ttyAMA2` | `/dev/cerberus_chassis` | launch 默认值 |
-| `src/ydlidar_ros2_driver/params/X4.yaml:9` | CP2102 by-id 路径 | `/dev/cerberus_lidar` | 换板后 by-id 序列号可能变化 |
+| `src/cerberus_chassis/config/params.yaml:4` | `/dev/ttyS1` | `/dev/cerberus_chassis`（装 udev 后） | X5 40pin UART1，对应 Pin 8 TX / Pin 10 RX |
+| `src/cerberus_chassis/cerberus_chassis/chassis_driver.py:40` | `/dev/ttyS1` | 同上 | 默认值 |
+| `src/cerberus_chassis/launch/chassis_driver.launch.py:32` | `/dev/ttyS1` | 同上 | launch 默认值 |
+| `src/ydlidar_ros2_driver/params/X4.yaml:9` | ~~CP2102 by-id~~ 已改 `/dev/cerberus_lidar` | 不变 | udev 按 VID/PID 绑定 |
 | `src/cerberus_monitor/config/monitor_params.yaml:11,50` | `10.50.240.172` | X5 实际网段的 broker IP | 两处都要改 |
 | `src/cerberus_monitor/cerberus_monitor/monitor_node.py:38` | `10.50.240.172` | 同上 | 代码内硬编码，建议改为读参数 |
 | `src/cerberus_monitor/cerberus_monitor/remote_bridge.py:226` | `10.50.240.172` | 同上 | 同上 |
@@ -124,11 +185,12 @@ bash TOOLS/migrate_x5/convert_yolov5_to_bin.sh /path/to/yolov5s.onnx /path/to/ca
 # 先确认 X5 上 40pin UART 的真实节点号（X5 不是 ttyAMA* 命名）
 ls -l /dev/ttyS*
 dmesg | grep -i "ttyS\|8250"
-# 把确认到的编号填进 99-cerberus.rules 的 KERNEL=="ttySx" 再安装
+# X5 实测：只有 ttyS1(serial1@34070000) / ttyS5(serial5@341a0000) 能打开，
+# 其余 ttySx 未使能。规则默认 ttyS1，打不开时脚本会提示改用 ttyS5。
 sudo bash TOOLS/migrate_x5/install_udev.sh
 ```
 
-> 注意：Orange Pi 上的教训是 `/dev/ttyS0~ttyS3` 可能是 serial8250 占位节点、打不开。X5 上必须 `stty -F /dev/ttySx 115200` 实测能打开才算数。
+> 接线：X5 40pin Pin 8（UART1_TXD）接 GD32 PA3（USART2_RX），X5 Pin 10（UART1_RXD）接 GD32 PA2（USART2_TX），GND 共地。接口为 3.3V TTL，必须 TX/RX 交叉。先用 `stty -F /dev/ttyS1 115200` 和环回测试确认端口可用；不要使用 `/dev/ttyS0` 系统调试口。
 
 ### 启动延迟需要重调
 

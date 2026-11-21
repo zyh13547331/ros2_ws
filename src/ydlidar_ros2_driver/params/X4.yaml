@@ -6,7 +6,7 @@ ydlidar_ros2_driver_node:
     # 而 /dev/ttyUSB0~3 是 Quectel EC25 4G 模块的 AT/NMEA/ppp 口，
     # 直接写 ttyUSB0 会打开 4G 模块 → 收不到扫描数据。
     # 用 by-id 路径可避免插拔后编号漂移。
-    port: /dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0
+    port: /dev/cerberus_lidar
     frame_id: laser_frame  # 点云/扫描坐标系，需与 URDF 中的 TF 名一致。
     ignore_array: ""
     baudrate: 128000  # 通信波特率，需与 X4 型号匹配。

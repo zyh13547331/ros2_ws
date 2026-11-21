@@ -14,17 +14,15 @@
 #include <utility>
 #include <vector>
 
-#include "Common.h"
-#include "ModelProc.h"
-#include "acl/acl.h"
 #include "ament_index_cpp/get_package_share_directory.hpp"
 #include "cerberus_msgs/msg/detection_array.hpp"
 #include "cerberus_msgs/srv/set_mode.hpp"
 #include "cerberus_msgs/srv/set_vision.hpp"
 #include "cerberus_vision/bounded_queue.hpp"
-#include "cerberus_vision/dvpp_preprocessor.hpp"
+#include "cerberus_vision/bpu_inferencer.hpp"
+#include "cerberus_vision/nv12_preprocessor.hpp"
 #include "cerberus_vision/v4l2_camera.hpp"
-#include "cerberus_vision/yolov5_postprocessor.hpp"
+#include "cerberus_vision/yolo_postprocessor.hpp"
 #include "cv_bridge/cv_bridge.h"
 #include "opencv2/imgproc.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -48,29 +46,30 @@ struct InputFrame
 struct PreparedFrame
 {
   InputFrame source;
-  acllite::ImageData model_input;
+  cerberus_vision::Nv12Frame model_input;
 };
 
 struct InferredFrame
 {
   InputFrame source;
-  std::vector<acllite::InferenceOutput> outputs;
+  cerberus_vision::BpuOutputs outputs;
+  // 后处理按 letterbox 几何还原坐标，需要预处理产生的几何。
+  cerberus_vision::Nv12Frame geometry;
 };
 
-// ROS 入口与流水线调度；V4L2 采集、DVPP 预处理、NPU 推理和后处理分线程运行。
+// ROS 入口与流水线调度；V4L2 采集、NV12 预处理、BPU 推理和后处理分线程运行。
 class VisionNode final : public rclcpp::Node
 {
 public:
   VisionNode()
   : Node("cerberus_vision"),
-    resource_(0),
     frame_queue_(2),
     prepared_queue_(2),
     inferred_queue_(2)
   {
     const auto default_model =
       ament_index_cpp::get_package_share_directory("cerberus_vision") +
-      "/models/yolov5s.om";
+      "/models/yolo11n.bin";
     model_path_ = declare_parameter<std::string>("model_path", default_model);
     const auto input_topic = declare_parameter<std::string>("input_topic", "/image_raw");
     use_camera_ = declare_parameter<bool>("use_camera", false);
@@ -79,11 +78,9 @@ public:
     camera_height_ = declare_parameter<int>("camera_height", 720);
     camera_fps_ = declare_parameter<int>("camera_fps", 30);
     infer_interval_ = declare_parameter<int>("infer_interval", 1);
-    // 推理并发流数：>1 时每条流一个模型实例，交替提交填满 NPU 空转；
-    // 1 等价于原来的同步单流行为。
-    // 实测 310B4 只有单 AI Core，多流只会串行排队（2 流 83ms/2 帧，吞吐不变
-    // 而延迟翻倍），所以默认 1。
-    infer_streams_ = declare_parameter<int>("infer_streams", 1);
+    // 历史参数（Ascend 多流推理）。X5 BPU 双核由 hbDNN 调度器自行分配，
+    // 节点内不再多实例轮转；保留声明只为兼容旧 launch 传参，值被忽略。
+    declare_parameter<int>("infer_streams", 1);
     // 性能日志：每 5s 打印采集/预处理/推理耗时，默认关闭，排查时再开。
     perf_log_ = declare_parameter<bool>("perf_log", false);
     debug_image_fps_ = declare_parameter<double>("debug_image_fps", 10.0);
@@ -102,7 +99,7 @@ public:
     //   启动时：vision_enabled:=false（或 params yaml 里写一行）
     //   运行中：ros2 param set /cerberus_vision vision_enabled false
     //   运行中：ros2 service call /cerberus/vision/set_vision ...
-    // 关掉后不再做 DVPP 预处理与 NPU 推理（这是 29% CPU 的来源），
+    // 关掉后不再做预处理与 BPU 推理（这是 CPU 占用的主要来源），
     // 相机线程仍会取流但不再解码，功耗降到很低。
     vision_enabled_.store(declare_parameter<bool>("vision_enabled", true));
     // 目标类别白名单：空 = 全部类别。热切换同样走参数（见回调）。
@@ -164,9 +161,6 @@ public:
     if (infer_interval_.load() < 1) {
       throw std::invalid_argument("infer_interval must be at least 1");
     }
-    if (infer_streams_ < 1 || infer_streams_ > 4) {
-      throw std::invalid_argument("infer_streams must be in [1, 4]");
-    }
     if (camera_width_ <= 0 || camera_height_ <= 0 || camera_fps_ <= 0) {
       throw std::invalid_argument("camera dimensions and FPS must be positive");
     }
@@ -174,7 +168,7 @@ public:
       throw std::invalid_argument("debug image FPS and width must be positive");
     }
     if (input_size != static_cast<int>(kModelWidth)) {
-      throw std::invalid_argument("the bundled YOLOv5 model requires input_size=640");
+      throw std::invalid_argument("the bundled YOLO model requires input_size=640");
     }
     if (confidence_threshold_.load() < 0.0 || confidence_threshold_.load() > 1.0 ||
       iou_threshold_ < 0.0 || iou_threshold_ > 1.0)
@@ -189,20 +183,9 @@ public:
       throw std::invalid_argument("gain must be -1 (unset) or a non-negative value");
     }
 
-    if (!resource_.Init()) {
-      throw std::runtime_error("failed to initialize Ascend ACL resource");
-    }
-    context_ = resource_.GetContext();
-    if (!acllite::SetCurContext(context_)) {
-      throw std::runtime_error("failed to set Ascend ACL context");
-    }
-    for (int stream_index = 0; stream_index < infer_streams_; ++stream_index) {
-      auto model = std::make_unique<acllite::ModelProc>();
-      if (!model->Load(model_path_)) {
-        throw std::runtime_error("failed to load YOLOv5 model: " + model_path_);
-      }
-      models_.push_back(std::move(model));
-    }
+    // X5 BPU：加载 .bin。模型加载失败直接抛异常，由 main 打 FATAL 退出。
+    bpu_ = std::make_unique<cerberus_vision::BpuInferencer>(
+      model_path_, input_size);
 
     detection_publisher_ =
       create_publisher<cerberus_msgs::msg::DetectionArray>("/cerberus/detections", 10);
@@ -229,7 +212,7 @@ public:
     if (use_camera_) {
       camera_thread_ = std::thread(&VisionNode::camera_loop, this);
       RCLCPP_INFO(
-        get_logger(), "YOLOv5 vision node started; model=%s, camera=%s",
+        get_logger(), "YOLO11 vision node started; model=%s, camera=%s",
         model_path_.c_str(), camera_device_.c_str());
     } else {
       preprocess_thread_ = std::thread(&VisionNode::preprocess_loop, this);
@@ -239,7 +222,7 @@ public:
         image_qos,
         std::bind(&VisionNode::image_callback, this, std::placeholders::_1));
       RCLCPP_INFO(
-        get_logger(), "YOLOv5 vision node started; model=%s, image_topic=%s",
+        get_logger(), "YOLO11 vision node started; model=%s, image_topic=%s",
         model_path_.c_str(), input_topic.c_str());
     }
   }
@@ -259,12 +242,6 @@ public:
     if (postprocess_thread_.joinable()) {
       postprocess_thread_.join();
     }
-    for (auto & model : models_) {
-      if (model) {
-        model->DestroyResource();
-      }
-    }
-    resource_.Release();
   }
 
 private:
@@ -306,11 +283,6 @@ private:
 
   void camera_loop()
   {
-    if (!acllite::SetCurContext(context_)) {
-      RCLCPP_ERROR(get_logger(), "camera thread could not set Ascend context");
-      stop_pipeline();
-      return;
-    }
     try {
       cerberus_vision::V4l2Controls controls;
       controls.exposure_auto = exposure_auto_;
@@ -322,8 +294,6 @@ private:
         static_cast<uint32_t>(camera_height_),
         static_cast<uint32_t>(camera_fps_),
         controls);
-      cerberus_vision::MjpegDecoder jpeg_decoder;
-      acllite::ImageProc image_processor(0);
       RCLCPP_INFO(
         get_logger(), "V4L2 camera ready: %ux%u MJPEG at %.2f FPS",
         camera.width(), camera.height(), camera.frames_per_second());
@@ -333,7 +303,7 @@ private:
           exposure_absolute_, gain_);
       }
       // 性能统计：区分「等采集」与「预处理」，每 5s 打一条，用于定位瓶颈。
-      // read 耗时约等于采集周期，pre 是 DVPP 解码+缩放的净耗时。
+      // read 耗时约等于采集周期，pre 是 CPU JPEG 解码 + letterbox + NV12 的净耗时。
       auto stat_start = std::chrono::steady_clock::now();
       double read_ms = 0.0;
       double pre_ms = 0.0;
@@ -359,31 +329,23 @@ private:
               source.height = camera_frame.height;
               const bool publish_debug_image = should_publish_debug_image();
               const auto pre_begin = std::chrono::steady_clock::now();
-              auto model_input = cerberus_vision::preprocess_mjpeg_camera_frame(
-                camera_frame.data,
-                camera_frame.size,
-                camera_frame.width,
-                camera_frame.height,
-                jpeg_decoder,
-                image_processor);
+              // X5 没有 DVPP/JPEGD：CPU 解一次 MJPEG 成 BGR，再 letterbox 转 NV12。
+              // 解码出的 BGR 同时复用给调试图，避免二次解码。
+              const cv::Mat decoded_image =
+                cerberus_vision::decode_mjpeg_to_bgr(
+                  camera_frame.data, camera_frame.size,
+                  camera_frame.width, camera_frame.height);
+              auto model_input = cerberus_vision::bgr_to_nv12(
+                decoded_image, kModelWidth);
               pre_ms += std::chrono::duration<double, std::milli>(
                 std::chrono::steady_clock::now() - pre_begin).count();
               ++inferred_frames;
               if (publish_debug_image) {
-                try {
-                  const cv::Mat decoded_image = cerberus_vision::decode_mjpeg_debug_image(
-                    camera_frame.data,
-                    camera_frame.size,
-                    camera_frame.width,
-                    camera_frame.height);
-                  source.image = cv_bridge::CvImage(
-                    source.header,
-                    sensor_msgs::image_encodings::BGR8,
-                    decoded_image).toImageMsg();
-                  source.publish_debug_image = true;
-                } catch (const std::exception & error) {
-                  RCLCPP_WARN(get_logger(), "debug image unavailable: %s", error.what());
-                }
+                source.image = cv_bridge::CvImage(
+                  source.header,
+                  sensor_msgs::image_encodings::BGR8,
+                  decoded_image).toImageMsg();
+                source.publish_debug_image = true;
               }
               prepared_queue_.push(PreparedFrame{std::move(source), std::move(model_input)});
             }
@@ -513,86 +475,57 @@ private:
 
   void preprocess_loop()
   {
-    if (!acllite::SetCurContext(context_)) {
-      RCLCPP_ERROR(get_logger(), "preprocess thread could not set Ascend context");
-      stop_pipeline();
-      return;
-    }
     try {
-      acllite::ImageProc image_processor(0);
       InputFrame frame;
       while (frame_queue_.pop(frame)) {
         try {
           auto model_input =
-            cerberus_vision::preprocess_image(*frame.image, image_processor);
+            cerberus_vision::preprocess_image(*frame.image, kModelWidth);
           prepared_queue_.push(PreparedFrame{std::move(frame), std::move(model_input)});
         } catch (const std::exception & error) {
           RCLCPP_WARN(get_logger(), "skipping image frame: %s", error.what());
         }
       }
     } catch (const std::exception & error) {
-      RCLCPP_ERROR(get_logger(), "DVPP preprocessing stopped: %s", error.what());
+      RCLCPP_ERROR(get_logger(), "preprocessing stopped: %s", error.what());
       stop_pipeline();
     }
     prepared_queue_.close();
   }
 
-  // 多流推理：每条 stream 配一个模型实例，各自持有独立的输入/输出 dataset。
-  // 一条流在 NPU 上执行时，另一条流可以提交下一帧，把同步推理里等待输入拷贝、
-  // 等待同步的空转时间填掉（实测单流 43.2ms/帧、AICore 仅约 50%）。
+  // BPU 推理：单实例同步推理。X5 的 BPU 双核由 hbDNN 调度器内部利用，
+  // 节点层不再做多流轮转（Ascend 310B4 单 AI Core 的多流经验在 X5 上不适用）。
   void inference_loop()
   {
-    if (!acllite::SetCurContext(context_)) {
-      RCLCPP_ERROR(get_logger(), "inference thread could not set Ascend context");
-      stop_pipeline();
-      return;
-    }
-
-    struct Slot
-    {
-      std::unique_ptr<acllite::ModelProc> model;
-      aclrtStream stream{nullptr};
-      PreparedFrame frame;              // 保活输入缓冲，取回输出前不能释放
-      std::chrono::steady_clock::time_point started{};
-      bool busy{false};
-    };
-
-    std::vector<Slot> slots(static_cast<size_t>(infer_streams_));
-    for (size_t i = 0; i < slots.size(); ++i) {
-      slots[i].model = std::move(models_[i]);
-      if (aclrtCreateStream(&slots[i].stream) != ACL_SUCCESS) {
-        RCLCPP_ERROR(get_logger(), "failed to create inference stream %zu", i);
-        stop_pipeline();
-        return;
-      }
-    }
-
-    auto release_streams = [&slots]() {
-      for (auto & slot : slots) {
-        if (slot.stream != nullptr) {
-          (void)aclrtDestroyStream(slot.stream);
-          slot.stream = nullptr;
-        }
-      }
-    };
-
     auto stat_start = std::chrono::steady_clock::now();
     double latency_ms = 0.0;
     int finished_frames = 0;
 
-    // 收割一个 slot：同步该流、取回输出并投递后处理
-    auto finish = [&](Slot & slot) -> bool {
-      std::vector<acllite::InferenceOutput> outputs;
-      const bool ok = slot.model->FetchOutputs(slot.stream, outputs);
-      if (ok) {
-        inferred_queue_.push(
-          InferredFrame{std::move(slot.frame.source), std::move(outputs)});
+    PreparedFrame frame;
+    while (prepared_queue_.pop(frame)) {
+      try {
+        const auto infer_begin = std::chrono::steady_clock::now();
+        auto outputs = bpu_->infer(frame.model_input);
         latency_ms += std::chrono::duration<double, std::milli>(
-          std::chrono::steady_clock::now() - slot.started).count();
+          std::chrono::steady_clock::now() - infer_begin).count();
         ++finished_frames;
+
+        // 几何随 model_input 带出（data 缓冲推理后即可释放，仅保留还原坐标所需字段）。
+        cerberus_vision::Nv12Frame geometry;
+        geometry.scale = frame.model_input.scale;
+        geometry.pad_x = frame.model_input.pad_x;
+        geometry.pad_y = frame.model_input.pad_y;
+        geometry.source_width = frame.model_input.source_width;
+        geometry.source_height = frame.model_input.source_height;
+        geometry.width = frame.model_input.width;
+        geometry.height = frame.model_input.height;
+        inferred_queue_.push(
+          InferredFrame{std::move(frame.source), std::move(outputs), std::move(geometry)});
+      } catch (const std::exception & error) {
+        RCLCPP_ERROR(get_logger(), "BPU inference failed: %s", error.what());
+        stop_pipeline();
+        break;
       }
-      slot.frame = PreparedFrame();
-      slot.busy = false;
 
       const auto stat_now = std::chrono::steady_clock::now();
       const double stat_span =
@@ -600,69 +533,15 @@ private:
       if (stat_span >= 5.0 && finished_frames > 0) {
         if (perf_log_) {
           RCLCPP_INFO(
-            get_logger(), "perf: npu_async=%.1fms avg (%d stream), %.1ffps",
-            latency_ms / finished_frames, infer_streams_, finished_frames / stat_span);
+            get_logger(), "perf: bpu=%.1fms avg, %.1ffps",
+            latency_ms / finished_frames, finished_frames / stat_span);
         }
         stat_start = stat_now;
         latency_ms = 0.0;
         finished_frames = 0;
       }
-      return ok;
-    };
-
-    PreparedFrame frame;
-    while (prepared_queue_.pop(frame)) {
-      Slot * target = nullptr;
-      for (auto & slot : slots) {
-        if (!slot.busy) {
-          target = &slot;
-          break;
-        }
-      }
-      if (target == nullptr) {
-        // 全部在飞：先收割最早提交的那条，给新帧腾位置
-        target = &slots[0];
-        for (auto & slot : slots) {
-          if (slot.started < target->started) {
-            target = &slot;
-          }
-        }
-        if (!finish(*target)) {
-          RCLCPP_ERROR(get_logger(), "YOLOv5 async inference failed");
-          stop_pipeline();
-          release_streams();
-          return;
-        }
-      }
-
-      try {
-        if (!target->model->CreateInput(
-            frame.model_input.data.get(), frame.model_input.size))
-        {
-          throw std::runtime_error("ACLLite could not create the model input dataset");
-        }
-        if (!target->model->ExecuteAsync(target->stream)) {
-          throw std::runtime_error("ACLLite model async execution failed");
-        }
-      } catch (const std::exception & error) {
-        RCLCPP_ERROR(get_logger(), "YOLOv5 inference failed: %s", error.what());
-        stop_pipeline();
-        release_streams();
-        return;
-      }
-
-      target->started = std::chrono::steady_clock::now();
-      target->frame = std::move(frame);
-      target->busy = true;
     }
 
-    // 队列关闭：收割所有在飞的帧，避免丢最后几帧结果
-    for (auto & slot : slots) {
-      if (slot.busy) {
-        (void)finish(slot);
-      }
-    }
-    release_streams();
     inferred_queue_.close();
   }
 
@@ -671,10 +550,9 @@ private:
     InferredFrame frame;
     while (inferred_queue_.pop(frame)) {
       try {
-        auto detections = cerberus_vision::decode_yolov5(
+        auto detections = cerberus_vision::decode_yolo_dfl(
           frame.outputs,
-          frame.source.width,
-          frame.source.height,
+          frame.geometry,
           confidence_threshold_.load(),
           iou_threshold_);
         std::set<std::string> enabled_classes;
@@ -722,7 +600,7 @@ private:
               image).toImageMsg());
         }
       } catch (const std::exception & error) {
-        RCLCPP_ERROR(get_logger(), "YOLOv5 postprocessing failed: %s", error.what());
+        RCLCPP_ERROR(get_logger(), "YOLO postprocessing failed: %s", error.what());
       }
     }
   }
@@ -739,7 +617,6 @@ private:
   // 运行时会被服务/参数改动，跨线程读写 → 用原子量
   std::atomic<int> infer_interval_{1};
   std::atomic<double> confidence_threshold_{0.5};
-  int infer_streams_{1};
   bool perf_log_{false};
   double debug_image_fps_{10.0};
   int debug_image_width_{640};
@@ -755,9 +632,7 @@ private:
   std::chrono::steady_clock::time_point last_debug_image_time_{};
   std::set<std::string> enabled_classes_;
 
-  acllite::AclLiteResource resource_;
-  aclrtContext context_{nullptr};
-  std::vector<std::unique_ptr<acllite::ModelProc>> models_;
+  std::unique_ptr<cerberus_vision::BpuInferencer> bpu_;
 
   cerberus_vision::BoundedQueue<InputFrame> frame_queue_;
   cerberus_vision::BoundedQueue<PreparedFrame> prepared_queue_;

@@ -65,7 +65,12 @@ class SerialLink:
     def rx_loop(self):
         while self.running_:
             try:
-                chunk = self.ser.read(256)
+                # 只读串口里已经收到的字节。若用 read(256) 阻塞读，115200 下要
+                # 攒满 ~4 帧（60 字节/帧）才返回，这 4 帧会在同一毫秒内被处理，
+                # 时间戳几乎相同，上层按周期降频时只有第一帧能通过，表现为
+                # odom_rate=50 实际只发 ~25Hz。read(1) 保证帧随时间自然铺开。
+                pending = self.ser.in_waiting
+                chunk = self.ser.read(pending or 1)
             except (serial.SerialException, OSError):
                 break
             if not chunk:

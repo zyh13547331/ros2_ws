@@ -3,13 +3,13 @@
 #       换板/换 USB 口时不用再改 params.yaml / launch。
 #
 # 【安装前必须做】确认 X5 上 40pin UART 的真实节点号：
-#   ls -l /dev/ttyS*
-#   dmesg | grep -i "ttyS\|8250"
-#   stty -F /dev/ttySx 115200 && echo "可打开"   # 打不开的是 serial8250 占位节点
-# 然后把下面的 X5_CHASSIS_TTY 改成实际编号（默认 ttyS3 只是占位，务必改）。
+#   for d in /dev/ttyS*; do sudo stty -F $d 115200 2>/dev/null && echo "$d 可打开"; done
+# X5 实测只有 ttyS1（serial1@34070000）、ttyS5（serial5@341a0000）能打开，
+# 其余 ttySx 未使能。默认用 ttyS1，若串口一路收不到数据就把下面的
+# KERNEL 改成 ttyS5 重装。
 
-# ---- 底盘串口（板载 UART，需按实际节点号修改）----
-KERNEL=="ttyS3", SUBSYSTEM=="tty", SYMLINK+="cerberus_chassis", MODE="0666", GROUP="dialout"
+# ---- 底盘串口（板载 UART，默认 ttyS1，备选 ttyS5）----
+KERNEL=="ttyS1", SUBSYSTEM=="tty", SYMLINK+="cerberus_chassis", MODE="0666", GROUP="dialout"
 
 # ---- 激光雷达（CP2102 USB 转串口，按 VID/PID 匹配，与插入顺序无关）----
 # 10c4:ea60 = Silicon Labs CP210x

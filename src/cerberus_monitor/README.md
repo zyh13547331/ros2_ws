@@ -27,7 +27,7 @@ ros2 launch cerberus_monitor monitor.launch.py broker_host:=192.168.1.10 device_
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `broker_host` | `10.50.240.172` | MQTT broker 地址 |
+| `broker_host` | `100.103.205.8` | MQTT broker 地址 |
 | `broker_port` | `1883` | broker 端口 |
 | `keepalive` | `60` | MQTT 心跳 s |
 | `qos` | `1` | 发布/订阅 QoS |

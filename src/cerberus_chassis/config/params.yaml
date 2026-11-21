@@ -1,11 +1,12 @@
 # 底盘参数。改这里的值即可换车/换串口/重新标定，无需改代码
 chassis_driver:
   ros__parameters:
-    port: /dev/ttyAMA2  # 底盘串口：40pin 脚 7/29 = UART7。
-                        # 不要用 /dev/ttyUSB0（激光雷达的口）、/dev/ttyAMA0（内核 console，
-                        # printk 会灌进底盘 RX）、/dev/ttyAMA1（未引到排针）、
-                        # /dev/ttyS0~ttyS3（serial8250 占位节点，打不开）。
-                        # 接线必须 TX->RX 交叉，接成 TX->TX 会完全静默
+    port: /dev/ttyS1  # 底盘串口：X5 上 40pin UART1 对应 ttyS1。
+                        # 接线：Pin 8(TX) -> GD32 PA3(RX)，Pin 10(RX) -> GD32 PA2(TX)。
+                        # GND 共地。接口为 3.3V TTL，不要直连 5V 串口信号。
+                        # 不要用 /dev/ttyS0（系统调试口，printk 会灌进底盘 RX），
+                        # /dev/ttyUSB0（激光雷达的口），或未使能的其它 ttyS 节点。
+                        # 接线必须 TX->RX 交叉，接成 TX->TX、RX->RX 会完全静默。
     baud: 115200         # 串口波特率，须与 STM32 侧一致
     track_mm: 211        # 轮距 mm（左右轮中心距，实测值）；填错会导致偏航角比例错误
     cmd_timeout: 0.5     # cmd_vel 看门狗超时 s：超时未收到 cmd_vel 即停车；0=关闭该保护

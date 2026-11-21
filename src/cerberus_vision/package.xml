@@ -3,8 +3,8 @@
 <package format="3">
   <name>cerberus_vision</name>
   <version>0.0.0</version>
-  <description>Ascend YOLOv5 vision node using ACLLite and DVPP.</description>
-  <maintainer email="you@example.com">HwHiAiUser</maintainer>
+  <description>RDK X5 BPU YOLO11 vision node using hbDNN.</description>
+  <maintainer email="you@example.com">cerberus</maintainer>
   <license>TODO: License declaration</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>

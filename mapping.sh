@@ -7,7 +7,7 @@
 # 用法：
 #   ~/ros2_ws/mapping.sh                      # 自动挑一个支持 GLX 的显示
 #   DISPLAY=:0 ~/ros2_ws/mapping.sh           # 手动指定显示
-#   ~/ros2_ws/mapping.sh port:=/dev/ttyAMA2   # 透传 launch 参数
+#   ~/ros2_ws/mapping.sh port:=/dev/ttyS1     # 透传 launch 参数
 #
 # 背景：ssh 登录时 DISPLAY 为空 → rviz2 连不上 X，直接闪退。
 # 更隐蔽的坑：接了 VNC 也不算数，因为 RViz 用 Ogre 渲染，必须有 GLX/OpenGL。
