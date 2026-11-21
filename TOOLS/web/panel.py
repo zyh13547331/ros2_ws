@@ -220,7 +220,8 @@ PAGE = """<!doctype html>
    <input id="camurl" value="">
    <button onclick="setCam()">重连</button>
   </div>
-  <pre>默认抓 http://本机:8090/stream.mjpg（TOOLS/web/cam_server.py）</pre>
+  <pre>视频源：车的 web_video_server（整机栈已起，端口 8090）。
+默认抓 /camera/color/image_raw，可用下方输入框换话题。</pre>
  </section>
  <section class="card"><h2>状态</h2><div class="kv" id="tele"></div></section>
  <section class="card"><h2>回执 / 事件</h2><pre id="log"></pre></section>
@@ -257,7 +258,7 @@ function tick(){
 document.querySelectorAll('.pad button').forEach(hold);
 document.addEventListener('keydown',e=>{const k={ArrowUp:'f',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}[e.key];if(k&&active!==k){active=k;startTimer();}});
 document.addEventListener('keyup',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))stopTimer();});
-const camDefault=`http://${location.hostname}:8090/stream.mjpg`;
+const camDefault=`http://${location.hostname}:8090/stream?topic=/camera/color/image_raw&type=mjpeg&quality=60`;
 function setCam(){
   const el=document.getElementById('camurl');
   const u=(el.value||camDefault).trim();

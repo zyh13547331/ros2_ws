@@ -86,7 +86,7 @@ Wants=network-online.target mosquitto.service
 Type=simple
 WorkingDirectory=$WORKSPACE
 Environment=HOME=/root
-ExecStart=/usr/bin/python3 $WORKSPACE/TOOLS/web/panel.py --host 0.0.0.0 --port 8080 --broker 127.0.0.1 --broker-port 1883 --device cerberus_01
+ExecStart=/usr/bin/python3 $WORKSPACE/TOOLS/web/panel.py --host 0.0.0.0 --port 8080 --broker 100.103.205.8 --broker-port 1883 --device cerberus_01
 Restart=on-failure
 RestartSec=5
 StandardOutput=append:$LOG_DIR/panel.log

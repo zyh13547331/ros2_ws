@@ -8,9 +8,10 @@
 cerberus_monitor:
   ros__parameters:
     # ---- MQTT broker ----
-    # 默认连板子自带的 mosquitto（systemd: mosquitto.service，监听 0.0.0.0:1883）。
-    # 用远程 broker 时改成那台机器的地址（Tailscale IP / 域名）。
-    broker_host: 127.0.0.1
+    # broker 就跑在车上（mosquitto.service，监听 0.0.0.0:1883）。这里填车的
+    # Tailscale IP：远端面板/手机走同一个地址，本地也走它，一份配置两端通用。
+    # 只想本机自测可改 127.0.0.1（但远端就连不上了）。
+    broker_host: 100.103.205.8
     broker_port: 1883            # 明文 1883 / TLS 8883
     keepalive: 60                # MQTT 心跳周期 s
     qos: 1                       # 0 最多一次 / 1 至少一次 / 2 恰好一次
@@ -49,7 +50,7 @@ cerberus_monitor:
 remote_bridge:
   ros__parameters:
     # ---- MQTT ----
-    broker_host: 127.0.0.1
+    broker_host: 100.103.205.8
     broker_port: 1883
     keepalive: 60
     qos: 1

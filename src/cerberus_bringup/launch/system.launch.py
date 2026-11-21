@@ -36,6 +36,7 @@ monitor_delay 默认 50s = bringup 的 task_delay(44s) + 6s 余量。
 
 import os
 
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
@@ -47,6 +48,7 @@ from launch.actions import (
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
 
 
 def _include(package, launch_file, arguments, condition=None):
@@ -99,6 +101,34 @@ def _map_defaults():
     return pick(['room_1025', 'room_1029', 'room_1028'], '.yaml'), slam_map
 
 
+def _monitor_defaults():
+    """从 cerberus_monitor 的 monitor_params.yaml 读 broker/设备参数默认值。
+
+    为什么不在这里写死：broker 地址会随现场变（本机回环 / Tailscale / 现场
+    网关），只应该在一个地方维护。
+    也不能把默认值声明成空串：父 launch 声明的同名参数写进全局 context 后，
+    include 的子 launch 读到的是这个空串，monitor.launch 再把 '' 转 int 就炸
+    （invalid literal for int()）。所以这里必须给出真值。
+    """
+    fallback = {
+        'broker_host': '127.0.0.1',
+        'broker_port': '1883',
+        'device_id': 'cerberus_01',
+        'mqtt_topic_prefix': 'cerberus',
+        'mqtt_client_id': '',
+    }
+    try:
+        share = get_package_share_directory('cerberus_monitor')
+        path = os.path.join(share, 'config', 'monitor_params.yaml')
+        with open(path, 'r', encoding='utf-8') as handle:
+            data = yaml.safe_load(handle) or {}
+        params = (data.get('cerberus_monitor') or {}).get('ros__parameters') or {}
+    except (KeyError, OSError, yaml.YAMLError):
+        return fallback
+    return {key: str(params.get(key, value))
+            for key, value in fallback.items()}
+
+
 def _setup(context):
     """延迟值要在这里求值：TimerAction 的 period 必须是 float。
 
@@ -128,6 +158,8 @@ def _setup(context):
 
     monitor_args = {
         'with_bridge': LaunchConfiguration('with_bridge'),
+        # 这四个必须总是传（且非空）：父 launch 声明了就进全局 context，
+        # 子 launch 会读到它，留空串会把子 launch 的默认值覆盖成 ''。
         'broker_host': LaunchConfiguration('broker_host'),
         'broker_port': LaunchConfiguration('broker_port'),
         'device_id': LaunchConfiguration('device_id'),
@@ -140,6 +172,20 @@ def _setup(context):
 
     bringup = _include('cerberus_bringup', 'bringup.launch.py', bringup_args)
 
+    # 网页面板的视频源：web_video_server 把 ROS 图像转成 MJPEG。
+    # 不用 ffmpeg 直读 /dev/video0——相机被 OpenNI2 独占，V4L2 节点根本不存在。
+    web_video = TimerAction(
+        period=monitor_delay,
+        actions=[Node(
+            package='web_video_server',
+            executable='web_video_server',
+            name='web_video_server',
+            output='screen',
+            parameters=[{'port': int(_value(context, 'web_video_port') or 8090)}],
+            condition=IfCondition(LaunchConfiguration('with_web_video')),
+        )],
+    )
+
     monitor = TimerAction(
         period=monitor_delay,
         actions=[_include(
@@ -147,10 +193,11 @@ def _setup(context):
             condition=IfCondition(LaunchConfiguration('with_monitor')),
         )],
     )
-    return [bringup, monitor]
+    return [bringup, web_video, monitor]
 
 
 def generate_launch_description():
+    mqtt = _monitor_defaults()
     return LaunchDescription([
         # ---- 车辆侧（透传给 bringup.launch.py）----
         DeclareLaunchArgument(
@@ -212,20 +259,21 @@ def generate_launch_description():
             description='是否启动 remote_bridge（命令下行）。'
                         'false 时只有遥测上行，收不到任何控制命令'),
         DeclareLaunchArgument(
-            'broker_host', default_value='127.0.0.1',
-            description='MQTT broker 地址（与 monitor_params.yaml 保持一致）'),
+            'broker_host', default_value=mqtt['broker_host'],
+            description='MQTT broker 地址；默认取 monitor_params.yaml'),
         DeclareLaunchArgument(
-            'broker_port', default_value='1883',
-            description='MQTT broker 端口'),
+            'broker_port', default_value=mqtt['broker_port'],
+            description='MQTT broker 端口；默认取 monitor_params.yaml'),
         DeclareLaunchArgument(
-            'device_id', default_value='cerberus_01',
-            description='设备号，决定 MQTT 主题 <prefix>/<device_id>/*'),
+            'device_id', default_value=mqtt['device_id'],
+            description='设备号，决定 MQTT 主题 <prefix>/<device_id>/*；'
+                        '默认取 monitor_params.yaml'),
         DeclareLaunchArgument(
             'mqtt_client_id', default_value='',
             description='MQTT client_id，留空由 driver 生成'),
         DeclareLaunchArgument(
-            'mqtt_topic_prefix', default_value='cerberus',
-            description='MQTT 主题前缀'),
+            'mqtt_topic_prefix', default_value=mqtt['mqtt_topic_prefix'],
+            description='MQTT 主题前缀；默认取 monitor_params.yaml'),
         DeclareLaunchArgument(
             'teleop_topic', default_value='cmd_vel_teleop',
             description='远程人工控制发布的话题。必须与 mode_manager 的 '
@@ -237,6 +285,14 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'monitor_delay', default_value='50.0',
             description='监控链路启动延迟(s)，需晚于任务层的 44s'),
+
+        # ---- 视频（网页面板的 <img>）----
+        DeclareLaunchArgument(
+            'with_web_video', default_value='true',
+            description='是否启动 web_video_server（MJPEG 视频流，面板视频卡用）'),
+        DeclareLaunchArgument(
+            'web_video_port', default_value='8090',
+            description='web_video_server 端口'),
 
         OpaqueFunction(function=_setup),
     ])

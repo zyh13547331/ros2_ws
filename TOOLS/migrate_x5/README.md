@@ -225,7 +225,7 @@ vision / slam / navigation / rviz / set_pose / task），实测 Nav2 在
 | 8 | 视觉精度 | Ascend 与 X5 输出 diff < 1e-2 | ⏭ 跳过（官方模型，无基线） |
 | 9 | 视觉帧率 | 记录实测值 | ✅ 检测 8~10Hz（BPU 88ms/帧），跟踪同步 |
 | 10 | 跟随闭环 | 三指标对比 | ❌ 未做（需场地与人） |
-| 11 | MQTT + 网页 | 面板遥控/状态/下发目标 | ✅ 面板 `http://192.168.137.241:8080` 已连通：状态卡有真实遥测（scan 8.4Hz、网口、CPU、底盘诊断），急停/解除/模式切换/导航目标下发均返回 ACCEPTED 并产生对应 event，`/cmd_vel_mux` 收到 0.15 m/s、底盘 `target_*_mmps=150` 且 `state=RUN`。**但轮速反馈始终 0 mm/s，odom 不动 → 需人工确认电机电源/急停按钮**（软件链路已到底盘） |
+| 11 | MQTT + 网页 | 面板遥控/状态/下发目标 | ✅ 面板 `http://100.103.205.8:8080`（Tailscale）：视频卡能出 640x480 MJPEG，状态卡有真实遥测（scan 8.4Hz、电池 11.17V/32%、网口、CPU），急停/解除/模式切换/导航目标下发均返回 ACCEPTED 并产生对应 event，`/cmd_vel_mux` 收到 0.15 m/s、底盘 `target_*_mmps=150` 且 `state=RUN`。**但轮速反馈始终 0 mm/s，odom 不动 → 需人工确认电机电源/急停按钮**（软件链路已到底盘） |
 | 12 | 断电重启 | 连续 5 次自启成功 | ✅ 5/5 次通过（systemd 自启，0 崩溃、0 重启、全节点单实例；odom 31.7~49.8Hz、scan 8.4Hz、深度 17.9~24.8Hz、检测 8.4~9.7Hz） |
 
 ---
@@ -240,7 +240,7 @@ vision / slam / navigation / rviz / set_pose / task），实测 Nav2 在
   `/etc/default/cerberus`，日志 `/var/log/cerberus/stack.log`
 - 远程链路（2026-11-21 打通）：
   ```bash
-  sudo apt-get install -y mosquitto mosquitto-clients   # 只装一次
+  sudo apt-get install -y mosquitto mosquitto-clients ros-humble-web-video-server
   sudo tee /etc/mosquitto/conf.d/cerberus.conf <<'EOF'
   listener 1883 0.0.0.0
   allow_anonymous true
@@ -250,8 +250,17 @@ vision / slam / navigation / rviz / set_pose / task），实测 Nav2 在
   sudo bash TOOLS/migrate_x5/install_autostart.sh       # 同时安装 cerberus-panel.service
   ```
   - `LAUNCH_ARGS` 必须带 `with_monitor:=true`，否则 `monitor_node` / `remote_bridge` 不启动
-  - 面板 `http://<车IP>:8080`（`TOOLS/web/panel.py`，参数在单元文件里）
+  - broker / 面板 / 视频一律走**车的 Tailscale IP**（当前 `100.103.205.8`），
+    远端手机/电脑与本地访问同一个地址，交换机/网段变了也不用改配置：
+    - 面板 `http://100.103.205.8:8080`（`TOOLS/web/panel.py`）
+    - 视频 `http://100.103.205.8:8090/stream?topic=/camera/color/image_raw&type=mjpeg&quality=60`
+      （`web_video_server`，由 `system.launch.py` 的 `with_web_video`/`web_video_port` 控制）
+  - broker 地址只维护一处：`src/cerberus_monitor/config/monitor_params.yaml`。
+    `system.launch.py` 读该文件作为 launch 默认值——**不要**把 launch 默认值改成空串，
+    父 launch 的空串会覆盖子 launch 的默认值（`int('')` 直接把整机栈打挂）。
+  - 视频不用 `ffmpeg -f v4l2 /dev/video0`：相机被 OpenNI2 独占，系统里没有
+    `/dev/video*` 节点。
   - 链路：浏览器 → panel.py → MQTT `cerberus/cerberus_01/command` → remote_bridge
     → `/cerberus/mode/set_mode` + `/cmd_vel_teleop` → mode_manager 仲裁
     → `/cmd_vel_mux` → 底盘
-  - broker 允许匿名且监听全部网卡，只应跑在局域网/Tailscale 内，不要直接暴露公网
+  - broker 允许匿名且监听全部网卡，只应跑在 Tailscale 内，不要直接暴露公网
