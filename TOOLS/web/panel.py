@@ -249,7 +249,13 @@ function hold(btn){
   btn.addEventListener('pointerdown',e=>{e.preventDefault();active=btn.dataset.t;startTimer();});
   ['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,()=>{if(active===btn.dataset.t){stopTimer();}}));
 }
-function startTimer(){stopTimer(false);tick();timer=setInterval(tick,100);}
+function startTimer(){
+  // 不能在这里调 stopTimer()：它会 active=null，方向键按下去永远是 0 速度。
+  // 只清定时器，active 交给调用方（pointerdown 已经设好了）。
+  if(timer){clearInterval(timer);timer=null;}
+  tick();
+  timer=setInterval(tick,100);
+}
 function stopTimer(disable=true){if(timer){clearInterval(timer);timer=null;}active=null;tele(0,0);if(disable&&teleopOn){post('/api/command',{command_type:'teleop.disable',payload:{}});teleopOn=false;}}
 let tickCount=0;
 function tick(){
@@ -287,6 +293,9 @@ async function poll(){
     document.getElementById('err').textContent=s.last_error||'';
     const log=[...(s.events||[]).map(e=>'event '+JSON.stringify(e)),...(s.acks||[]).map(a=>'ack '+JSON.stringify(a))].join('\\n');
     if(log!==last){last=log;document.getElementById('log').textContent=log;}
+    // 车端看门狗（teleop_timeout）把接管停掉后，本地 teleopOn 会失步；
+    // 看到 NEED_ENABLE 就复位，下一次方向键会重新发 enable。
+    if((s.acks||[]).some(a=>a&&a.code==='NEED_ENABLE')){teleopOn=false;}
   }catch(e){document.getElementById('conn').textContent='面板断开';}
 }
 setInterval(poll,500); poll();
