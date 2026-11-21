@@ -1006,14 +1006,16 @@ class RemoteBridge(Node):
         try:
             goal_handle = future.result()
         except Exception as exc:
-            self._event('goal_error', str(exc), kind=kind)
+            self._event('goal_error', str(exc), goal_kind=kind)
             return
         if not goal_handle.accepted:
-            self._event('goal_rejected', 'Nav2 拒绝了目标', kind=kind)
+            self._event('goal_rejected', 'Nav2 拒绝了目标', goal_kind=kind)
             return
         self._active_goal = goal_handle
         self._active_kind = kind
-        self._event('goal_started', '导航开始', kind=kind,
+        # 字段名必须是 goal_kind：_event 的第一个形参就叫 kind（事件类型），
+        # 写成 kind=kind 会 TypeError 把整个 bridge 打挂。
+        self._event('goal_started', '导航开始', goal_kind=kind,
                     task_id=task_id)
         goal_handle.get_result_async().add_done_callback(
             lambda fut: self._on_goal_result(fut, kind))
@@ -1022,7 +1024,7 @@ class RemoteBridge(Node):
         try:
             status = future.result().status
         except Exception as exc:
-            self._event('goal_error', str(exc), kind=kind)
+            self._event('goal_error', str(exc), goal_kind=kind)
             self._active_goal = None
             self._active_kind = ''
             return
@@ -1030,7 +1032,7 @@ class RemoteBridge(Node):
         self._active_goal = None
         self._active_kind = ''
         self._event('goal_finished', f'导航结束：{name}',
-                    kind=kind, status=name)
+                    goal_kind=kind, status=name)
 
     def _on_nav_cancel(self, message):
         """模式管理器广播撤销时，撤销本节点持有的导航目标。"""

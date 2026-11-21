@@ -85,7 +85,13 @@ class Bridge:
             STATE['last_error'] = '未安装 paho-mqtt，无法连接 broker'
             return
 
-        self.client = mqtt.Client(client_id=client_id, clean_session=True)
+        # paho-mqtt 2.0 起必须显式声明回调 API 版本；1.x 没有该枚举
+        api = getattr(mqtt, 'CallbackAPIVersion', None)
+        if api is not None:
+            self.client = mqtt.Client(
+                api.VERSION2, client_id=client_id, clean_session=True)
+        else:
+            self.client = mqtt.Client(client_id=client_id, clean_session=True)
         if username:
             self.client.username_pw_set(username, password)
         self.client.on_connect = self._on_connect
@@ -99,15 +105,18 @@ class Bridge:
         self.client.loop_start()
 
     # ---- 回调 ----
-    def _on_connect(self, client, userdata, flags, rc):
+    def _on_connect(self, client, userdata, flags, reason, *args):
+        # 1.x 传 int rc，2.x 传 ReasonCode（没有 __int__，不能直接比大小）
+        ok = (reason == 0) if isinstance(reason, int) else \
+            getattr(reason, 'value', 1) == 0
         with STATE_LOCK:
-            STATE['connected'] = rc == 0
-            STATE['last_error'] = '' if rc == 0 else f'MQTT rc={rc}'
-        if rc == 0:
+            STATE['connected'] = ok
+            STATE['last_error'] = '' if ok else f'MQTT rc={reason}'
+        if ok:
             for suffix in ('telemetry', 'ack', 'event', 'task_status'):
                 client.subscribe(f'{self.prefix}/{self.device}/{suffix}', qos=1)
 
-    def _on_disconnect(self, client, userdata, rc):
+    def _on_disconnect(self, client, userdata, *args):
         with STATE_LOCK:
             STATE['connected'] = False
 
@@ -175,13 +184,20 @@ PAGE = """<!doctype html>
  .camrow{display:flex;gap:8px;margin-top:8px}
  .camrow input{flex:1;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg);font:12px/1 ui-monospace,monospace}
  .camrow button{width:auto;margin:0;padding:8px 12px;font-size:13px}
+ .goalrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:2px 0 8px}
+ .goalrow input{width:100%;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg);font:12px/1 ui-monospace,monospace}
 </style></head><body>
 <header><div id="dot"></div><b>Cerberus</b><span id="conn" style="color:var(--dim)">连接中…</span>
 <span style="flex:1"></span><span id="mode" style="color:var(--warn)">模式 —</span></header>
 <main>
  <section class="card"><h2>任务</h2>
   <button class="go" onclick="cmd('follow.start')">跟随我</button>
-  <button onclick="cmd('mode.set',{mode:'waypoint'})">目标点</button>
+  <div class="goalrow">
+   <input id="gx" value="1.0" placeholder="x (m)">
+   <input id="gy" value="0.0" placeholder="y (m)">
+   <input id="gyaw" value="0" placeholder="yaw (度)">
+  </div>
+  <button onclick="sendGoal()">下发导航目标</button>
   <button onclick="cmd('nav.cancel')">取消导航</button>
   <button onclick="cmd('mode.set',{mode:'idle'})">停止</button>
  </section>
@@ -214,6 +230,13 @@ let teleopOn=false, timer=null, active=null;
 const V=0.18, W=0.8;
 async function cmd(t,p){await post('/api/command',{command_type:t,payload:p||{}});}
 async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!j.ok){document.getElementById('err').textContent=j.message||'发送失败';}}
+async function sendGoal(){
+  const x=parseFloat(document.getElementById('gx').value);
+  const y=parseFloat(document.getElementById('gy').value);
+  const yaw=parseFloat(document.getElementById('gyaw').value||'0');
+  if(!isFinite(x)||!isFinite(y)){document.getElementById('err').textContent='x/y 必须是数字';return;}
+  await cmd('nav.goto_indoor',{x,y,yaw_deg:yaw,frame_id:'map'});
+}
 async function tele(vx,wz){
   if(!teleopOn){await post('/api/command',{command_type:'teleop.enable',payload:{}});teleopOn=true;}
   await post('/api/teleop',{vx,wz});
@@ -224,7 +247,13 @@ function hold(btn){
 }
 function startTimer(){stopTimer(false);tick();timer=setInterval(tick,100);}
 function stopTimer(disable=true){if(timer){clearInterval(timer);timer=null;}active=null;tele(0,0);if(disable&&teleopOn){post('/api/command',{command_type:'teleop.disable',payload:{}});teleopOn=false;}}
-function tick(){const m={f:[V,0],b:[-V*0.5,0],l:[0,W],r:[0,-W],s:[0,0]}[active||'s'];tele(m[0],m[1]);}
+let tickCount=0;
+function tick(){
+  // 每 1s 重发一次 enable：车端 teleop_timeout 只有 0.5s，网络抳动会把它
+  // 自动停掉，而本地 teleopOn 还是 true，之后的方向键会全被拒（NEED_ENABLE）。
+  if(tickCount++ % 10 === 0 && teleopOn){post('/api/command',{command_type:'teleop.enable',payload:{}});}
+  const m={f:[V,0],b:[-V*0.5,0],l:[0,W],r:[0,-W],s:[0,0]}[active||'s'];tele(m[0],m[1]);
+}
 document.querySelectorAll('.pad button').forEach(hold);
 document.addEventListener('keydown',e=>{const k={ArrowUp:'f',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}[e.key];if(k&&active!==k){active=k;startTimer();}});
 document.addEventListener('keyup',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))stopTimer();});

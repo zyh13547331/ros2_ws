@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # 安装/卸载开机自启与看门狗（需要 sudo）
 #
+# ⚠️ 已过时（Orange Pi 时代）：这套单元起的是 start_all.sh 里的演示链路
+# （自带 broker + 雷达 + 相机 + 假底盘），会与迁移后的 cerberus-stack.service 抢串口/话题。
+# X5 上请改用： sudo bash TOOLS/migrate_x5/install_autostart.sh
+#
 #   sudo bash TOOLS/web/install_services.sh            # 安装并立即启动
 #   sudo bash TOOLS/web/install_services.sh --uninstall
 #   systemctl status cerberus-web cerberus-ensure.timer

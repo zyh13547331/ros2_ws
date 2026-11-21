@@ -111,6 +111,10 @@ def generate_launch_description():
 
     # 业务逻辑桥：独立进程、独立 MQTT client_id，参数取 yaml 里的
     # remote_bridge 段。它只解释命令，不做遥测搬运。
+    #
+    # overrides 必须一起传：否则 `broker_host:=...` 只改到 monitor_node，
+    # bridge 仍去连 yaml 里的旧地址，表现为「遥测有、指令没反应」。
+    # bridge 未声明的键（position_interval/odom_topic 等）会被 rclpy 忽略。
     bridge_node = Node(
         package='cerberus_monitor',
         executable='remote_bridge',
@@ -118,6 +122,7 @@ def generate_launch_description():
         output='screen',
         parameters=[
             LaunchConfiguration('params_file'),
+            overrides,
             {'teleop_topic': LaunchConfiguration('teleop_topic'),
              'teleop_mode': LaunchConfiguration('teleop_mode')},
         ],

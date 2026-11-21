@@ -173,9 +173,10 @@ colcon build --symlink-install --packages-select cerberus_vision
 | `src/cerberus_chassis/cerberus_chassis/chassis_driver.py:37` | ✅ 已改同上 | 默认值 |
 | `src/cerberus_chassis/launch/chassis_driver.launch.py:32` | ✅ 已改同上 | launch 默认值 |
 | `src/ydlidar_ros2_driver/params/X4.yaml:9` | ✅ 已改 `/dev/cerberus_lidar` | udev 按 VID/PID 绑定 |
-| `src/cerberus_monitor/config/monitor_params.yaml:11,50` | `10.50.240.172` | X5 实际网段的 broker IP | 两处都要改 |
-| `src/cerberus_monitor/cerberus_monitor/monitor_node.py:38` | `10.50.240.172` | 同上 | 代码内硬编码，建议改为读参数 |
-| `src/cerberus_monitor/cerberus_monitor/remote_bridge.py:226` | `10.50.240.172` | 同上 | 同上 |
+| `src/cerberus_monitor/config/monitor_params.yaml:11,50` | ✅ 已改 `127.0.0.1` | broker 就装在本机（`mosquitto.service`，监听 `0.0.0.0:1883`），远程访问改用那台机器的地址 |
+| `src/cerberus_monitor/launch/monitor.launch.py` | ✅ 已修 | `overrides` 原来只传给 monitor_node，bridge 拿不到 `broker_host:=` 覆盖，导致遥测上行但指令无响应 |
+| `src/cerberus_monitor/cerberus_monitor/remote_bridge.py` | ✅ 已修 | `_event(..., kind=kind)` 与形参 `kind` 冲突，下发导航目标时 TypeError 直接打挂 bridge（改为 `goal_kind`） |
+| `src/cerberus_task/cerberus_task/mode_manager.py` | ✅ 已修 | `declare_parameter('classes_teleop', [])` 空列表在 rclpy 里落成 NOT_SET，切 teleop 抛 `ParameterUninitializedException` 打死仲裁器（改用哨兵值 + 视觉联动包 try） |
 
 ### 用 udev 把"平台差异"从代码里彻底剥离
 
@@ -224,7 +225,7 @@ vision / slam / navigation / rviz / set_pose / task），实测 Nav2 在
 | 8 | 视觉精度 | Ascend 与 X5 输出 diff < 1e-2 | ⏭ 跳过（官方模型，无基线） |
 | 9 | 视觉帧率 | 记录实测值 | ✅ 检测 8~10Hz（BPU 88ms/帧），跟踪同步 |
 | 10 | 跟随闭环 | 三指标对比 | ❌ 未做（需场地与人） |
-| 11 | MQTT + 网页 | 面板遥控/状态/下发目标 | ❌ 未验证 |
+| 11 | MQTT + 网页 | 面板遥控/状态/下发目标 | ✅ 面板 `http://192.168.137.241:8080` 已连通：状态卡有真实遥测（scan 8.4Hz、网口、CPU、底盘诊断），急停/解除/模式切换/导航目标下发均返回 ACCEPTED 并产生对应 event，`/cmd_vel_mux` 收到 0.15 m/s、底盘 `target_*_mmps=150` 且 `state=RUN`。**但轮速反馈始终 0 mm/s，odom 不动 → 需人工确认电机电源/急停按钮**（软件链路已到底盘） |
 | 12 | 断电重启 | 连续 5 次自启成功 | ✅ 5/5 次通过（systemd 自启，0 崩溃、0 重启、全节点单实例；odom 31.7~49.8Hz、scan 8.4Hz、深度 17.9~24.8Hz、检测 8.4~9.7Hz） |
 
 ---
@@ -237,3 +238,20 @@ vision / slam / navigation / rviz / set_pose / task），实测 Nav2 在
   实测数据统一记在本文件与各包 README
 - 开机自启： `sudo bash TOOLS/migrate_x5/install_autostart.sh`，参数在
   `/etc/default/cerberus`，日志 `/var/log/cerberus/stack.log`
+- 远程链路（2026-11-21 打通）：
+  ```bash
+  sudo apt-get install -y mosquitto mosquitto-clients   # 只装一次
+  sudo tee /etc/mosquitto/conf.d/cerberus.conf <<'EOF'
+  listener 1883 0.0.0.0
+  allow_anonymous true
+  persistence false
+  EOF
+  sudo systemctl restart mosquitto
+  sudo bash TOOLS/migrate_x5/install_autostart.sh       # 同时安装 cerberus-panel.service
+  ```
+  - `LAUNCH_ARGS` 必须带 `with_monitor:=true`，否则 `monitor_node` / `remote_bridge` 不启动
+  - 面板 `http://<车IP>:8080`（`TOOLS/web/panel.py`，参数在单元文件里）
+  - 链路：浏览器 → panel.py → MQTT `cerberus/cerberus_01/command` → remote_bridge
+    → `/cerberus/mode/set_mode` + `/cmd_vel_teleop` → mode_manager 仲裁
+    → `/cmd_vel_mux` → 底盘
+  - broker 允许匿名且监听全部网卡，只应跑在局域网/Tailscale 内，不要直接暴露公网

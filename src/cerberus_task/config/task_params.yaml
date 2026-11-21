@@ -81,8 +81,10 @@ mode_manager:
     # 跟随目标只取 person；同时检测常见障碍以供语义点云进入 Nav2 costmap
     classes_follow: ['person', 'chair', 'bicycle', 'car']
     classes_waypoint: ['person', 'car']
-    # teleop 不动白名单（空列表 = 保持当前），操作时视觉继续给人看
-    classes_teleop: []
+    # teleop 不动白名单（保持当前），操作时视觉继续给人看。
+    # 不要在 yaml 里写 classes_teleop: []：空列表在 rclpy 里会声明成 NOT_SET，
+    # get_parameter().value 抛 ParameterUninitializedException，切 teleop 时
+    # 会把 mode_manager 整个搞崩。留空由代码默认值（哨兵）处理。
 
 follow_person:
   ros__parameters:

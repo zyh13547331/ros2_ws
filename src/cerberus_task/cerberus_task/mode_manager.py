@@ -67,6 +67,12 @@ MODES = ('idle', 'follow', 'waypoint', 'estop', 'teleop')
 # 这些模式会向 Nav2 派发导航目标，离开时必须广播撤销。
 NAV_MODES = ('follow', 'waypoint')
 
+# "保持视觉白名单不变"的哨兵。rclpy 的 declare_parameter(name, []) 会把参数
+# 声明成 NOT_SET 类型，get_parameter().value 直接抛
+# ParameterUninitializedException（切到 teleop 时整个节点崩过）。
+# 所以默认值不能是空列表，用一个永远不进白名单的占位名，读取时过滤掉。
+KEEP_CLASSES = '__keep__'
+
 # 每个源话题的标签，仅用于日志，和模式名一一对应。
 SOURCE_LABEL = {
     'cmd_vel': 'nav2',
@@ -134,7 +140,8 @@ class ModeManager(Node):
         self.declare_parameter('classes_waypoint', ['person', 'car'])
         # teleop 默认不改白名单（空列表 = 保持当前），人工开的时候视觉
         # 继续给操作员看着，关掉反而更危险。
-        self.declare_parameter('classes_teleop', [])
+        # 用哨兵而不是 []：空列表默认值在 rclpy 里会变成 NOT_SET（见 KEEP_CLASSES）。
+        self.declare_parameter('classes_teleop', [KEEP_CLASSES])
 
         self.mode = 'idle'
         self.output_topic = self.get_parameter(
@@ -354,7 +361,14 @@ class ModeManager(Node):
             return response
 
         changed = self._switch(mode)
-        note = self._apply_vision(mode, request)
+        # 视觉联动是“顺手做的事”，它出错绝不能把模式服务搞挂：
+        # rclpy 的服务回调抛异常直接杀掉节点，一次 vision 参数异常就会
+        # 连带丢掉整个仲裁器（现场表现是切 teleop 后车彻底不动）。
+        try:
+            note = self._apply_vision(mode, request)
+        except Exception as exc:      # noqa: BLE001 - 保节点优先
+            self.get_logger().error(f'视觉联动失败（已忽略）：{exc}')
+            note = f'视觉联动失败：{exc}'
         response.success = True
         response.message = (f'已切到 {mode}' if changed
                             else f'当前已是 {mode}')
@@ -392,8 +406,9 @@ class ModeManager(Node):
 
         classes = [c for c in request.enable_classes if c]
         if not classes and mode not in ('idle', 'estop'):
-            classes = list(
-                self.get_parameter(f'classes_{mode}').value or [])
+            classes = [c for c in
+                       (self.get_parameter(f'classes_{mode}').value or [])
+                       if c and c != KEEP_CLASSES]
 
         req = SetVision.Request()
         req.enabled = want_enabled

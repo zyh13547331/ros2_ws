@@ -10,14 +10,16 @@
 set -euo pipefail
 
 UNIT=/etc/systemd/system/cerberus-stack.service
+PANEL_UNIT=/etc/systemd/system/cerberus-panel.service
 DEFAULTS=/etc/default/cerberus
 LOG_DIR=/var/log/cerberus
 
 if [[ "${1:-}" == "--disable" ]]; then
+  systemctl disable --now cerberus-panel.service 2>/dev/null || true
   systemctl disable --now cerberus-stack.service 2>/dev/null || true
-  rm -f "$UNIT"
+  rm -f "$UNIT" "$PANEL_UNIT"
   systemctl daemon-reload
-  echo "已禁用并移除 $UNIT"
+  echo "已禁用并移除 $UNIT / $PANEL_UNIT"
   exit 0
 fi
 
@@ -34,7 +36,8 @@ if [[ ! -f "$DEFAULTS" ]]; then
 # cerberus 整机栈启动参数（传给 system.launch.py）
 # 例：定位到已保存地图
 #   LAUNCH_ARGS="localization:=amcl map:=/root/ros2_ws/src/cerberus_mapping/maps/room_1029.yaml initial_pose:=0,0,0"
-LAUNCH_ARGS="use_task:=true task_mode:=follow with_monitor:=false rviz:=false"
+# with_monitor:=true 才会起 monitor_node + remote_bridge（网页/远程控制的前提）
+LAUNCH_ARGS="use_task:=true task_mode:=follow with_monitor:=true rviz:=false"
 EOF
   chmod 0644 "$DEFAULTS"
   echo "已写入 $DEFAULTS"
@@ -71,11 +74,38 @@ WantedBy=multi-user.target
 EOF
 chmod 0644 "$UNIT"
 
-systemctl daemon-reload
-systemctl enable cerberus-stack.service
+# ---- 网页面板：独立单元，只跑 HTTP+MQTT 客户端，不拖慢整车栈 ----
+# 连本机 mosquitto（apt 安装的 mosquitto.service，监听 0.0.0.0:1883）。
+cat > "$PANEL_UNIT" <<EOF
+[Unit]
+Description=Cerberus web panel (http://0.0.0.0:8080)
+After=network-online.target mosquitto.service cerberus-stack.service
+Wants=network-online.target mosquitto.service
 
-echo "已启用 cerberus-stack.service"
+[Service]
+Type=simple
+WorkingDirectory=$WORKSPACE
+Environment=HOME=/root
+ExecStart=/usr/bin/python3 $WORKSPACE/TOOLS/web/panel.py --host 0.0.0.0 --port 8080 --broker 127.0.0.1 --broker-port 1883 --device cerberus_01
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:$LOG_DIR/panel.log
+StandardError=append:$LOG_DIR/panel.log
+
+[Install]
+WantedBy=multi-user.target
+EOF
+chmod 0644 "$PANEL_UNIT"
+
+systemctl daemon-reload
+systemctl enable cerberus-stack.service cerberus-panel.service
+
+# mosquitto 是 apt 包，自启安装时顺手确保它是启用的
+systemctl enable mosquitto.service 2>/dev/null || true
+
+echo "已启用 cerberus-stack.service / cerberus-panel.service"
 echo "  参数文件: $DEFAULTS"
-echo "  日志:     $LOG_DIR/stack.log"
-echo "  立即试跑: systemctl start cerberus-stack"
-echo "  看状态:   systemctl status cerberus-stack --no-pager"
+echo "  日志:     $LOG_DIR/stack.log  $LOG_DIR/panel.log"
+echo "  面板:     http://<车IP>:8080"
+echo "  立即试跑: systemctl start cerberus-stack cerberus-panel"
+echo "  看状态:   systemctl status cerberus-stack cerberus-panel --no-pager"
