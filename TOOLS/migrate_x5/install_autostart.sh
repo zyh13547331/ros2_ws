@@ -79,8 +79,8 @@ chmod 0644 "$UNIT"
 cat > "$PANEL_UNIT" <<EOF
 [Unit]
 Description=Cerberus web panel (http://0.0.0.0:8080)
-After=network-online.target mosquitto.service cerberus-stack.service
-Wants=network-online.target mosquitto.service
+After=network-online.target mosquitto.service cerberus-stack.service tailscaled.service
+Wants=network-online.target mosquitto.service tailscaled.service
 
 [Service]
 Type=simple

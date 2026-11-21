@@ -97,12 +97,15 @@ class Bridge:
         self.client.on_connect = self._on_connect
         self.client.on_disconnect = self._on_disconnect
         self.client.on_message = self._on_message
+        # 断线/启动时 broker 不可达都要能自愈：1s 起指数退避到 30s。
+        # 开机时 tailscale0 可能还没分配到 IP，用 connect() 会直接报
+        # “Network is unreachable”且此后永不重连（面板永远显示未连接）。
+        self.client.reconnect_delay_set(min_delay=1, max_delay=30)
         try:
-            self.client.connect(broker, port, keepalive=30)
+            self.client.connect_async(broker, port, keepalive=30)
+            self.client.loop_start()
         except Exception as exc:      # noqa: BLE001 - 页面要能显示原因
-            STATE['last_error'] = f'连接 broker {broker}:{port} 失败：{exc}'
-            return
-        self.client.loop_start()
+            STATE['last_error'] = f'启动 MQTT 客户端失败：{exc}'
 
     # ---- 回调 ----
     def _on_connect(self, client, userdata, flags, reason, *args):
