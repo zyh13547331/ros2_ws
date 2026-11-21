@@ -11,6 +11,7 @@
 | `sp_param.py` | 不经 daemon 直接改/读节点参数（录基线时关椭圆用） |
 | `fake_person.py` | 注入假人目标，调跟随模式 |
 | `topic_once.py` | 读一次任意话题 / 测频率 |
+| `chassis_check.py` | 底盘现场检查：`diag` 看诊断、`ramp` 扫速度测死区/左右对称、`move` 走一段、`estop` 验急停 |
 | `sensor_check.sh` / `start_stack.sh` / `stop_stack.sh` / `reset_stack.sh` | 传感器与整机栈运维 |
 | `web/panel.py` | 网页控制台（跟随 / 巡逻 / 停止 / 急停 / 方向键人工控制） |
 
@@ -51,8 +52,8 @@ python3 TOOLS/metrics.py 'runs/corridor_narrow*' --csv runs/metrics.csv
 
 ```bash
 python3 TOOLS/web/panel.py --host 0.0.0.0 --port 8080 \
-    --broker 127.0.0.1 --device cerberus_01
-# 浏览器打开 http://<车IP>:8080
+    --broker 100.103.205.8 --device cerberus_01
+# 浏览器打开 http://100.103.205.8:8080
 ```
 
 人工控制链路：网页 → MQTT `teleop.*` → `remote_bridge` → `cmd_vel_teleop`
