@@ -178,7 +178,9 @@ PAGE = """<!doctype html>
  button.stop{background:#3d1519;border-color:#7d2027}
  button.go{background:#14321c;border-color:#2b6a3a}
  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
- .pad button{margin:0;font-size:18px}
+ .pad button{margin:0;font-size:17px;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+ .pad button .ar{font-size:11px;color:var(--dim);margin-top:2px}
+ .pad button.on .ar{color:#cdeccd}
  kbd{font-family:ui-monospace,monospace;background:#11151d;padding:1px 5px;border-radius:4px;color:var(--dim)}
  pre{margin:6px 0 0;font-size:12px;color:var(--dim);white-space:pre-wrap;word-break:break-all;max-height:180px;overflow:auto}
  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px}
@@ -189,6 +191,13 @@ PAGE = """<!doctype html>
  .camrow button{width:auto;margin:0;padding:8px 12px;font-size:13px}
  .goalrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:2px 0 8px}
  .goalrow input{width:100%;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg);font:12px/1 ui-monospace,monospace}
+ /* 按下的键：高亮 + 内嵌，鼠标/键盘触发时都能看见 */
+ .pad button.on{background:#2f6b3d;border-color:#5ad17a;color:#fff;box-shadow:inset 0 2px 6px rgba(0,0,0,.5);transform:translateY(1px)}
+ .pad button{transition:background .08s,transform .05s}
+ .hint{display:flex;gap:6px;justify-content:center;margin-top:8px;font-size:11px;color:var(--dim)}
+ .hint kbd{min-width:22px;text-align:center}
+ #tvin{display:flex;gap:10px;justify-content:space-between;margin-top:8px;font:12px/1.4 ui-monospace,monospace;color:var(--dim)}
+ #tvin b{color:var(--ok);font-weight:500}
 </style></head><body>
 <header><div id="dot"></div><b>Cerberus</b><span id="conn" style="color:var(--dim)">连接中…</span>
 <span style="flex:1"></span><span id="mode" style="color:var(--warn)">模式 —</span></header>
@@ -206,11 +215,12 @@ PAGE = """<!doctype html>
  </section>
  <section class="card"><h2>人工控制</h2>
   <div class="pad">
-   <span></span><button data-t="f">▲</button><span></span>
-   <button data-t="l">◀</button><button data-t="s">■</button><button data-t="r">▶</button>
-   <span></span><button data-t="b">▼</button><span></span>
+   <span></span><button data-t="f">W<span class="ar">▲</span></button><span></span>
+   <button data-t="l">A<span class="ar">◀</span></button><button data-t="s">■<span class="ar">空格</span></button><button data-t="r">D<span class="ar">▶</span></button>
+   <span></span><button data-t="b">S<span class="ar">▼</span></button><span></span>
   </div>
-  <pre>按住方向键走，松开即停。急停按钮会锁存底盘。</pre>
+  <div class="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>按住走，松开停；方向键同效</span></div>
+  <div id="tvin"><span>发送 <b id="tvvx">0.00</b> m/s</span><span>转向 <b id="tvwz">0.00</b> rad/s</span><span id="tvst">就绪</span></div>
  </section>
  <section class="card"><h2>安全</h2>
   <button class="stop" onclick="cmd('safety.estop')">急停</button>
@@ -230,7 +240,10 @@ PAGE = """<!doctype html>
  <section class="card"><h2>回执 / 事件</h2><pre id="log"></pre></section>
 </main>
 <script>
-let teleopOn=false, timer=null, active=null;
+let teleopOn=false, timer=null;
+// 当前按下的动作集合：支持 W+D 这类“边走边转”，
+// 用 Set 而不是单个 active，否则同时按两个键会互相抵消。
+const held=new Set();
 const V=0.18, W=0.8;
 async function cmd(t,p){await post('/api/command',{command_type:t,payload:p||{}});}
 async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!j.ok){document.getElementById('err').textContent=j.message||'发送失败';}}
@@ -245,28 +258,70 @@ async function tele(vx,wz){
   if(!teleopOn){await post('/api/command',{command_type:'teleop.enable',payload:{}});teleopOn=true;}
   await post('/api/teleop',{vx,wz});
 }
-function hold(btn){
-  btn.addEventListener('pointerdown',e=>{e.preventDefault();active=btn.dataset.t;startTimer();});
-  ['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,()=>{if(active===btn.dataset.t){stopTimer();}}));
+// ---- 按键 -> 动作 ----
+// 用 e.code 而不是 e.key：不依赖输入法/大小写/键盘布局，W 就是 W。
+const KEYMAP={KeyW:'f',KeyS:'b',KeyA:'l',KeyD:'r',
+              ArrowUp:'f',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r',Space:'s'};
+
+function paintPad(){
+  document.querySelectorAll('.pad button').forEach(b=>
+    b.classList.toggle('on', held.has(b.dataset.t)));
 }
-function startTimer(){
-  // 不能在这里调 stopTimer()：它会 active=null，方向键按下去永远是 0 速度。
-  // 只清定时器，active 交给调用方（pointerdown 已经设好了）。
+
+function press(t){
+  if(held.has(t)) return;
+  held.add(t); paintPad();
+  if(!timer){tick(); timer=setInterval(tick,100);}
+}
+
+function release(t){
+  if(!held.delete(t)) return;
+  paintPad();
+  if(held.size===0) stopTimer();
+}
+
+function stopTimer(disable=true){
   if(timer){clearInterval(timer);timer=null;}
-  tick();
-  timer=setInterval(tick,100);
+  held.clear(); paintPad();
+  tele(0,0);
+  if(disable&&teleopOn){post('/api/command',{command_type:'teleop.disable',payload:{}});teleopOn=false;}
 }
-function stopTimer(disable=true){if(timer){clearInterval(timer);timer=null;}active=null;tele(0,0);if(disable&&teleopOn){post('/api/command',{command_type:'teleop.disable',payload:{}});teleopOn=false;}}
+
 let tickCount=0;
 function tick(){
-  // 每 1s 重发一次 enable：车端 teleop_timeout 只有 0.5s，网络抳动会把它
-  // 自动停掉，而本地 teleopOn 还是 true，之后的方向键会全被拒（NEED_ENABLE）。
+  // 每 1s 重发一次 enable：车端 teleop_timeout 只有 0.5s，网络抖动会把它
+  // 自动停掉，而本地 teleopOn 还是 true，之后的按键会全被拒（NEED_ENABLE）。
   if(tickCount++ % 10 === 0 && teleopOn){post('/api/command',{command_type:'teleop.enable',payload:{}});}
-  const m={f:[V,0],b:[-V*0.5,0],l:[0,W],r:[0,-W],s:[0,0]}[active||'s'];tele(m[0],m[1]);
+  // 空格优先：按下就是停，不与 W/A/D 叠加
+  const vx = held.has('s') ? 0 : (held.has('f')?V:0) + (held.has('b')?-V*0.5:0);
+  const wz = held.has('s') ? 0 : (held.has('l')?W:0) + (held.has('r')?-W:0);
+  document.getElementById('tvvx').textContent=vx.toFixed(2);
+  document.getElementById('tvwz').textContent=wz.toFixed(2);
+  document.getElementById('tvst').textContent=teleopOn?'接管中':'待发送';
+  tele(vx,wz);
 }
-document.querySelectorAll('.pad button').forEach(hold);
-document.addEventListener('keydown',e=>{const k={ArrowUp:'f',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r'}[e.key];if(k&&active!==k){active=k;startTimer();}});
-document.addEventListener('keyup',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))stopTimer();});
+
+document.querySelectorAll('.pad button').forEach(btn=>{
+  const t=btn.dataset.t;
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture?.(e.pointerId);press(t);});
+  ['pointerup','pointercancel'].forEach(ev=>btn.addEventListener(ev,()=>release(t)));
+  // 鼠标滑出按钮也要松手（已捕获指针时 pointerleave 不会响）
+  btn.addEventListener('lostpointercapture',()=>release(t));
+});
+
+document.addEventListener('keydown',e=>{
+  const t=KEYMAP[e.code];
+  if(!t) return;
+  // 正在输入框里打字（改 x/y 坐标）时不能把 W/A/S/D 当成开车
+  if(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  e.preventDefault();
+  if(e.repeat) return;          // 系统自动重复会每秒几十个，只认物理按下
+  press(t);
+});
+document.addEventListener('keyup',e=>{const t=KEYMAP[e.code]; if(t) release(t);});
+// 切标签页/失焦：键不会被 keyup 补发，必须松手，否则车会保持最后速度
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) stopTimer(); });
+window.addEventListener('blur',()=>stopTimer());
 const camDefault=`http://${location.hostname}:8090/stream?topic=/camera/color/image_raw&type=mjpeg&quality=60`;
 function setCam(){
   const el=document.getElementById('camurl');
