@@ -13,7 +13,7 @@ from cerberus_chassis.safety import SafetyManager
 from cerberus_chassis.velocity_intent import VelocityIntent
 from cerberus_chassis.diagnostics import ChassisDiagnostics
 from cerberus_chassis.seq_recovery import StaleSeqRecovery
-from cerberus_chassis.x5_protocol import CHASSIS_MAX_WHEEL_MMPS
+from cerberus_chassis.x5_protocol import CHASSIS_MAX_WHEEL_MMPS, FLAG_MOTION_EN
 
 
 class ChassisDriver(Node):
@@ -135,8 +135,15 @@ class ChassisDriver(Node):
         now = self.get_clock().now().to_msg()
         # 缓存最新帧，并在状态/故障码变化时打日志
         self.diag.on_frame(f)
-        # 检查“正在发使能但底盘停在 DISABLED”，必要时前跳下行序号
-        self.seq_recovery.observe(self.safety.is_enabled(), f.state)
+        # 检查“下行序号被判旧命令丢弃”，必要时前跳下行序号。
+        # 固件在“收到合法帧但不采纳命令”时仍会报 RUN + MOTION_EN，
+        # 所以必须把目标轮速与实际轮速一起交给它判断（见 seq_recovery.py）。
+        left, right = self.intent.targets()
+        self.seq_recovery.observe(
+            self.safety.is_enabled(), f.state,
+            motion_enabled=bool(f.flags & FLAG_MOTION_EN),
+            target_mmps=max(abs(left), abs(right)),
+            speed_mmps=max(abs(f.speed_left), abs(f.speed_right)))
 
         # 底盘不在受控运行状态时撤销速度意图。
         # 这里不能用「一帧不受控就立刻 clear()」：上行 100Hz、下行只有 50Hz，
