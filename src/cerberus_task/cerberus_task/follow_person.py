@@ -607,6 +607,11 @@ class FollowPerson(Node):
                 f'({msg.width}x{msg.height}, frame={self.camera_frame})')
 
     def _on_scan(self, msg):
+        # 非跟随模式不做三角函数预算：雷达 8.5Hz，每帧 np.arange+cos+sin
+        # 是白烧。切回 follow 后下一帧就恢复，不影响判障新鲜度
+        # （_scan_fresh 只在 active 分支里调用）。
+        if not self.active:
+            return
         inc = msg.angle_increment
         if inc <= 0.0 or not msg.ranges:
             return
@@ -653,6 +658,11 @@ class FollowPerson(Node):
         数据既省带宽又少一道转换。
         """
         if not self.use_depth:
+            return
+        # 非跟随模式不缓存深度。深度是 640x480 16UC1、~614KB/帧@10Hz，
+        # 光 rclpy 把 CDR 还原成 Image 就要拷 6MB/s；idle 时这份拷贝纯属浪费。
+        # 切回 follow 后 0.1s 内就有新帧，depth_stamp 的时效判断会自然过滤旧数据。
+        if not self.active:
             return
         try:
             if msg.encoding in ('16UC1', 'mono16'):
