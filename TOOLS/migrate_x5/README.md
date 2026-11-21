@@ -167,12 +167,12 @@ colcon build --symlink-install --packages-select cerberus_vision
 
 ## 3. 精确改动清单（4 个文件）
 
-| 文件:行 | 现值 | 改为 | 依据 |
-|---|---|---|---|
-| `src/cerberus_chassis/config/params.yaml:4` | `/dev/ttyS1` | `/dev/cerberus_chassis`（装 udev 后） | X5 40pin UART1，对应 Pin 8 TX / Pin 10 RX |
-| `src/cerberus_chassis/cerberus_chassis/chassis_driver.py:40` | `/dev/ttyS1` | 同上 | 默认值 |
-| `src/cerberus_chassis/launch/chassis_driver.launch.py:32` | `/dev/ttyS1` | 同上 | launch 默认值 |
-| `src/ydlidar_ros2_driver/params/X4.yaml:9` | ~~CP2102 by-id~~ 已改 `/dev/cerberus_lidar` | 不变 | udev 按 VID/PID 绑定 |
+| 文件:行 | 现值 | 依据 |
+|---|---|---|
+| `src/cerberus_chassis/config/params.yaml:4` | ✅ 已改 `/dev/cerberus_chassis` | X5 40pin UART1（Pin 8 TX / Pin 10 RX），udev 软链 → `/dev/ttyS1` |
+| `src/cerberus_chassis/cerberus_chassis/chassis_driver.py:37` | ✅ 已改同上 | 默认值 |
+| `src/cerberus_chassis/launch/chassis_driver.launch.py:32` | ✅ 已改同上 | launch 默认值 |
+| `src/ydlidar_ros2_driver/params/X4.yaml:9` | ✅ 已改 `/dev/cerberus_lidar` | udev 按 VID/PID 绑定 |
 | `src/cerberus_monitor/config/monitor_params.yaml:11,50` | `10.50.240.172` | X5 实际网段的 broker IP | 两处都要改 |
 | `src/cerberus_monitor/cerberus_monitor/monitor_node.py:38` | `10.50.240.172` | 同上 | 代码内硬编码，建议改为读参数 |
 | `src/cerberus_monitor/cerberus_monitor/remote_bridge.py:226` | `10.50.240.172` | 同上 | 同上 |
@@ -192,9 +192,17 @@ sudo bash TOOLS/migrate_x5/install_udev.sh
 
 > 接线：X5 40pin Pin 8（UART1_TXD）接 GD32 PA3（USART2_RX），X5 Pin 10（UART1_RXD）接 GD32 PA2（USART2_TX），GND 共地。接口为 3.3V TTL，必须 TX/RX 交叉。先用 `stty -F /dev/ttyS1 115200` 和环回测试确认端口可用；不要使用 `/dev/ttyS0` 系统调试口。
 
-### 启动延迟需要重调
+### 启动延迟已按 X5 实测重调（2026-11-21）
 
-`src/cerberus_bringup/launch/bringup.launch.py:971` 附近 `stagger` 的 6/12/16/18/20/22/26/34/38/44s 是按"3 核、load 20+"定的。X5 是 8 核 A55，启动更快，但 Nav2 单核性能更弱。第一轮保持原值跑通，再按实际启动耗时收紧，**不要一开始就改**。
+旧值 6/12/16/18/20/22/26/34/38/44s 是按"3 核、load 20+"定的。实测各阶段初始化
+只有 1~2s，旧值下 Nav2 在 37.9s 就全部 active，44s 里有 6s 是空等。
+
+现默认值：**5/10/14/15/18/20/20/28/26/32s**（chassis / lidar / camera / ekf /
+vision / slam / navigation / rviz / set_pose / task），实测 Nav2 在
+**31.9s** 完成 active，依赖顺序（相机早于视觉、定位早于导航）不变。
+
+重测方法：跑一次 `bringup.launch.py`，按日志里各节点首条 `[ts] [node]` 的相对
+时间排一遍，再留 3~4s 余量。
 
 ---
 

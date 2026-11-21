@@ -1,7 +1,9 @@
 # 底盘参数。改这里的值即可换车/换串口/重新标定，无需改代码
 chassis_driver:
   ros__parameters:
-    port: /dev/ttyS1  # 底盘串口：X5 上 40pin UART1 对应 ttyS1。
+    port: /dev/cerberus_chassis  # udev 软链 → /dev/ttyS1（40pin UART1）。
+                        # 用语义化名字后换板/换口只需改 udev 规则，不用动代码。
+                        # 没装规则时可临时改回 /dev/ttyS1。
                         # 接线：Pin 8(TX) -> GD32 PA3(RX)，Pin 10(RX) -> GD32 PA2(TX)。
                         # GND 共地。接口为 3.3V TTL，不要直连 5V 串口信号。
                         # 不要用 /dev/ttyS0（系统调试口，printk 会灌进底盘 RX），

@@ -34,7 +34,7 @@ class ChassisDriver(Node):
         #       X5 Pin 10 (RX) -> GD32 PA2 (USART2_TX)
         #       GND 共地。接口为 3.3V TTL，不要直连 5V 串口信号。
         # 接成 TX->TX、RX->RX 会完全静默（0 字节），容易误判成“没接好”。
-        self.declare_parameter('port', '/dev/ttyS1')
+        self.declare_parameter('port', '/dev/cerberus_chassis')
         self.declare_parameter('baud', 115200)
         self.declare_parameter('track_mm', 211)
         # cmd_vel 看门狗超时(s)，0=关闭。判定与恢复见 velocity_intent.py

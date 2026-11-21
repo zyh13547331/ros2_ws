@@ -3,7 +3,7 @@
 #
 # 用法：
 #   ros2 launch cerberus_chassis chassis_driver.launch.py
-#   ros2 launch cerberus_chassis chassis_driver.launch.py port:=/dev/ttyS1 track_mm:=211
+#   ros2 launch cerberus_chassis chassis_driver.launch.py port:=/dev/cerberus_chassis track_mm:=211
 #   ros2 launch cerberus_chassis chassis_driver.launch.py params_file:=/path/to/my.yaml
 import os
 
@@ -29,8 +29,9 @@ def generate_launch_description():
         # RDK X5 的 40pin UART1 是 Pin 8(TX)/Pin 10(RX)，对应 /dev/ttyS1。
         # /dev/ttyS0 是系统调试口，不要用于底盘通信。
         DeclareLaunchArgument(
-            'port', default_value='/dev/ttyS1',
-            description='底盘串口(X5 上是 /dev/ttyS1；备选 ttyS5；/dev/ttyUSB0 是雷达的口，别写错)'),
+            'port', default_value='/dev/cerberus_chassis',
+            description='底盘串口（udev 软链 /dev/cerberus_chassis → /dev/ttyS1；'
+                        '没装规则时可传 /dev/ttyS1；/dev/ttyUSB0 是雷达的口，别写错）'),
         DeclareLaunchArgument(
             'baud', default_value='115200',
             description='串口波特率'),

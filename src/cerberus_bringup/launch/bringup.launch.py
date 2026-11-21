@@ -1005,51 +1005,56 @@ def generate_launch_description():
                         '留空则不自动定位，需手动发 /initialpose'),
 
         # ---- 分步上电的延迟（秒），彼此必须递增且留足间隔 ----
-        # 默认节奏：底盘6 -> 雷达12 -> 相机16 -> EKF18 -> 视觉20
-        #           -> 定位链26 -> 导航链26+8=34 -> RViz34 -> 位姿38 -> 任务44
-        # 注意 34s 这个「导航链实际拉起时刻」：navigation.launch.py 内部
+        # 默认节奏（2026-11-21 X5 实测重调）：
+        #   底盘5 -> 雷达10 -> 相机14 -> EKF15 -> 视觉18
+        #   -> 定位20 -> 导航20+8=28 -> RViz28 -> 位姿26 -> 任务32
+        # 实测依据（/tmp/stack_full.log，旧值 6/12/16/18/20/22/26/34/38/44）：
+        #   每个阶段实际初始化只用 1~2s，旧值下 Nav2 在 37.9s 就已全部 active，
+        #   44s 的总时长里有 6s 是空等。新值把每段间隔压到 3~4s，
+        #   仍保留「相机早于视觉、定位早于导航」的依赖顺序。
+        # 注意 28s 这个「导航链实际拉起时刻」：navigation.launch.py 内部
         # 还会再错峰 8s，好让 map->odom 先存在（否则 planner_server 会卡死
         # 在 activate）。下面的 set_pose_delay 依赖的是 amcl 而不是 Nav2，
-        # 而 amcl 在 26s 就起来了，所以 38s 不用跟着后移。
+        # 而 amcl 在 20s 就起来了，所以 26s 不用跟着后移。
         DeclareLaunchArgument(
             'stagger', default_value='true',
             description='分步上电；false 表示所有延迟压成 0（排查用，会拉大电流）'),
         DeclareLaunchArgument(
-            'chassis_delay', default_value='6.0',
+            'chassis_delay', default_value='5.0',
             description='底盘启动延迟(s)，电流最大的部件'),
         DeclareLaunchArgument(
-            'lidar_delay', default_value='12.0',
+            'lidar_delay', default_value='10.0',
             description='雷达启动延迟(s)，电机启动也拉电流'),
         DeclareLaunchArgument(
-            'camera_delay', default_value='16.0',
+            'camera_delay', default_value='14.0',
             description='深度相机启动延迟(s)，需早于 vision_delay 且留约 4s '
                         '给 UVC 开流、发第一帧 camera_info'),
         DeclareLaunchArgument(
-            'ekf_delay', default_value='18.0',
+            'ekf_delay', default_value='15.0',
             description='EKF 启动延迟(s)，需晚于底盘和雷达'),
         DeclareLaunchArgument(
-            'vision_delay', default_value='20.0',
+            'vision_delay', default_value='18.0',
             description='视觉启动延迟(s)，相机+NPU 初始化吃电流'),
         DeclareLaunchArgument(
-            'slam_delay', default_value='22.0',
-            description='slam_toolbox 定位节点启动延迟(s)，需晚于 EKF(18s) '
-                        '并早于 navigation_delay(26s)，否则 Nav2 等不到 map->odom'),
+            'slam_delay', default_value='20.0',
+            description='slam_toolbox 定位节点启动延迟(s)，需晚于 EKF(15s) '
+                        '并早于 navigation_delay(20s)，否则 Nav2 等不到 map->odom'),
         DeclareLaunchArgument(
-            'navigation_delay', default_value='26.0',
+            'navigation_delay', default_value='20.0',
             description='Nav2 启动延迟(s)，需晚于 EKF、SLAM 和雷达。'
                         '这只是把定位链+导航链整体拉起来的时刻，'
                         '导航链内部还会再等 8s 才真正创建进程'),
         DeclareLaunchArgument(
-            'rviz_delay', default_value='34.0',
+            'rviz_delay', default_value='28.0',
             description='RViz 启动延迟(s)，纯显示但 CPU 占用高'),
         DeclareLaunchArgument(
-            'set_pose_delay', default_value='38.0',
+            'set_pose_delay', default_value='26.0',
             description='自动发初始位姿的延迟(s)，仅当给了 initial_pose 时生效；'
                         '必须晚于 navigation_delay 且留出定位节点激活时间（约 8~12s）'),
         DeclareLaunchArgument(
-            'task_delay', default_value='44.0',
-            description='任务层启动延迟(s)，必须晚于视觉(20s)和 Nav2'
-                        '（导航链实际拉起时刻 26+8=34s，激活再约 4s）；'
+            'task_delay', default_value='32.0',
+            description='任务层启动延迟(s)，必须晚于视觉(18s)和 Nav2'
+                        '（导航链实际拉起时刻 20+8=28s，激活再约 4s）；'
                         '本层一上来停在 idle，早一点晚一点只影响可切模式的时刻'),
 
         # 必须排在所有 DeclareLaunchArgument 之后、任何 include 之前：
