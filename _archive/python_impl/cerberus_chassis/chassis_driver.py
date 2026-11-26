@@ -1,6 +1,7 @@
 import os
 
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from std_srvs.srv import SetBool, Trigger
@@ -111,6 +112,11 @@ class ChassisDriver(Node):
         # “下行序号被判旧命令丢弃”的自动恢复，见 seq_recovery.py
         self.seq_recovery = StaleSeqRecovery(self.serial.seq_, self.get_logger())
 
+        # 关机标志：置 True 后串口线程的帧回调立即返回，避免 destroy_node()
+        # 之后还在 publish 触发 "publisher's context is invalid"（满载板上
+        # serial.stop() 的 join 会超时，线程还在 publish，必须靠这个标志兜底）。
+        self._stopping = False
+
         # 里程计发布者
         from nav_msgs.msg import Odometry
         self.pub_odom = self.create_publisher(Odometry, 'odom', 10)
@@ -141,8 +147,10 @@ class ChassisDriver(Node):
     # 串口帧到达
     def on_frame_received(self, f):
         # Ctrl-C 后串口线程还会把已收到的几帧回调进来，此时 context 已失效，
-        # 继续 publish 会刷一串 "publisher's context is invalid" 的 traceback
-        if not rclpy.ok():
+        # 继续 publish 会刷一串 "publisher's context is invalid" 的 traceback。
+        # 只查 rclpy.ok() 不够：destroy_node() 在 join 超时的线程还在 publish
+        # 时就执行了，句柄失效但 context 可能仍 ok，故用 _stopping 显式拦。
+        if self._stopping or not rclpy.ok():
             return
         now = self.get_clock().now().to_msg()
         # 缓存最新帧，并在状态/故障码变化时打日志
@@ -281,13 +289,19 @@ def main(args=None):
     try:
         node = ChassisDriver()
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         if node is not None:
+            # 先置停止标志让在途回调立刻返回，再停串口线程（join 会等它退出），
+            # 最后才 destroy_node，避免线程 publish 撞上已销毁的 publisher。
+            node._stopping = True
             node.serial.stop()
             node.destroy_node()
-        rclpy.shutdown()
+        # rclpy.spin 收到 SIGINT/SIGTERM 时已自行 shutdown 过 context，
+        # 再调一次会抛 "rcl_shutdown already called"。
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

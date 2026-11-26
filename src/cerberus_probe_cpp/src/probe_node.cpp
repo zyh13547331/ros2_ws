@@ -1,0 +1,359 @@
+#include "cerberus_probe_cpp/probe_node.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <nlohmann/json.hpp>
+
+namespace cerberus_probe_cpp
+{
+
+using json = nlohmann::json;
+
+namespace
+{
+double wall_now()
+{
+  return std::chrono::duration<double>(
+    std::chrono::system_clock::now().time_since_epoch()).count();
+}
+double mono_now()
+{
+  return std::chrono::duration<double>(
+    std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+}  // namespace
+
+ProbeNode::ProbeNode(
+  std::string stack_unit, std::string modules_file, bool restore_stack,
+  std::string ws_dir, std::string maps_dir, std::string save_script)
+: rclcpp::Node("ros_probe")
+{
+  modules_file_ = std::move(modules_file);
+  maps_dir_ = std::move(maps_dir);
+  proc_ = std::make_unique<ProcessCtl>(
+    std::move(stack_unit), std::move(ws_dir), std::move(save_script), restore_stack);
+
+  stamps_[0].first = "/scan";
+  stamps_[1].first = "/odom";
+  stamps_[2].first = "/camera/color/image_raw";
+
+  tf_buffer_ = std::make_shared<tf2_ros::Buffer>(get_clock());
+  tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
+
+  auto map_qos = rclcpp::QoS(rclcpp::KeepLast(1))
+    .transient_local().reliable();
+  sub_map_ = create_subscription<nav_msgs::msg::OccupancyGrid>(
+    "/map", map_qos,
+    [this](nav_msgs::msg::OccupancyGrid::ConstSharedPtr m) {on_map(m);});
+  sub_odom_ = create_subscription<nav_msgs::msg::Odometry>(
+    "/odom", 10,
+    [this](nav_msgs::msg::Odometry::ConstSharedPtr m) {on_odom(m);});
+  sub_batt_ = create_subscription<sensor_msgs::msg::BatteryState>(
+    "/battery_state", 10,
+    [this](sensor_msgs::msg::BatteryState::ConstSharedPtr m) {on_batt(m);});
+  sub_mode_ = create_subscription<std_msgs::msg::String>(
+    "/cerberus/mode/state", 10,
+    [this](std_msgs::msg::String::ConstSharedPtr m) {on_mode(m);});
+
+  auto be_qos = rclcpp::QoS(rclcpp::KeepLast(1)).best_effort();
+  sub_scan_ = create_subscription<sensor_msgs::msg::LaserScan>(
+    "/scan", be_qos,
+    [this](sensor_msgs::msg::LaserScan::ConstSharedPtr) {tick("/scan");});
+  // 相机帧率用 camera_info 测（与 image 同频），不订 image_raw：
+  // 订整帧 640x480x3 会给本已满载的板子凭空加一路 DDS 拷贝+反序列化
+  sub_info_ = create_subscription<sensor_msgs::msg::CameraInfo>(
+    "/camera/color/camera_info", be_qos,
+    [this](sensor_msgs::msg::CameraInfo::ConstSharedPtr) {
+      tick("/camera/color/image_raw");
+    });
+
+  RCLCPP_INFO(get_logger(), "ros_probe (C++) started");
+}
+
+void ProbeNode::on_map(const nav_msgs::msg::OccupancyGrid::ConstSharedPtr & m)
+{
+  std::lock_guard<std::mutex> lk(mutex_);
+  map_ = m;
+  map_at_ = wall_now();
+}
+
+void ProbeNode::on_odom(const nav_msgs::msg::Odometry::ConstSharedPtr & m)
+{
+  {
+    std::lock_guard<std::mutex> lk(mutex_);
+    odom_ = m;
+    odom_at_ = wall_now();
+  }
+  tick("/odom");
+}
+
+void ProbeNode::on_batt(const sensor_msgs::msg::BatteryState::ConstSharedPtr & m)
+{
+  std::lock_guard<std::mutex> lk(mutex_);
+  batt_ = m;
+  batt_at_ = wall_now();
+}
+
+void ProbeNode::on_mode(const std_msgs::msg::String::ConstSharedPtr & m)
+{
+  std::string s = m->data;
+  std::transform(s.begin(), s.end(), s.begin(),
+    [](unsigned char c) {return std::tolower(c);});
+  std::lock_guard<std::mutex> lk(mutex_);
+  mode_ = s;
+}
+
+void ProbeNode::on_info(const sensor_msgs::msg::CameraInfo::ConstSharedPtr &)
+{
+  tick("/camera/color/image_raw");
+}
+
+void ProbeNode::tick(const std::string & topic)
+{
+  std::lock_guard<std::mutex> lk(hz_mutex_);
+  for (auto & entry : stamps_) {
+    if (entry.first == topic) {
+      entry.second.push_back(mono_now());
+      if (entry.second.size() > 64) {
+        entry.second.pop_front();
+      }
+      return;
+    }
+  }
+}
+
+double ProbeNode::hz(const std::string & topic) const
+{
+  std::lock_guard<std::mutex> lk(hz_mutex_);
+  const double window = 5.0;
+  const double t0 = mono_now() - window;
+  for (const auto & entry : stamps_) {
+    if (entry.first != topic) {
+      continue;
+    }
+    int n = 0;
+    for (double t : entry.second) {
+      if (t >= t0) {
+        ++n;
+      }
+    }
+    return n > 0 ? std::round(n / window * 10.0) / 10.0 : 0.0;
+  }
+  return 0.0;
+}
+
+Snapshot ProbeNode::snapshot() const
+{
+  std::lock_guard<std::mutex> lk(mutex_);
+  Snapshot s;
+  s.map = map_;
+  s.map_at = map_at_;
+  s.odom = odom_;
+  s.odom_at = odom_at_;
+  s.batt = batt_;
+  s.batt_at = batt_at_;
+  s.mode = mode_;
+  return s;
+}
+
+double ProbeNode::map_age() const
+{
+  std::lock_guard<std::mutex> lk(mutex_);
+  return map_at_ > 0.0 ? (wall_now() - map_at_) : -1.0;
+}
+
+ModuleState ProbeNode::module_state() const
+{
+  return read_module_state(modules_file_);
+}
+
+bool ProbeNode::set_modules_json(
+  const std::string & updates_json, std::string & message)
+{
+  ModuleState st = read_module_state(modules_file_);
+  std::string err;
+  if (!apply_module_updates(st, updates_json, err)) {
+    message = err;
+    return false;
+  }
+  if (proc_->mapping_running()) {
+    message = "建图正在运行；请先停止建图，再修改整机模块";
+    return false;
+  }
+  if (!write_module_state(modules_file_, st, err)) {
+    message = "保存模块设置失败：" + err;
+    return false;
+  }
+  if (proc_->stack_active()) {
+    message = "配置已保存，整机栈正在重启并应用模块设置";
+    (void)proc_->control_stack("restart", message);
+    return true;
+  }
+  message = "配置已保存；整机栈当前未运行，启动时将应用";
+  return true;
+}
+
+std::string ProbeNode::modules_json() const
+{
+  const auto st = module_state();
+  return json{
+    {"ok", true},
+    {"modules", json::parse(module_state_json(st))},
+    {"stack_active", proc_->stack_active()},
+    {"mapping_running", proc_->mapping_running()},
+  }.dump();
+}
+
+std::string ProbeNode::status_json() const
+{
+  const auto st = module_state();
+  const double age = map_age();
+  const auto sv = proc_->save_state();
+  const bool mapping = proc_->mapping_running();
+
+  json maps = json::array();
+  for (const auto & m : list_maps(maps_dir_)) {
+    json files = json::array();
+    for (const auto & f : m.files) {
+      files.push_back(f);
+    }
+    maps.push_back(json{
+      {"name", m.name},
+      {"files", files},
+      {"has_grid", m.has_grid},
+      {"has_posegraph", m.has_posegraph},
+      {"mtime", m.mtime},
+    });
+  }
+
+  return json{
+    {"ok", true},
+    {"mapping_running", mapping},
+    {"mapping_args", proc_->mapping_args()},
+    {"stack_active", proc_->stack_active()},
+    {"stack_unit", "cerberus-stack.service"},
+    {"modules", json::parse(module_state_json(st))},
+    {"tf2", tf_buffer_ != nullptr},
+    {"maps", maps},
+    {"save", json{
+        {"running", sv.running},
+        {"code", sv.code < 0 ? json(nullptr) : json(sv.code)},
+        {"log", sv.log},
+        {"age", sv.age < 0.0 ? json(nullptr) : json(sv.age)},
+      }},
+    {"map_age", age < 0.0 ? json(nullptr) : json(std::round(age * 10.0) / 10.0)},
+  }.dump();
+}
+
+std::string ProbeNode::system_json() const
+{
+  auto names = get_node_names();
+  std::sort(names.begin(), names.end());
+  names.erase(std::unique(names.begin(), names.end()), names.end());
+
+  const auto topics = get_topic_names_and_types();
+  const auto services = get_service_names_and_types();
+  const auto snap = snapshot();
+
+  // 与 rclpy 的 Node.get_node_names() 对齐：它返回的是「节点名」，
+  // 不含命名空间、也没有前导 "/"（rclcpp 的 get_node_names() 返回的是
+  // 完整限定名 "/ns/name"）。这里取 basename，保持前端输出与 Python 版一致。
+  json node_list = json::array();
+  for (const auto & n : names) {
+    const auto pos = n.rfind('/');
+    const std::string base = (pos == std::string::npos) ? n : n.substr(pos + 1);
+    if (base.empty() || base == "_") {
+      continue;
+    }
+    // 注意：Python 版的过滤条件写的是 startswith('/ros_probe')，
+    // 而它的名字本身不带 '/'，所以实际上并没有过滤掉 ros_probe。
+    // 这里保持同样行为（不过滤），A/B 对比时节点清单才完全一致。
+    node_list.push_back(base);
+  }
+  json topic_list = json::array();
+  for (const auto & kv : topics) {
+    json types = json::array();
+    for (const auto & t : kv.second) {
+      types.push_back(t);
+    }
+    const std::string & tn = kv.first;
+    topic_list.push_back(json{
+        {"name", (tn.empty() || tn[0] == '/') ? tn : ("/" + tn)},
+        {"types", types}});
+  }
+  json service_list = json::array();
+  for (const auto & kv : services) {
+    const std::string & s = kv.first;
+    service_list.push_back((s.empty() || s[0] == '/') ? s : ("/" + s));
+  }
+
+  json batt = nullptr;
+  double batt_age = -1.0;
+  if (snap.batt) {
+    batt = json{
+      {"voltage", snap.batt->voltage},
+      {"percentage", snap.batt->percentage},
+    };
+    batt_age = wall_now() - snap.batt_at;
+  }
+
+  const double age = map_age();
+  return json{
+    {"node_count", node_list.size()},
+    {"nodes", node_list},
+    {"topic_count", topic_list.size()},
+    {"topics", topic_list},
+    {"service_count", service_list.size()},
+    {"services", service_list},
+    {"mode", snap.mode},
+    {"battery", batt},
+    {"battery_age", batt_age < 0.0 ? json(nullptr) : json(std::round(batt_age * 10.0) / 10.0)},
+    {"rates", json{
+        {"scan_hz", hz("/scan")},
+        {"odom_hz", hz("/odom")},
+        {"camera_hz", hz("/camera/color/image_raw")},
+      }},
+    {"mapping_running", proc_->mapping_running()},
+    {"map_age", age < 0.0 ? json(nullptr) : json(std::round(age * 10.0) / 10.0)},
+  }.dump();
+}
+
+std::string ProbeNode::map_png(int scale) const
+{
+  const auto snap = snapshot();
+  if (!snap.map) {
+    RenderMeta meta;
+    return render_map_png(nav_msgs::msg::OccupancyGrid(), std::nullopt, scale, &meta);
+  }
+  // 车位姿：优先 TF map->base；退化到 /odom 只在建图模式下允许
+  std::optional<Pose2D> robot;
+  const auto t_mo = tf_latest(tf_buffer_, "map", "odom");
+  if (t_mo) {
+    auto base = tf_latest(tf_buffer_, "odom", "base_footprint");
+    if (!base) {
+      base = tf_latest(tf_buffer_, "odom", "base_link");
+    }
+    if (base) {
+      robot = compose(*t_mo, *base);
+    }
+  } else {
+    const auto direct = tf_latest(tf_buffer_, "map", "base_footprint");
+    if (direct) {
+      robot = to_xyaw(*direct);
+    }
+  }
+  if (!robot && proc_->mapping_running() && snap.odom &&
+    (wall_now() - snap.odom_at) < 3.0)
+  {
+    const auto & p = snap.odom->pose.pose.position;
+    const auto & q = snap.odom->pose.pose.orientation;
+    robot = Pose2D{p.x, p.y,
+        std::atan2(2.0 * (q.w * q.z + q.x * q.y),
+        1.0 - 2.0 * (q.y * q.y + q.z * q.z))};
+  }
+  RenderMeta meta;
+  return render_map_png(*snap.map, robot, scale, &meta);
+}
+
+}  // namespace cerberus_probe_cpp

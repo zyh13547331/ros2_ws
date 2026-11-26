@@ -34,10 +34,14 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            # 可执行文件名与节点名同为 monitor_node：ros2 run cerberus_monitor monitor_node
-            'monitor_node = cerberus_monitor.monitor_node:main',
-            # 业务逻辑与遥测搬运分开：remote_bridge 解释命令并调 ROS 接口
-            'remote_bridge = cerberus_monitor.remote_bridge:main',
+            # monitor_node / remote_bridge 已移植为 cerberus_monitor_cpp
+            # （monitor_impl:=cpp）。Python 实现归档在
+            # _archive/python_impl/cerberus_monitor/。
+            # 网页控制台三件套仍在用：panel（systemd 直接跑）、cam_server
+            # （MJPEG 服务）。ros_probe 已由 cerberus_probe_cpp 接管，
+            # 入口一并摘掉。
+            'panel = cerberus_monitor.panel:main',
+            'cam_server = cerberus_monitor.cam_server:main',
         ],
     },
 )

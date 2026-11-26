@@ -151,6 +151,7 @@ def _setup(context):
 
     bringup_args = {
         'use_task': LaunchConfiguration('use_task'),
+        'follow_impl': LaunchConfiguration('follow_impl'),
         'task_mode': LaunchConfiguration('task_mode'),
         'use_navigation': LaunchConfiguration('use_navigation'),
         'use_lidar': LaunchConfiguration('use_lidar'),
@@ -204,7 +205,10 @@ def _setup(context):
     # monitor_impl 决定用哪套实现。两套的节点名、话题名、参数名完全一致，
     # 网页与云端 MQTT 无感。默认 python 保持现有行为；切 cpp 后
     # monitor_node 22.7%->2.9%、remote_bridge 58%->7.9%（实测）。
-    monitor_impl = (_value(context, 'monitor_impl') or 'python').strip().lower()
+    # 默认 cpp：Python 实现已归档到 _archive/python_impl/cerberus_monitor/，
+    # 入口也从 cerberus_monitor/setup.py 摘掉了。默认给 python 会让
+    # monitor_node / remote_bridge 一开机就 StopIteration（遥测全断）。
+    monitor_impl = (_value(context, 'monitor_impl') or 'cpp').strip().lower()
     monitor_pkg = ('cerberus_monitor_cpp' if monitor_impl == 'cpp'
                    else 'cerberus_monitor')
     monitor = TimerAction(
@@ -263,6 +267,11 @@ def generate_launch_description():
     mqtt = _monitor_defaults()
     return LaunchDescription([
         # ---- 车辆侧（透传给 bringup.launch.py）----
+        DeclareLaunchArgument(
+            'follow_impl', default_value='cpp',
+            description='跟随节点实现：cpp（cerberus_follow_cpp，默认）或 '
+                        'python（cerberus_task，已归档、仅作对比基线）。'
+                        '实测 CPU 52.7% -> 约 8%，节点名/话题名/参数名一致'),
         DeclareLaunchArgument(
             'use_task', default_value='true',
             description='是否启动任务层（mode_manager + 跟随节点）。'
@@ -331,7 +340,7 @@ def generate_launch_description():
             description='是否启动 remote_bridge（命令下行）。'
                         'false 时只有遥测上行，收不到任何控制命令'),
         DeclareLaunchArgument(
-            'monitor_impl', default_value='python',
+            'monitor_impl', default_value='cpp',
             description='监控链路实现：python（cerberus_monitor）或 '
                         'cpp（cerberus_monitor_cpp）。两者节点名/话题名/参数名'
                         '完全一致，网页与云端无感。cpp 版实测 monitor_node '

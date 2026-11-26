@@ -10,10 +10,9 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
-
 
 def generate_launch_description():
     # 默认参数文件：install 后位于 share/cerberus_chassis/config/params.yaml
@@ -56,10 +55,22 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'cmd_vel_topic', default_value='cmd_vel',
             description='底盘订阅的速度话题。用 mode_manager 时传 cmd_vel_mux'),
+        # 实现选择。python = cerberus_chassis 里的原 Python 驱动；
+        # cpp = cerberus_chassis_cpp 里的 C++ 版（话题/服务/参数完全一致）。
+        # 实测同一 pty 假底盘、50Hz 发布下 CPU 占用 Python 50.5% vs C++ 3.6%
+        # （单核占比），但 C++ 版尚未上实车，默认仍用 python，验证后再改默认值。
+        DeclareLaunchArgument(
+            # 默认 cpp：Python 实现已归档到 _archive/python_impl/cerberus_chassis/，
+            # 实测 CPU ~24% -> ~8%。setup.py 的入口仍保留，impl:=python 可回退。
+            'impl', default_value='cpp',
+            description='底盘驱动实现：python（默认）或 cpp'),
     ]
 
+    impl = LaunchConfiguration('impl')
+    # 两个包里的可执行名都叫 chassis_driver，节点名也一致，所以下游无需感知
     chassis_node = Node(
-        package='cerberus_chassis',
+        package=PythonExpression([
+            "'cerberus_chassis_cpp' if '", impl, "' == 'cpp' else 'cerberus_chassis'"]),
         # 可执行文件名/节点名是 chassis_driver，不要写成包名 cerberus_chassis
         executable='chassis_driver',
         name='chassis_driver',

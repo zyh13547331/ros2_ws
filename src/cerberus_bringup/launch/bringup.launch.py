@@ -751,6 +751,9 @@ def generate_launch_description():
                 # 全局/局部跟随开关：false 时 task.launch 会把 follow_person
                 # 的 use_nav2 覆盖成 false，与本文件强制/关闭 Nav2 的行为对齐。
                 ('follow_force_nav2', LaunchConfiguration('follow_force_nav2')),
+                # 跟随节点实现：cpp（默认，cerberus_follow_cpp）或 python。
+                # 两版节点名/话题名/参数名一致，切这里不用改别处。
+                ('follow_impl', LaunchConfiguration('follow_impl')),
             ],
         )
     else:
@@ -1047,7 +1050,9 @@ def generate_launch_description():
         # 实测同一 pty 假底盘、odom/imu 各 50Hz 时单核占用 50.5% -> 3.6%。
         # 尚未上实车验证，所以默认仍是 python，验证后把这行默认值改成 cpp 即可。
         DeclareLaunchArgument(
-            'chassis_impl', default_value='python',
+            # 默认 cpp：Python 实现已归档到 _archive/python_impl/cerberus_chassis/，
+            # 实测 CPU ~24% -> ~8%。impl:=python 仍可回退。
+            'chassis_impl', default_value='cpp',
             description='底盘驱动实现：python（默认）或 cpp'),
         DeclareLaunchArgument(
             'lidar_delay', default_value='10.0',

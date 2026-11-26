@@ -1,0 +1,75 @@
+// systemd 整机栈互斥 + 建图进程 + 地图保存进程。
+// 1:1 移植自 ros_probe.py 的 _systemctl/stack_active/_ensure_stack_stopped/
+// _restore_stack/start_mapping/stop_mapping/mapping_running/_pgrep_mapping/
+// save_map/save_state。
+//
+// 设计要点（都是踩过的坑）：
+//  * 建图要占同一个雷达串口和 odom->base TF，起建图前必须停整机栈，
+//    停建图后恢复，否则双进程抢串口 / 双 TF 发布者。
+//  * 建图进程用 setsid 起独立进程组，stop 时对整组发 SIGINT，
+//    等价于在 launch 终端按 Ctrl+C，让 ros2 launch 自己优雅收尾。
+//  * 探针重启后内存句柄丢失，但建图进程还在跑（孤儿）：必须用 pgrep 实查，
+//    否则 UI 显示"未运行"而雷达还被占着。
+#pragma once
+
+#include <sys/types.h>
+
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace cerberus_probe_cpp
+{
+
+struct SaveState
+{
+  bool running = false;
+  int code = -1;          // -1 表示还没跑过
+  std::string log;
+  double age = -1.0;
+};
+
+class ProcessCtl
+{
+public:
+  ProcessCtl(std::string stack_unit, std::string ws_dir,
+    std::string save_script, bool restore_after_stop);
+
+  // ---- systemd 整机栈 ----
+  bool stack_active() const;
+  bool control_stack(const std::string & action, std::string & message);
+  bool ensure_stack_stopped(std::string & reason);
+  void restore_stack();
+
+  // ---- 建图进程 ----
+  bool start_mapping(const std::string & backend, bool use_task,
+    const std::string & task_mode, bool rviz, bool restore_stack,
+    std::string & message);
+  bool stop_mapping(int restore_stack /*-1=沿用上次*/, std::string & message);
+  bool mapping_running() const;
+  std::string mapping_args() const;
+
+  // ---- 地图保存 ----
+  bool save_map(const std::string & name, std::string & message);
+  SaveState save_state() const;
+
+private:
+  std::vector<int> pgrep_mapping() const;
+  int systemctl(const std::vector<std::string> & args, int timeout_s,
+    std::string * out_err = nullptr) const;
+
+  std::string stack_unit_;
+  std::string ws_dir_;
+  std::string save_script_;
+  bool restore_after_ = true;
+
+  mutable std::mutex mutex_;
+  pid_t mapping_pid_ = -1;          // 本进程拉起的建图（进程组 id）
+  std::string mapping_args_;
+
+  pid_t save_pid_ = -1;
+  std::string save_log_;
+  double save_at_ = 0.0;
+};
+
+}  // namespace cerberus_probe_cpp

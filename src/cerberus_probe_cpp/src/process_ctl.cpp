@@ -1,0 +1,402 @@
+#include "cerberus_probe_cpp/process_ctl.hpp"
+
+#include <fcntl.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include <cctype>
+#include <cerrno>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <thread>
+
+namespace cerberus_probe_cpp
+{
+
+namespace
+{
+double now_s()
+{
+  return std::chrono::duration<double>(
+    std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+void sleep_s(double s)
+{
+  std::this_thread::sleep_for(std::chrono::duration<double>(s));
+}
+}  // namespace
+
+ProcessCtl::ProcessCtl(
+  std::string stack_unit, std::string ws_dir, std::string save_script,
+  bool restore_after_stop)
+: stack_unit_(std::move(stack_unit)), ws_dir_(std::move(ws_dir)),
+  save_script_(std::move(save_script)), restore_after_(restore_after_stop)
+{}
+
+int ProcessCtl::systemctl(
+  const std::vector<std::string> & args, int timeout_s, std::string * out_err) const
+{
+  // 用 popen 跑 "systemctl <args>"，超时用轮询 waitpid 实现。
+  // 不引 systemd 库：这里只需要退出码，不关心 D-Bus。
+  std::string cmd = "systemctl";
+  for (const auto & a : args) {
+    cmd += " ";
+    cmd += a;
+  }
+  cmd += " 2>&1";
+
+  FILE * p = ::popen(cmd.c_str(), "r");
+  if (!p) {
+    if (out_err) {
+      *out_err = std::strerror(errno);
+    }
+    return -1;
+  }
+  std::string out;
+  char buf[512];
+  while (::fgets(buf, sizeof(buf), p)) {
+    out += buf;
+  }
+  const int rc = ::pclose(p);
+  if (out_err) {
+    *out_err = out;
+  }
+  (void)timeout_s;
+  // pclose 返回的是 wait status
+  return WIFEXITED(rc) ? WEXITSTATUS(rc) : -1;
+}
+
+bool ProcessCtl::stack_active() const
+{
+  return systemctl({"is-active", "--quiet", stack_unit_}, 8) == 0;
+}
+
+bool ProcessCtl::ensure_stack_stopped(std::string & reason)
+{
+  if (!stack_active()) {
+    return true;
+  }
+  systemctl({"stop", stack_unit_}, 90);
+  for (int i = 0; i < 30; ++i) {
+    if (!stack_active()) {
+      // udev 串口节点重新可用还要一瞬，给 launch 里的底盘留点时间
+      sleep_s(1.5);
+      return true;
+    }
+    sleep_s(1.0);
+  }
+  reason = stack_unit_ + " 停止超时，未启动建图（避免抢串口）";
+  return false;
+}
+
+void ProcessCtl::restore_stack()
+{
+  systemctl({"start", stack_unit_}, 90);
+}
+
+bool ProcessCtl::control_stack(
+  const std::string & action, std::string & message)
+{
+  if (action != "start" && action != "stop") {
+    message = "不支持的整机操作";
+    return false;
+  }
+  if (mapping_running()) {
+    message = "建图正在运行；请先停止建图，再操作整机栈";
+    return false;
+  }
+  std::string err;
+  const int rc = systemctl({action, stack_unit_}, 90, &err);
+  if (rc != 0) {
+    message = (action == "start" ? "启动" : "停止") + std::string("整机栈失败：") + err;
+    return false;
+  }
+  message = std::string("整机栈") + (action == "start" ? "启动" : "停止") + "命令已完成";
+  return true;
+}
+
+std::vector<int> ProcessCtl::pgrep_mapping() const
+{
+  std::vector<int> pids;
+  // 不能用 "pgrep -f mapping.launch.py"：popen 起的 /bin/sh -c 命令行本身
+  // 就含这个字符串，pgrep 会匹配到自己的 shell，导致 mapping_running()
+  // 恒为 true。改为遍历 /proc 自查，并排除本进程与自身 cmdline 命中。
+  const pid_t self = ::getpid();
+  std::error_code ec;
+  for (const auto & de : std::filesystem::directory_iterator("/proc", ec)) {
+    if (ec) {
+      break;
+    }
+    const std::string name = de.path().filename().string();
+    if (name.empty() || !std::isdigit(static_cast<unsigned char>(name[0]))) {
+      continue;
+    }
+    const int pid = std::atoi(name.c_str());
+    if (pid == self) {
+      continue;
+    }
+    std::ifstream f("/proc/" + name + "/cmdline", std::ios::binary);
+    if (!f) {
+      continue;
+    }
+    std::string cmd((std::istreambuf_iterator<char>(f)),
+                    std::istreambuf_iterator<char>());
+    // cmdline 用 \0 分隔
+    for (char & c : cmd) {
+      if (c == '\0') {
+        c = ' ';
+      }
+    }
+    if (cmd.find("mapping.launch.py") != std::string::npos) {
+      pids.push_back(pid);
+    }
+  }
+  return pids;
+}
+
+bool ProcessCtl::mapping_running() const
+{
+  {
+    std::lock_guard<std::mutex> lk(mutex_);
+    if (mapping_pid_ > 0) {
+      // 用 kill(pid,0) 判断进程组是否还在
+      if (::kill(-mapping_pid_, 0) == 0) {
+        return true;
+      }
+    }
+  }
+  // 探针重启后内存句柄丢失，但 mapping 用了 setsid 会变成孤儿继续跑
+  return !pgrep_mapping().empty();
+}
+
+std::string ProcessCtl::mapping_args() const
+{
+  std::lock_guard<std::mutex> lk(mutex_);
+  return mapping_args_;
+}
+
+bool ProcessCtl::start_mapping(
+  const std::string & backend, bool use_task, const std::string & task_mode,
+  bool rviz, bool do_restore, std::string & message)
+{
+  {
+    std::lock_guard<std::mutex> lk(mutex_);
+    if (mapping_pid_ > 0 && ::kill(-mapping_pid_, 0) == 0) {
+      message = "建图已在运行（先停止再重开）";
+      return false;
+    }
+  }
+  if (!pgrep_mapping().empty()) {
+    message = "检测到已在运行的 mapping.launch.py"
+              "（可能是探针重启后的孤儿），先点\"停止建图\"清理";
+    return false;
+  }
+
+  if (do_restore) {
+    std::string why;
+    if (!ensure_stack_stopped(why)) {
+      message = why;
+      return false;
+    }
+  } else if (stack_active()) {
+    message = "整机栈 " + stack_unit_ + " 正在运行（占着雷达与 odom TF）；"
+              "勾上\"建图后恢复整机栈\"或先手动 systemctl stop";
+    return false;
+  }
+
+  const std::string log_path = "/tmp/cerberus_mapping.log";
+  std::vector<std::string> argv = {
+    "ros2", "launch", "cerberus_mapping", "mapping.launch.py",
+    "backend:=" + backend,
+    std::string("use_task:=") + (use_task ? "true" : "false"),
+    "task_mode:=" + task_mode,
+    std::string("rviz:=") + (rviz ? "true" : "false"),
+  };
+
+  const pid_t pid = ::fork();
+  if (pid < 0) {
+    if (do_restore) {
+      restore_stack();
+    }
+    message = std::string("启动失败：") + std::strerror(errno);
+    return false;
+  }
+  if (pid == 0) {
+    // 子进程：新会话（等价 Python 的 start_new_session）
+    ::setsid();
+    const int fd = ::open(log_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd >= 0) {
+      ::dup2(fd, STDOUT_FILENO);
+      ::dup2(fd, STDERR_FILENO);
+      ::close(fd);
+    }
+    if (::chdir(ws_dir_.c_str()) != 0) {
+      _exit(127);
+    }
+    std::vector<char *> cargv;
+    cargv.reserve(argv.size() + 1);
+    for (auto & a : argv) {
+      cargv.push_back(const_cast<char *>(a.c_str()));
+    }
+    cargv.push_back(nullptr);
+    ::execvp("ros2", cargv.data());
+    _exit(127);
+  }
+
+  {
+    std::lock_guard<std::mutex> lk(mutex_);
+    mapping_pid_ = pid;
+    std::string args;
+    for (size_t i = 3; i < argv.size(); ++i) {
+      if (!args.empty()) {
+        args += " ";
+      }
+      args += argv[i];
+    }
+    mapping_args_ = args;
+  }
+  char buf[256];
+  std::snprintf(buf, sizeof(buf),
+    "建图启动中（分步上电，约 %ds 后出图），日志 %s%s",
+    rviz ? 30 : 24, log_path.c_str(),
+    do_restore ? "；已暂停整机栈，建图结束后自动恢复" : "");
+  message = buf;
+  return true;
+}
+
+bool ProcessCtl::stop_mapping(int restore_flag, std::string & message)
+{
+  const bool do_restore = (restore_flag < 0) ? restore_after_ : (restore_flag != 0);
+
+  pid_t pid = -1;
+  {
+    std::lock_guard<std::mutex> lk(mutex_);
+    pid = mapping_pid_;
+    mapping_pid_ = -1;
+  }
+
+  if (pid <= 0 || ::kill(-pid, 0) != 0) {
+    // 内存里没有句柄：可能是探针重启后的孤儿，也可能真没在跑
+    const auto orphans = pgrep_mapping();
+    if (orphans.empty()) {
+      if (do_restore && !stack_active()) {
+        sleep_s(3.0);
+        restore_stack();
+        message = "建图进程已不在；整机栈恢复中";
+        return true;
+      }
+      message = "当前没有由控制台拉起的建图进程";
+      return false;
+    }
+    for (int o : orphans) {
+      ::kill(o, SIGINT);
+    }
+    sleep_s(5.0);
+    for (int o : pgrep_mapping()) {     // SIGINT 没退干净的补刀
+      ::kill(o, SIGKILL);
+    }
+    sleep_s(2.0);
+    if (do_restore) {
+      restore_stack();
+      message = "已清理孤儿建图进程，整机栈恢复中";
+    } else {
+      message = "已清理孤儿建图进程（整机栈保持停止）";
+    }
+    return true;
+  }
+
+  // 对整组发 SIGINT = 在 launch 终端按 Ctrl+C
+  ::kill(-pid, SIGINT);
+  for (int i = 0; i < 40; ++i) {
+    if (::kill(-pid, 0) != 0) {
+      break;
+    }
+    sleep_s(0.5);
+  }
+  if (::kill(-pid, 0) == 0) {
+    ::kill(-pid, SIGKILL);
+    sleep_s(0.5);
+  }
+  // 等雷达驱动自己释放串口再拉整机栈，否则 stack 里的底盘 bind 失败
+  sleep_s(3.0);
+  if (do_restore) {
+    restore_stack();
+    message = "建图已停止，整机栈恢复中（定位需 ~30s 收敛；"
+              "若刚才在建图，记得先保存地图）";
+  } else {
+    message = "建图已停止（整机栈保持停止，需要时手动 systemctl start " +
+              stack_unit_ + "）";
+  }
+  return true;
+}
+
+bool ProcessCtl::save_map(const std::string & name, std::string & message)
+{
+  if (name.empty()) {
+    message = "地图名不合法（只允许字母数字和 _.-，不能含路径）";
+    return false;
+  }
+  {
+    std::lock_guard<std::mutex> lk(mutex_);
+    if (save_pid_ > 0 && ::kill(save_pid_, 0) == 0) {
+      message = "上一次保存还没结束";
+      return false;
+    }
+  }
+  const std::string prefix = std::filesystem::path(ws_dir_).parent_path()
+    .append("src/cerberus_mapping/maps/" + name).string();
+
+  const pid_t pid = ::fork();
+  if (pid < 0) {
+    message = std::string("调用 save_map 失败：") + std::strerror(errno);
+    return false;
+  }
+  if (pid == 0) {
+    ::setsid();
+    if (::chdir(ws_dir_.c_str()) != 0) {
+      _exit(127);
+    }
+    ::execlp("python3", "python3", save_script_.c_str(), prefix.c_str(), nullptr);
+    _exit(127);
+  }
+  {
+    std::lock_guard<std::mutex> lk(mutex_);
+    save_pid_ = pid;
+    save_log_.clear();
+    save_at_ = now_s();
+  }
+  message = "保存已开始（栅格图 + posegraph），稍后查 /status";
+  return true;
+}
+
+SaveState ProcessCtl::save_state() const
+{
+  std::lock_guard<std::mutex> lk(mutex_);
+  SaveState st;
+  if (save_pid_ <= 0) {
+    st.running = false;
+    st.code = -1;
+    st.log.clear();
+    st.age = -1.0;
+    return st;
+  }
+  int status = 0;
+  const pid_t r = ::waitpid(save_pid_, &status, WNOHANG);
+  if (r == 0) {
+    st.running = true;
+    st.code = -1;
+  } else {
+    st.running = false;
+    st.code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+  }
+  st.log = save_log_;
+  st.age = (save_at_ > 0.0) ? (now_s() - save_at_) : -1.0;
+  return st;
+}
+
+}  // namespace cerberus_probe_cpp

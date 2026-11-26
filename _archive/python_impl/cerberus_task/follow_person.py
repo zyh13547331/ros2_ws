@@ -61,6 +61,7 @@ import time
 
 import numpy as np
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from action_msgs.msg import GoalStatus
 from cerberus_msgs.msg import DetectionArray, TaskStatus
 from geometry_msgs.msg import PoseStamped, Twist
@@ -1221,6 +1222,11 @@ class FollowPerson(Node):
     # ---------- 局部跟随（不依赖地图）---------
 
     def _publish_velocity(self, linear, angular):
+        # 关机路径：rclpy.spin 收到 SIGINT/SIGTERM 后已自行 shutdown context，
+        # 此时 finally 里的 stop_navigation 还会 publish，会撞 "publisher's
+        # context is invalid"。context 没了就直接不发了（车反正要停）。
+        if not rclpy.ok():
+            return
         msg = Twist()
         msg.linear.x = float(linear)
         msg.angular.z = float(angular)
@@ -1756,7 +1762,7 @@ def main(args=None):
     node = FollowPerson()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         node.stop_navigation()

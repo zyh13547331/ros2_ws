@@ -37,8 +37,17 @@ from launch_ros.actions import Node
 # waypoint（语音/远程下发目标点）直接借用 Nav2（速度源 cmd_vel），没有独立任务节点；
 # 以后补上任务节点只需在这个表里加一行，仲裁器和整机链路都不用动。
 # 注：patrol 巡逻模式已随"商场导购"方向调整移除，历史见 Ai 分支。
+# 同一个模式可以有多种实现，按 follow_impl 选。两套的节点名、话题名、
+# 参数名完全一致，mode_manager / 网页 / 云端都无感。
+# cpp = cerberus_follow_cpp/follow_person（实测 52.7% -> 约 8% CPU）
 MODE_NODES = {
-    'follow': ('cerberus_task', 'follow_person', 'follow_person'),
+    'follow': {
+        # python 版已归档到 _archive/python_impl/cerberus_task/，
+        # 入口也已从 setup.py 摘掉 —— 保留这个键只为让 follow_impl:=python
+        # 给出明确的「已归档」提示，而不是一个难懂的「找不到可执行」。
+        'python': ('cerberus_task', 'follow_person', 'follow_person'),
+        'cpp': ('cerberus_follow_cpp', 'follow_person', 'follow_person'),
+    },
 }
 
 VALID_MODES = ('idle', 'follow', 'waypoint', 'estop', 'teleop')
@@ -55,6 +64,13 @@ def _launch(context):
     params_file = LaunchConfiguration('task_params').perform(context)
     start_nodes = LaunchConfiguration('start_mode_nodes').perform(
         context).strip().lower() in ('true', '1', 'yes')
+    # 全局(true)/局部(false)跟随。覆盖 task_params.yaml 里的 use_nav2，
+    # 保证与 bringup 是否强制起 Nav2 完全一致：否则 follow 会往没启动的
+    # Nav2 发目标，跟随直接失效。
+    force_nav2 = LaunchConfiguration('follow_force_nav2').perform(
+        context).strip().lower() in ('true', '1', 'yes')
+    follow_impl = LaunchConfiguration('follow_impl').perform(
+        context).strip().lower() or 'cpp'
 
     actions = []
 
@@ -78,12 +94,27 @@ def _launch(context):
         return actions
 
     if mode in MODE_NODES:
-        package, executable, name = MODE_NODES[mode]
+        variants = MODE_NODES[mode]
+        if follow_impl not in variants:
+            actions.append(LogInfo(msg=(
+                f'[task][ERROR] follow_impl:={follow_impl} 无效，'
+                f'只支持 {"/".join(variants)}，回退到 cpp')))
+            follow_impl = 'cpp'
+        package, executable, name = variants[follow_impl]
+        if follow_impl == 'python':
+            actions.append(LogInfo(msg=(
+                '[task][WARN] follow_impl:=python 已归档，'
+                '请用默认的 cpp（cerberus_follow_cpp）；'
+                'Python 实现见 _archive/python_impl/cerberus_task/')))
+        node_params = [params_file]
+        if name == 'follow_person':
+            # 字典参数排在 params_file 之后，优先级更高，覆盖 yaml 里的 use_nav2。
+            node_params.append({'use_nav2': force_nav2})
         actions.append(Node(
             package=package,
             executable=executable,
             name=name,
-            parameters=[params_file],
+            parameters=node_params,
             output='screen',
         ))
     elif mode == 'waypoint':
@@ -115,5 +146,15 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'start_mode_nodes', default_value='true',
             description='是否启动当前模式对应的节点（false 则只起仲裁器）'),
+        DeclareLaunchArgument(
+            'follow_impl', default_value='cpp',
+            description='跟随节点实现：cpp（cerberus_follow_cpp，默认）或 '
+                        'python（cerberus_task，已归档、仅作对比基线）。'
+                        '两者节点名/话题名/参数名完全一致，切换无感。'),
+        DeclareLaunchArgument(
+            'follow_force_nav2', default_value='true',
+            description='跟随走全局(Nav2)还是局部(P 控)。true=use_nav2 保持 '
+                        'yaml 默认(true)；false=把 follow_person 的 use_nav2 '
+                        '覆盖成 false，与 bringup 关闭 Nav2 的行为对齐'),
         OpaqueFunction(function=_launch),
     ])

@@ -1,0 +1,357 @@
+// 底盘驱动节点（C++ 版，1:1 移植自 cerberus_chassis/{chassis_driver,serial_link,
+// x5_protocol,odom_integrator,publishers,safety,velocity_intent,diagnostics,
+// seq_recovery,down_seq}.py）。
+//
+// 为什么移植：Python 版每条消息都要序列化 + DDS 拷贝，上行 100Hz 时底盘进程
+// 实测独占整机 29% CPU，3 核板子被压到 load 20+，EKF/Nav2 因此丢帧。降频只能
+// 掩盖问题，C++ 版把这条链路的固定开销降到 2% 量级。
+//
+// 对外契约与 Python 版完全一致（launch/参数文件/下游节点都不用改）：
+//   订阅 cmd_vel           发布 odom、imu、gps/fix、ultrasonic/{left,center,right}、
+//                          battery_state、diagnostics、TF odom->base_footprint
+//   服务 chassis/estop (SetBool)、chassis/clear_fault (Trigger)
+#include <fcntl.h>
+#include <termios.h>
+//
+// 【文件组织】本文件只保留节点本体（参数声明、订阅/发布/服务装配、定时器、
+// 上行帧到各模块的分发）。具体逻辑已按职责拆到 include/cerberus_chassis_cpp/：
+//   down_seq.hpp        跨会话下行序号（重放保护）
+//   serial_link.hpp     串口字节层 + 协议层
+//   odom_integrator.hpp 差速里程计积分与滤波
+//   safety_manager.hpp  使能/急停/清故障锁存
+//   velocity_intent.hpp cmd_vel -> 轮速意图（解算/限幅/看门狗/死区）
+//   seq_recovery.hpp    下行序号被判旧时的自恢复
+//   publishers.hpp      上行帧 -> imu/gps/battery/ultrasonic
+//   diagnostics.hpp     1Hz 诊断聚合
+//   rate_gate.hpp       降频发布节拍门
+//   util.hpp            mono()/fmt_* 小工具
+
+#include <fcntl.h>
+#include <termios.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cerrno>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+// 拆分后的模块（每个文件只负责一件事，见各自文件头注释）
+#include "cerberus_chassis_cpp/diagnostics.hpp"
+#include "cerberus_chassis_cpp/down_seq.hpp"
+#include "cerberus_chassis_cpp/odom_integrator.hpp"
+#include "cerberus_chassis_cpp/protocol.hpp"
+#include "cerberus_chassis_cpp/publishers.hpp"
+#include "cerberus_chassis_cpp/rate_gate.hpp"
+#include "cerberus_chassis_cpp/safety_manager.hpp"
+#include "cerberus_chassis_cpp/seq_recovery.hpp"
+#include "cerberus_chassis_cpp/serial_link.hpp"
+#include "cerberus_chassis_cpp/util.hpp"
+#include "cerberus_chassis_cpp/velocity_intent.hpp"
+
+#include "diagnostic_msgs/msg/diagnostic_array.hpp"
+#include "diagnostic_msgs/msg/diagnostic_status.hpp"
+#include "diagnostic_msgs/msg/key_value.hpp"
+#include "geometry_msgs/msg/transform_stamped.hpp"
+#include "geometry_msgs/msg/twist.hpp"
+#include "nav_msgs/msg/odometry.hpp"
+#include "rclcpp/rclcpp.hpp"
+#include "sensor_msgs/msg/battery_state.hpp"
+#include "sensor_msgs/msg/imu.hpp"
+#include "sensor_msgs/msg/nav_sat_fix.hpp"
+#include "sensor_msgs/msg/nav_sat_status.hpp"
+#include "sensor_msgs/msg/range.hpp"
+#include "std_srvs/srv/set_bool.hpp"
+#include "std_srvs/srv/trigger.hpp"
+#include "tf2_ros/transform_broadcaster.h"
+
+using namespace cerberus_chassis_cpp;  // NOLINT(build/namespaces)
+using namespace std::chrono_literals;
+
+namespace
+{
+
+class ChassisDriver : public rclcpp::Node
+{
+public:
+  ChassisDriver()
+  : rclcpp::Node("chassis_driver")
+  {
+    // ---- 串口参数 ----
+    // RDK X5 的 40pin UART1 对应 /dev/ttyS1；不要误用系统调试口 /dev/ttyS0。
+    // 接线：X5 Pin 8 (TX) -> GD32 PA3 (USART2_RX)，Pin 10 (RX) -> GD32 PA2，
+    // GND 共地。3.3V TTL，不要直连 5V。接成 TX->TX / RX->RX 会完全静默。
+    port_ = declare_parameter<std::string>("port", "/dev/cerberus_chassis");
+    baud_ = declare_parameter<int>("baud", 115200);
+    // track_mm 在 params.yaml / Python 版里都是整数（211），这里必须按 int64 声明，
+    // 否则 ros__parameters 里的整数值无法赋给 double 参数直接报类型错误。
+    const double track_mm = static_cast<double>(declare_parameter<int64_t>("track_mm", 211));
+    // cmd_vel 看门狗超时(s)，0=关闭。判定与恢复见 velocity_intent.py
+    const double cmd_timeout = declare_parameter<double>("cmd_timeout", 0.5);
+    // 轮速死区（mm/s）：实测这台底盘 90mm/s 轮子仍不转，100mm/s 才起转，取 110 留余量
+    const double deadband = declare_parameter<double>("wheel_deadband_mmps", 110.0);
+    const double deadband_floor =
+      declare_parameter<double>("wheel_deadband_floor_mmps", 20.0);
+    // 下行序号落盘文件。固件有跨会话重放保护，序号必须续上（见 down_seq.py）
+    seq_file_ = declare_parameter<std::string>("seq_file", "~/.ros/cerberus_chassis_seq");
+    // 启用 EKF 时必须置 false：同一对 TF 不能有两个发布者
+    publish_tf_ = declare_parameter<bool>("publish_tf", true);
+    // 固件 IMU 的 yaw 方向与 ROS 相反，默认取反
+    const bool imu_invert_yaw = declare_parameter<bool>("imu_invert_yaw", true);
+
+    // ---- 发布降频 ----
+    // 上行约 100Hz，若每帧把 odom/imu/gps/3 路超声全发一遍约 600 条/s。
+    // 降频对下游没有影响：EKF 跑 20Hz、costmap 5Hz、amcl 只用 /scan。
+    g_odom_.period = 1.0 / std::max(0.1, declare_parameter<double>("odom_rate", 50.0));
+    g_imu_.period = 1.0 / std::max(0.1, declare_parameter<double>("imu_rate", 50.0));
+    g_gps_.period = 1.0 / std::max(0.1, declare_parameter<double>("gps_rate", 1.0));
+    g_us_.period = 1.0 / std::max(0.1, declare_parameter<double>("ultrasonic_rate", 10.0));
+    g_batt_.period = 1.0 / std::max(0.1, declare_parameter<double>("battery_rate", 1.0));
+
+    const std::string expanded = expand_home(seq_file_);
+    serial_ = std::make_unique<SerialLink>(port_, baud_, expanded);
+    // 序号落盘失败会让重启后出现“底盘不响应”的盲区，必须告警
+    if (!serial_->persist_error().empty()) {
+      RCLCPP_WARN(
+        get_logger(),
+        "下行序号落盘失败(%s)，重启后可能出现底盘不响应的盲区，见 down_seq.py",
+        serial_->persist_error().c_str());
+    }
+
+    odom_ = std::make_unique<OdomIntegrator>(track_mm);
+    pubs_ = std::make_unique<Publishers>(this, imu_invert_yaw ? -1.0 : 1.0);
+    safety_ = std::make_unique<SafetyManager>();
+    intent_ = std::make_unique<VelocityIntent>(
+      this, track_mm, CHASSIS_MAX_WHEEL_MMPS, cmd_timeout,
+      0.3, deadband, deadband_floor);
+    diag_ = std::make_unique<Diagnostics>(this, *serial_, *safety_, *intent_);
+    seq_recovery_ = std::make_unique<StaleSeqRecovery>(serial_->seq(), this);
+
+    // 不发布 TF 时干脆不创建广播者：否则 /tf 上会多出一个空发布者，
+    // Foxglove/tf2_monitor 里看起来像“有两个节点抢 odom”
+    if (publish_tf_) {
+      tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(this);
+    }
+
+    pub_odom_ = create_publisher<nav_msgs::msg::Odometry>("odom", 10);
+    sub_cmd_vel_ = create_subscription<geometry_msgs::msg::Twist>(
+      "cmd_vel", 10, [this](geometry_msgs::msg::Twist::SharedPtr msg) {on_cmd(*msg);});
+
+    srv_estop_ = create_service<std_srvs::srv::SetBool>(
+      "chassis/estop",
+      [this](
+        const std_srvs::srv::SetBool::Request::SharedPtr req,
+        std_srvs::srv::SetBool::Response::SharedPtr resp) {on_estop(*req, *resp);});
+    srv_clear_ = create_service<std_srvs::srv::Trigger>(
+      "chassis/clear_fault",
+      [this](
+        const std_srvs::srv::Trigger::Request::SharedPtr,
+        std_srvs::srv::Trigger::Response::SharedPtr resp) {on_clear(*resp);});
+
+    serial_->set_callback([this](const UpFrame & f) {on_frame_received(f);});
+    serial_->start();
+
+    timer_tx_ = create_wall_timer(20ms, [this]() {tx_tick();});     // 下行 50Hz
+    timer_diag_ = create_wall_timer(1s, [this]() {diag_->publish();});  // 诊断 1Hz
+
+    RCLCPP_INFO(get_logger(), "Chassis driver node started (C++)");
+  }
+
+  ~ChassisDriver() override
+  {
+    // 先置停止标志让在途回调立刻返回，再停串口线程（join 会等它退出），
+    // 避免线程 publish 撞上已销毁的 publisher
+    stopping_ = true;
+    if (serial_) {
+      serial_->stop();
+    }
+  }
+
+private:
+  static std::string expand_home(const std::string & path)
+  {
+    if (!path.empty() && path[0] == '~') {
+      const char * home = std::getenv("HOME");
+      if (home != nullptr) {
+        return std::string(home) + path.substr(1);
+      }
+    }
+    return path;
+  }
+
+  // 串口帧到达（串口接收线程）
+  void on_frame_received(const UpFrame & f)
+  {
+    if (stopping_ || !rclcpp::ok()) {
+      return;   // Ctrl-C 后在途帧不再 publish，否则刷 context is invalid
+    }
+    const rclcpp::Time stamp = now();
+    diag_->on_frame(f);
+
+    // 检查“下行序号被判旧命令丢弃”，必要时前跳下行序号。
+    // 固件在“收到合法帧但不采纳命令”时仍会报 RUN + MOTION_EN，所以必须把
+    // 目标轮速与实际轮速一起交给它判断（见 seq_recovery.py）。
+    const auto targets = intent_->targets();
+    seq_recovery_->observe(
+      safety_->is_enabled(), f.state,
+      (f.flags & FLAG_MOTION_EN) != 0,
+      std::max(std::abs(targets.first), std::abs(targets.second)),
+      std::max(std::abs(f.speed_left), std::abs(f.speed_right)));
+
+    if (intent_->observe_motion_allowed(f.motion_allowed())) {
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), 5000, "底盘持续不在受控运行状态，已撤销速度意图");
+    }
+
+    // 里程计：speed_left/right 只在 RUN 时可积分（非 RUN 时固件会把这两个字段
+    // 冻结在最后一次 RUN 的值上，直接积分会让 /odom 在车静止时持续漂移）
+    std::pair<double, double> vw{0.0, 0.0};
+    if (f.motion_allowed()) {
+      vw = odom_->update(f.speed_left, f.speed_right);
+    } else {
+      vw = odom_->update(0, 0);
+    }
+    // 尖峰丢弃计数持续增长说明上行速度里有毛刺，用节流日志提示
+    if (odom_->spike_drops() != spike_drops_seen_) {
+      spike_drops_seen_ = odom_->spike_drops();
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), 5000,
+        "odom: 上行速度尖峰已丢弃 %d 次（限幅/中位数滤波）", spike_drops_seen_);
+    }
+
+    auto odom_msg = odom_->to_odom(stamp);
+    odom_msg.twist.twist.linear.x = vw.first;
+    odom_msg.twist.twist.angular.z = vw.second;
+
+    // 积分仍按每帧做，只有“发布”降频：状态一直在最新
+    const double now_s = stamp.seconds();
+    if (rate_due(g_odom_, now_s)) {
+      pub_odom_->publish(odom_msg);
+      if (tf_broadcaster_) {
+        tf_broadcaster_->sendTransform(odom_->to_tf(stamp));
+      }
+    }
+    if (rate_due(g_imu_, now_s)) {
+      pubs_->publish_imu(f, stamp);
+    }
+    if (rate_due(g_gps_, now_s)) {
+      pubs_->publish_gps(f, stamp);
+    }
+    if (rate_due(g_us_, now_s)) {
+      pubs_->publish_ultrasonic(f, stamp);
+    }
+    if (rate_due(g_batt_, now_s)) {
+      pubs_->publish_battery(f, stamp);
+    }
+  }
+
+  // cmd_vel 回调：差速解算 + 限幅 + 喂看门狗；收到指令即置使能位
+  void on_cmd(const geometry_msgs::msg::Twist & msg)
+  {
+    intent_->update_from_twist(msg);
+    safety_->set_enable(true);
+  }
+
+  // 下行定时器（50Hz）
+  void tx_tick()
+  {
+    // 看门狗：超时则关使能位，底盘进 DISABLED 软停车。
+    // check_timeout 只在状态跳变那一刻返回 true，日志不会被 20ms 周期刷屏
+    if (intent_->check_timeout()) {
+      RCLCPP_WARN(
+        get_logger(), "cmd_vel timeout %.2fs > %.2fs, stopping chassis (watchdog)",
+        intent_->age().value_or(0.0), intent_->timeout_s());
+      safety_->set_enable(false);
+    }
+    const uint8_t flags = safety_->build_flags();
+    if (!serial_->is_alive()) {
+      // 失联时连同速度意图一起清掉，否则链路一恢复就会按旧目标速度冲出去
+      intent_->clear();
+      serial_->send_down(0, 0, flags);
+      return;
+    }
+    // 一次取出左右目标：分两次读会被 100Hz 的接收线程插进来改掉
+    const auto targets = intent_->targets();
+    serial_->send_down(targets.first, targets.second, flags);
+  }
+
+  // 急停：data=true 锁存并撤销速度意图；data=false 解除锁存（不会自动使能）
+  void on_estop(
+    const std_srvs::srv::SetBool::Request & req,
+    std_srvs::srv::SetBool::Response & resp)
+  {
+    if (req.data) {
+      safety_->estop();
+      intent_->clear();
+      RCLCPP_WARN(get_logger(), "E-STOP requested via service (latched)");
+    } else {
+      safety_->clear_estop();
+      RCLCPP_WARN(get_logger(), "E-STOP latch cleared via service (waiting for cmd_vel)");
+    }
+    resp.success = true;
+  }
+
+  // 清除底盘锁存故障
+  void on_clear(std_srvs::srv::Trigger::Response & resp)
+  {
+    safety_->clear_fault();
+    RCLCPP_WARN(get_logger(), "clear_fault requested via service");
+    resp.success = true;
+  }
+
+  std::string port_;
+  int baud_;
+  std::string seq_file_;
+  bool publish_tf_;
+  std::atomic<bool> stopping_{false};
+  int spike_drops_seen_ = 0;
+
+  std::unique_ptr<SerialLink> serial_;
+  std::unique_ptr<OdomIntegrator> odom_;
+  std::unique_ptr<Publishers> pubs_;
+  std::unique_ptr<SafetyManager> safety_;
+  std::unique_ptr<VelocityIntent> intent_;
+  std::unique_ptr<Diagnostics> diag_;
+  std::unique_ptr<StaleSeqRecovery> seq_recovery_;
+  std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
+
+  RateGate g_odom_, g_imu_, g_gps_, g_us_, g_batt_;
+
+  rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr pub_odom_;
+  rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr sub_cmd_vel_;
+  rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr srv_estop_;
+  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr srv_clear_;
+  rclcpp::TimerBase::SharedPtr timer_tx_;
+  rclcpp::TimerBase::SharedPtr timer_diag_;
+};
+}  // namespace
+
+int main(int argc, char ** argv)
+{
+  rclcpp::init(argc, argv);
+  int rc = 0;
+  try {
+    rclcpp::spin(std::make_shared<ChassisDriver>());
+  } catch (const std::exception & e) {
+    RCLCPP_FATAL(rclcpp::get_logger("chassis_driver"), "启动失败: %s", e.what());
+    rc = 1;
+  }
+  rclcpp::shutdown();
+  return rc;
+}
+

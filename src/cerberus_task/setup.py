@@ -33,9 +33,11 @@ setup(
     entry_points={
         'console_scripts': [
             # 模式仲裁器：唯一允许写底盘速度的地方
+            # （尚未移植 C++，仍是唯一实现）
             'mode_manager = cerberus_task.mode_manager:main',
-            # 模式 1：跟随人搬货小车
-            'follow_person = cerberus_task.follow_person:main',
+            # 模式 1「跟随人」已移植为 cerberus_follow_cpp/follow_person。
+            # Python 实现归档在 _archive/python_impl/cerberus_task/，
+            # 不再注册成可执行文件，避免和 C++ 版抢同一批话题。
         ],
     },
 )
