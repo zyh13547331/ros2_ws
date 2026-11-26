@@ -128,7 +128,7 @@ WorkingDirectory=$WORKSPACE
 Environment=HOME=/root
 Environment=ROS_HOME=/root/.ros
 Environment=ROS_LOG_DIR=$LOG_DIR/ros
-ExecStart=/bin/bash -lc "source /opt/ros/humble/setup.bash && source /opt/tros/humble/setup.bash && source $WORKSPACE/install/setup.bash && exec /usr/bin/python3 $WORKSPACE/TOOLS/web/ros_probe.py --host 127.0.0.1 --port 8095"
+ExecStart=/bin/bash -lc "source /opt/ros/humble/setup.bash && source /opt/tros/humble/setup.bash && source $WORKSPACE/install/setup.bash && exec ros2 run cerberus_probe_cpp ros_probe_cpp --host 127.0.0.1 --port 8095"
 Restart=on-failure
 RestartSec=5
 # 停探针时顺手停掉它拉起的建图（子进程同组）

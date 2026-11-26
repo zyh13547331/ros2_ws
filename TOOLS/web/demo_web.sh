@@ -28,7 +28,7 @@ have() { pgrep -f "$1" >/dev/null 2>&1; }
 
 if [ "${1:-}" = "--stop" ]; then
   pkill -f 'TOOLS/web/fake_chassis.py'      >/dev/null 2>&1
-  pkill -f 'TOOLS/web/ros_probe.py'         >/dev/null 2>&1
+  pkill -f 'cerberus_probe_cpp/ros_probe_cpp' >/dev/null 2>&1
   pkill -f 'cerberus_monitor/remote_bridge' >/dev/null 2>&1
   pkill -f 'TOOLS/web/panel.py'             >/dev/null 2>&1
   echo "已停止 web 联调进程"
@@ -39,7 +39,7 @@ fi
 fuser -k "$PORT"/tcp >/dev/null 2>&1
 fuser -k "${PROBE_PORT:-8095}"/tcp >/dev/null 2>&1
 pkill -f 'TOOLS/web/fake_chassis.py'      >/dev/null 2>&1
-pkill -f 'TOOLS/web/ros_probe.py'         >/dev/null 2>&1
+pkill -f 'cerberus_probe_cpp/ros_probe_cpp' >/dev/null 2>&1
 pkill -f 'cerberus_monitor/remote_bridge' >/dev/null 2>&1
 sleep 1
 
@@ -70,7 +70,7 @@ nohup ros2 run cerberus_monitor remote_bridge --ros-args \
 echo "  remote_bridge pid=$!"
 # 建图/地图/系统清单探针：只监听本机，panel 经 /probe/* 反代。
 # 探针挂了不影响遥控/遥测（MQTT 链路独立）。
-nohup $PY "$WS/TOOLS/web/ros_probe.py" --host 127.0.0.1 --port "$PROBE_PORT" \
+nohup ros2 run cerberus_probe_cpp ros_probe_cpp --host 127.0.0.1 --port "$PROBE_PORT" \
   >/tmp/web_probe.log 2>&1 &
 echo "  ros_probe    pid=$!"
 nohup $PY "$WS/TOOLS/web/panel.py" --host 0.0.0.0 --port "$PORT" \

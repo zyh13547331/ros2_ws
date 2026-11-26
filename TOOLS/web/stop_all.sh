@@ -4,7 +4,7 @@ set +e
 
 echo "== 停网页链路 =="
 pkill -f 'TOOLS/web/panel.py'
-pkill -f 'TOOLS/web/ros_probe.py'
+pkill -f 'cerberus_probe_cpp/ros_probe_cpp'
 pkill -f 'cerberus_monitor/remote_bridge'
 pkill -f 'TOOLS/web/fake_chassis.py'
 pkill -f 'TOOLS/web/cam_server.py'
