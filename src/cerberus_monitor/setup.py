@@ -37,11 +37,10 @@ setup(
             # monitor_node / remote_bridge 已移植为 cerberus_monitor_cpp
             # （monitor_impl:=cpp）。Python 实现归档在
             # _archive/python_impl/cerberus_monitor/。
-            # 网页控制台三件套仍在用：panel（systemd 直接跑）、cam_server
-            # （MJPEG 服务）。ros_probe 已由 cerberus_probe_cpp 接管，
-            # 入口一并摘掉。
-            'panel = cerberus_monitor.panel:main',
-            'cam_server = cerberus_monitor.cam_server:main',
+            # panel / cam_server 已移出 src：它们是独立工具而不是 ROS 包，
+            # systemd 直接按路径跑 TOOLS/web/panel.py，没有 import 需求。
+            # 实现归档在 _archive/python_impl/cerberus_monitor/。
+            # ros_probe 已由 cerberus_probe_cpp 接管。
         ],
     },
 )

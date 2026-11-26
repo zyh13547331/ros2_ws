@@ -12,7 +12,8 @@ import sys
 import threading
 import time
 
-from cerberus_chassis.x5_protocol import build_up
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from x5_protocol import build_up  # noqa: E402
 
 WARMUP = 3.0
 SAMPLE = 8.0

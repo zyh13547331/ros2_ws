@@ -25,7 +25,10 @@ from rclpy.node import Node
 from sensor_msgs.msg import BatteryState, Imu, Range
 from std_srvs.srv import SetBool
 
-from cerberus_chassis.x5_protocol import (
+# x5_protocol 已从 cerberus_chassis 包移到本目录：它是测试工具用的协议
+# 常量/编解码，不属于节点实现，留在 src 里会让人以为底盘还在用 Python。
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from x5_protocol import (  # noqa: E402
     CMD_CLEAR_ESTOP, CMD_ENABLE, CMD_ESTOP_LATCH, FrameStreamParser, build_up,
     parse_down,
 )

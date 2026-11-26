@@ -71,6 +71,11 @@ def _launch(context):
         context).strip().lower() in ('true', '1', 'yes')
     follow_impl = LaunchConfiguration('follow_impl').perform(
         context).strip().lower() or 'cpp'
+    # 仲裁器自己也有两套实现。cpp 是 cerberus_task_cpp/mode_manager
+    # （20Hz 空转 8.05% -> 1.55% CPU）；python 版留在 cerberus_task 包里
+    # 作为对比基线，尚未归档。
+    mode_impl = LaunchConfiguration('mode_impl').perform(
+        context).strip().lower() or 'cpp'
 
     actions = []
 
@@ -81,9 +86,19 @@ def _launch(context):
         mode = 'idle'
 
     # 仲裁器：唯一允许写底盘速度的地方
+    MODE_MANAGER_IMPL = {
+        'cpp': ('cerberus_task_cpp', 'mode_manager'),
+        'python': ('cerberus_task', 'mode_manager'),
+    }
+    if mode_impl not in MODE_MANAGER_IMPL:
+        actions.append(LogInfo(msg=(
+            f'[task][ERROR] mode_impl:={mode_impl} 无效，只支持 '
+            f'{"/".join(MODE_MANAGER_IMPL)}，回退到 cpp')))
+        mode_impl = 'cpp'
+    mm_package, mm_executable = MODE_MANAGER_IMPL[mode_impl]
     actions.append(Node(
-        package='cerberus_task',
-        executable='mode_manager',
+        package=mm_package,
+        executable=mm_executable,
         name='mode_manager',
         parameters=[params_file, {'initial_mode': mode}],
         output='screen',
@@ -146,6 +161,11 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'start_mode_nodes', default_value='true',
             description='是否启动当前模式对应的节点（false 则只起仲裁器）'),
+        DeclareLaunchArgument(
+            'mode_impl', default_value='cpp',
+            description='模式仲裁器实现：cpp（cerberus_task_cpp，默认）或 '
+                        'python（cerberus_task，对比基线）。'
+                        '两者节点名/话题名/参数名/服务名完全一致，切换无感。'),
         DeclareLaunchArgument(
             'follow_impl', default_value='cpp',
             description='跟随节点实现：cpp（cerberus_follow_cpp，默认）或 '

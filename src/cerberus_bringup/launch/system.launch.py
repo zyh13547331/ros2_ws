@@ -152,6 +152,7 @@ def _setup(context):
     bringup_args = {
         'use_task': LaunchConfiguration('use_task'),
         'follow_impl': LaunchConfiguration('follow_impl'),
+        'mode_impl': LaunchConfiguration('mode_impl'),
         'task_mode': LaunchConfiguration('task_mode'),
         'use_navigation': LaunchConfiguration('use_navigation'),
         'use_lidar': LaunchConfiguration('use_lidar'),
@@ -251,7 +252,10 @@ def _setup(context):
     cloud = TimerAction(
         period=float(_value(context, 'voice_delay') or 40.0) + 2.0,
         actions=[Node(
-            package='cerberus_cloud',
+            # C++ 实现（cerberus_cloud_cpp）。节点名/话题名/参数名与 Python 版
+            # 完全一致，语音节点与网页都无感。Python 版已归档到
+            # _archive/python_impl/cerberus_cloud/。
+            package='cerberus_cloud_cpp',
             executable='cloud_gateway_node',
             name='cloud_gateway',
             output='screen',
@@ -267,6 +271,11 @@ def generate_launch_description():
     mqtt = _monitor_defaults()
     return LaunchDescription([
         # ---- 车辆侧（透传给 bringup.launch.py）----
+        DeclareLaunchArgument(
+            'mode_impl', default_value='cpp',
+            description='模式仲裁器实现：cpp（cerberus_task_cpp，默认）或 '
+                        'python（cerberus_task，对比基线）。'
+                        '实测空转 CPU 8.05% -> 1.55%'),
         DeclareLaunchArgument(
             'follow_impl', default_value='cpp',
             description='跟随节点实现：cpp（cerberus_follow_cpp，默认）或 '

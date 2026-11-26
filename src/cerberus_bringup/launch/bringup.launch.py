@@ -703,7 +703,9 @@ def generate_launch_description():
 
     set_pose = Node(
         package='cerberus_bringup',
-        executable='set_initial_pose.py',
+        # C++ 版（src/set_initial_pose.cpp）。原 Python 脚本已归档到
+        # _archive/python_impl/cerberus_bringup/，不再是 ROS 可执行入口。
+        executable='set_initial_pose',
         name='set_initial_pose',
         output='screen',
         parameters=[{'pose': initial_pose}],
@@ -754,6 +756,8 @@ def generate_launch_description():
                 # 跟随节点实现：cpp（默认，cerberus_follow_cpp）或 python。
                 # 两版节点名/话题名/参数名一致，切这里不用改别处。
                 ('follow_impl', LaunchConfiguration('follow_impl')),
+                # 仲裁器实现：cpp（默认，cerberus_task_cpp）或 python。
+                ('mode_impl', LaunchConfiguration('mode_impl')),
             ],
         )
     else:
@@ -985,6 +989,11 @@ def generate_launch_description():
             'task_mode', default_value='idle',
             description='任务层上电模式：idle / follow / waypoint / estop。'
                         '只有 use_task:=true 时生效。演示跟随用 follow'),
+        DeclareLaunchArgument(
+            'mode_impl', default_value='cpp',
+            description='模式仲裁器实现：cpp（cerberus_task_cpp，默认）或 '
+                        'python（cerberus_task，对比基线）。'
+                        '空转 CPU 8.05% -> 1.55%，接口完全一致'),
         DeclareLaunchArgument(
             'use_ekf', default_value='true',
             description='是否随整机启动 EKF（轮速+IMU 生成 odom TF）'),
