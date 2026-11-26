@@ -1,0 +1,1146 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Cerberus 网页控制面板（单文件，只依赖 paho-mqtt）。
+
+为什么不用 Flask / rosbridge
+----------------------------
+车上已经有 remote_bridge 把 MQTT 命令翻译成 ROS 服务/动作，所以网页只需要
+一个 MQTT 客户端 + 一个静态页。多引一个 Web 框架、多开一个 rosbridge 端口，
+在 3 核板子上都是纯负担；标准库 http.server 足够支撑一个人点按钮。
+
+链路
+----
+    浏览器 --HTTP--> 本进程 --MQTT--> remote_bridge --ROS--> mode_manager / Nav2
+    浏览器 <--SSE/轮询-- 本进程 <--MQTT-- <prefix>/<device>/telemetry|ack|event
+
+用法
+----
+  # 在本机（或车上）起面板，broker 指向实际 broker
+  python3 TOOLS/web/panel.py --host 0.0.0.0 --port 8080 \
+      --broker 127.0.0.1 --device cerberus_01
+
+  # 浏览器打开 http://<车IP>:8080
+  # 没配 broker 时页面仍能打开，只是显示"未连接"——便于先验证 UI
+
+安全
+----
+* 默认只监听 127.0.0.1；要给局域网访问必须显式 --host 0.0.0.0。
+* 用 --auth-user/--auth-pass（或环境变量 PANEL_USER/PANEL_PASS）启用
+  HTTP Basic Auth。**对外暴露（隧道/端口映射）时必须开**，否则任何人
+  拿到 URL 都能开车。密码只应通过环境变量或命令行传，不要写进脚本。
+* 急停按钮发的是 safety.estop（会调 /chassis/estop 锁存），不是"发 0 速度"。
+
+远程访问
+--------
+不依赖 Tailscale 打洞（4G 是 CGNAT，实测只能退到国外 DERP 中继）。
+车主动出站连 Cloudflare 边缘即可：
+
+    cloudflared tunnel --url http://127.0.0.1:8080
+
+拿到 trycloudflare.com 的 URL 后，手机/任何网络打开即可，配合上面的
+Basic Auth 使用。
+"""
+
+import argparse
+import base64
+import hmac
+import json
+import os
+import threading
+import time
+import urllib.error
+import urllib.request
+import uuid
+from collections import deque
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+try:
+    import paho.mqtt.client as mqtt
+except ImportError:  # 允许无 MQTT 时只预览 UI
+    mqtt = None
+
+# 命令优先级必须与 remote_bridge.PRIORITY 保持一致：
+# 急停 0、人工控制 1、业务命令 2、查询 3。
+PRIORITY = {
+    'safety.estop': 0,
+    'safety.clear_estop': 0,
+    'teleop.enable': 1,
+    'teleop.cmd': 1,
+    'teleop.disable': 1,
+    'follow.start': 2,
+    'follow.stop': 2,
+    'mode.set': 2,
+    'nav.cancel': 2,
+}
+
+STATE_LOCK = threading.Lock()
+STATE = {
+    'connected': False,
+    'telemetry': {},
+    'acks': [],
+    'events': [],
+    'task_status': {},
+    'last_error': '',
+}
+ACKS = deque(maxlen=20)
+EVENTS = deque(maxlen=20)
+
+
+# --------------------------------------------------------------- MQTT 侧
+
+class Bridge:
+    """极薄的 MQTT 封装：发命令 + 收状态。回调线程里只改内存，不碰 ROS。"""
+
+    def __init__(self, broker, port, device, prefix, username, password,
+                 client_id):
+        self.prefix = prefix.strip('/')
+        self.device = device
+        self.cmd_topic = f'{self.prefix}/{device}/command'
+        self.client = None
+        if mqtt is None:
+            STATE['last_error'] = '未安装 paho-mqtt，无法连接 broker'
+            return
+
+        # paho-mqtt 2.0 起必须显式声明回调 API 版本；1.x 没有该枚举
+        api = getattr(mqtt, 'CallbackAPIVersion', None)
+        if api is not None:
+            self.client = mqtt.Client(
+                api.VERSION2, client_id=client_id, clean_session=True)
+        else:
+            self.client = mqtt.Client(client_id=client_id, clean_session=True)
+        if username:
+            self.client.username_pw_set(username, password)
+        self.client.on_connect = self._on_connect
+        self.client.on_disconnect = self._on_disconnect
+        self.client.on_message = self._on_message
+        # 断线/启动时 broker 不可达都要能自愈：1s 起指数退避到 30s。
+        # 开机时 tailscale0 可能还没分配到 IP，用 connect() 会直接报
+        # “Network is unreachable”且此后永不重连（面板永远显示未连接）。
+        self.client.reconnect_delay_set(min_delay=1, max_delay=30)
+        try:
+            self.client.connect_async(broker, port, keepalive=30)
+            self.client.loop_start()
+        except Exception as exc:      # noqa: BLE001 - 页面要能显示原因
+            STATE['last_error'] = f'启动 MQTT 客户端失败：{exc}'
+
+    # ---- 回调 ----
+    def _on_connect(self, client, userdata, flags, reason, *args):
+        # 1.x 传 int rc，2.x 传 ReasonCode（没有 __int__，不能直接比大小）
+        ok = (reason == 0) if isinstance(reason, int) else \
+            getattr(reason, 'value', 1) == 0
+        with STATE_LOCK:
+            STATE['connected'] = ok
+            STATE['last_error'] = '' if ok else f'MQTT rc={reason}'
+        if ok:
+            for suffix in ('telemetry', 'ack', 'event', 'task_status'):
+                client.subscribe(f'{self.prefix}/{self.device}/{suffix}', qos=1)
+
+    def _on_disconnect(self, client, userdata, *args):
+        with STATE_LOCK:
+            STATE['connected'] = False
+
+    def _on_message(self, client, userdata, msg):
+        try:
+            payload = json.loads(msg.payload.decode('utf-8'))
+        except (UnicodeDecodeError, ValueError):
+            payload = {'raw': msg.payload[:200].decode('utf-8', 'replace')}
+        suffix = msg.topic.rsplit('/', 1)[-1]
+        with STATE_LOCK:
+            if suffix == 'telemetry':
+                STATE['telemetry'] = payload
+            elif suffix == 'ack':
+                ACKS.appendleft(payload)
+            elif suffix == 'event':
+                EVENTS.appendleft(payload)
+            elif suffix == 'task_status':
+                STATE['task_status'] = payload
+            STATE['acks'] = list(ACKS)
+            STATE['events'] = list(EVENTS)
+
+    # ---- 发送 ----
+    def send(self, command_type, payload=None, ttl_ms=3000):
+        if self.client is None or not STATE['connected']:
+            return False, '未连接 broker'
+        envelope = {
+            'msg_id': str(uuid.uuid4()),
+            'ts': time.time(),
+            'ttl_ms': ttl_ms,
+            'priority': PRIORITY.get(command_type, 2),
+            'command_type': command_type,
+            'task_id': f'web-{int(time.time()) % 100000}',
+            'payload': payload or {},
+        }
+        # teleop.cmd 20Hz 级别，不给它 ack，避免流量翻倍（与桥的约定一致）
+        info = self.client.publish(self.cmd_topic, json.dumps(envelope), qos=1)
+        return info.rc == 0, ''
+
+
+# ------------------------------------------------------------------ HTTP 侧
+
+PAGE = """<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cerberus 控制台</title>
+<style>
+ :root{--bg:#0c0e13;--card:#161b24;--card2:#1c2230;--fg:#e6e9ef;--dim:#8b93a7;
+  --ok:#3fb950;--bad:#f85149;--warn:#d29922;--accent:#4c8dff;--line:#252c3d;
+  --shadow:0 4px 16px rgba(0,0,0,.35)}
+ *{box-sizing:border-box} body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:radial-gradient(1200px 600px at 70% -10%,#141a26,var(--bg));color:var(--fg);
+  -webkit-font-smoothing:antialiased}
+ header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);
+  position:sticky;top:0;background:rgba(12,14,19,.85);backdrop-filter:blur(8px);z-index:5}
+ header b{font-size:17px;letter-spacing:.02em}
+ #dot{width:11px;height:11px;border-radius:50%;background:var(--bad);box-shadow:0 0 8px currentColor;
+  transition:background .2s}
+ #dot.ok{background:var(--ok)} #dot.bad{background:var(--bad)}
+ .badge{font:12px/1 ui-monospace,monospace;color:var(--dim);padding:4px 9px;border:1px solid var(--line);
+  border-radius:20px;background:var(--card)}
+ main{display:flex;flex-direction:column;gap:22px;padding:18px;max-width:1280px;margin:0 auto}
+ /* 分组：每组一个小标题 + 内部栅格，避免十几张等高卡片乱序铺满 */
+ .group{display:flex;flex-direction:column;gap:12px}
+ .grouphd{margin:0;font-size:12px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;
+  display:flex;align-items:center;gap:10px}
+ .grouphd::after{content:"";flex:1;height:1px;background:var(--line)}
+ .row{display:grid;gap:16px;grid-template-columns:1fr}
+ @media(min-width:820px){.row.c2{grid-template-columns:1fr 1fr}.row.c3{grid-template-columns:1fr 1fr 1fr}}
+ .split{display:grid;gap:16px;grid-template-columns:1fr}
+ @media(min-width:980px){.split{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
+ /* 说明性文字统一成 callout，区别于日志用的等宽 pre */
+ .note{margin:6px 0 0;font-family:inherit;font-size:12px;line-height:1.55;color:var(--dim);
+  white-space:pre-wrap;word-break:break-word;max-height:none;overflow:visible;
+  background:#11151d;border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+ .small{font-size:11px;color:var(--dim);margin-top:4px}
+ #err{min-height:18px}
+ #err:not(:empty){color:#ffc9c2;background:#1d1215;border-color:#4a2229;border-radius:8px;padding:8px 10px}
+ .card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);
+  border-radius:14px;padding:16px;box-shadow:var(--shadow)}
+ h2{margin:0 0 12px;font-size:12px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase;
+  display:flex;align-items:center;gap:7px}
+ h2::before{content:"";width:3px;height:13px;border-radius:2px;background:var(--accent)}
+ button{width:100%;padding:12px;margin:0 0 8px;border-radius:10px;border:1px solid #2d3446;
+  background:#232a38;color:var(--fg);font-size:15px;cursor:pointer;transition:all .12s ease}
+ button:hover{background:#2b3345;border-color:#3a4258}
+ button:active{transform:translateY(1px)}
+ button:last-child{margin-bottom:0}
+ button.stop{background:#3d1519;border-color:#7d2027}
+ button.go{background:#14321c;border-color:#2b6a3a}
+ /* 任务模式：当前模式高亮，未选中偏暗 */
+ .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .modes button{margin:0}
+ .modes button.active{background:#173a5c;border-color:var(--accent);color:#cfe2ff;
+  box-shadow:inset 0 0 0 1px var(--accent),0 0 12px rgba(76,141,255,.3)}
+ .modes button .sub{display:block;font-size:11px;color:var(--dim);margin-top:2px}
+ .modes button.active .sub{color:#9fc0f0}
+ .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+ .pad button{margin:0;font-size:17px;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+ .pad button .ar{font-size:11px;color:var(--dim);margin-top:2px}
+ .pad button.on .ar{color:#cdeccd}
+ /* 按下的键：高亮 + 内嵌，鼠标/键盘触发时都能看见 */
+ .pad button.on{background:#2f6b3d;border-color:#5ad17a;color:#fff;box-shadow:inset 0 2px 6px rgba(0,0,0,.5);transform:translateY(1px)}
+ .pad button{transition:background .08s,transform .05s}
+ kbd{font-family:ui-monospace,monospace;background:#11151d;padding:1px 5px;border-radius:4px;color:var(--dim)}
+ pre{margin:6px 0 0;font-size:12px;color:var(--dim);white-space:pre-wrap;word-break:break-all;max-height:180px;overflow:auto}
+ .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:14px}
+ .kv b{color:var(--dim);font-weight:500}
+ .kv span{font-variant-numeric:tabular-nums}
+ .cam{width:100%;border-radius:10px;background:#000;display:block;aspect-ratio:4/3;object-fit:contain;border:1px solid var(--line)}
+ .camrow{display:flex;gap:8px;margin-top:8px}
+ .camrow input{flex:1;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg);font:12px/1 ui-monospace,monospace}
+ .camrow button{width:auto;margin:0;padding:8px 12px;font-size:13px}
+ .goalrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:2px 0 8px}
+ .goalrow input{width:100%;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg);font:12px/1 ui-monospace,monospace}
+ .hint{display:flex;gap:6px;justify-content:center;margin-top:10px;font-size:11px;color:var(--dim)}
+ .hint kbd{min-width:22px;text-align:center}
+ #tvin{display:flex;gap:10px;justify-content:space-between;margin-top:10px;font:12px/1.4 ui-monospace,monospace;color:var(--dim)}
+ #tvin b{color:var(--ok);font-weight:500}
+ .spd{display:flex;flex-direction:column;gap:10px;margin:12px 0 4px}
+ .spd label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
+ .spd label output{color:var(--fg);font-variant-numeric:tabular-nums;min-width:38px}
+ .spd input[type=range]{flex:1;accent-color:var(--accent);height:4px}
+ .modulegrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+ .modulegrid label{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:6px}
+ .modulegrid input{accent-color:var(--accent)}
+ .modulegrid select{grid-column:1/-1;padding:8px;border:1px solid #2d3446;border-radius:6px;background:#11151d;color:var(--fg)}
+ /* 模式刚需参考表：告诉用户每个模式最少要开哪些模块，方便对照上面的勾选 */
+ .modereq{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}
+ .modereq th,.modereq td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+ .modereq th{color:var(--dim);font-weight:500;font-size:11px;letter-spacing:.05em}
+ .modereq td b{color:var(--fg);font-weight:500}
+ .modereq .need{color:var(--accent);font-weight:600;white-space:nowrap}
+ .modereq .none{color:var(--dim)}
+ .modereq tr:last-child td{border-bottom:0}
+ .modereq .opt{color:var(--dim);font-weight:400}
+ /* 语音横幅：命中指令时从顶部滑入，几秒后自动淡出。sticky 贴在 header 下方 */
+ #voicebar{position:sticky;top:53px;z-index:4;display:none;align-items:center;gap:10px;
+  margin:0 auto;max-width:1280px;padding:10px 18px;
+  background:linear-gradient(90deg,#173a5c,#14321c);border:1px solid var(--accent);
+  border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.45);
+  opacity:0;transform:translateY(-8px);transition:opacity .25s,transform .25s}
+ #voicebar.show{display:flex;opacity:1;transform:none}
+ #voicebar .mic{font-size:18px}
+ #voicebar .said{font-size:16px;font-weight:600;color:#fff;flex:1;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #voicebar .arrow{color:var(--dim)}
+ #voicebar .act{font-size:14px;padding:4px 12px;border-radius:20px;
+  background:#0d1117;border:1px solid var(--accent);color:#cfe2ff;white-space:nowrap}
+ /* 语音助手卡片：状态灯 + 唤醒倒计时 + 识别记录列表 */
+ .vstate{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;
+  background:#11151d;border:1px solid var(--line);margin-bottom:10px}
+ .vstate .lamp{width:12px;height:12px;border-radius:50%;background:var(--dim);flex:none;
+  box-shadow:0 0 8px currentColor}
+ .vstate.idle .lamp{background:var(--dim)}
+ .vstate.awake{border-color:var(--warn);background:#1d1708}
+ .vstate.awake .lamp{background:var(--warn);animation:pulse 1s infinite}
+ .vstate.cmd{border-color:var(--ok);background:#0f1a12}
+ .vstate.cmd .lamp{background:var(--ok)}
+ @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+ .vstate .txt{font-size:14px;font-weight:600}
+ .vstate .cd{margin-left:auto;font:13px/1 ui-monospace,monospace;color:var(--warn)}
+ .vlog{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}
+ .vlog .row{display:flex;align-items:baseline;gap:8px;font-size:13px;padding:4px 2px;
+  border-bottom:1px solid var(--line)}
+ .vlog .row:last-child{border-bottom:0}
+ .vlog .t{font:11px/1 ui-monospace,monospace;color:var(--dim);flex:none}
+ .vlog .said{flex:1;color:var(--fg);word-break:break-all}
+ .vlog .row.cmd .said{color:#cfe2ff}
+ .vlog .badge{font-size:11px;padding:2px 8px;border-radius:12px;flex:none;
+  background:#173a5c;color:#cfe2ff;border:1px solid var(--accent)}
+ .vlog .empty{color:var(--dim);font-size:12px;padding:8px 0;text-align:center}
+ /* 云端回复气泡：右对齐绿框；离线兜底灰框带角标 */
+ .vlog .row.reply{justify-content:flex-end}
+ .vlog .bubble{max-width:82%;font-size:13px;line-height:1.45;padding:6px 10px;
+  border-radius:12px 12px 3px 12px;background:#12291a;border:1px solid #2b6a3a;color:#d8f3dc}
+ .vlog .row.reply.offline .bubble{background:#1a1d24;border-color:var(--line);color:var(--dim);
+  border-radius:12px 12px 3px 12px}
+ .vlog .bubble .src{display:block;font-size:10px;color:var(--dim);margin-top:2px}
+ /* 人工播报输入区：多行 textarea + 右下角字数/按钮。
+  此前是单行 input，在 3 列布局的语音卡片里宽度只有百余 px，
+   长句完全看不全；textarea 换行显示、可手动拖高。 */
+ .sayrow{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+ .sayrow textarea{width:100%;box-sizing:border-box;min-height:68px;resize:vertical;
+  padding:9px 10px;font:13px/1.5 inherit;background:#0d1117;color:var(--fg);
+  border:1px solid var(--line);border-radius:8px}
+ .sayrow textarea:focus{outline:none;border-color:var(--accent)}
+ .sayrow textarea::placeholder{color:var(--dim)}
+ .sayact{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+ .sayact .cnt{font:11px/1 ui-monospace,monospace;color:var(--dim);margin-right:auto}
+ .sayact button{margin:0;white-space:nowrap;min-width:72px}
+ .sayact button:disabled{opacity:.5;cursor:not-allowed}
+ .vlog .row.say .said{color:#ffe8a3}
+</style></head><body>
+<header><div id="dot" class="bad"></div><b>Cerberus</b><span id="conn" class="badge">连接中…</span>
+<span style="flex:1"></span><span id="mode" class="badge">模式 —</span></header>
+<div id="voicebar"><span class="mic">🎤</span><span class="said"></span>
+<span class="arrow">→</span><span class="act"></span></div>
+<main>
+ <section class="group">
+  <h2 class="grouphd">驾驶控制</h2>
+  <div class="row c3">
+   <section class="card"><h2>任务模式</h2>
+    <div class="modes" id="modes">
+     <button data-mode="follow">跟随<span class="sub">视觉跟人</span></button>
+     <button data-mode="waypoint">目标点<span class="sub">导航到坐标</span></button>
+     <button data-mode="teleop">人工接管<span class="sub">WASD 遥控</span></button>
+     <button data-mode="idle">空闲<span class="sub">松手刹静止</span></button>
+     <button data-mode="estop">软急停<span class="sub">拒绝速度</span></button>
+    </div>
+    <div class="goalrow" style="margin-top:12px">
+     <input id="gx" value="1.0" placeholder="前 X (米)">
+     <input id="gy" value="0.0" placeholder="左 Y (米)">
+     <input id="gyaw" value="0" placeholder="朝向 (度)">
+    </div>
+    <div style="display:flex;gap:8px">
+     <button onclick="sendGoal()">下发目标</button>
+     <button onclick="cmd('nav.cancel')">取消导航</button>
+    </div>
+   </section>
+   <section class="card"><h2>人工控制</h2>
+    <div class="pad">
+     <span></span><button data-t="f">W<span class="ar">▲</span></button><span></span>
+     <button data-t="l">A<span class="ar">◀</span></button><button data-t="s">■<span class="ar">空格</span></button><button data-t="r">D<span class="ar">▶</span></button>
+     <span></span><button data-t="b">S<span class="ar">▼</span></button><span></span>
+    </div>
+    <div class="spd">
+     <label>前进速度 <output id="vV">0.18</output> m/s
+      <input type="range" id="rngV" min="0.05" max="0.30" step="0.01" value="0.18"></label>
+     <label>转向速度 <output id="vW">0.80</output> rad/s
+      <input type="range" id="rngW" min="0.10" max="0.80" step="0.05" value="0.80"></label>
+    </div>
+    <div class="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>按住走，松开停；方向键同效</span></div>
+    <div id="tvin"><span>发送 <b id="tvvx">0.00</b> m/s</span><span>转向 <b id="tvwz">0.00</b> rad/s</span><span id="tvst">就绪</span></div>
+   </section>
+   <section class="card"><h2>安全</h2>
+    <button class="stop" onclick="cmd('safety.estop')">急停</button>
+    <button onclick="cmd('safety.clear_estop')">解除急停</button>
+    <pre id="err"></pre>
+   </section>
+  </div>
+ </section>
+ <section class="group">
+  <h2 class="grouphd">整机与负载</h2>
+  <div class="split">
+   <section class="card"><h2>模块开关</h2>
+    <div id="stackstat" class="kv" style="margin-bottom:10px"></div>
+    <div class="modulegrid">
+     <label><input type="checkbox" id="mod_camera">相机</label>
+     <label><input type="checkbox" id="mod_lidar">激光雷达</label>
+     <label><input type="checkbox" id="mod_vision">视觉</label>
+     <label><input type="checkbox" id="mod_navigation">导航</label>
+     <select id="bootMode" aria-label="上电任务模式">
+      <option value="idle">上电后空闲</option><option value="follow">上电后跟随</option>
+     </select>
+     <select id="followMode" aria-label="跟随避障方式">
+      <option value="global">跟随：全局(Nav2绕障)</option><option value="local">跟随：局部(省CPU)</option>
+     </select>
+    </div>
+    <button class="go" id="applyModules" onclick="applyModules()">应用负载设置</button>
+    <button onclick="lowLoadTeleop()">低负载遥控（保留视频）</button>
+    <div style="display:flex;gap:8px">
+     <button onclick="startStack()">启动整机</button>
+     <button class="stop" onclick="stopStack()">停止整机</button>
+    </div>
+   </section>
+   <section class="card"><h2>各模式刚需参考</h2>
+    <table class="modereq" aria-label="各模式刚需模块参考">
+     <thead><tr><th>模式</th><th>刚需模块</th><th>说明</th></tr></thead>
+     <tbody>
+      <tr><td><b>跟随</b></td><td><span class="need">相机＋视觉＋雷达</span></td>
+       <td>视觉认人、雷达测距缺一不可。<span class="opt">「全局」再加导航(Nav2 绕障，CPU 重)；「局部」不用导航。</span></td></tr>
+      <tr><td><b>目标点</b></td><td><span class="need">导航＋雷达</span></td>
+       <td>Nav2 点到点，需先有地图并完成定位。</td></tr>
+      <tr><td><b>人工接管</b></td><td><span class="none">无（底盘即可）</span></td>
+       <td>网页 WASD 直接发速度。<span class="opt">想同时看画面再开相机＋视觉。</span></td></tr>
+      <tr><td><b>空闲</b></td><td><span class="none">无</span></td>
+       <td>松手刹静止，可全关最省载。</td></tr>
+      <tr><td><b>软急停</b></td><td><span class="none">无</span></td>
+       <td>拒绝一切速度。</td></tr>
+     </tbody>
+    </table>
+    <pre class="note">应用设置会重启整机。关闭雷达必须关闭导航；跟随启动要求相机、视觉、雷达开启。跟随选"全局"会额外起 Nav2（CPU 重），选"局部"只靠深度+激光 P 控（省约 110% CPU）。模块勾选只管"起不起"，任务模式刚需见上表。</pre>
+   </section>
+  </div>
+ </section>
+ <section class="group">
+  <h2 class="grouphd">画面与遥测</h2>
+  <div class="row c3">
+   <section class="card"><h2>语音助手</h2>
+    <div class="vstate idle" id="vstate">
+     <span class="lamp"></span><span class="txt" id="vstatetxt">待唤醒</span>
+     <span class="cd" id="vcd"></span>
+    </div>
+    <div class="vlog" id="vlog"><div class="empty">说「乐乐」唤醒，再下指令</div></div>
+    <div class="sayrow">
+     <textarea id="saytext" rows="3" maxlength="200"
+            placeholder="输入要车上喇叭念的话（Enter 发送，Shift+Enter 换行）"
+            onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendSay();}"></textarea>
+     <div class="sayact">
+      <span class="cnt" id="saycnt">0/200</span>
+      <button id="saybtn" onclick="sendSay()">播报</button>
+     </div>
+    </div>
+    <pre class="note">先喊「乐乐」，听到「乐乐在呢」后 6 秒内说指令才执行（跟随/停止/急停/接管/导航）。窗口外的话只记录不动作。上面输入框可让人工直接接管喇叭说话（急停/接管期间也能用）。</pre>
+   </section>
+   <section class="card"><h2>视频</h2>
+    <img class="cam" id="cam" alt="视频流未连接" src="">
+    <div style="display:flex;gap:6px;margin-top:8px">
+     <button id="q_low" style="margin:0" onclick="setCam('low')">流畅 240p8</button>
+     <button id="q_mid" style="margin:0" onclick="setCam('mid')">标准 360p12</button>
+     <button id="q_high" style="margin:0" onclick="setCam('high')">高清 480p20</button>
+    </div>
+    <div class="camrow">
+     <input id="camurl" value="">
+     <button onclick="camReconnect()">重连</button>
+    </div>
+    <pre class="note">视频走 web_video_server(:8090)直连相机话题，与遥控(MQTT)是两条独立链路，互不影响。延迟主要看板子 CPU：整机栈满载时编码排队，选"流畅"最跟手。</pre>
+   </section>
+   <section class="card"><h2>状态</h2><div class="kv" id="tele"></div></section>
+  </div>
+ </section>
+ <section class="group">
+  <h2 class="grouphd">建图与系统</h2>
+  <div class="row c2">
+   <section class="card"><h2>建图 / 地图</h2>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+     <select id="mapBackend" style="flex:1;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg)">
+      <option value="slam_toolbox">slam_toolbox（可保存/定位）</option>
+      <option value="cartographer">cartographer（畸变更好）</option>
+     </select>
+     <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:4px">
+      <input type="checkbox" id="mapTask" checked>遥控</label>
+     <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:4px" title="建图会先停开机自启的整机栈(cerberus-stack)，停止建图后自动拉起">
+      <input type="checkbox" id="mapRestore" checked>建图后恢复整机栈</label>
+    </div>
+    <div style="display:flex;gap:8px">
+     <button class="go" id="mapStart" onclick="mapStart()">开始建图</button>
+     <button class="stop" id="mapStop" onclick="mapStop()">停止建图</button>
+    </div>
+    <div id="mapstat" style="font:12px/1.5 ui-monospace,monospace;color:var(--dim);margin:8px 0"></div>
+    <div class="camrow"><input id="saveName" placeholder="地图名 room_1122_1530"><button onclick="saveMap()">保存</button></div>
+    <img id="mapcv" alt="暂无地图" style="width:100%;border-radius:10px;background:#0a0c11;margin-top:8px;display:block;aspect-ratio:4/3;object-fit:contain;border:1px solid var(--line);cursor:zoom-in" src="" onclick="openMapBig()">
+    <div class="small">点地图可放大查看</div>
+    <pre id="maplist" style="max-height:140px"></pre>
+   </section>
+   <section class="card"><h2>系统总览</h2>
+    <div class="kv" id="sys"></div>
+    <button style="margin-top:8px" onclick="loadSystem(true)">刷新清单</button>
+    <details><summary style="cursor:pointer;font-size:12px;color:var(--dim);margin-top:8px">节点 / 话题 / 服务</summary>
+     <pre id="syslist" style="max-height:260px"></pre></details>
+   </section>
+  </div>
+ </section>
+ <section class="group">
+  <h2 class="grouphd">日志</h2>
+  <section class="card"><h2>回执 / 事件</h2><pre id="log"></pre></section>
+ </section>
+</main>
+<script>
+let teleopOn=false, timer=null, teleopEnableRequest=null, lastAckSeen='';
+// 语音：顶部横幅（voice_cmd 高亮）+ 语音卡片（状态灯/唤醒倒计时/识别记录）。
+// events 是最近 N 条滚动缓存（含历史），用 ts 认新事件，避免每 500ms 轮询
+// 把同一条重复弹/重复触发状态变迁。
+let lastVoiceCmdTs=0, lastVoiceStateTs=0, voiceTimer=null, voiceCdTimer=null;
+let voiceWindowEnd=0, voiceStateSeq=0;
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function showVoice(events){
+  // 1) 顶部横幅：最新 voice_cmd
+  const vc=events.filter(e=>e&&e.kind==='voice_cmd').sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
+  if(vc&&(vc.ts||0)>lastVoiceCmdTs){
+    lastVoiceCmdTs=vc.ts||0;
+    const bar=document.getElementById('voicebar');
+    bar.querySelector('.said').textContent=vc.message||'（无文本）';
+    bar.querySelector('.act').textContent=MODE_LABEL[vc.mode]||vc.mode||'已执行';
+    bar.classList.add('show');
+    if(voiceTimer)clearTimeout(voiceTimer);
+    voiceTimer=setTimeout(()=>bar.classList.remove('show'),5000);
+  }
+  // 2) 状态灯：最新 voice_state
+  const vs=events.filter(e=>e&&e.kind==='voice_state').sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
+  if(vs&&(vs.ts||0)>lastVoiceStateTs){
+    lastVoiceStateTs=vs.ts||0;
+    setVoiceState(vs.state,vs.window,vs.mode);
+  }
+  // 3) 识别记录
+  renderVoiceLog(events);
+}
+function setVoiceState(state,win,mode){
+  const seq=++voiceStateSeq;
+  const box=document.getElementById('vstate'), txt=document.getElementById('vstatetxt'), cd=document.getElementById('vcd');
+  box.classList.remove('idle','awake','cmd');
+  if(state==='awake'){
+    box.classList.add('awake'); txt.textContent='聆听指令中…';
+    voiceWindowEnd=Date.now()+(win||6)*1000; startCountdown();
+  }else if(state==='cmd'){
+    box.classList.add('cmd'); txt.textContent='已执行：'+(MODE_LABEL[mode]||mode||'');
+    voiceWindowEnd=0; stopCountdown(); cd.textContent='';
+    setTimeout(()=>{if(seq===voiceStateSeq)resetVoiceIdle();},2500);
+  }else{ resetVoiceIdle(); }
+}
+function resetVoiceIdle(){
+  const box=document.getElementById('vstate');
+  box.classList.remove('awake','cmd'); box.classList.add('idle');
+  document.getElementById('vstatetxt').textContent='待唤醒';
+  document.getElementById('vcd').textContent='';
+  voiceWindowEnd=0; stopCountdown();
+}
+function startCountdown(){
+  if(voiceCdTimer)clearInterval(voiceCdTimer);
+  voiceCdTimer=setInterval(()=>{
+    const left=(voiceWindowEnd-Date.now())/1000;
+    if(left<=0){resetVoiceIdle();return;}
+    document.getElementById('vcd').textContent=left.toFixed(1)+'s';
+  },100);
+}
+function stopCountdown(){if(voiceCdTimer){clearInterval(voiceCdTimer);voiceCdTimer=null;}}
+function renderVoiceLog(events){
+  const log=document.getElementById('vlog');
+  const rows=events.filter(e=>e&&(e.kind==='voice'||e.kind==='voice_cmd'||e.kind==='voice_reply'||e.kind==='voice_say'))
+    .sort((a,b)=>(a.ts||0)-(b.ts||0)).slice(-14);
+  if(!rows.length){log.innerHTML='<div class="empty">说「乐乐」唤醒，再下指令</div>';return;}
+  log.innerHTML=rows.map(e=>{
+    const d=new Date((e.ts||0)*1000);
+    const p=n=>String(n).padStart(2,'0');
+    const hh=p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+    if(e.kind==='voice_cmd'){
+      return `<div class="row cmd"><span class="t">${hh}</span><span class="said">${esc(e.message)}</span><span class="badge">${MODE_LABEL[e.mode]||e.mode||'执行'}</span></div>`;
+    }
+    if(e.kind==='voice_reply'){
+      const off=e.source==='offline';
+      const web=e.source==='web';
+      const tag=off?'⚠ 离线兜底':(web?'🖐 人工播报':'☁ 乐乐');
+      return `<div class="row reply${off?' offline':''}"><span class="bubble">${esc(e.message)}<span class="src">${tag}${e.audio?' · 已播报':' · 播放失败'}</span></span></div>`;
+    }
+    if(e.kind==='voice_say'){
+      return `<div class="row say"><span class="t">${hh}</span><span class="said">🖐 ${esc(e.message)}</span></div>`;
+    }
+    return `<div class="row"><span class="t">${hh}</span><span class="said">${esc(e.message)}</span></div>`;
+  }).join('');
+}
+// 人工播报：网页输入 -> MQTT voice.say -> 车上 TTS 念出来。
+// 按钮在请求期间禁用，避免连点把播报队列堆满（桥上队列上限 4 条）。
+// 字数计数与 textarea 联动：超 180 字变黄提示快到后端上限（200）。
+(function(){
+  const ta=document.getElementById('saytext'), cnt=document.getElementById('saycnt');
+  if(!ta||!cnt)return;
+  const upd=()=>{
+    const n=(ta.value||'').length;
+    cnt.textContent=n+'/200';
+    cnt.style.color=n>180?'var(--warn)':'var(--dim)';
+  };
+  ta.addEventListener('input',upd);
+  upd();
+})();
+async function sendSay(){
+  const inp=document.getElementById('saytext'), btn=document.getElementById('saybtn');
+  const text=(inp.value||'').trim();
+  if(!text)return;
+  btn.disabled=true; btn.textContent='发送中…';
+  try{
+    // post() 内部已经解析并处理了 ok=false 的报错，这里只关心成功与否
+    const j=await post('/api/command',{command_type:'voice.say',payload:{text:text}});
+    if(j&&j.ok){
+      inp.value='';
+      const cnt=document.getElementById('saycnt');
+      if(cnt){cnt.textContent='0/200';cnt.style.color='var(--dim)';}
+    }
+  }catch(e){
+    document.getElementById('err').textContent='播报请求失败：'+e;
+  }finally{
+    btn.disabled=false; btn.textContent='播报';
+  }
+}
+let moduleState={use_camera:true,use_lidar:true,use_vision:true,use_navigation:true,task_mode:'idle',follow_force_nav2:true};
+let hardwareEstop=false;
+// 当前按下的动作集合：支持 W+D 这类“边走边转”，
+// 用 Set 而不是单个 active，否则同时按两个键会互相抵消。
+const held=new Set();
+let V=0.18, W=0.8;   // 人工控制速度，由滑块实时改写
+async function cmd(t,p){
+  if(hardwareEstop&&!['safety.estop','safety.clear_estop'].includes(t)){
+    document.getElementById('err').textContent='底盘硬件急停仍锁存，解除前不发送运动命令';return;
+  }
+  await post('/api/command',{command_type:t,payload:p||{}});
+}
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!j.ok){document.getElementById('err').textContent=j.message||'发送失败';}return j;}
+async function sendGoal(){
+  const x=parseFloat(document.getElementById('gx').value);
+  const y=parseFloat(document.getElementById('gy').value);
+  const yaw=parseFloat(document.getElementById('gyaw').value||'0');
+  if(!isFinite(x)||!isFinite(y)){document.getElementById('err').textContent='x/y 必须是数字';return;}
+  await cmd('nav.goto_indoor',{x,y,yaw_deg:yaw,frame_id:'map'});
+}
+async function tele(vx,wz){
+  if(hardwareEstop){document.getElementById('err').textContent='底盘硬件急停仍锁存，解除前不发送运动命令';return;}
+  if(!teleopOn){
+    if(!teleopEnableRequest){
+      teleopEnableRequest=post('/api/command',{command_type:'teleop.enable',payload:{}})
+        .then(j=>{teleopOn=!!j.ok;return teleopOn;})
+        .finally(()=>{teleopEnableRequest=null;});
+    }
+    if(!await teleopEnableRequest)return;
+  }
+  await post('/api/teleop',{vx,wz});
+}
+// ---- 按键 -> 动作 ----
+// 用 e.code 而不是 e.key：不依赖输入法/大小写/键盘布局，W 就是 W。
+const KEYMAP={KeyW:'f',KeyS:'b',KeyA:'l',KeyD:'r',
+              ArrowUp:'f',ArrowDown:'b',ArrowLeft:'l',ArrowRight:'r',Space:'s'};
+
+function paintPad(){
+  document.querySelectorAll('.pad button').forEach(b=>
+    b.classList.toggle('on', held.has(b.dataset.t)));
+}
+
+function press(t){
+  if(held.has(t)) return;
+  held.add(t); paintPad();
+  if(!timer){tick(); timer=setInterval(tick,100);}
+}
+
+function release(t){
+  if(!held.delete(t)) return;
+  paintPad();
+  if(held.size===0) stopTimer();
+}
+
+function stopTimer(disable=true){
+  if(timer){clearInterval(timer);timer=null;}
+  held.clear(); paintPad();
+  if(hardwareEstop){teleopOn=false;return;}
+  if(!teleopOn&&!teleopEnableRequest)return;
+  const zero=tele(0,0).catch(()=>{});
+  if(disable){zero.finally(()=>{
+    if(teleopOn)post('/api/command',{command_type:'teleop.disable',payload:{}});
+    teleopOn=false;
+  });}
+}
+
+// 速度滑块：拖动即时改写 V/W，并同步 output 显示。
+// 上限 0.30 m/s / 0.80 rad/s 与 remote_bridge 的 teleop_max_* 一致，
+// 再高也会被车端夹掉，滑块封顶免得用户以为能更快。
+function bindSpeed(id, out, apply){
+  const el=document.getElementById(id), o=document.getElementById(out);
+  const sync=()=>{const v=parseFloat(el.value); apply(v); o.textContent=v.toFixed(2);};
+  el.addEventListener('input',sync); sync();
+}
+bindSpeed('rngV','vV',v=>V=v);
+bindSpeed('rngW','vW',v=>W=v);
+
+function tick(){
+  // 空格优先：按下就是停，不与 W/A/D 叠加
+  const vx = held.has('s') ? 0 : (held.has('f')?V:0) + (held.has('b')?-V*0.5:0);
+  const wz = held.has('s') ? 0 : (held.has('l')?W:0) + (held.has('r')?-W:0);
+  document.getElementById('tvvx').textContent=vx.toFixed(2);
+  document.getElementById('tvwz').textContent=wz.toFixed(2);
+  document.getElementById('tvst').textContent=teleopOn?'接管中':'待发送';
+  tele(vx,wz);
+}
+
+document.querySelectorAll('.pad button').forEach(btn=>{
+  const t=btn.dataset.t;
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture?.(e.pointerId);press(t);});
+  ['pointerup','pointercancel'].forEach(ev=>btn.addEventListener(ev,()=>release(t)));
+  // 鼠标滑出按钮也要松手（已捕获指针时 pointerleave 不会响）
+  btn.addEventListener('lostpointercapture',()=>release(t));
+});
+
+document.addEventListener('keydown',e=>{
+  const t=KEYMAP[e.code];
+  if(!t) return;
+  // 正在输入框里打字（改 x/y 坐标）时不能把 W/A/S/D 当成开车
+  if(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  e.preventDefault();
+  if(e.repeat) return;          // 系统自动重复会每秒几十个，只认物理按下
+  press(t);
+});
+document.addEventListener('keyup',e=>{const t=KEYMAP[e.code]; if(t) release(t);});
+// 切标签页/失焦：键不会被 keyup 补发，必须松手，否则车会保持最后速度
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){ stopTimer(); return; }
+  // 回到前台：后台标签页的 setInterval 会被浏览器节流甚至冻结（Chrome 5 分钟后
+  // 可降到 1 次/分钟），期间 panel 若重启过，画面会一直停在旧的"未连接"上。
+  // 主动补一次刷新，省得用户以为链路挂了去手动 F5。
+  poll(); refreshMap(); loadSystem(true);
+});
+window.addEventListener('blur',()=>stopTimer());
+window.addEventListener('focus',()=>{ poll(); });
+// 视频默认降分辨率 + 限帧：web_video_server 按全尺寸 640x480@30 软编码要吃
+// ~50% CPU（板子 8 核但 load 20+），降到 480x360@12 后画面延迟明显下降、
+// 编码开销减半。需要看清细节时手动改回 640 或调高质量。
+// 三档预设：延迟优先选"流畅"，看清细节选"高清"（更吃板子 CPU）。
+const CAM_PRESETS={
+  low:`http://${location.hostname}:8090/stream?topic=/camera/color/image_raw&type=mjpeg&quality=45&width=320&height=240&fps=8`,
+  mid:`http://${location.hostname}:8090/stream?topic=/camera/color/image_raw&type=mjpeg&quality=55&width=480&height=360&fps=12`,
+  high:`http://${location.hostname}:8090/stream?topic=/camera/color/image_raw&type=mjpeg&quality=70&width=640&height=480&fps=20`};
+let camKey='mid';
+function setCam(k){
+  camKey=k||camKey;
+  const u=CAM_PRESETS[camKey];
+  document.getElementById('camurl').value=u;
+  document.getElementById('cam').src=u+'#'+Date.now();
+  ['low','mid','high'].forEach(x=>{const b=document.getElementById('q_'+x);
+    if(b)b.style.borderColor=x===camKey?'var(--accent)':'#2d3446';});
+}
+// "重连"：用输入框里的当前 URL（可手改话题/分辨率），不回到预设
+function camReconnect(){
+  const u=(document.getElementById('camurl').value||CAM_PRESETS[camKey]).trim();
+  document.getElementById('cam').src=u+'#'+Date.now();
+}
+setCam('mid');
+
+// ---- 任务模式按钮：点击切换，当前模式高亮 ----
+// follow 用 follow.start（会打开视觉白名单），其余直接 mode.set。
+const MODE_LABEL={idle:'空闲',follow:'跟随',waypoint:'目标点',teleop:'人工接管',estop:'软急停'};
+function paintModes(mode){
+  document.querySelectorAll('#modes button').forEach(b=>
+    b.classList.toggle('active', b.dataset.mode===mode));
+  document.getElementById('mode').textContent='模式 '+(MODE_LABEL[mode]||mode||'—');
+}
+document.querySelectorAll('#modes button').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const m=btn.dataset.mode;
+    if(hardwareEstop&&m!=='estop'){
+      document.getElementById('err').textContent='底盘硬件急停仍锁存，请先检查急停按钮和安全状态';return;
+    }
+    if(m==='follow'&&!(moduleState.use_camera&&moduleState.use_vision&&moduleState.use_lidar)){
+      document.getElementById('err').textContent='跟随需要相机、视觉、雷达开启（导航由跟随模式自动处理）';return;
+    }
+    if(m==='follow') cmd('follow.start');
+    else cmd('mode.set',{mode:m});
+    paintModes(m);   // 先本地高亮，下一次 poll 用真实模式校正
+  });
+});
+let last='';
+async function poll(){
+  try{
+    const r=await fetch('/api/state'); const s=await r.json();
+    const dot=document.getElementById('dot');
+    dot.className=s.connected?'ok':'bad';
+    document.getElementById('conn').textContent=s.connected?'已连接':'未连接';
+    const t=s.telemetry||{};
+    const chassis=t.chassis||{};
+    hardwareEstop=!!t.estop||String(chassis.state||'').toUpperCase()==='ESTOP'||
+      String(chassis.flags||'').split(',').some(x=>x.trim().toUpperCase()==='ESTOP');
+    paintModes(t.mode||'');
+    // 电压/电量：优先 chassis（已修好只认 chassis 段），再退 power，再退探针 battery。
+    const pw=t.power||{};
+    const battV=pw.batt_v, battP=pw.batt_pct;
+    // CPU：优先用 remote_bridge 采的 /proc/stat 真实占用率。load1 是"可运行
+    // 任务数"，40 个节点 900+ 线程下恒大于核数，除以核数会算出 150%+ 的假过载，
+    // 只在没有 busy_pct 时降级显示，并明确标注它是 loadavg。
+    const busy=t.cpu&&t.cpu.busy_pct, load=t.cpu&&t.cpu.load1, cores=t.cpu&&t.cpu.cores;
+    let loadTxt='—';
+    if(busy!=null){loadTxt=busy.toFixed(1)+' %';
+      if(load!=null)loadTxt+=` (load ${load.toFixed(1)}/${cores||'?'})`;}
+    else if(load!=null){loadTxt=`load ${load.toFixed(1)}`+(cores?` / ${cores}核`:'');}
+    const memPct=t.mem&&t.mem.used_pct;
+    document.getElementById('tele').innerHTML=Object.entries({
+      模式:MODE_LABEL[t.mode]||t.mode, 急停:hardwareEstop?'硬件锁存':'解除',
+      人工接管:t.teleop?'是':'否', MQTT:t.mqtt_connected?'在线':'离线',
+      '电压(底盘)':battV!=null?(battV+' V'):'—',
+      电压原始值:pw.batt_mv!=null?(pw.batt_mv+' mV'):'—',
+      '电量(固件)':battP!=null?(battP+' %'):'未知',
+      '位置(odom)':t.pose?`X ${t.pose.x} Y ${t.pose.y} 朝${t.pose.yaw}°`:'—',
+      速度:t.pose?`${t.pose.vx||0} m/s ${t.pose.wz||0} rad/s`:'—',
+      雷达:t.sensors?`${t.sensors.scan_hz}Hz 最近${t.sensors.scan_min_m}m ${t.sensors.scan_points}点`:'—',
+      网络:t.net?`${t.net.iface} ${t.net.ip}`:'—',
+      'CPU负载':loadTxt, 温度:t.cpu&&t.cpu.temp_c!=null?(t.cpu.temp_c+' ℃'):'—',
+      内存:memPct!=null?(memPct+' %'):'—',
+      磁盘:t.disk_used_pct!=null?(t.disk_used_pct+' %'):'—'
+    }).map(([k,v])=>`<b>${k}</b><span>${v==null?'—':v}</span>`).join('');
+    document.getElementById('err').textContent=s.last_error||'';
+    const log=[...(s.events||[]).map(e=>'event '+JSON.stringify(e)),...(s.acks||[]).map(a=>'ack '+JSON.stringify(a))].join('\\n');
+    if(log!==last){last=log;document.getElementById('log').textContent=log;}
+    showVoice(s.events||[]);
+    // ACK 是最近 20 条的缓存，只处理最新且尚未见过的那条，避免旧错误
+    // 每 500ms 都重置接管状态并触发重复 enable。
+    const newestAck=(s.acks||[])[0];
+    if(newestAck&&newestAck.msg_id!==lastAckSeen){
+      lastAckSeen=newestAck.msg_id;
+      if(newestAck.code==='NEED_ENABLE')teleopOn=false;
+    }
+  }catch(e){document.getElementById('conn').textContent='面板断开';}
+}
+
+// ---- 建图 / 地图 / 系统：经 /probe/* 反代到车上 ros_probe（127.0.0.1:8095）----
+let sysCache=null;
+async function probeGet(p){const r=await fetch('/probe'+p);return r.json();}
+async function probePost(p,b){const r=await fetch('/probe'+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})});return r.json();}
+function perr(j){document.getElementById('err').textContent=(j&&j.message)||'操作失败';}
+function tsStr(s){if(!s)return '—';const d=new Date(s*1000);return d.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});}
+async function mapStart(){
+  const j=await probePost('/mapping/start',{backend:document.getElementById('mapBackend').value,use_task:document.getElementById('mapTask').checked,task_mode:'teleop',restore_stack:document.getElementById('mapRestore').checked});
+  if(!j.ok)perr(j);document.getElementById('mapstat').textContent=j.message;refreshMap();
+}
+async function mapStop(){const j=await probePost('/mapping/stop',{restore_stack:document.getElementById('mapRestore').checked});if(!j.ok)perr(j);document.getElementById('mapstat').textContent=j.message;refreshMap();}
+async function loadModules(force){
+  try{
+    const s=await probeGet('/modules');
+    moduleState=s.modules||moduleState;
+    if(force||!window._modulesLoaded){
+      document.getElementById('mod_camera').checked=!!moduleState.use_camera;
+      document.getElementById('mod_lidar').checked=!!moduleState.use_lidar;
+      document.getElementById('mod_vision').checked=!!moduleState.use_vision;
+      document.getElementById('mod_navigation').checked=!!moduleState.use_navigation;
+      document.getElementById('bootMode').value=moduleState.task_mode||'idle';
+      document.getElementById('followMode').value=(moduleState.follow_force_nav2===false)?'local':'global';
+      window._modulesLoaded=true;
+    }
+    document.getElementById('stackstat').innerHTML=`<b>整机栈</b><span>${s.stack_active?'运行中':'已停止'}</span><b>建图</b><span>${s.mapping_running?'运行中':'未运行'}</span>`;
+    const blocked=!!s.mapping_running;
+    document.getElementById('applyModules').disabled=blocked;
+    document.querySelectorAll('#stackstat').forEach(x=>x.dataset.mapping=blocked?'1':'0');
+  }catch(e){document.getElementById('stackstat').innerHTML='<b>控制探针</b><span>未连接</span>';}
+}
+async function applyModules(){
+  if(!confirm('应用模块设置将重启整机栈。请先确保机器人已停稳。继续？'))return;
+  const modules={
+    use_camera:document.getElementById('mod_camera').checked,
+    use_lidar:document.getElementById('mod_lidar').checked,
+    use_vision:document.getElementById('mod_vision').checked,
+    use_navigation:document.getElementById('mod_navigation').checked,
+    task_mode:document.getElementById('bootMode').value,
+    follow_force_nav2:document.getElementById('followMode').value!=='local'
+  };
+  const j=await probePost('/modules',{modules});
+  if(!j.ok)perr(j);else document.getElementById('err').textContent=j.message;
+  await loadModules(true);refreshMap();
+}
+async function lowLoadTeleop(){
+  document.getElementById('mod_camera').checked=true;
+  document.getElementById('mod_lidar').checked=true;
+  document.getElementById('mod_vision').checked=false;
+  document.getElementById('mod_navigation').checked=false;
+  document.getElementById('bootMode').value='idle';
+  await applyModules();
+}
+async function startStack(){
+  if(!confirm('启动整机栈？车辆将按当前上电模式启动。'))return;
+  const j=await probePost('/stack/start',{});
+  if(!j.ok)perr(j);else document.getElementById('err').textContent=j.message;
+  await loadModules(true);
+}
+async function stopStack(){
+  if(!confirm('先触发急停，再停止整机栈。停止后网页遥控不可用，继续？'))return;
+  const r=await fetch('/api/command',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({command_type:'safety.estop',payload:{}})});
+  const ack=await r.json().catch(()=>({ok:false,message:'急停命令发送失败'}));
+  if(!ack.ok){perr(ack);return;}
+  await new Promise(resolve=>setTimeout(resolve,600));
+  const j=await probePost('/stack/stop',{});
+  if(!j.ok)perr(j);else document.getElementById('err').textContent=j.message;
+  await loadModules(true);
+}
+async function saveMap(){
+  let n=document.getElementById('saveName').value.trim();
+  if(!n){const d=new Date();n='room_'+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');document.getElementById('saveName').value=n;}
+  const j=await probePost('/map/save',{name:n});if(!j.ok)perr(j);document.getElementById('mapstat').textContent=j.message;
+}
+async function delMap(n){if(!confirm('删除地图 '+n+' 的全部文件？'))return;const j=await probePost('/map/delete',{name:n});if(!j.ok)perr(j);refreshMap();}
+// 地图渲染在 ros_probe 里是纯 Python+numpy：一次 /map.png 实测吃 26% CPU
+// （scale=2 更贵，因为要多做一遍 np.repeat 放大）。所以这里三处节制：
+//   1) 卡片用 scale=1，浏览器自己拉伸，反正卡片就巴掌大；
+//   2) 只有「建图运行中」才定时刷新——没在建图时地图不会变，刷了纯烧 CPU；
+//   3) 刷新周期从 4s 放到 6s。
+let mapImgKey=null;
+function loadMapImg(force,mappingRunning){
+  const key=mappingRunning?Date.now():'static';
+  if(!force && key===mapImgKey)return;
+  mapImgKey=key;
+  document.getElementById('mapcv').src='/probe/map.png?scale=1&t='+Date.now();
+}
+// 全屏看地图：建图时想看清细节，小卡片不够大。点击遮罩或按 Esc 关闭。
+function openMapBig(){
+  let ov=document.getElementById('mapbig');
+  if(!ov){
+    ov=document.createElement('div');ov.id='mapbig';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(6,8,12,.94);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:zoom-out;padding:16px';
+    ov.innerHTML='<div style="color:var(--dim);font-size:13px;margin-bottom:8px">实时地图（点任意处或按 Esc 关闭）</div><img id="mapbigimg" style="max-width:96vw;max-height:88vh;image-rendering:pixelated;border:1px solid var(--line);border-radius:8px;background:#0a0c11">';
+    ov.onclick=()=>ov.style.display='none';
+    document.body.appendChild(ov);
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')ov.style.display='none';});
+  }
+  document.getElementById('mapbigimg').src='/probe/map.png?scale=3&t='+Date.now();
+  ov.style.display='flex';
+  // 建图过程中大图也持续刷新，关掉了就停，别白耗流量。
+  // 3s：全屏图一次渲染 26% CPU 起（scale=3 还要多两次 np.repeat），
+  // 看地图不需要 0.5Hz 以上的更新。
+  if(window._mapBigTimer)clearInterval(window._mapBigTimer);
+  window._mapBigTimer=setInterval(()=>{
+    if(ov.style.display==='none'){clearInterval(window._mapBigTimer);window._mapBigTimer=null;return;}
+    document.getElementById('mapbigimg').src='/probe/map.png?scale=3&t='+Date.now();
+  },3000);
+}
+async function refreshMap(){
+  try{
+    const s=await probeGet('/status');
+    const run=s.mapping_running;
+    document.getElementById('mapStart').disabled=!!run;
+    document.getElementById('mapStop').disabled=!run;
+    const age=s.map_age;
+    const stack=s.stack_active?('整机栈运行'):(run?'整机栈已停':'整机栈已停!');
+    document.getElementById('mapstat').textContent=(run?'● 建图运行中':'○ 建图未运行')+' · '+stack+' · '+
+      (age!=null?('/map '+(age<30?age.toFixed(0)+'s 前':'已停更 '+age.toFixed(0)+'s')):'暂无 /map')+
+      (s.save&&s.save.running?'  [保存中…]':(s.save&&s.save.code!=null?(s.save.code===0?'  [上次保存完成]':'  [上次保存失败]'):''));
+    const maps=s.maps||[];
+    document.getElementById('maplist').innerHTML=maps.length?maps.map(m=>
+      `<div style="display:flex;gap:6px;align-items:center;padding:2px 0">`+
+      `<span style="flex:1">${m.name}</span>`+
+      `<span style="color:var(--dim)">${m.has_posegraph?'位姿图':(m.has_grid?'栅格':'—')} ${tsStr(m.mtime)}</span>`+
+      `<button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="useMap('${m.name}')">定位</button>`+
+      `<button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="delMap('${m.name}')">删</button></div>`).join(''):
+      '<span style="color:var(--dim)">maps/ 下暂无已保存地图</span>';
+    loadMapImg(false,run);
+  }catch(e){document.getElementById('mapstat').textContent='建图服务未连接（ros_probe 没起？）';}
+}
+// 用某张已保存地图定位：先停建图，提示用系统栈加载（posegraph 加载在 bringup 启动时选）
+function useMap(n){document.getElementById('mapstat').textContent='定位加载需在启动时选地图：ros2 launch cerberus_bringup bringup.launch.py slam_map:=.../maps/'+n;}
+async function loadSystem(force){
+  try{
+    if(force)sysCache=null;
+    if(!sysCache)sysCache=await probeGet('/system');
+    const s=sysCache;const r=s.rates||{};
+    document.getElementById('sys').innerHTML=Object.entries({
+      模式:s.mode||'—',电池:s.battery?(s.battery.voltage!=null?s.battery.voltage.toFixed(2)+'V':'—'):'—',
+      建图:s.mapping_running?'运行':'停止',
+      雷达:r.scan_hz!=null?r.scan_hz+'Hz':'无',里程计:r.odom_hz!=null?r.odom_hz+'Hz':'无',
+      相机:r.camera_hz!=null?r.camera_hz+'Hz':'无',
+      节点:s.node_count,话题:s.topic_count,服务:s.service_count}).map(([k,v])=>`<b>${k}</b><span>${v==null?'—':v}</span>`).join('');
+    document.getElementById('syslist').textContent=
+      '节点:\\n  '+s.nodes.join('\\n  ')+'\\n\\n话题:\\n  '+s.topics.map(t=>t.name+'  ['+t.types.join(',')+']').join('\\n  ')+
+      '\\n\\n服务:\\n  '+s.services.join('\\n  ');
+  }catch(e){document.getElementById('sys').innerHTML='<b>探针</b><span>未连接</span>';}
+}
+setInterval(poll,500); poll();
+setInterval(refreshMap,6000); refreshMap();
+setInterval(()=>loadSystem(false),8000); loadSystem(false);
+setInterval(()=>loadModules(false),4000); loadModules(false);
+</script></body></html>
+"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    bridge = None
+    probe_base = 'http://127.0.0.1:8095'
+
+    def log_message(self, fmt, *args):      # 静音默认访问日志
+        return
+
+    # ------------------------------------------------------------ 鉴权
+    def _check_auth(self):
+        """校验 HTTP Basic Auth。未配置凭据时直接放行（保持本机开发便利）。
+
+        返回 True 表示已通过（或不需要鉴权）；返回 False 时本方法已经
+        发出 401，调用方应直接 return，不要再写响应。
+        """
+        need_user = getattr(Handler, 'auth_user', '')
+        if not need_user:
+            return True
+        header = self.headers.get('Authorization') or ''
+        if header.startswith('Basic '):
+            try:
+                raw = base64.b64decode(header[6:].strip()).decode('utf-8')
+                user, _, pwd = raw.partition(':')
+            except Exception:
+                user = pwd = ''
+            # 定长时间比较，避免用户名/密码逐字符试探
+            if (hmac.compare_digest(user, need_user)
+                    and hmac.compare_digest(pwd, Handler.auth_pass or '')):
+                return True
+        self.send_response(401)
+        self.send_header('WWW-Authenticate',
+                         'Basic realm="Cerberus Panel", charset="UTF-8"')
+        body = b'{"ok":false,"message":"unauthorized"}'
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        return False
+
+    def _proxy(self, method, body=None):
+        """把 /probe/<path> 原样转发给车上 ros_probe，回灌响应。
+
+        浏览器同源访问 panel，panel 再走本机 HTTP 到探针；这样探针只监听
+        127.0.0.1、不暴露到局域网，也没有 CORS 问题。探针不在时返回 502。
+        """
+        path = self.path[len('/probe'):]
+        url = self.probe_base + (path or '/')
+        req = urllib.request.Request(url, data=body, method=method)
+        if body is not None:
+            req.add_header('Content-Type', 'application/json')
+        try:
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                data = resp.read()
+                self._send(resp.status, data, resp.headers.get(
+                    'Content-Type', 'application/json'))
+        except urllib.error.HTTPError as exc:
+            self._send(exc.code, exc.read(), exc.headers.get(
+                'Content-Type', 'application/json'))
+        except Exception as exc:            # noqa: BLE001
+            self._send(502, json.dumps(
+                {'ok': False, 'message': '建图探针未连接：%s' % exc}))
+
+    def _send(self, code, body, ctype='application/json'):
+        data = body.encode('utf-8') if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header('Content-Type', ctype + '; charset=utf-8')
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):                        # noqa: N802 - BaseHTTPRequestHandler 约定
+        if not self._check_auth():
+            return
+        if self.path in ('/', '/index.html'):
+            self._send(200, PAGE, 'text/html')
+        elif self.path.startswith('/api/state'):
+            with STATE_LOCK:
+                snapshot = json.loads(json.dumps(STATE, default=str))
+            self._send(200, json.dumps(snapshot))
+        elif self.path.startswith('/probe'):
+            self._proxy('GET')
+        else:
+            self._send(404, '{"ok":false,"message":"not found"}')
+
+    def do_POST(self):                       # noqa: N802
+        if not self._check_auth():
+            return
+        length = int(self.headers.get('Content-Length') or 0)
+        raw = self.rfile.read(length) if length else b'{}'
+        if self.path.startswith('/probe'):
+            self._proxy('POST', raw)
+            return
+        try:
+            body = json.loads(raw or b'{}')
+        except ValueError:
+            self._send(400, '{"ok":false,"message":"bad json"}')
+            return
+
+        if self.path == '/api/teleop':
+            vx = float(body.get('vx', 0.0))
+            wz = float(body.get('wz', 0.0))
+            ok, msg = self.bridge.send(
+                'teleop.cmd', {'vx': vx, 'wz': wz}, ttl_ms=1500)
+        elif self.path == '/api/command':
+            ctype = str(body.get('command_type', '')).strip()
+            if not ctype:
+                self._send(400, '{"ok":false,"message":"缺少 command_type"}')
+                return
+            ok, msg = self.bridge.send(ctype, body.get('payload') or {})
+        else:
+            self._send(404, '{"ok":false,"message":"not found"}')
+            return
+
+        self._send(200 if ok else 503,
+                   json.dumps({'ok': ok, 'message': msg}))
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Cerberus 网页控制面板')
+    parser.add_argument('--host', default='127.0.0.1',
+                        help='监听地址；要给局域网访问设 0.0.0.0')
+    parser.add_argument('--port', type=int, default=8080)
+    parser.add_argument('--broker', default=os.environ.get('MQTT_HOST', '127.0.0.1'))
+    parser.add_argument('--broker-port', type=int,
+                        default=int(os.environ.get('MQTT_PORT', '1883')))
+    parser.add_argument('--device', default=os.environ.get('DEVICE_ID', 'cerberus_01'))
+    parser.add_argument('--prefix', default=os.environ.get('MQTT_PREFIX', 'cerberus'))
+    parser.add_argument('--username', default=os.environ.get('MQTT_USER', ''))
+    parser.add_argument('--password', default=os.environ.get('MQTT_PASS', ''))
+    parser.add_argument('--client-id', default=f'cerberus-web-{os.getpid()}')
+    parser.add_argument('--probe', default='http://127.0.0.1:8095',
+                        help='ros_probe 地址；建图/地图/系统清单经此反代。'
+                             '探针没起时这几张卡片显示"未连接"，其余功能不受影响')
+    parser.add_argument('--auth-user', default=os.environ.get('PANEL_USER', ''),
+                        help='HTTP Basic Auth 用户名；留空 = 不鉴权。'
+                             '对外暴露（隧道/端口映射）时必须设置')
+    parser.add_argument('--auth-pass', default=os.environ.get('PANEL_PASS', ''),
+                        help='HTTP Basic Auth 密码；建议用 PANEL_PASS 环境变量传')
+    args = parser.parse_args()
+
+    if args.auth_user and not args.auth_pass:
+        parser.error('设置了 --auth-user 却没有 --auth-pass/PANEL_PASS')
+
+    Handler.probe_base = args.probe.rstrip('/')
+    Handler.auth_user = args.auth_user
+    Handler.auth_pass = args.auth_pass
+    Handler.bridge = Bridge(args.broker, args.broker_port, args.device,
+                            args.prefix, args.username, args.password,
+                            args.client_id)
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    auth_note = (f'，已启用 Basic Auth（用户 {args.auth_user}）'
+                 if args.auth_user else '，未启用鉴权')
+    print(f'面板已启动：http://{args.host}:{args.port}  '
+          f'(broker {args.broker}:{args.broker_port}, device {args.device})'
+          f'{auth_note}')
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if Handler.bridge.client is not None:
+            Handler.bridge.client.loop_stop()
+
+
+if __name__ == '__main__':
+    main()
