@@ -11,7 +11,7 @@ CPU：Python 版每条消息都要序列化 + DDS 拷贝，上行 100Hz 时底�
 | `cerberus_chassis`（Python） | 50 ~ 59 % |
 | `cerberus_chassis_cpp` | 3.6 ~ 5.4 % |
 
-复测：`python3 -u TOOLS/chassis_cpu_bench.py`（见下）。
+复测：`python3 -u TOOLS/bench/chassis_cpu_bench.py`（见下）。
 
 ## 对外契约不变
 
@@ -43,17 +43,17 @@ ros2 launch cerberus_chassis_cpp chassis_driver.launch.py
 ros2 launch cerberus_bringup_cpp bringup.launch.py
 ```
 
-已验证：pty 假底盘（`TOOLS/chassis_cpp_e2e.py`）与实车上的上行解析、发布频率、
+已验证：pty 假底盘（`TOOLS/bench/chassis_cpp_e2e.py`）与实车上的上行解析、发布频率、
 下行序号、使能位、急停锁存、watchdog 均与 Python 版一致。
 
 ## 离线自检（不需要底盘硬件）
 
-`TOOLS/chassis_cpp_e2e.py` 用 pty 假装固件：按 104Hz 灌上行帧，检查
+`TOOLS/bench/chassis_cpp_e2e.py` 用 pty 假装固件：按 104Hz 灌上行帧，检查
 odom/imu/超声/电池频率、里程计前进、下行序号连续性、使能位、急停锁存与 watchdog。
 
 ```bash
 bash -c 'source /opt/ros/humble/setup.bash && source ~/ros2_ws/install/setup.bash \
-         && cd ~/ros2_ws && python3 -u TOOLS/chassis_cpp_e2e.py'
+         && cd ~/ros2_ws && python3 -u TOOLS/bench/chassis_cpp_e2e.py'
 ```
 
 ## 移植时踩到的两个坑（已修）

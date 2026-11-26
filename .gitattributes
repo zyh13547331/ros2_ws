@@ -1,0 +1,58 @@
+# 统一行尾：仓库里永远存 LF，检出时按平台给。
+#
+# 为什么需要这个：这台车的工作区同时被两种方式访问 —— 板子本地 SSH，
+# 以及 Windows 侧经 RaiDrive(SMB) 挂载。SMB 写文件会把 LF 改写成 CRLF，
+# 导致 150+ 个文件在 git 里显示成「全部行行改动」，真正的内容改动被噪音淹没。
+#
+# 加上本文件后：git 入库前强制转 LF，checkout 到 Windows 时再转回 CRLF。
+# 已有文件的 CRLF 会被 `git add --renormalize .` 一次性洗掉。
+
+# 默认：文本文件按 LF 入库
+* text=auto eol=lf
+
+# 二进制文件：不要做任何行尾转换
+*.bin   binary
+*.om    binary
+*.onnx  binary
+*.pt    binary
+*.pgm   binary
+*.wav   binary
+*.mp3   binary
+*.mp4   binary
+*.jpg   binary
+*.jpeg  binary
+*.png   binary
+*.gif   binary
+*.pdf   binary
+*.zip   binary
+*.gz    binary
+*.tgz   binary
+*.so    binary
+*.a     binary
+*.o     binary
+
+# Windows 上希望保持 CRLF 的（双击可用的批处理）
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+# 明确 LF，即使是 Windows 侧编辑的脚本（shebang 必须 LF，否则板上跑不了）
+*.sh    text eol=lf
+*.py    text eol=lf
+*.cpp   text eol=lf
+*.hpp   text eol=lf
+*.h     text eol=lf
+*.c     text eol=lf
+*.yaml  text eol=lf
+*.yml   text eol=lf
+*.xml   text eol=lf
+*.launch.py text eol=lf
+*.service   text eol=lf
+*.md    text eol=lf
+*.json  text eol=lf
+*.txt   text eol=lf
+*.cfg   text eol=lf
+
+# 语言统计：不要把这些当代码算
+*.urdf  linguist-language=XML
+*.xacro linguist-language=XML

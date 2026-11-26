@@ -49,16 +49,23 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     desc_dir = get_package_share_directory('cerberus_description')
-    chassis_dir = get_package_share_directory('cerberus_chassis')
+    chassis_dir = get_package_share_directory('cerberus_chassis_cpp')
     ydlidar_dir = get_package_share_directory('ydlidar_ros2_driver')
     mapping_dir = get_package_share_directory('cerberus_mapping')
     nav_dir = get_package_share_directory('cerberus_navigation')
+    # cerberus_task_cpp 可选：没编译时不能把建图一起搞挂（与 bringup 同一套容错）。
+    try:
+        task_dir = get_package_share_directory('cerberus_task_cpp')
+    except Exception:                      # noqa: BLE001 - 包没装
+        task_dir = ''
 
     use_ekf = LaunchConfiguration('use_ekf')
     rviz = LaunchConfiguration('rviz')
     stagger = LaunchConfiguration('stagger')
     slam_only = LaunchConfiguration('slam_only')
     backend = LaunchConfiguration('backend')
+    use_task = LaunchConfiguration('use_task')
+    task_mode = LaunchConfiguration('task_mode')
 
     # stagger:=false 时把所有延迟压成 0，等价于“同时启动”
     def delay(name):
@@ -70,6 +77,14 @@ def generate_launch_description():
     # use_ekf:=true 时底盘必须交出 TF
     chassis_publish_tf = PythonExpression([
         "'false' if '", use_ekf, "'.lower() == 'true' else 'true'",
+    ])
+
+    # use_task:=true 时底盘不再直接订 cmd_vel，改订 mode_manager 输出的
+    # cmd_vel_mux，这样网页「人工接管」经 remote_bridge -> cmd_vel_teleop ->
+    # mode_manager 才能落到底盘（与 bringup 同一套约定）。建图要能遥控就打开它。
+    chassis_cmd_vel = PythonExpression([
+        "'cmd_vel_mux' if '", use_task,
+        "'.lower() in ('true', '1', 'yes') else 'cmd_vel'",
     ])
 
     # slam_only:=true 时跳过 URDF/底盘/雷达/EKF
@@ -93,6 +108,7 @@ def generate_launch_description():
         launch_arguments=[
             ('params_file', os.path.join(chassis_dir, 'config', 'params.yaml')),
             ('publish_tf', chassis_publish_tf),
+            ('cmd_vel_topic', chassis_cmd_vel),
         ],
         condition=IfCondition(full_stack),
     )
@@ -131,6 +147,35 @@ def generate_launch_description():
             "'.lower() == 'true') else 'false'",
         ])),
     )
+
+    # 任务层（mode_manager）：建图时打开它，网页「人工接管」才会把速度经
+    # cmd_vel_teleop -> mode_manager -> cmd_vel_mux 落到底盘。初始模式由
+    # task_mode 决定（建图遥控用 teleop，纯手推建图用 idle 即可）。
+    # 只在完整栈（非 slam_only）且 use_task 为真时启动；slam_only 时
+    # 底盘是外部起的，任务层也该由外部那套起，避免两进程抢 cmd_vel_mux。
+    if task_dir:
+        task = IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                os.path.join(task_dir, 'launch', 'task.launch.py')),
+            launch_arguments=[
+                ('mode', task_mode),
+                ('task_params',
+                 os.path.join(task_dir, 'config', 'task_params.yaml')),
+            ],
+            condition=IfCondition(PythonExpression([
+                "'true' if ('", full_stack, "' == 'true' and '", use_task,
+                "'.lower() in ('true', '1', 'yes')) else 'false'",
+            ])),
+        )
+    else:
+        task = LogInfo(
+            msg='mapping: cerberus_task_cpp 未安装，use_task 不生效；'
+                '请 colcon build --packages-select cerberus_task_cpp',
+            condition=IfCondition(PythonExpression([
+                "'true' if '", use_task,
+                "'.lower() in ('true', '1', 'yes') else 'false'",
+            ])),
+        )
 
     slam = Node(
         package='slam_toolbox',
@@ -218,12 +263,23 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'rviz_delay', default_value='30.0',
             description='RViz 启动延迟(s)'),
+        DeclareLaunchArgument(
+            'use_task', default_value='false',
+            description='启动任务层 mode_manager（网页人工接管建图需要 true，'
+                        '底盘改订 cmd_vel_mux）'),
+        DeclareLaunchArgument(
+            'task_mode', default_value='idle',
+            description='任务层初始模式；网页遥控建图用 teleop'),
+        DeclareLaunchArgument(
+            'task_delay', default_value='20.0',
+            description='任务层启动延迟(s)，晚于底盘、早于 SLAM'),
 
         LogInfo(msg='mapping: URDF -> 底盘 -> 雷达 -> EKF -> SLAM（分步启动）'),
         description,
         TimerAction(period=delay('chassis_delay'), actions=[chassis]),
         TimerAction(period=delay('lidar_delay'), actions=[lidar]),
         TimerAction(period=delay('ekf_delay'), actions=[ekf]),
+        TimerAction(period=delay('task_delay'), actions=[task]),
         TimerAction(period=delay('slam_delay'), actions=[slam, cartographer, cartographer_grid]),
         TimerAction(period=delay('rviz_delay'), actions=[rviz_node]),
     ])
