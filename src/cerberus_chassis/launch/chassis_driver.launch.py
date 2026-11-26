@@ -60,17 +60,21 @@ def generate_launch_description():
         # 实测同一 pty 假底盘、50Hz 发布下 CPU 占用 Python 50.5% vs C++ 3.6%
         # （单核占比），但 C++ 版尚未上实车，默认仍用 python，验证后再改默认值。
         DeclareLaunchArgument(
-            # 默认 cpp：Python 实现已归档到 _archive/python_impl/cerberus_chassis/，
-            # 实测 CPU ~24% -> ~8%。setup.py 的入口仍保留，impl:=python 可回退。
+            # 只支持 cpp。Python 实现已归档到 _archive/python_impl/
+            # cerberus_chassis/，入口也从 setup.py 摘掉了。
+            # 参数保留是为了让 impl:=python 得到明确提示，而不是
+            # 「找不到可执行文件」这种难懂的报错。
             'impl', default_value='cpp',
-            description='底盘驱动实现：python（默认）或 cpp'),
+            description='底盘驱动实现：只支持 cpp。python 版已归档，'
+                        '见 _archive/python_impl/cerberus_chassis/'),
     ]
 
     impl = LaunchConfiguration('impl')
     # 两个包里的可执行名都叫 chassis_driver，节点名也一致，所以下游无需感知
     chassis_node = Node(
         package=PythonExpression([
-            "'cerberus_chassis_cpp' if '", impl, "' == 'cpp' else 'cerberus_chassis'"]),
+            "'cerberus_chassis_cpp' if '", impl, "' == 'cpp' "
+            "else 'cerberus_chassis_ARCHIVED_USE_CPP'"]),
         # 可执行文件名/节点名是 chassis_driver，不要写成包名 cerberus_chassis
         executable='chassis_driver',
         name='chassis_driver',

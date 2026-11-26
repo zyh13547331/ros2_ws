@@ -35,10 +35,11 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            # chassis_driver 已移植为 cerberus_chassis_cpp/chassis_driver。
-            # Python 实现归档在 _archive/python_impl/cerberus_chassis/。
-            # 注意 chassis_driver.launch.py 的 impl:=python 分支依赖本入口，
-            # 因此这一行暂时保留；真要彻底停用请先改 launch 默认值。
+            # chassis_driver 已完全由 cerberus_chassis_cpp 接管，
+            # Python 实现归档在 _archive/python_impl/cerberus_chassis/，
+            # 不再注册可执行文件 —— 否则 ros2 run 一下就起个 Python 版，
+            # 和 C++ 版抢同一个串口 /dev/cerberus_chassis。
+            # 回退办法见 _archive/python_impl/README.md。
         ],
     },
 )
