@@ -1252,7 +1252,7 @@ void RemoteBridge::on_nav_cancel(const std_msgs::msg::String::ConstSharedPtr & m
 
 void RemoteBridge::on_voice_text(const std_msgs::msg::String::ConstSharedPtr & msg)
 {
-  // 只转发不动作：语音切模式由 cerberus_voice 自己调 mode_service 完成，
+  // 只转发不动作：语音切模式由 cerberus_voice_cpp 自己调 mode_service 完成，
   // 这里纯粹是把文本搬上 MQTT 给前端看，避免同一句话触发两次
   std::string text = msg->data;
   if (!text.empty()) {

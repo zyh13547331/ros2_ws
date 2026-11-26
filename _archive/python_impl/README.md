@@ -56,19 +56,37 @@ launch 或 systemd 启动**。保留它们只为两件事：
 | `TOOLS/web/panel.py` | 网页控制台（HTTP + MQTT）。systemd `cerberus-panel.service` 按路径直跑，不是 ROS 节点，1146 行纯 HTTP 改 C++ 零收益。 |
 | `TOOLS/web/cam_server.py` | MJPEG 视频服务。同上，按路径跑。 |
 
-## 仍在 `src/` 下的 Python（只剩骨架，不再是节点）
+## 已整个撤出 `src/` 的 Python 包骨架
 
-以下包已**没有任何 Python 节点实现**，`console_scripts` 全部清空，
-只保留 launch / 参数 / setup.py 元数据（ament_python 需要它们）：
+下面这些 ament_python 包原本只在 `src/` 里承载 launch / 参数，节点实现早已
+全部移植到 C++。**现在整个包也撤出 `src/`**（`git mv` 到
+`_archive/python_pkg_skeletons/`，历史可查），配置文件随之迁入对应的 C++ 包：
 
-| 包 | 保留原因 |
+| 原包 | 配置文件去向 | 骨架归档位置 |
+|---|---|---|
+| `cerberus_chassis` | `launch/chassis_driver.launch.py` + `config/params.yaml` → `cerberus_chassis_cpp/` | `_archive/python_pkg_skeletons/cerberus_chassis/` |
+| `cerberus_task` | `launch/task.launch.py` + `config/task_params.yaml` → `cerberus_task_cpp/`，README 一并迁入 | `_archive/python_pkg_skeletons/cerberus_task/` |
+| `cerberus_monitor` | `launch/monitor.launch.py` + `config/monitor_params.yaml` → `cerberus_monitor_cpp/`，README 一并迁入 | `_archive/python_pkg_skeletons/cerberus_monitor/` |
+| `cerberus_navigation` | 改为 ament_cmake 纯配置包，**留在 `src/`**（无节点可移植，只是不需要 Python 构建工具了） | — |
+| `cerberus_cloud` | `media/offline.wav` → `cerberus_cloud_cpp/`（yaml 已并入该包） | 见 `cerberus_cloud/` |
+
+结果：`src/` 下**已经没有任何 ament_python 包**。
+
+```bash
+# 可随时自查（应无输出）
+ls src/*/setup.py
+```
+
+### 包的命名约定
+
+`src/` 下包名统一带语言后缀：含 C++ 代码的包用 `_cpp`。
+
+| 带 `_cpp` 的包 | 不含代码的纯配置包（不加后缀） |
 |---|---|
-| `cerberus_task` | 承载 `launch/task.launch.py` 与 `config/task_params.yaml` |
-| `cerberus_monitor` | 承载 `launch/` 与 `config/monitor_params.yaml` |
-| `cerberus_navigation` | 承载 `launch/` 与 EKF/Nav2 参数 |
-| `cerberus_chassis` | 承载 `launch/chassis_driver.launch.py` 与 `config/params.yaml` |
-
-用 `grep -rn "console_scripts" -A3 src/*/setup.py` 可确认这些列表里已无可执行入口。
+| `cerberus_bringup_cpp` `cerberus_chassis_cpp` `cerberus_cloud_cpp` | `cerberus_description`（URDF/mesh/TF） |
+| `cerberus_follow_cpp` `cerberus_monitor_cpp` `cerberus_probe_cpp` | `cerberus_mapping`（slam_toolbox 参数） |
+| `cerberus_task_cpp` `cerberus_vision_cpp` `cerberus_voice_cpp` | `cerberus_navigation`（Nav2 参数/behavior_trees） |
+| | `cerberus_msgs`（.msg/.srv 接口定义） |
 
 ### 按你的要求保留未动的运维脚本
 

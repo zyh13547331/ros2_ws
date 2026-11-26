@@ -135,7 +135,7 @@ def main():
                                           os.path.basename(prefix))
              if pg_ok else '   ⚠ 没有 posegraph'), flush=True)
     if pg_ok:
-        print('    定位启动: ros2 launch cerberus_bringup bringup.launch.py '
+        print('    定位启动: ros2 launch cerberus_bringup_cpp bringup.launch.py '
               'slam_map:=%s' % prefix, flush=True)
     return 0 if pg_ok else 2
 

@@ -33,7 +33,7 @@ fi
 LOG=/tmp/stack.log
 : > "$LOG"
 
-setsid nohup ros2 launch cerberus_bringup system.launch.py \
+setsid nohup ros2 launch cerberus_bringup_cpp system.launch.py \
 	use_task:=true task_mode:=follow with_monitor:=false rviz:=false \
 	"$@" > "$LOG" 2>&1 &
 PID=$!

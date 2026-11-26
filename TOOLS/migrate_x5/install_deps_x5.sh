@@ -115,4 +115,4 @@ echo
 echo "== 完成 =="
 echo "下一步:"
 echo "  source /opt/tros/humble/setup.bash"
-echo "  colcon build --symlink-install --packages-skip cerberus_vision"
+echo "  colcon build --symlink-install --packages-skip cerberus_vision_cpp"

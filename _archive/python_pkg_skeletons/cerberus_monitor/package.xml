@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>cerberus_monitor</name>
+  <version>0.0.0</version>
+  <description>Cerberus 远程监控桥：ROS 遥测上行 MQTT、云端命令下行 ROS</description>
+  <maintainer email="you@example.com">HwHiAiUser</maintainer>
+  <license>Apache2.0</license>
+
+  <depend>rclpy</depend>
+  <depend>cerberus_msgs</depend>
+  <depend>nav_msgs</depend>
+  <!-- remote_bridge 直接调用模式/急停服务与 Nav2 动作 -->
+  <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>action_msgs</depend>
+  <depend>nav2_msgs</depend>
+
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <!-- MQTT 客户端库与启动文件解析 yaml 所需的 pyyaml -->
+  <exec_depend>python3-paho-mqtt</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <!-- 网页控制台：panel.py（paho-mqtt）与 cam_server.py（numpy + cv2）。
+       ros_probe 已移植为 cerberus_probe_cpp 并归档，不再需要本包的 numpy
+       做地图渲染；numpy 保留是因为 cam_server 解 Image 字节要用它。 -->
+  <exec_depend>python3-numpy</exec_depend>
+
+  <test_depend>ament_copyright</test_depend>
+  <test_depend>ament_flake8</test_depend>
+  <test_depend>ament_pep257</test_depend>
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

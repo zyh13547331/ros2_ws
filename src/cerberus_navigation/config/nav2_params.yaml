@@ -381,7 +381,7 @@ local_costmap:
           # 雷达 8Hz（周期 0.125s）。超过 0.3s 没新帧就当数据失效，
           # 防止驱动卡住 / TF 断掉时代价地图还在用最后一帧旧数据盲开。
           expected_update_rate: 0.3
-        # 深度相机 + YOLO 的语义障碍（cerberus_vision/semantic_projection_node）。
+        # 深度相机 + YOLO 的语义障碍（cerberus_vision_cpp/semantic_projection_node）。
         # 存在意义：激光平面离地 19cm，椅子底座/桌腿/人腿之间的空档全在平面
         # 以下，2D 雷达永远看不见；这里由相机把这块占地补上。
         # 相机没开时本源只是没有数据，不报错（expected_update_rate 不设 = 不检查）。
@@ -448,7 +448,7 @@ global_costmap:
           raytrace_min_range: 0.0
           obstacle_max_range: 2.5
           obstacle_min_range: 0.0
-        # 静态语义障碍（cerberus_vision/semantic_projection_node 的静态子集）。
+        # 静态语义障碍（cerberus_vision_cpp/semantic_projection_node 的静态子集）。
         # 范围必须比局部图大很多：局部图只关心 3m 内，而全局规划要提前 6~8m
         # 就绕开走廊里的椅子。注意 obstacle_max_range 不是「传感器量程」，
         # 是「点离机器人多远以内才接受」，从局部参数照抄 1.5 会静默丢掉远目标。

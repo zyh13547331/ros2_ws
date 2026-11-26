@@ -54,8 +54,9 @@ need_stack=0
 running TOOLS/web/fake_chassis.py             || need_stack=1
 running cerberus_monitor/remote_bridge        || need_stack=1
 running TOOLS/web/panel.py                    || need_stack=1
+running TOOLS/web/ros_probe.py                || need_stack=1
 if [ "$need_stack" = "1" ]; then
-  fix "bridge/面板/假底盘有缺失" bash "$WS/TOOLS/web/demo_web.sh"
+  fix "bridge/面板/探针/假底盘有缺失" bash "$WS/TOOLS/web/demo_web.sh"
 elif ! http_ok http://127.0.0.1:8080/; then
   fix "面板无响应" bash "$WS/TOOLS/web/demo_web.sh"
 fi

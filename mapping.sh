@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 在 SSH / VS Code Remote 会话里启动整机建图，并把 RViz 显示到本机已有的 X 桌面
 #
-# 内容 = cerberus_bringup 的 bringup.launch.py（底盘 + URDF + 雷达 + slam + rviz），
+# 内容 = cerberus_bringup_cpp 的 bringup.launch.py（底盘 + URDF + 雷达 + slam + rviz），
 # 各包自己的 launch 只起自己的节点，编排全在 bringup 包。
 #
 # 用法：
@@ -65,4 +65,4 @@ source /opt/ros/humble/setup.bash
 # shellcheck disable=SC1091
 source "$WS_DIR/install/setup.bash"
 
-exec ros2 launch cerberus_bringup bringup.launch.py "$@"
+exec ros2 launch cerberus_bringup_cpp bringup.launch.py "$@"

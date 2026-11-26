@@ -4,7 +4,7 @@
       "name": "ROS 2 Humble",
       "compileCommands": "${workspaceFolder}/build/compile_commands.json",
       "includePath": [
-        "${workspaceFolder}/src/cerberus_vision/include",
+        "${workspaceFolder}/src/cerberus_vision_cpp/include",
         "${workspaceFolder}/install/cerberus_msgs/include",
         "${env:ACLLITE_ROOT}/Common",
         "${env:ACLLITE_ROOT}/DVPPLite/include",

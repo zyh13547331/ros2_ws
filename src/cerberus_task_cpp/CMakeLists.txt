@@ -40,6 +40,14 @@ ament_target_dependencies(mode_manager
 install(TARGETS mode_manager
   DESTINATION lib/${PROJECT_NAME})
 
+# launch 与参数文件随本包安装。
+# 原 cerberus_task（ament_python）已整个撤出 src —— 它只剩 launch 和 yaml，
+# 没有任何 Python 节点代码。历史实现见 _archive/python_impl/cerberus_task/。
+install(DIRECTORY launch config
+  DESTINATION share/${PROJECT_NAME}
+  FILES_MATCHING PATTERN "*.py" PATTERN "*.yaml"
+)
+
 install(DIRECTORY include/
   DESTINATION include)
 

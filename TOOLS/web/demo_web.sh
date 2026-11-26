@@ -19,6 +19,7 @@ WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BROKER=${BROKER:-127.0.0.1}
 PORT=${PORT:-8080}
 CAMPORT=${CAMPORT:-8090}
+PROBE_PORT=${PROBE_PORT:-8095}
 DEVICE=${DEVICE:-cerberus_01}
 REAL_CHASSIS="${REAL_CHASSIS:-0}"
 PY=python3
@@ -27,6 +28,7 @@ have() { pgrep -f "$1" >/dev/null 2>&1; }
 
 if [ "${1:-}" = "--stop" ]; then
   pkill -f 'TOOLS/web/fake_chassis.py'      >/dev/null 2>&1
+  pkill -f 'TOOLS/web/ros_probe.py'         >/dev/null 2>&1
   pkill -f 'cerberus_monitor/remote_bridge' >/dev/null 2>&1
   pkill -f 'TOOLS/web/panel.py'             >/dev/null 2>&1
   echo "已停止 web 联调进程"
@@ -35,7 +37,9 @@ fi
 
 # 清一下上一轮残留占着端口的进程
 fuser -k "$PORT"/tcp >/dev/null 2>&1
+fuser -k "${PROBE_PORT:-8095}"/tcp >/dev/null 2>&1
 pkill -f 'TOOLS/web/fake_chassis.py'      >/dev/null 2>&1
+pkill -f 'TOOLS/web/ros_probe.py'         >/dev/null 2>&1
 pkill -f 'cerberus_monitor/remote_bridge' >/dev/null 2>&1
 sleep 1
 
@@ -64,8 +68,14 @@ nohup ros2 run cerberus_monitor remote_bridge --ros-args \
   -p teleop_topic:=cmd_vel_teleop -p teleop_mode:=teleop \
   -p telemetry_interval:=2.0 >/tmp/web_bridge.log 2>&1 &
 echo "  remote_bridge pid=$!"
+# 建图/地图/系统清单探针：只监听本机，panel 经 /probe/* 反代。
+# 探针挂了不影响遥控/遥测（MQTT 链路独立）。
+nohup $PY "$WS/TOOLS/web/ros_probe.py" --host 127.0.0.1 --port "$PROBE_PORT" \
+  >/tmp/web_probe.log 2>&1 &
+echo "  ros_probe    pid=$!"
 nohup $PY "$WS/TOOLS/web/panel.py" --host 0.0.0.0 --port "$PORT" \
-  --broker "$BROKER" --device "$DEVICE" >/tmp/web_panel.log 2>&1 &
+  --broker "$BROKER" --device "$DEVICE" --probe "http://127.0.0.1:$PROBE_PORT" \
+  >/tmp/web_panel.log 2>&1 &
 echo "  panel        pid=$!"
 
 if [ "$REAL_CHASSIS" = "1" ]; then

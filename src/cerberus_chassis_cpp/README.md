@@ -29,19 +29,22 @@ CPU：Python 版每条消息都要序列化 + DDS 拷贝，上行 100Hz 时底�
 注意 `track_mm` 在 params.yaml 里是整数，本包按 `int64` 声明（与 Python 版一致）；
 写成 `double` 会因参数类型不匹配直接启动失败。
 
-## 如何切换
+## 启动
+
+底盘驱动只有 C++ 一套实现（Python 版已归档到
+`_archive/python_impl/cerberus_chassis/`，承载它的 `cerberus_chassis` 包也已整个
+撤出 `src/`）。
 
 ```bash
 # 单跑底盘
-ros2 launch cerberus_chassis chassis_driver.launch.py impl:=cpp
+ros2 launch cerberus_chassis_cpp chassis_driver.launch.py
 
-# 整机
-ros2 launch cerberus_bringup bringup.launch.py chassis_impl:=cpp
+# 整机（底盘随 bringup 一起起）
+ros2 launch cerberus_bringup_cpp bringup.launch.py
 ```
 
-默认仍是 `python`。C++ 版已在 pty 假底盘上验证过上行解析、发布频率、下行序号、
-使能位、急停锁存、watchdog，但**还没上实车**；实车验证通过后再把两个 launch 的
-默认值改成 `cpp`，并把 Python 版移到 `scripts/_archive`（与 vision 包的做法一致）。
+已验证：pty 假底盘（`TOOLS/chassis_cpp_e2e.py`）与实车上的上行解析、发布频率、
+下行序号、使能位、急停锁存、watchdog 均与 Python 版一致。
 
 ## 离线自检（不需要底盘硬件）
 

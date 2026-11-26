@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+# 底盘驱动启动文件：加载 config/params.yaml，并允许命令行覆盖单项参数
+#
+# 用法：
+#   ros2 launch cerberus_chassis_cpp chassis_driver.launch.py
+#   ros2 launch cerberus_chassis_cpp chassis_driver.launch.py port:=/dev/cerberus_chassis track_mm:=211
+#   ros2 launch cerberus_chassis_cpp chassis_driver.launch.py params_file:=/path/to/my.yaml
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument
+from launch.substitutions import LaunchConfiguration, PythonExpression
+from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
+
+def generate_launch_description():
+    # 默认参数文件：install 后位于 share/cerberus_chassis/config/params.yaml
+    default_params_file = os.path.join(
+        get_package_share_directory('cerberus_chassis_cpp'), 'config', 'params.yaml')
+
+    # 以下参数均可用命令行覆盖。rclpy 会按节点声明时的类型转换字符串，
+    # 所以 default_value 写成字符串是安全的
+    declare_args = [
+        DeclareLaunchArgument(
+            'params_file', default_value=default_params_file,
+            description='底盘参数文件路径'),
+        # RDK X5 的 40pin UART1 是 Pin 8(TX)/Pin 10(RX)，对应 /dev/ttyS1。
+        # /dev/ttyS0 是系统调试口，不要用于底盘通信。
+        DeclareLaunchArgument(
+            'port', default_value='/dev/cerberus_chassis',
+            description='底盘串口（udev 软链 /dev/cerberus_chassis → /dev/ttyS1；'
+                        '没装规则时可传 /dev/ttyS1；/dev/ttyUSB0 是雷达的口，别写错）'),
+        DeclareLaunchArgument(
+            'baud', default_value='115200',
+            description='串口波特率'),
+        DeclareLaunchArgument(
+            'track_mm', default_value='211',
+            description='轮距 mm（标定值）'),
+        DeclareLaunchArgument(
+            'cmd_timeout', default_value='0.5',
+            description='cmd_vel 看门狗超时 s，0=关闭'),
+        # 启用 EKF 时必须传 publish_tf:=false，否则底盘和 EKF 会同时发布
+        # odom->base_footprint，TF 来回覆盖，表现为地图/点云持续抖动
+        DeclareLaunchArgument(
+            'publish_tf', default_value='false',
+            description='是否发布 odom->base_footprint（启用 EKF 时置 false）'),
+        DeclareLaunchArgument(
+            'imu_invert_yaw', default_value='true',
+            description='固件 IMU 的 yaw 方向与 ROS 相反，默认取反'),
+        # 速度指令输入话题。默认 cmd_vel（单独跑底盘/跑 Nav2 时就是这样）。
+        # 启用多功能任务层（mode_manager）时要改成 cmd_vel_mux：
+        # 那时 cmd_vel 由各模式自己占用，底盘只接受仲裁后的 cmd_vel_mux。
+        # bringup.launch.py 的 use_task:=true 会自动传这个值。
+        DeclareLaunchArgument(
+            'cmd_vel_topic', default_value='cmd_vel',
+            description='底盘订阅的速度话题。用 mode_manager 时传 cmd_vel_mux'),
+    ]
+
+    # Python 实现已整个撤出 src（归档在 _archive/python_impl/cerberus_chassis/），
+    # 这里不再需要 impl 分支：本包就是唯一实现。
+    chassis_node = Node(
+        package='cerberus_chassis_cpp',
+        # 可执行文件名/节点名是 chassis_driver，不要写成包名 cerberus_chassis
+        executable='chassis_driver',
+        name='chassis_driver',
+        output='screen',
+        # 驱动代码里用的是相对名 'cmd_vel'，这里把它重映射到可配置的话题：
+        # 默认仍是 cmd_vel（行为不变），启用任务层时改为 cmd_vel_mux。
+        # 注意 remap 的 from 必须写相对名 'cmd_vel'，写绝对名 '/cmd_vel'
+        # 匹配不上节点内部的相对名，remap 会静默失效。
+        remappings=[('cmd_vel', LaunchConfiguration('cmd_vel_topic'))],
+        # 先加载参数文件，再用 launch 参数覆盖，命令行优先级最高
+        parameters=[
+            LaunchConfiguration('params_file'),
+            {
+                # rclcpp 的类型检查比 rclpy 严：从 launch 传下来的都是字符串，
+                # int / double 参数必须显式定型，否则节点起不来
+                # （报 "Wrong parameter type"）。Python 版靠 rclpy 自动转换，
+                # 移植时必须补上这一层。
+                'port': LaunchConfiguration('port'),
+                'baud': ParameterValue(
+                    LaunchConfiguration('baud'), value_type=int),
+                # track_mm 在节点里声明为 int64，yaml 也是整数；这里必须
+                # 用 int，用 float 会被 rclcpp 拒绝（int 参数不允许被 double 覆盖）
+                'track_mm': ParameterValue(
+                    LaunchConfiguration('track_mm'), value_type=int),
+                'cmd_timeout': ParameterValue(
+                    LaunchConfiguration('cmd_timeout'), value_type=float),
+                'publish_tf': ParameterValue(
+                    LaunchConfiguration('publish_tf'), value_type=bool),
+                'imu_invert_yaw': ParameterValue(
+                    LaunchConfiguration('imu_invert_yaw'), value_type=bool),
+            },
+        ],
+    )
+
+    return LaunchDescription(declare_args + [chassis_node])

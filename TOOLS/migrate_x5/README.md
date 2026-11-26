@@ -8,9 +8,9 @@
 
 | 类别 | 包数 | 处理 |
 |---|---|---|
-| 原样搬（不改一行代码） | 10 | `cerberus_msgs` `cerberus_description` `cerberus_chassis` `cerberus_mapping` `cerberus_navigation` `cerberus_task` `cerberus_monitor` `cerberus_bringup` `ros2_astra_camera` `ydlidar_ros2_driver` |
+| 原样搬（不改一行代码） | 10 | `cerberus_msgs` `cerberus_description` `cerberus_chassis` `cerberus_mapping` `cerberus_navigation` `cerberus_task` `cerberus_monitor` `cerberus_bringup_cpp` `ros2_astra_camera` `ydlidar_ros2_driver` |
 | 改配置值 | 4 个文件 | 串口名、雷达设备名、broker IP、启动延迟 |
-| **重写** | 1 | `cerberus_vision`（Ascend ACL/DVPP → Horizon BPU） |
+| **重写** | 1 | `cerberus_vision_cpp`（Ascend ACL/DVPP → Horizon BPU） |
 
 > 视觉之外没有任何"移植工作"，只有"装系统 + 装依赖 + 改 4 个值 + 重新编译"。
 
@@ -28,7 +28,7 @@
       若远距离/遮挡 person 召回不足，换 `yolo11s_detect_bayese_640x640_nv12.bin`，
       同 runtime 只换文件）
 - [x] 已下载 `yolo11n_detect_bayese_640x640_nv12.bin`（3.48MB，官方 200 张
-      COCO train2017 max-percentile 校准）到 `src/cerberus_vision/models/`，
+      COCO train2017 max-percentile 校准）到 `src/cerberus_vision_cpp/models/`，
       板上重命名为 `yolo11n.bin`
 - [ ] 真实场景精度对比（验收项 8）：官方校准集是 COCO 通用场景，
       需实测室内 person 召回；掉点明显才回退到"本地校准图 + hb_mapper 自转"
@@ -122,11 +122,11 @@ source install/setup.bash
 ```
 
 此时应能启动：`cerberus_chassis` + `ydlidar` + `astra` + Nav2 + SLAM + 视觉。
-（视觉重写已于 T-3 完成，不再需要 `--packages-skip cerberus_vision`。）
+（视觉重写已于 T-3 完成，不再需要 `--packages-skip cerberus_vision_cpp`。）
 
 ### T-3：视觉重写（已完成，2026-11-20）
 
-`cerberus_vision` 已按 X5 BPU 重写并在板上编译、端到端跑通。实际落地：
+`cerberus_vision_cpp` 已按 X5 BPU 重写并在板上编译、端到端跑通。实际落地：
 
 | 保留（未改动） | 替换/新增 |
 |---|---|
@@ -153,10 +153,10 @@ source install/setup.bash
 
 ```bash
 source /opt/ros/humble/setup.bash && source /opt/tros/humble/setup.bash
-colcon build --symlink-install --packages-select cerberus_vision
+colcon build --symlink-install --packages-select cerberus_vision_cpp
 ```
 
-不再需要 `--packages-skip cerberus_vision`。模型转换脚本
+不再需要 `--packages-skip cerberus_vision_cpp`。模型转换脚本
 `convert_yolov5_to_bin.sh` 仅在未来需要本地重训模型时才用。
 
 ### T-4：全量验收
@@ -227,17 +227,24 @@ vision / slam / navigation / rviz / set_pose / task），实测 Nav2 在
 | 10 | 跟随闭环 | 三指标对比 | ❌ 未做（需场地与人） |
 | 11 | MQTT + 网页 | 面板遥控/状态/下发目标 | ✅ 面板 `http://100.103.205.8:8080`（Tailscale）：视频卡能出 640x480 MJPEG，状态卡有真实遥测（scan 8.4Hz、电池 11.17V/32%、网口、CPU），急停/解除/模式切换/导航目标下发均返回 ACCEPTED 并产生对应 event。面板人工控制实测：目标 250mm/s → 底盘轮速爬到 244mm/s，odom 前移 3.13m |
 | 12 | 断电重启 | 连续 5 次自启成功 | ✅ 5/5 次通过（systemd 自启，0 崩溃、0 重启、全节点单实例；odom 31.7~49.8Hz、scan 8.4Hz、深度 17.9~24.8Hz、检测 8.4~9.7Hz） |
+| 13 | 网页建图控制台 | 起停建图/互斥切换/保存地图 | ✅ 2026-11-22：`ros_probe` 服务上线；开始建图自动 stop cerberus-stack → mapping.launch.py 出图（/map 0.2s 新鲜、slam_toolbox/mode_manager 在节点表）→ 停止建图自动恢复整机栈；map.png 渲染 269x356 合法 PNG |
 
 ---
 
 ## 5. 迁移后必须同步更新的文档
 
-- `README.md` 中所有 "Orange AI Pro / Ascend / CANN / ACLLite" 表述
-- `src/cerberus_vision/README.md`：依赖从 CANN 改为 TROS `dnn`
+- ✅ 已完成（2026-11-22）：`README.md` / `CONTROL_COMMANDS.md` 的
+  "Orange AI Pro / Ascend / CANN / ACLLite / HwHiAiUser" 表述已改为
+  RDK X5 / TROS / root；性能数据标注为 X5 实测
+- `src/cerberus_vision_cpp/README.md`：依赖从 CANN 改为 TROS `dnn`
 - 已删除过期的 `PROJECT_SUMMARY.md` / `PROJECT_REPORT.md` / `TROUBLESHOOTING.md`，
   实测数据统一记在本文件与各包 README
 - 开机自启： `sudo bash TOOLS/migrate_x5/install_autostart.sh`，参数在
-  `/etc/default/cerberus`，日志 `/var/log/cerberus/stack.log`
+  `/etc/default/cerberus`，日志 `/var/log/cerberus/stack.log`。
+  该脚本装三个单元：`cerberus-stack`（system.launch.py 整机栈）、
+  `cerberus-panel`（网页 :8080）、`cerberus-probe`（建图探针 127.0.0.1:8095）。
+  网页"开始建图"与整机栈互斥：探针先 `systemctl stop cerberus-stack` 释放
+  雷达串口/odom TF，停止建图后自动恢复。手动命令行建图时同样要先停栈。
 - 远程链路（2026-11-21 打通）：
   ```bash
   sudo apt-get install -y mosquitto mosquitto-clients ros-humble-web-video-server
@@ -247,9 +254,13 @@ vision / slam / navigation / rviz / set_pose / task），实测 Nav2 在
   persistence false
   EOF
   sudo systemctl restart mosquitto
-  sudo bash TOOLS/migrate_x5/install_autostart.sh       # 同时安装 cerberus-panel.service
+  sudo bash TOOLS/migrate_x5/install_autostart.sh       # 同时装 cerberus-panel + cerberus-probe
   ```
   - `LAUNCH_ARGS` 必须带 `with_monitor:=true`，否则 `monitor_node` / `remote_bridge` 不启动
+  - `cerberus-probe.service`（`TOOLS/web/ros_probe.py`，只监听 `127.0.0.1:8095`）给网页
+    提供建图控制与系统总览；panel 经 `/probe/*` 反代。**建图与整机栈互斥**：网页点
+    "开始建图"会先 `systemctl stop cerberus-stack`（释放雷达串口与 odom TF），
+    "停止建图"后自动 `systemctl start cerberus-stack` 恢复定位导航。
   - broker / 面板 / 视频一律走**车的 Tailscale IP**（当前 `100.103.205.8`），
     远端手机/电脑与本地访问同一个地址，交换机/网段变了也不用改配置：
     - 面板 `http://100.103.205.8:8080`（`TOOLS/web/panel.py`）

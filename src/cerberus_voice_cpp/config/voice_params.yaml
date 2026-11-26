@@ -1,0 +1,78 @@
+voice_control_node:
+  ros__parameters:
+    # ===== 模型 =====
+    # SenseVoice（中文为主，带标点和 ITN）+ Silero VAD 切句。
+    # 三个路径都在 model_dir 下；单独换某一个用绝对路径覆盖即可。
+    model_dir: /root/models/models/xiaowangge--sherpa-onnx-sense-voice-small/snapshots/master
+    model_path: /root/models/models/xiaowangge--sherpa-onnx-sense-voice-small/snapshots/master/model_q8.onnx
+    tokens_path: /root/models/models/xiaowangge--sherpa-onnx-sense-voice-small/snapshots/master/tokens.txt
+    vad_model: /root/models/models/xiaowangge--sherpa-onnx-sense-voice-small/snapshots/master/silero-vad/model.onnx
+
+    # ===== 麦克风/喇叭 =====
+    # arecord -l 看设备号。用 plughw:0,0 直连 voicehat：default 走 pulseaudio，
+    # 同进程同时开录音+放音双流会 Invalid argument（实测）。
+    alsa_device: plughw:0,0
+    # 放音设备（唤醒应答）。置空=复用 alsa_device
+    playback_device: plughw:0,0
+    # 采集增益：麦离得远/声音小可以调到 1.5~2.0，太大底噪会误触发 VAD
+    gain: 1.0
+    # 半双工：放音前真正 close 录音流，播完再重开。
+    # voicehat 的 I2S codec 只有一套时钟，全双工实测会互相踩（录到爆音/放音
+    # 被截断/偶发 hw_params Invalid argument）。半双工牺牲「边播边听」换稳定，
+    # 默认开。设 false = 全双工（播「乐乐在呢」时仍能采集，但可能爆音）。
+    half_duplex: true
+    # 放音结束到重开录音之间的等待（毫秒）。codec 切回采集态需要几 ms 稳定，
+    # 立刻重开偶发 hw_params 失败；30ms 实测稳。调 0 = 不等待。
+    half_duplex_reopen_ms: 30
+    # 跨进程「借麦克风」服务：云端 TTS 播报前用 SetBool(data=true) 调用，
+    # 本节点阻塞到录音真的关闭才返回；播完 data=false 交还。
+    # 置空 = 不提供服务（此时云端 TTS 播报会和录音抢设备）。
+    release_service: /cerberus/voice/release_mic
+
+    # ===== 识别 =====
+    # SenseVoice 解码线程数。板子满载时 1 就够（一句话 0.3~1s）
+    num_threads: 1
+    # VAD 灵敏度：调低更容易被环境音触发，调高要求更清晰的说话
+    vad_threshold: 0.5
+    # 句尾静音这么久才算说完一句话（调小响应快但容易把一句话切两半）
+    min_silence_duration: 0.5
+    # 一口气说超过这么久强制切段（防止长句把 VAD 缓冲撑满）
+    max_speech_duration: 8.0
+
+    # ===== 唤醒词 =====
+    # 先喊「乐乐」（含听写别名 了了/勒勒/乐乐乐…），听到喇叭「乐乐在呢」后
+    # wake_window 秒内说指令才执行；窗口外的话只上屏不动作（防常开误触发）。
+    # wake_word 置空且 wake_aliases 也空 = 关闭唤醒，听到指令直接执行。
+    wake_word: 乐乐
+    # 听写别名（分号分隔）：SenseVoice 对叠词常听成「了了/勒勒/乐乐乐」，
+    # 只配一个词唤醒率会低。命中任意一个都算唤醒。
+    wake_aliases: 了了;勒勒;乐乐乐;落落;洛洛
+    # 唤醒后听指令的窗口（秒）
+    wake_window: 6.0
+    # 应答提示音（相对路径按包 share 目录解析）。置空=不出声
+    reply_wav: media/lele_16k.wav
+
+    # ===== 意图表 =====
+    # 格式 "关键词=模式;关键词=模式"。识别文本「包含」关键词即切模式，
+    # 一句话只执行第一条命中的（避免「停止跟随」同时命中两条）。
+    # 模式必须与 mode_manager 的 MODES 一致：idle/follow/waypoint/teleop/estop。
+    # 注意：语音永远不能解除急停，也不发速度命令。
+    command_map: >-
+      跟随=follow;
+      停止=idle;
+      停下=idle;
+      空闲=idle;
+      急停=estop;
+      接管=teleop;
+      遥控=teleop;
+      导航=waypoint;
+      目标点=waypoint
+
+    # ===== 接口 =====
+    mode_service: /cerberus/mode/set_mode
+    text_topic: /cerberus/voice/text
+
+    # ===== 离线自检 =====
+    # 填一个 16k/mono/S16 wav 路径：节点把整段喂进同一条 VAD+识别+意图链路
+    # 后自动退出，用于没条件对着麦克风说话时验证链路。留空 = 正常麦克风模式。
+    test_wav: ""

@@ -10,12 +10,13 @@
 | `cerberus_msgs` | 任务和视觉功能使用的 ROS 消息、服务接口 |
 | `cerberus_description` | 机器人 URDF/Xacro、状态发布和模型可视化 |
 | `cerberus_chassis` | 底盘串口驱动、安全管理、传感器/里程计/电池状态发布 |
+| `cerberus_chassis_cpp` | 上面那个驱动的 C++ 实现（话题/服务/参数一致，`impl:=cpp` 切换；CPU 降约 90%） |
 | `cerberus_mapping` | SLAM Toolbox 建图、地图和 RViz 配置 |
 | `cerberus_navigation` | Nav2 与 robot_localization EKF 的启动和参数 |
-| `cerberus_vision` | 使用 RDK X5 BPU（hbDNN）与 YOLO11 的视觉节点 |
+| `cerberus_vision_cpp` | 使用 RDK X5 BPU（hbDNN）与 YOLO11 的视觉节点 |
 | `cerberus_monitor` | ROS↔MQTT 遥测桥与可选命令桥；配合 `TOOLS/web/panel.py` 提供网页控制台 |
 | `cerberus_task` | 跟随人节点、移动模式管理和速度仲裁；航点(waypoint)模式没有独立的任务调度节点 |
-| `cerberus_bringup` | 整机启动入口，组合底盘、雷达、建图、导航和视觉 |
+| `cerberus_bringup_cpp` | 整机启动入口，组合底盘、雷达、建图、导航和视觉 |
 | `ydlidar_ros2_driver` | YDLIDAR 官方 ROS 2 驱动子模块 |
 
 ## 系统实现的功能
@@ -28,23 +29,42 @@
 4. **视觉感知与语义避障**：Astra RGB-D 提供彩色图和深度数据；C++ 视觉节点在 RDK X5 BPU 上运行 YOLO11n 模型，ByteTrack 为检测目标分配轨迹 ID。语义投影把检测框内的深度转换为 3D 障碍物，供 Nav2 代价地图使用，补充二维雷达看不到的低矮物体区域。
 5. **视觉跟随**：`follow_person` 选择并锁定 person 目标，优先使用检测框内深度测距，深度不可用时可按相机几何和地面约束估距；在目标后方生成 Nav2 导航目标，并结合雷达新鲜度、近障和目标丢失状态停止跟随。默认目标跟随距离约 1 m。
 6. **任务模式与速度仲裁**：启用任务层后，`mode_manager` 在 idle、follow、waypoint、teleop、estop 等模式间切换，只转发当前模式的速度源，并做限幅、切换静默和源超时停车。默认整机 `bringup.launch.py` 不启用任务层；`system.launch.py` 默认以 follow 模式启动。`waypoint` 只转发 Nav2 速度，目标点由语音/远程（`remote_bridge`）下发。离开移动模式时 `mode_manager` 广播 `/cerberus/nav/cancel`，由目标持有者自行取消，避免旧目标残留。
-7. **远程监控与网页控制**：`cerberus_monitor` 的基础节点将任务状态和位姿经 MQTT 上报、把 MQTT 命令转成 ROS 任务消息；可选 `remote_bridge` 负责模式切换、室内导航/航点、遥控、急停、重新定位和遥测。`TOOLS/web/panel.py` 提供网页任务按钮、方向键遥控、状态与回执显示；视频由单独的 MJPEG 服务提供，不属于 MQTT 命令桥。
+7. **远程监控与网页控制**：`cerberus_monitor` 的基础节点将任务状态和位姿经 MQTT 上报、把 MQTT 命令转成 ROS 任务消息；可选 `remote_bridge` 负责模式切换、室内导航/航点、遥控、急停、重新定位和遥测。`TOOLS/web/panel.py` 提供网页任务按钮、方向键遥控、状态与回执显示；视频由单独的 MJPEG 服务提供，不属于 MQTT 命令桥。建图控制由只在车上跑的本机探针 `TOOLS/web/ros_probe.py` 提供：控制台经 `/probe/*` 反代访问它，可在网页上起停建图（`mapping.launch.py`，含任务层以便遥控落车）、实时预览 `/map`（叠加车位姿）、保存/列出/删除地图，并展示「系统总览」（全部节点/话题/服务与传感器频率）。
 
 ### 能力边界
 
-- 已有实机验证的核心链路包括室内建图/定位/导航、视觉跟随和语义障碍进入 Nav2 代价地图；性能数据均为原 Orange AI Pro 8 TOP 上的实测记录（迁移 X5 后需重新实测并单列，不得混用），统计样本量和效果局限见各包 README 与 [TOOLS/migrate_x5/README.md](TOOLS/migrate_x5/README.md) 中的实测记录。
+- 已有实机验证的核心链路包括室内建图/定位/导航、视觉跟随、语义障碍进入 Nav2
+  代价地图，以及网页控制台的建图全生命周期（与整机栈互斥切换、`/map` 实时预览、
+  保存/列表/删除地图）。**性能数据已改为 RDK X5 实测**（检测 8~10Hz、雷达 8.4Hz、
+  断电重启 5/5 自启成功等），记录在 [TOOLS/migrate_x5/README.md](TOOLS/migrate_x5/README.md)；
+  原 Orange AI Pro 8 TOP 的旧数据已作废，不得混用。统计样本量和效果局限见各包 README。
 - 预测式时变椭圆障碍占位已经实现并接入代价地图，但现有实测不足以证明它比固定圆盘有更好的通行效果；跟踪 ID 跳变会使速度估计退化。
 - 室外 GPS/RTK 融合与经纬度导航未实现；远程室外导航命令会返回不支持。没有 Gazebo/Isaac 仿真，也没有相机标定流程。
 - 网页面板默认只监听本机；若配置为 `0.0.0.0`，必须限制在可信局域网或 VPN 内。面板当前没有身份认证，不应直接暴露到公网。
 
 ## 整机运行入口
 
-在已安装依赖并构建工作区后，基础整机入口启动机器人、定位和 Nav2；演示入口还会启动任务层及 MQTT 监控桥：
+**车上正常运行不需要手动起进程**：`cerberus-stack`（整机定位导航栈）、
+`cerberus-panel`（网页控制台 :8080）、`cerberus-probe`（建图探针 127.0.0.1:8095）
+已注册为 systemd 开机自启，上电即全部拉起：
 
 ```bash
-ros2 launch cerberus_bringup bringup.launch.py
-ros2 launch cerberus_bringup system.launch.py
+sudo systemctl status cerberus-stack cerberus-panel cerberus-probe
+sudo journalctl -u cerberus-stack -f        # 或看 /var/log/cerberus/*.log
 ```
+
+手动/前台启动（调试用）：基础入口只起机器人与定位导航；演示入口额外起任务层
+与 MQTT 监控桥：
+
+```bash
+ros2 launch cerberus_bringup_cpp bringup.launch.py
+ros2 launch cerberus_bringup_cpp system.launch.py
+```
+
+> 建图**推荐直接在网页点"开始建图"**（见下）；命令行方式为
+> `ros2 launch cerberus_mapping mapping.launch.py backend:=slam_toolbox use_task:=true task_mode:=teleop`。
+> 两者都会占用雷达串口与 odom TF，必须先 `sudo systemctl stop cerberus-stack`；
+> 网页建图会自动做这个互斥并在结束后恢复整机栈。
 
 `system.launch.py` 默认需要本机或指定地址的 MQTT broker（默认 `127.0.0.1:1883`）。网页面板可单独启动：
 
@@ -53,7 +73,10 @@ python3 TOOLS/web/panel.py --host 127.0.0.1 --port 8080 \
 	--broker 127.0.0.1 --device cerberus_01
 ```
 
-面板使用 MQTT 命令链路，需要 `remote_bridge` 已运行；打开真实视频还需要相机视频服务。各 launch 参数和硬件依赖见对应功能包文档。
+面板使用 MQTT 命令链路，需要 `remote_bridge` 已运行；打开真实视频还需要相机视频服务。
+"建图/地图"与"系统总览"两张卡片走本机探针 `TOOLS/web/ros_probe.py`（只监听
+127.0.0.1:8095，面板经 `/probe/*` 反代）；探针不在时这两张卡片显示"未连接"，
+不影响网页遥控/遥测。各 launch 参数和硬件依赖见对应功能包文档。
 
 ROS 包内部按标准职责组织：Python 包代码放入同名模块目录，C++ 实现放入
 `src/`、公共头文件放入 `include/<包名>/`，运行参数和启动文件分别放入
@@ -76,7 +99,7 @@ Ubuntu、CPU 架构及 RDK X5 / BPU 硬件相关；复制整个系统安装目�
 | RDK X5 TogetheROS（TROS）与 `hobot-dnn`（`libdnn`、`dnn/hb_dnn.h`） | 视觉 BPU 推理 | 在 X5 目标机安装；CMake 通过 `find_path`/`find_library` 定位，可用 `HOBOT_SDK` 指定根目录 |
 | 相机、雷达和底盘串口设备 | 运行时硬件 | 由目标设备提供；设备节点通过参数配置 |
 
-视觉包默认在 `src/cerberus_vision/models/yolo11n.bin` 随包提供模型。该 `.bin`
+视觉包默认在 `src/cerberus_vision_cpp/models/yolo11n.bin` 随包提供模型。该 `.bin`
 是面向 RDK X5 BPU（bayes-e）的量化产物，不是通用 CPU 模型；更换硬件或 OE
 工具链版本时，需确认模型兼容性。地图文件由建图流程生成并保存在
 `src/cerberus_mapping/maps/`。
@@ -112,15 +135,32 @@ rosdep install --from-paths src --ignore-src --rosdistro humble -r -y
 
 ```bash
 source /opt/ros/humble/setup.bash
+source /opt/tros/humble/setup.bash   # X5 必须：视觉包要 find dnn/hb_dnn.h + libdnn
 colcon build --symlink-install
 source install/setup.bash
 ```
 
-整机启动示例：
+> **两个反复踩的坑：**
+> 1. `colcon build` 前必须先 `source /opt/ros/humble/setup.bash`，否则报
+>    `ModuleNotFoundError: No module named 'ament_package'`（`ament_package` 在
+>    `/opt/ros/humble/lib/python3.10/site-packages`，只有 source 后才进 PYTHONPATH）。
+>    非交互 shell 不读 `~/.bashrc`，所以脚本/systemd 里要显式 source。
+> 2. 工作区从别的机器/路径拷过来时，`build/`、`install/` 里的 `CMakeCache.txt`
+>    写死了旧绝对路径，会冒出一堆诡异错误。换路径后先 `rm -rf build install log`
+>    再全量构建。
+
+整机启动示例（手动、前台，调试用）：
 
 ```bash
-ros2 launch cerberus_bringup bringup.launch.py
+ros2 launch cerberus_bringup_cpp bringup.launch.py
 ```
+
+> **车上正常运行不需要手动启动**：`cerberus-stack`（整机定位导航栈）、
+> `cerberus-panel`（网页控制台）、`cerberus-probe`（建图探针）已注册为 systemd
+> 开机自启。`colcon build` 后让栈用新产物：`sudo systemctl restart cerberus-stack`。
+> 安装/卸载自启：`sudo bash TOOLS/migrate_x5/install_autostart.sh`（参数在
+> `/etc/default/cerberus`，日志在 `/var/log/cerberus/`）。建图直接在网页
+> `http://<车IP>:8080` 点"开始建图"，无需命令行。
 
 ## 底盘传感器与电源
 

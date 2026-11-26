@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-# C++ 版监控链路启动文件：monitor_node + remote_bridge（均可独立开关）。
+# 监控链路启动文件：monitor_node + remote_bridge（均可独立开关）。
 #
-# 与 cerberus_monitor/monitor.launch.py 等价，节点名/话题名/参数名完全一致，
-# 因此上层（system.launch.py / 网页 / 云端 MQTT）无需任何改动。
-# 区别只有一个：参数默认值取自本包 config/monitor_params.yaml，
-# 该文件从 cerberus_monitor 包同步而来，内容一致。
+# 原 cerberus_monitor（ament_python）已整个撤出 src —— 它只剩 launch 和
+# yaml，没有任何 Python 节点代码。历史实现见
+# _archive/python_impl/cerberus_monitor/。
 #
 # 用法：
 #   ros2 launch cerberus_monitor_cpp monitor.launch.py
@@ -18,6 +17,7 @@ from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 _STR_KEYS = (
     'broker_host', 'username', 'password', 'device_id', 'mqtt_client_id',
@@ -51,12 +51,12 @@ def generate_launch_description():
             description='是否同时启动 remote_bridge（MQTT 命令 -> ROS 业务接口）'),
         DeclareLaunchArgument(
             'teleop_topic', default_value=str(
-                bridge_defaults.get('teleop_topic', 'cmd_vel')),
-            description='人工控制速度话题（remote_bridge 发布）'),
+                bridge_defaults.get('teleop_topic', 'cmd_vel_teleop')),
+            description='人工控制速度话题，必须与 mode_manager.source_teleop 一致'),
         DeclareLaunchArgument(
             'teleop_mode', default_value=str(
-                bridge_defaults.get('teleop_mode', '')),
-            description='人工接管时自动切到的模式；留空表示不切'),
+                bridge_defaults.get('teleop_mode', 'teleop')),
+            description='teleop.enable 时切到的模式，留空表示不切'),
     ]
 
     # 与 Python 版一致：每个 yaml 键都暴露成同名 launch 参数，
@@ -78,9 +78,25 @@ def generate_launch_description():
             key, default_value=str(node_defaults.get(key, 0.0)),
             description='monitor_node 参数 %s' % key))
 
-    node_params = [LaunchConfiguration('params_file')]
-    for key in _STR_KEYS + _BOOL_KEYS + _INT_KEYS + _FLOAT_KEYS:
-        node_params.append({key: LaunchConfiguration(key)})
+    # 数值与布尔参数必须显式定型。rclcpp 的类型检查比 rclpy 严得多：
+    # launch 传下来的都是字符串，声明成 int 的参数收到 "1883" 会直接抛
+    # "Wrong parameter type" 让节点起不来（Python 版靠 rclpy 自动转换，
+    # 移植时这一段必须补上，否则整条遥测链路一开机就死）。
+    overrides = {key: LaunchConfiguration(key) for key in _STR_KEYS}
+    overrides.update({
+        key: ParameterValue(LaunchConfiguration(key), value_type=int)
+        for key in _INT_KEYS
+    })
+    overrides.update({
+        key: ParameterValue(LaunchConfiguration(key), value_type=bool)
+        for key in _BOOL_KEYS
+    })
+    overrides.update({
+        key: ParameterValue(LaunchConfiguration(key), value_type=float)
+        for key in _FLOAT_KEYS
+    })
+
+    node_params = [LaunchConfiguration('params_file'), overrides]
 
     monitor_node = Node(
         package='cerberus_monitor_cpp',
@@ -95,10 +111,14 @@ def generate_launch_description():
         executable='remote_bridge',
         name='remote_bridge',
         output='screen',
+        # overrides 必须一起传：否则 broker_host:=... 只改到 monitor_node，
+        # bridge 仍去连 yaml 里的旧地址，表现为「遥测有、指令没反应」。
+        # bridge 未声明的键（position_interval/odom_topic 等）会被 rclcpp 忽略。
         parameters=[
             LaunchConfiguration('params_file'),
-            {'teleop_topic': LaunchConfiguration('teleop_topic')},
-            {'teleop_mode': LaunchConfiguration('teleop_mode')},
+            overrides,
+            {'teleop_topic': LaunchConfiguration('teleop_topic'),
+             'teleop_mode': LaunchConfiguration('teleop_mode')},
         ],
         condition=IfCondition(LaunchConfiguration('with_bridge')),
     )

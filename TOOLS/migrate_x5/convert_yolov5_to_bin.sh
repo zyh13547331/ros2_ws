@@ -10,7 +10,7 @@
 #
 # 【关键设计决策】优先导出「带 anchor decode + sigmoid」的单输出 onnx：
 #   输入 1x3x640x640，输出 1x25200x85
-# 这样 src/cerberus_vision/src/yolov5_postprocessor.cpp 的 NMS/坐标还原逻辑
+# 这样 src/cerberus_vision_cpp/src/yolov5_postprocessor.cpp 的 NMS/坐标还原逻辑
 # 可以几乎原样复用，只需改成按 stride 读取 BPU 输出内存。
 # 若导出的是 3 个 head 的原始输出（1x3x80x80x85 等），后处理要整体重写。
 set -euo pipefail
@@ -88,7 +88,7 @@ echo "== 转换 =="
 BIN=$(find "$WORK/model_output" -name '*.bin' | head -1)
 [[ -n "$BIN" ]] || { echo "!! 未生成 .bin"; exit 1; }
 
-DEST="$(dirname "$0")/../../src/cerberus_vision/models/yolov5s.bin"
+DEST="$(dirname "$0")/../../src/cerberus_vision_cpp/models/yolov5s.bin"
 cp -v "$BIN" "$DEST"
 
 echo

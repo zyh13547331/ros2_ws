@@ -1,0 +1,35 @@
+# 底盘参数。改这里的值即可换车/换串口/重新标定，无需改代码
+chassis_driver:
+  ros__parameters:
+    port: /dev/cerberus_chassis  # udev 软链 → /dev/ttyS1（40pin UART1）。
+                        # 用语义化名字后换板/换口只需改 udev 规则，不用动代码。
+                        # 没装规则时可临时改回 /dev/ttyS1。
+                        # 接线：Pin 8(TX) -> GD32 PA3(RX)，Pin 10(RX) -> GD32 PA2(TX)。
+                        # GND 共地。接口为 3.3V TTL，不要直连 5V 串口信号。
+                        # 不要用 /dev/ttyS0（系统调试口，printk 会灌进底盘 RX），
+                        # /dev/ttyUSB0（激光雷达的口），或未使能的其它 ttyS 节点。
+                        # 接线必须 TX->RX 交叉，接成 TX->TX、RX->RX 会完全静默。
+    baud: 115200         # 串口波特率，须与 STM32 侧一致
+    track_mm: 211        # 轮距 mm（左右轮中心距，实测值）；填错会导致偏航角比例错误
+    cmd_timeout: 0.5     # cmd_vel 看门狗超时 s：超时未收到 cmd_vel 即停车；0=关闭该保护
+    # 轮速死区补偿（2026-11-21 实测：90mm/s 空载仍不转，100mm/s 起转）
+    #   |目标| 在 (floor, deadband) 之间 -> 抬到 deadband，符号不变
+    #   |目标| < floor -> 视为噪声归零（避免终点附近打着抖咕涌）
+    #   0 = 关闭补偿
+    wheel_deadband_mmps: 110.0
+    wheel_deadband_floor_mmps: 20.0
+    # 是否发布 odom->base_footprint。启用 EKF 时必须用 publish_tf:=false 关掉，
+    # 否则底盘和 EKF 会同时发布同一对 TF
+    publish_tf: true
+    seq_file: ~/.ros/cerberus_chassis_seq # 下行序号落盘文件。固件有跨会话重放保护，
+                        # 重启后序号必须续上，否则底盘会有一段“不响应”盲区（见 down_seq.py）
+
+    # 发布降频。上行帧约 100Hz，原来每帧把 odom/imu/gps/3 路超声全发一遍，
+    # 底盘进程独占整机 29% CPU（板子 3 核、load 20+），把 EKF/Nav2 挤到丢帧。
+    # 下游需求：EKF 20Hz、costmap 5Hz、amcl 只用 /scan，所以下面这些值绰绰有余。
+    odom_rate: 50.0        # /odom 与 odom->base_footprint
+    imu_rate: 50.0         # /imu（角速度由 yaw 差分估计，频率过低会变粗糙）
+    gps_rate: 1.0          # /gps/fix
+    ultrasonic_rate: 10.0  # /ultrasonic/left|center|right
+    battery_rate: 1.0      # /battery_state（电压/电量来自上行帧 batt_mv/batt_pct，
+                           # 固件 100ms 采样一次，发太快没有意义）

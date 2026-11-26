@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>cerberus_bringup_cpp</name>
+  <version>0.1.0</version>
+    <description>Cerberus bringup launch files</description>
+    <maintainer email="you@example.com">HwHiAiUser</maintainer>
+    <license>Apache-2.0</license>
+
+    <buildtool_depend>ament_cmake</buildtool_depend>
+
+    <exec_depend>ament_index_python</exec_depend>
+    <exec_depend>launch</exec_depend>
+    <exec_depend>launch_ros</exec_depend>
+    <exec_depend>cerberus_description</exec_depend>
+    <exec_depend>cerberus_chassis_cpp</exec_depend>
+    <exec_depend>cerberus_mapping</exec_depend>
+    <exec_depend>cerberus_navigation</exec_depend>
+    <exec_depend>cerberus_vision_cpp</exec_depend>
+    <exec_depend>cerberus_voice_cpp</exec_depend>
+    <exec_depend>astra_camera</exec_depend>
+    <exec_depend>ydlidar_ros2_driver</exec_depend>
+    <exec_depend>rviz2</exec_depend>
+    <!-- scripts/set_initial_pose.py 依赖 -->
+    <exec_depend>rclpy</exec_depend>
+    <exec_depend>geometry_msgs</exec_depend>
+
+    <test_depend>ament_lint_auto</test_depend>
+    <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

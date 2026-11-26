@@ -4,27 +4,36 @@
 监控/MQTT 和常用排查命令。命令默认在机器人本机执行，ROS 2 发行版为
 Humble，工作区为 `~/ros2_ws`。
 
-目标平台为 Orange AI Pro 8 TOP，运行 Ubuntu 22.04、ROS 2 Humble、aarch64；
-本手册记录的资源状态和性能数据均来自该主控。
+目标平台为 D-Robotics RDK X5（RDK X5 V1.0，8 TOP BPU），运行 Ubuntu 22.04、
+ROS 2 Humble、aarch64；本手册的资源状态和性能数据均以该机为准（原
+Orange AI Pro 8 TOP 的旧数据已随迁移作废，X5 实测见 TOOLS/migrate_x5/README.md）。
+板端登录用户为 root。
 
 > **功能边界：** 底盘速度控制、软件急停、Nav2 导航、视觉运行时控制和远程
 > 命令执行均有实现。`cerberus_task` 可选提供速度仲裁和跟随模式；`waypoint` 无内置调度器，由语音/远程（`remote_bridge`）下发目标。（原 `patrol` 巡检模式已随"商场导购"方向调整移除，历史见 `Ai` 分支。）`remote_bridge` 在 `with_bridge:=true` 时可直接调用
 > Nav2 室内单点/航点动作，并处理遥控和底盘安全命令；基础 `monitor_node` 仍只
 > 转发 `TaskCommand` 消息。网页控制台位于 `TOOLS/web/panel.py`，视频走单独的
-> MJPEG 服务。室外 GPS/RTK 融合和经纬度导航尚未实现。
+> MJPEG 服务；建图全生命周期（起停/实时预览/保存/列表/删除）与系统总览由
+> 本机探针 `TOOLS/web/ros_probe.py` 提供，控制台经 `/probe/*` 反代访问。
+> 室外 GPS/RTK 融合和经纬度导航尚未实现。
 
 ## 0. 打开终端与查看命令
 
 从开发机连接开发板时，在开发机终端运行（将占位符换成板端可达的地址）：
 
 ```bash
-ssh HwHiAiUser@<开发板IP>
+ssh root@<开发板IP>
 ```
 
-确认提示符已进入开发板后，在每个新板端终端加载 ROS 和工作区环境：
+开发板 IP 走车的 Tailscale 地址（当前 `100.103.205.8`）；本地直连同理。
+
+确认提示符已进入开发板后，在每个新板端终端加载 ROS、TROS 和工作区环境
+（X5 的 BPU 运行时来自 TROS，`/opt/tros/humble` 必须 source，否则视觉包找不到
+`libdnn`）：
 
 ```bash
 source /opt/ros/humble/setup.bash
+source /opt/tros/humble/setup.bash
 source ~/ros2_ws/install/setup.bash
 ```
 
@@ -40,11 +49,11 @@ free -h
 df -h /
 ```
 
-检查 Ascend/ACLLite 安装路径、ROS 发行版和运行中的节点：
+检查 RDK X5 的 TROS/BPU 运行时、ROS 发行版和运行中的节点：
 
 ```bash
 printf 'ROS_DISTRO=%s\n' "$ROS_DISTRO"
-ls -ld /usr/local/Ascend/ascend-toolkit/latest "$HOME/ACLLite"
+ls -d /opt/tros/humble && ls /usr/include/dnn/hb_dnn.h /usr/lib/libdnn.so
 ros2 pkg list | grep '^cerberus'
 ros2 node list
 ```
@@ -68,7 +77,7 @@ ros2 launch <包名> <启动文件>.launch.py --show-args
 
 ```bash
 cd ~/ros2_ws
-colcon build --packages-up-to cerberus_bringup
+colcon build --packages-up-to cerberus_bringup_cpp
 source install/setup.bash
 ```
 
@@ -102,7 +111,7 @@ ros2 param dump /chassis_driver
 ### 默认定位导航
 
 ```bash
-ros2 launch cerberus_bringup bringup.launch.py
+ros2 launch cerberus_bringup_cpp bringup.launch.py
 ```
 
 默认启动底盘、雷达、相机/视觉、EKF、定位和 Nav2；启动按阶段延时。默认
@@ -111,7 +120,7 @@ ros2 launch cerberus_bringup bringup.launch.py
 工程中有完整 SLAM Toolbox 地图的示例是 `room_1029`：
 
 ```bash
-ros2 launch cerberus_bringup bringup.launch.py \
+ros2 launch cerberus_bringup_cpp bringup.launch.py \
   localization:=slam_toolbox \
   slam_map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1029 \
   rviz:=true
@@ -121,7 +130,7 @@ ros2 launch cerberus_bringup bringup.launch.py \
 地图时显式启动：
 
 ```bash
-ros2 launch cerberus_bringup bringup.launch.py \
+ros2 launch cerberus_bringup_cpp bringup.launch.py \
   localization:=amcl \
   map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1029.yaml
 ```
@@ -134,20 +143,20 @@ cd ~/ros2_ws
   slam_map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1029 rviz:=true
 ```
 
-注意：尽管脚本名叫 `mapping.sh`，它实际启动的是 `cerberus_bringup` 整机定位/
+注意：尽管脚本名叫 `mapping.sh`，它实际启动的是 `cerberus_bringup_cpp` 整机定位/
 导航入口，不会启动建图。真正启动建图请使用第 3 节的
 `ros2 launch cerberus_mapping mapping.launch.py`。
 
 只启动底盘、雷达、传感器等而不启动 Nav2：
 
 ```bash
-ros2 launch cerberus_bringup bringup.launch.py use_navigation:=false
+ros2 launch cerberus_bringup_cpp bringup.launch.py use_navigation:=false
 ```
 
 只在确认不需要相机语义避障时，才关闭相机和视觉以节省计算资源：
 
 ```bash
-ros2 launch cerberus_bringup bringup.launch.py \
+ros2 launch cerberus_bringup_cpp bringup.launch.py \
   use_vision:=false use_camera:=false
 ```
 
@@ -157,19 +166,19 @@ ros2 launch cerberus_bringup bringup.launch.py \
 如果相机已在另一个终端启动，可以让 bringup 不重复启动它：
 
 ```bash
-ros2 launch cerberus_bringup bringup.launch.py use_camera:=false
+ros2 launch cerberus_bringup_cpp bringup.launch.py use_camera:=false
 ```
 
 启动 RViz：
 
 ```bash
-ros2 launch cerberus_bringup bringup.launch.py rviz:=true
+ros2 launch cerberus_bringup_cpp bringup.launch.py rviz:=true
 ```
 
 覆盖地图和初始位姿示例：
 
 ```bash
-ros2 launch cerberus_bringup bringup.launch.py \
+ros2 launch cerberus_bringup_cpp bringup.launch.py \
   localization:=amcl \
   map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1029.yaml \
   initial_pose:="1.2,-0.5,90"
@@ -182,7 +191,7 @@ ros2 launch cerberus_bringup bringup.launch.py \
 SLAM Toolbox 定位要传不带扩展名的 posegraph 前缀：
 
 ```bash
-ros2 launch cerberus_bringup bringup.launch.py \
+ros2 launch cerberus_bringup_cpp bringup.launch.py \
   localization:=slam_toolbox \
   slam_map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1029 \
   rviz:=true
@@ -197,14 +206,14 @@ SLAM Toolbox 定位需要地图中的启动参考位姿；当前 bringup 没有�
 AMCL 或 SLAM Toolbox 已启动后，也可用工程脚本设置初始位姿：
 
 ```bash
-ros2 run cerberus_bringup set_initial_pose.py \
+ros2 run cerberus_bringup_cpp set_initial_pose.py \
   --ros-args -p pose:="1.20,-0.50,90"
 ```
 
 启动时序/传感器帧率可覆盖：
 
 ```bash
-ros2 launch cerberus_bringup bringup.launch.py \
+ros2 launch cerberus_bringup_cpp bringup.launch.py \
   chassis_delay:=6.0 lidar_delay:=12.0 camera_delay:=16.0
 ```
 
@@ -397,6 +406,12 @@ GPS 电源（PA15 GPSON_OFF）由固件 `Power_Init()` 固定使能，协议里�
 
 ## 3. 建图与地图保存
 
+> **车上先停整机栈**：`cerberus-stack.service` 开机常驻，占着雷达串口
+> （`/dev/cerberus_lidar`）和 `odom->base_footprint` TF。命令行建图前必须先
+> `sudo systemctl stop cerberus-stack`，建完 `sudo systemctl start cerberus-stack`
+> 恢复；雷达会被两个进程同时打开。网页"开始建图"按钮会自动做这套互斥
+> （见 3.1），推荐优先用网页。
+
 默认 Cartographer 建图：
 
 ```bash
@@ -416,11 +431,14 @@ ros2 launch cerberus_mapping mapping.launch.py \
 |---|---|---|
 | `backend` | `cartographer` | `cartographer` 或 `slam_toolbox` |
 | `use_ekf` | `true` | 融合轮速和 IMU；关闭时底盘发布里程计 TF |
+| `use_task` | `false` | 启动任务层 `mode_manager`；网页「人工接管」建图需 `true`（底盘改订 `cmd_vel_mux`） |
+| `task_mode` | `idle` | 任务层初始模式；网页遥控建图用 `teleop` |
 | `rviz` | `false` | 启动建图 RViz |
 | `stagger` | `true` | 分步启动 |
 | `slam_only` | `false` | 只启动 SLAM，复用外部已启动的传感器 |
 | `chassis_delay` / `lidar_delay` | `6` / `12` 秒 | 底盘/雷达启动延时 |
 | `ekf_delay` / `slam_delay` | `18` / `24` 秒 | EKF/SLAM 启动延时 |
+| `task_delay` | `20` 秒 | 任务层启动延时（晚于底盘、早于 SLAM） |
 | `rviz_delay` | `30` 秒 | RViz 启动延时 |
 | `fixed_resolution` / `stamp_mode` | 自动配对 | 高级雷达覆盖项；通常不要手动改，须与 `backend` 匹配 |
 
@@ -445,6 +463,40 @@ ros2 run nav2_map_server map_saver_cli \
 ```
 
 此命令只保存栅格地图，不会生成 SLAM Toolbox 的 `.posegraph/.data`。
+
+### 3.1 用网页控制台建图（无需命令行）
+
+控制台（`TOOLS/web/panel.py`）多了一张「建图 / 地图」卡片，把建图全生命周期
+搬到网页：起停建图、实时 `/map` 预览（叠加车位姿）、保存/列出/删除地图、
+以及「系统总览」列出全部节点/话题/服务与传感器频率。
+
+它依赖一个只在车上跑的本机探针 `TOOLS/web/ros_probe.py`（监听 127.0.0.1:8095，
+由 `cerberus-probe.service` 开机自启；联调脚本 `demo_web.sh` 也会拉起）。浏览器
+只访问 panel，panel 经 `/probe/*` 反代到探针，所以探针不暴露到局域网。**建图与
+整机栈互斥**：点"开始建图"会先 `systemctl stop cerberus-stack` 释放雷达与 TF，
+点"停止建图"后自动恢复整机栈（可在卡片上取消勾选"建图后恢复整机栈"）。
+
+```bash
+# 一键起 web 栈（含探针），浏览器开 http://<车IP>:8080
+bash TOOLS/web/demo_web.sh
+```
+
+网页「开始建图」等价于在车上执行（`use_task` 打开时遥控才会落到车）：
+
+```bash
+ros2 launch cerberus_mapping mapping.launch.py \
+  backend:=slam_toolbox use_task:=true task_mode:=teleop
+```
+
+要点：
+* 建图遥控链路：网页方向键 -> `remote_bridge` -> `cmd_vel_teleop` ->
+  `mode_manager` -> `cmd_vel_mux` -> 底盘。所以建图必须 `use_task:=true`，
+  且底盘 `cmd_vel` 由 `mapping.launch.py` 自动 remap 到 `cmd_vel_mux`。
+* 「保存」调 `save_map.py`，同时写 `.pgm/.yaml` 与 `.posegraph/.data`；
+  只有 slam_toolbox 后端能存位姿图，cartographer 只能存栅格图。
+* 加载某张地图做定位仍在启动时选：
+  `ros2 launch cerberus_bringup_cpp bringup.launch.py slam_map:=.../maps/<name>`。
+* 探针只读模式（禁起停/保存/删除）：`ros_probe.py --read-only`。
 
 ## 4. Nav2 导航命令
 
@@ -566,17 +618,17 @@ ros2 launch cerberus_navigation ekf.launch.py
 ```bash
 # 跟随避障：需要有效地图/定位，默认启动链路已包含 Nav2 和语义障碍感知
 # use_task 会让底盘改订阅 cmd_vel_mux；task_delay 默认在 Nav2 后启动任务层
-ros2 launch cerberus_bringup bringup.launch.py \
+ros2 launch cerberus_bringup_cpp bringup.launch.py \
   use_task:=true task_mode:=follow
 
 # 选择与 posegraph 配套的 SLAM 地图前缀（前缀不带扩展名）
-ros2 launch cerberus_bringup bringup.launch.py \
+ros2 launch cerberus_bringup_cpp bringup.launch.py \
   slam_map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1029 \
   use_task:=true task_mode:=follow
 
 # 与整机同时启动但先处于 idle（安全静止）。idle 不限定需要哪个子系统，
 # 所以默认仍按完整导航链路启动
-ros2 launch cerberus_bringup bringup.launch.py \
+ros2 launch cerberus_bringup_cpp bringup.launch.py \
   slam_map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1029 \
   use_task:=true task_mode:=idle rviz:=true
 
@@ -660,7 +712,7 @@ source install/setup.bash
 停止旧 launch 后，用以下参数启动；相机、雷达、视觉仍须正常工作：
 
 ```bash
-ros2 launch cerberus_bringup bringup.launch.py \
+ros2 launch cerberus_bringup_cpp bringup.launch.py \
   use_task:=true task_mode:=follow follow_force_nav2:=false
 ```
 
@@ -735,7 +787,7 @@ colcon build --packages-select cerberus_task
 source install/setup.bash
 ```
 
-然后停止并重新启动 bringup/任务 launch。若只修改 `/cerberus_vision` 的运行时
+然后停止并重新启动 bringup/任务 launch。若只修改 `/cerberus_vision_cpp` 的运行时
 视觉设置，可使用上一节所列的视觉参数或 `/cerberus/vision/set_vision` 服务；
 不要把视觉节点的动态参数接口当作任务层参数的动态调参接口。
 
@@ -761,13 +813,13 @@ ros2 topic echo /odom --field pose.pose.position.x --once
 整套深度相机 + 检测 + 语义投影：
 
 ```bash
-ros2 launch cerberus_vision depth_semantic.launch.py
+ros2 launch cerberus_vision_cpp depth_semantic.launch.py
 ```
 
 单独启动视觉节点（默认订阅相机彩色图）：
 
 ```bash
-ros2 launch cerberus_vision vision.launch.py
+ros2 launch cerberus_vision_cpp vision.launch.py
 ```
 
 主要启动参数：
@@ -790,11 +842,11 @@ ros2 launch cerberus_vision vision.launch.py
 运行时调视觉（不需重启）：
 
 ```bash
-ros2 param set /cerberus_vision vision_enabled false
-ros2 param set /cerberus_vision vision_enabled true
-ros2 param set /cerberus_vision confidence_threshold 0.35
-ros2 param set /cerberus_vision infer_interval 3
-ros2 param set /cerberus_vision enable_classes "['person']"
+ros2 param set /cerberus_vision_cpp vision_enabled false
+ros2 param set /cerberus_vision_cpp vision_enabled true
+ros2 param set /cerberus_vision_cpp confidence_threshold 0.35
+ros2 param set /cerberus_vision_cpp infer_interval 3
+ros2 param set /cerberus_vision_cpp enable_classes "['person']"
 ```
 
 也可通过服务同时修改多项。数值哨兵值表示“不修改”；`set_classes: true` 时，
@@ -975,3 +1027,110 @@ ros2 bag info ~/gps_outdoor_test
 当前 `/gps/fix` 是底盘固件提供的原始定位数据；EKF 只融合 `/odom` 和 `/imu`。
 工程尚未把 GPS/RTK 融合进定位，也没有经纬度到 `map` 坐标的转换，因此在此之前
 不要用经纬度作为 Nav2 目标。
+
+## 9. 4G 蜂窝链路
+
+模块为 Quectel **EC20F**（`lsusb` 见 `2c7c:0125`），QMI 接口 `/dev/cdc-wdm0`，
+网卡 `wwan0`，AT 口 `/dev/ttyUSB2`。当前实车为**中国电信卡**，APN `ctnet`。
+
+### 9.1 诊断（不拨号）
+
+```bash
+apt-get install -y libqmi-utils        # 首次需要，提供 qmicli
+sudo bash TOOLS/web/dial_4g_qmi.sh --diag
+```
+
+会打印两套状态，**以 AT 侧为准**：
+
+| 来源 | 命令 | 是否可信 |
+|---|---|---|
+| QMI NAS | `qmicli --nas-get-serving-system` | **不可信**，常误报 `not-registered-searching` |
+| AT | `AT+CEREG?` / `AT+COPS?` / `AT+CGATT?` | 可信 |
+
+`+CEREG: 0,1` = LTE 已注册；`+COPS: 0,0,"CHN-CT",7` 中 `7` 表示 LTE；
+`+CGATT: 1` = 已附着；`AT+CSQ` 的 25 约等于 -53 dBm。
+
+### 9.2 拨号
+
+```bash
+sudo bash TOOLS/web/dial_4g_qmi.sh            # 电信 ctnet（默认）
+sudo APN=cmnet bash TOOLS/web/dial_4g_qmi.sh  # 移动
+sudo APN=3gnet bash TOOLS/web/dial_4g_qmi.sh  # 联通
+```
+
+脚本是**幂等**的：已有活跃 PDP 时跳过 `start-network`，只重配网卡。
+
+成功后默认路由为双默认，**wifi 优先**：
+
+```bash
+ip route | grep default
+# default via 192.168.137.1 dev wlan0 metric 600
+# default via 10.84.30.249 dev wwan0 metric 700
+```
+
+只走 4G 验证出口：
+
+```bash
+curl -s --interface wwan0 https://ipinfo.io/ip
+ping -c 10 -I wwan0 223.5.5.5
+```
+
+### 9.3 EC20 的四个坑（都已写进脚本）
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| `dhclient`/`udhcpc` 一直超时 | EC20 在 raw-ip 模式**不支持 DHCP** | 用 `--wds-get-current-settings` 读地址后手工 `ip addr`/`ip route` |
+| `unknown device open flags 'hw-qmi'` | qmicli 1.32+ 已废弃该标志 | 改用 `--device-open-net='net-raw-ip|net-no-qos-header'` |
+| `missing QoS or no-QoS header request` | raw-ip 必须同时给 QoS 选项 | 同上，别漏 `net-no-qos-header` |
+| 重复拨号报 `PolicyMismatch` (79) | 已有活跃 PDP | 脚本会先查 `--wds-get-packet-service-status`，`connected` 就跳过 |
+
+`wwan0` 的默认路由 metric 必须大于 `wlan0` 的 600，否则 4G 抢走默认路由会让
+Tailscale 从 direct 降级到 DERP 中继，远程 SSH 和 Z: 盘全断。
+
+### 9.4 掉线恢复
+
+```bash
+sudo bash TOOLS/web/reset_4g.sh          # 先试代理模式，再 USB 软复位
+sudo bash TOOLS/web/reset_4g.sh --reset  # 只做 USB 软复位
+sudo bash TOOLS/web/prefer_wifi.sh       # 强制 wifi 优先（可 --install 开机自启）
+sudo bash TOOLS/web/test_4g_tailscale.sh # 验证只走 4G 时 Tailscale 仍可达
+```
+
+⚠️ **绝不要用 `usb_modeswitch -R`**：实测会把模块打到 `error -71` 后从总线
+消失，只能断电恢复。
+
+### 9.5 硬件层排查
+
+模块完全不枚举（`/dev/cdc-wdm0` 不存在）时，先确认是硬件还是软件：
+
+```bash
+lsusb | grep 2c7c                    # 没有 -> 没上总线
+for p in /sys/bus/usb/devices/1-1-port*; do
+  echo "$(basename $p) disable=$(cat $p/disable) oc=$(cat $p/over_current_count)"
+done                                  # 全 0 = 端口正常，没有过流保护
+dmesg -C; dmesg -w | grep -iE 'usb 1-1|2c7c'   # 边看边插拔
+```
+
+**判定流程**：用同一根线插 U 盘 → U 盘认得到说明 hub/线/内核都好，
+问题在模块本体；U 盘也不认说明线或 hub 坏。本次故障（2026-11）就是
+**旧模块硬件损坏**：灯亮、零枚举、无过流、PC 上也不认，换新模块后即插即通。
+
+`hub` 报 `Self Powered`（`bmAttributes=e0`）不代表外部适配器插着，
+不带适配器时仍可能带不动 2A 峰值的蜂窝模块。
+
+### 9.6 远程链路现状与限制
+
+MQTT broker 跑在车上（`monitor_params.yaml` → `broker_host: 100.103.205.8`，
+Tailscale IP），因此远程访问全程过 Tailscale。4G 是 CGNAT，**基本无法 P2P
+打洞**，会退到 DERP 中继（延迟 150~400ms）。
+
+| 链路 | 参数 | 4G 下的表现 |
+|---|---|---|
+| 遥测上行 | 0.5 Hz，QoS1 | 可忽略，扛得住 |
+| 命令下行 | QoS1，`connect_async` + 1→30s 退避重连 | 可用，但断线期命令丢失（`clean_session=True`） |
+| 人工遥控 | 网页 100ms/帧，`teleop_timeout=0.5s` 看门狗 | **临界**，抖动超 0.5s 即自动停车 |
+| MJPEG 视频 | 640x480@8~10fps，1~3 Mbps | 最吃带宽，实测 4G 下卡顿明显 |
+
+要在纯 4G 下可靠远程，需要把 broker 挪到有公网 IP 的云主机（车只做 client
+主动出站），并开启 TLS、`clean_session=False`、LWT 在线状态；视频降到
+320x240@5fps（约 250~400 kbps）。这部分**尚未实现**。
