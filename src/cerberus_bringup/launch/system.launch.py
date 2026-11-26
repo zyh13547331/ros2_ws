@@ -42,6 +42,7 @@ from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
     IncludeLaunchDescription,
+    LogInfo,
     OpaqueFunction,
     TimerAction,
 )
@@ -129,6 +130,16 @@ def _monitor_defaults():
             for key, value in fallback.items()}
 
 
+def _voice_params():
+    """语音参数文件路径；包没装时返回空串（由调用方决定是否跳过）。"""
+    try:
+        return os.path.join(
+            get_package_share_directory('cerberus_voice'),
+            'config', 'voice_params.yaml')
+    except Exception:
+        return ''
+
+
 def _setup(context):
     """延迟值要在这里求值：TimerAction 的 period 必须是 float。
 
@@ -142,11 +153,15 @@ def _setup(context):
         'use_task': LaunchConfiguration('use_task'),
         'task_mode': LaunchConfiguration('task_mode'),
         'use_navigation': LaunchConfiguration('use_navigation'),
+        'use_lidar': LaunchConfiguration('use_lidar'),
         'use_vision': LaunchConfiguration('use_vision'),
         'use_camera': LaunchConfiguration('use_camera'),
         'use_semantic_projection': LaunchConfiguration(
             'use_semantic_projection'),
         'use_byte_tracker': LaunchConfiguration('use_byte_tracker'),
+        # 跟随走全局(Nav2 绕障)还是局部(P 控)。同一个布尔既决定 bringup 是否
+        # 强制起 Nav2，也决定 follow_person 的 use_nav2，二者不会打架。
+        'follow_force_nav2': LaunchConfiguration('follow_force_nav2'),
         'localization': LaunchConfiguration('localization'),
         'backend': LaunchConfiguration('backend'),
         'rviz': LaunchConfiguration('rviz'),
@@ -186,14 +201,62 @@ def _setup(context):
         )],
     )
 
+    # monitor_impl 决定用哪套实现。两套的节点名、话题名、参数名完全一致，
+    # 网页与云端 MQTT 无感。默认 python 保持现有行为；切 cpp 后
+    # monitor_node 22.7%->2.9%、remote_bridge 58%->7.9%（实测）。
+    monitor_impl = (_value(context, 'monitor_impl') or 'python').strip().lower()
+    monitor_pkg = ('cerberus_monitor_cpp' if monitor_impl == 'cpp'
+                   else 'cerberus_monitor')
     monitor = TimerAction(
         period=monitor_delay,
         actions=[_include(
-            'cerberus_monitor', 'monitor.launch.py', monitor_args,
+            monitor_pkg, 'monitor.launch.py', monitor_args,
             condition=IfCondition(LaunchConfiguration('with_monitor')),
         )],
     )
-    return [bringup, web_video, monitor]
+
+    # 语音：必须显式传 params_file。voice.launch.py 也声明了同名参数，而
+    # launch 的配置是全局的、DeclareLaunchArgument 遇到已存在的名字不会写默认值，
+    # 不传就会继承前面底盘/雷达/视觉用过的那份（症状：语音参数全部缺失，
+    # 回落到代码里的默认值，表现为「改了 yaml 不生效」）。
+    #
+    # 延后到任务层之后：语音命中指令要调 mode_manager 的 set_mode 服务，
+    # 服务没起来时会记一条 WARN 并丢掉这条指令。等它起来再开麦更稳。
+    voice_params = _voice_params()
+    if voice_params:
+        voice = TimerAction(
+            period=float(_value(context, 'voice_delay') or 40.0),
+            actions=[_include(
+                'cerberus_voice', 'voice.launch.py',
+                {'params_file': voice_params},
+                condition=IfCondition(LaunchConfiguration('use_voice')),
+            )],
+        )
+    else:
+        # 包没装：use_voice:=true 时的误用告警，而不是静默不做事
+        voice = LogInfo(
+            msg='system: cerberus_voice 未安装，语音节点已跳过',
+            condition=IfCondition(LaunchConfiguration('use_voice')),
+        )
+
+    # 云端商品咨询网关：订阅 voice 节点的 consult 状态，POST 云端，
+    # 拿回 text + base64 mp3（TTS），解码后 aplay 播报并发 /cerberus/voice/reply
+    # 给网页气泡。**没有它，唤醒后说商品问题只会静默无回应。**
+    # 它必须晚于 voice 起来（订阅早于 voice 发布才收得到 consult），
+    # 但比 voice 晚一点点就够，不用单独延时——voice 延迟 40s 已经大于这里。
+    cloud = TimerAction(
+        period=float(_value(context, 'voice_delay') or 40.0) + 2.0,
+        actions=[Node(
+            package='cerberus_cloud',
+            executable='cloud_gateway_node',
+            name='cloud_gateway',
+            output='screen',
+            emulate_tty=True,
+            parameters=[{'playback_device': LaunchConfiguration('cloud_playback_device')}],
+            condition=IfCondition(LaunchConfiguration('use_cloud')),
+        )],
+    )
+    return [bringup, web_video, monitor, voice, cloud]
 
 
 def generate_launch_description():
@@ -210,6 +273,15 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'use_navigation', default_value='true',
             description='是否启动 Nav2。跟随的 use_nav2 模式依赖它'),
+        DeclareLaunchArgument(
+            'follow_force_nav2', default_value='true',
+            description='跟随模式：true=全局(Nav2 规划绕障，需定位+代价地图，'
+                        'CPU 重)；false=局部(深度测距+前向激光 P 控，省 '
+                        '~110% CPU，只保证正前/转向扇区不撞)。仅 task_mode='
+                        'follow 时生效；改后需重启整机栈'),
+        DeclareLaunchArgument(
+            'use_lidar', default_value='true',
+            description='是否启动 YDLIDAR；关闭时不能启用导航'),
         DeclareLaunchArgument(
             'use_vision', default_value='true',
             description='是否启动视觉节点'),
@@ -259,6 +331,12 @@ def generate_launch_description():
             description='是否启动 remote_bridge（命令下行）。'
                         'false 时只有遥测上行，收不到任何控制命令'),
         DeclareLaunchArgument(
+            'monitor_impl', default_value='python',
+            description='监控链路实现：python（cerberus_monitor）或 '
+                        'cpp（cerberus_monitor_cpp）。两者节点名/话题名/参数名'
+                        '完全一致，网页与云端无感。cpp 版实测 monitor_node '
+                        '22.7%->2.9%、remote_bridge 58%->7.9% CPU'),
+        DeclareLaunchArgument(
             'broker_host', default_value=mqtt['broker_host'],
             description='MQTT broker 地址；默认取 monitor_params.yaml'),
         DeclareLaunchArgument(
@@ -285,6 +363,26 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'monitor_delay', default_value='50.0',
             description='监控链路启动延迟(s)，需晚于任务层的 44s'),
+
+        # ---- 语音 ----
+        DeclareLaunchArgument(
+            'use_voice', default_value='true',
+            description='是否启动语音节点（唤醒「乐乐」+ 指令识别）。'
+                        'false 时网页面板的语音卡片会一直显示空闲'),
+        DeclareLaunchArgument(
+            'voice_delay', default_value='40.0',
+            description='语音节点启动延迟(s)。需晚于任务层，否则 voice 调 '
+                        'mode_manager 的 set_mode 服务会失败'),
+
+        # ---- 云端商品咨询 ----
+        DeclareLaunchArgument(
+            'use_cloud', default_value='true',
+            description='是否启动云端商品咨询网关。关闭后唤醒仍可执行模式指令，'
+                        '但「有什么饮料推荐」这类提问不会有任何回应'),
+        DeclareLaunchArgument(
+            'cloud_playback_device', default_value='plughw:0,0',
+            description='云端 TTS 播报用的 ALSA 设备。必须与 voice 的 '
+                        'alsa_device 同声卡，否则播报和唤醒应答会互相抢时钟'),
 
         # ---- 视频（网页面板的 <img>）----
         DeclareLaunchArgument(

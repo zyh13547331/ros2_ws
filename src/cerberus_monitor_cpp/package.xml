@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>cerberus_monitor_cpp</name>
+  <version>0.0.0</version>
+  <description>Cerberus 远程监控桥 C++ 版：ROS 遥测上行 MQTT、云端命令下行 ROS</description>
+  <maintainer email="cerberus@example.com">HwHiAiUser</maintainer>
+  <license>Apache2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>cerberus_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>diagnostic_msgs</depend>
+  <depend>std_srvs</depend>
+  <depend>tf2</depend>
+  <depend>tf2_ros</depend>
+  <depend>tf2_geometry_msgs</depend>
+  <depend>nlohmann_json</depend>
+  <!-- 系统包：libmosquitto-dev 提供 mosquitto.h 与 libmosquitto.so -->
+  <depend>libmosquitto-dev</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

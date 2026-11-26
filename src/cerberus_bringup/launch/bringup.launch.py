@@ -224,6 +224,9 @@ def generate_launch_description():
             ),
             ('publish_tf', chassis_publish_tf),
             ('cmd_vel_topic', chassis_cmd_vel),
+            # 底盘驱动实现：python（默认，原实现）/ cpp（cerberus_chassis_cpp，
+            # 实测同负载下 CPU 从 50.5% 降到 3.6%，但尚未上实车）
+            ('impl', LaunchConfiguration('chassis_impl')),
         ],
     )
 
@@ -287,6 +290,7 @@ def generate_launch_description():
             # 位姿落后半帧（定位阶段车走得慢，可忽略）。
             ('stamp_mode', 'start'),
         ],
+        condition=IfCondition(LaunchConfiguration('use_lidar')),
     )
 
     # 雷达电机启动瞬间也会拉一波电流，排在底盘之后
@@ -330,6 +334,16 @@ def generate_launch_description():
             # Launch configurations are shared across includes; the chassis
             # sets publish_tf=false because EKF owns odom->base_footprint.
             ('publish_tf', 'true'),
+            # 【降负载】相机的 6 条外参（camera_link -> *_frame -> *_optical_frame）
+            # 是常量，但驱动默认把它们挂在 TransformBroadcaster 上以 10Hz 重发
+            # （ob_camera_node.cpp:publishDynamicTransforms 只改时间戳，数值不变）。
+            # 于是 /tf 每秒多出 41.5 条假动态变换（占全车 TF 流量的 62%），
+            # 每个 tf2 订阅者（nav2 各 server、probe、follow_person、
+            # semantic_projection）都要反序列化一遍。实测单个订阅者光订 /tf
+            # 就吃 29% CPU，而全车有 8 个这样的订阅者。
+            # tf_publish_rate<=0 时驱动改走 StaticTransformBroadcaster，
+            # 用 TRANSIENT_LOCAL 只发一次，后加入的节点照样拿得到。
+            ('tf_publish_rate', '0.0'),
         ],
         condition=IfCondition(use_camera),
     )
@@ -734,6 +748,9 @@ def generate_launch_description():
                 ('mode', task_mode),
                 ('task_params',
                  os.path.join(task_dir, 'config', 'task_params.yaml')),
+                # 全局/局部跟随开关：false 时 task.launch 会把 follow_person
+                # 的 use_nav2 覆盖成 false，与本文件强制/关闭 Nav2 的行为对齐。
+                ('follow_force_nav2', LaunchConfiguration('follow_force_nav2')),
             ],
         )
     else:
@@ -892,6 +909,9 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument(
+            'use_lidar', default_value='true',
+            description='是否启动 YDLIDAR 激光雷达。关闭后不能使用依赖雷达的导航/避障'),
+        DeclareLaunchArgument(
             'use_vision', default_value='true' if vision_available else 'false',
             description='是否随整机启动视觉节点 (cerberus_vision) + 语义障碍投影。'
                         '默认 true；纯导航、要省 ~30% CPU 时设 false。'
@@ -1022,6 +1042,13 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'chassis_delay', default_value='5.0',
             description='底盘启动延迟(s)，电流最大的部件'),
+        # 底盘驱动实现：python = cerberus_chassis（原 Python 版，默认）；
+        # cpp = cerberus_chassis_cpp（C++ 版，话题/服务/参数完全一致）。
+        # 实测同一 pty 假底盘、odom/imu 各 50Hz 时单核占用 50.5% -> 3.6%。
+        # 尚未上实车验证，所以默认仍是 python，验证后把这行默认值改成 cpp 即可。
+        DeclareLaunchArgument(
+            'chassis_impl', default_value='python',
+            description='底盘驱动实现：python（默认）或 cpp'),
         DeclareLaunchArgument(
             'lidar_delay', default_value='10.0',
             description='雷达启动延迟(s)，电机启动也拉电流'),

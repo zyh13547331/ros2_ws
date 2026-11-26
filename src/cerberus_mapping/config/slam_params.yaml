@@ -21,17 +21,23 @@ slam_toolbox:
     stack_size_to_use: 40000000
     # map->odom 发布周期。默认 0.02s(50Hz) 在 3 核板子上纯属浪费，
     # 对齐 EKF 的 20Hz 就够（local_costmap 只跑 5Hz）
-    transform_publish_period: 0.05
+    # 【2026-11-26】0.05 -> 0.10。local_costmap 已降到 3Hz，10Hz 的
+    # map->odom 完全够用；slam_toolbox 自身实测 51% CPU，其中相当一部分
+    # 花在这条 TF 的组装+广播上（每个 tf2 订阅者都要解一次）。
+    transform_publish_period: 0.10
 
     # ---- 分辨率与范围 ----
     # max_laser_range 对齐雷达实际量程；map_update_interval 是 RViz/Foxglove 里
     # 地图的刷新周期（默认 10s，看着像卡死）。这里取 1s，转圈时能及时看到地图变化
+    # 【2026-11-26】0.5 -> 1.0。local_costmap 要按 obs 时间戳查 TF 收点云，
+    # 每重建一次地图都整帧重发（269x356 栅格 + 元数据）；2Hz 对 3Hz 的
+    # costmap 是纯冗余，1Hz 足够（且和 costmap 的 observation 时效匹配）。
     resolution: 0.05
     max_laser_range: 10.0
     # 雷达量程下限 0.1m。留 0.0 会触发 slam_toolbox 的
     # "minimum laser range setting (0.0 m) exceeds the capabilities" 告警
     min_laser_range: 0.1
-    map_update_interval: 0.5
+    map_update_interval: 1.0
     # 处理扫描的最小时间间隔。原 0.05 其实没有限流效果：雷达 8Hz 本身就是
     # 125ms 一帧，而 0.05 < 0.125，等于每帧都处理。
     # 改 0.15 后最多 ~6.7Hz，配合上面加大的距离阈值，把 solver 的持锁时间压下来。

@@ -95,14 +95,21 @@ PRIORITY = {
     'media.start': 3,
     'media.stop': 3,
     'media.snapshot': 3,
+    # 人工播报（网页输入文字 -> 车上 TTS 念出来）。它不改任何运动状态，
+    # 只是"替乐乐说话"，所以归到最低优先级，且急停/接管期间也放行。
+    'voice.say': 3,
 }
 
 # 急停锁存期间仍然放行的命令（否则没法解除急停）
 ESTOP_ALLOWED = {
     'safety.estop', 'safety.clear_estop', 'safety.clear_fault',
     'mode.get', 'task.status', 'telemetry.get', 'media.start',
-    'media.stop', 'media.snapshot',
+    'media.stop', 'media.snapshot', 'voice.say',
 }
+
+# 人工接管期间放行的命令：接管时正是最需要用嘴喊话（"请让一让"）的时候，
+# 拦掉 voice.say 会让操作员只能停下机器人才能播报。
+TELEOP_ALLOWED = ('teleop.cmd', 'teleop.disable', 'voice.say')
 
 # 人工接管期间拒绝的优先级阈值：>= 2 的地面任务命令一律拒绝
 MANUAL_OVERRIDE_MIN_PRIORITY = 2
@@ -216,6 +223,37 @@ def _read_temp_c():
         return None
 
 
+def _read_cpu_times():
+    """返回 (总 jiffies, 空闲 jiffies)，用于算两次采样之间的真实占用率。"""
+    try:
+        with open('/proc/stat', 'r', encoding='utf-8') as handle:
+            first = handle.readline()
+    except OSError:
+        return None
+    parts = first.split()
+    if not parts or parts[0] != 'cpu':
+        return None
+    try:
+        values = [int(v) for v in parts[1:]]
+    except ValueError:
+        return None
+    if len(values) < 4:
+        return None
+    idle = values[3] + (values[4] if len(values) > 4 else 0)
+    return sum(values), idle
+
+
+def _read_procs_running():
+    try:
+        with open('/proc/stat', 'r', encoding='utf-8') as handle:
+            for line in handle:
+                if line.startswith('procs_running '):
+                    return int(line.split()[1])
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
 class RemoteBridge(Node):
     """MQTT 命令的业务侧执行器。"""
 
@@ -259,6 +297,22 @@ class RemoteBridge(Node):
         # 网页要显示车在哪、雷达看到多近，这两个话题顺手上行
         self.declare_parameter('odom_topic', 'odom')
         self.declare_parameter('scan_topic', '/scan')
+        # cerberus_voice 识别出的整句文本（std_msgs/String）。订阅它把语音
+        # 转成 event 上行，网页「回执/事件」卡片就能看到「听到：…」。置空=不接。
+        self.declare_parameter('voice_text_topic', '/cerberus/voice/text')
+        # 语音命中指令（std_msgs/String，内容是 {"text":..,"mode":..} JSON）。
+        # 转成 voice_cmd 事件，网页顶部横幅高亮「听到→执行了什么」。置空=不接。
+        self.declare_parameter('voice_intent_topic', '/cerberus/voice/intent')
+        # 语音状态变迁（std_msgs/String，{"state":"awake|cmd|idle",..}）。
+        # 转成 voice_state 事件，网页语音卡片据此显状态灯/唤醒倒计时。置空=不接。
+        self.declare_parameter('voice_status_topic', '/cerberus/voice/status')
+        # 云端咨询回复（cerberus_cloud 网关发，{"text":..,"source":..}）。
+        # 转成 voice_reply 事件，网页语音卡片显对话气泡。置空=不接。
+        self.declare_parameter('voice_reply_topic', '/cerberus/voice/reply')
+        # 网页人工播报出口：文字发到这个话题，由 cloud_gateway 合成并播报。
+        # 置空 = 不支持网页播报（voice.say 命令回 UNKNOWN_COMMAND 会更困惑，
+        # 所以留空时仍接受命令但直接回 NOT_READY）。
+        self.declare_parameter('voice_say_topic', '/cerberus/voice/say')
 
         # ---- 行为参数 ----
         # 单点/多点导航要先把仲裁器切到会转发 cmd_vel 的模式，
@@ -321,8 +375,15 @@ class RemoteBridge(Node):
         self._dedup_size = dedup_size
         self._queue = queue.Queue(maxsize=queue_size)
         self._mode = ''
+        # 用户显式选择的“任务模式”（idle/follow/waypoint/teleop）。急停是叠加态，
+        # 不改这个；解除急停/暂停结束后回到它，而不是写死回 idle。
+        self._base_mode = 'idle'
+        # 用户是否已显式选过任务。false 时用整机上电首次广播的模式 seed
+        # base_mode，避免重启后急停解除跳回 idle。
+        self._base_mode_user_set = False
         self._mode_state_at = 0.0       # 最近一次收到 /cerberus/mode/state
         self._estop = False
+        self._hardware_estop = False
         self._teleop = False
         self._teleop_last = 0.0
         self._paused = False
@@ -333,6 +394,8 @@ class RemoteBridge(Node):
         self._diag_values = {}
         self._diag_level = None
         self._diag_message = ''
+        # 上一次 /proc/stat 采样：(总 jiffies, 空闲 jiffies)
+        self._cpu_prev = _read_cpu_times()
 
         # ---- MQTT ----
         self.mqtt = MqttClient(
@@ -380,6 +443,31 @@ class RemoteBridge(Node):
         self.create_subscription(
             DiagnosticArray, str(param('diagnostics_topic').value),
             self._on_diagnostics, 10)
+        # 语音识别文本 -> event（话题名留空则不订阅，便于没装语音节点时关掉）
+        self._voice_topic = str(param('voice_text_topic').value).strip()
+        if self._voice_topic:
+            self.create_subscription(
+                String, self._voice_topic, self._on_voice_text, 10)
+        self._voice_intent_topic = str(param('voice_intent_topic').value).strip()
+        if self._voice_intent_topic:
+            self.create_subscription(
+                String, self._voice_intent_topic, self._on_voice_intent, 10)
+        self._voice_status_topic = str(param('voice_status_topic').value).strip()
+        if self._voice_status_topic:
+            self.create_subscription(
+                String, self._voice_status_topic, self._on_voice_status, 10)
+        self._voice_reply_topic = str(param('voice_reply_topic').value).strip()
+        if self._voice_reply_topic:
+            self.create_subscription(
+                String, self._voice_reply_topic, self._on_voice_reply, 10)
+
+        # 网页人工播报：面板 -> MQTT voice.say -> 这里 -> /cerberus/voice/say
+        self._voice_say_topic = str(param('voice_say_topic').value).strip()
+        if self._voice_say_topic:
+            self._voice_say_pub = self.create_publisher(
+                String, self._voice_say_topic, 10)
+        else:
+            self._voice_say_pub = None
 
         # ---- 位姿 / 雷达（给网页看真实数据） ----
         self._latest_odom = None
@@ -467,13 +555,14 @@ class RemoteBridge(Node):
 
         priority = _as_int(cmd.get('priority'), PRIORITY.get(ctype, 2))
 
-        if self._estop and ctype not in ESTOP_ALLOWED:
+        if (self._estop or self._hardware_estop) \
+            and ctype not in ESTOP_ALLOWED:
             self._ack(msg_id, False, 'ESTOP_LATCHED',
                       '急停已锁存，先发 safety.clear_estop')
             return
 
         if (self._teleop and priority >= MANUAL_OVERRIDE_MIN_PRIORITY
-                and ctype not in ('teleop.cmd', 'teleop.disable')):
+                and ctype not in TELEOP_ALLOWED):
             self._ack(msg_id, False, 'MANUAL_OVERRIDE',
                       '人工接管中，先发 teleop.disable')
             return
@@ -562,6 +651,11 @@ class RemoteBridge(Node):
                       'mode_manager 未运行（use_task=false？）',
                       task_id=task_id)
             return
+        # 用户显式选任务（含显式选 idle）→ 更新基准模式。estop 是叠加态，
+        # 不能作为“解除急停后回到的任务”，所以 estop 不更新 base。
+        if mode != 'estop':
+            self._base_mode = mode
+            self._base_mode_user_set = True
         self._ack(msg_id, True, 'ACCEPTED', f'已请求切到 {mode}',
                   task_id=task_id)
 
@@ -596,10 +690,14 @@ class RemoteBridge(Node):
                       'mode_manager 未运行，无法切到跟随模式',
                       task_id=task_id)
             return
+        self._base_mode = 'follow'
+        self._base_mode_user_set = True
         self._ack(msg_id, True, 'ACCEPTED', '已切到跟随模式' + note,
                   task_id=task_id)
 
     def _cmd_follow_stop(self, cmd, payload, msg_id, task_id):
+        # 显式停跟随 = 用户要回空闲，基准模式同步改成 idle。
+        self._base_mode = 'idle'
         self._activate_mode('idle')
         self._ack(msg_id, True, 'ACCEPTED', '已退出跟随', task_id=task_id)
 
@@ -629,6 +727,7 @@ class RemoteBridge(Node):
         goal.pose.pose.orientation.z = z
         goal.pose.pose.orientation.w = w
 
+        self._base_mode = self.indoor_mode
         self._activate_mode(self.indoor_mode)
         self._send_goal('nav', goal, msg_id, task_id,
                         f'室内点 ({x:.2f}, {y:.2f}, yaw={math.degrees(yaw):.1f}°)')
@@ -681,6 +780,7 @@ class RemoteBridge(Node):
         if pause_ms is not None:
             note = '；pause_ms 由 Nav2 的 wait_at_waypoint 统一控制，逐点无效'
 
+        self._base_mode = self.indoor_mode
         self._activate_mode(self.indoor_mode)
         self._send_goal('wps', goal, msg_id, task_id,
                         f'{len(goal.poses)} 个航点' + note)
@@ -697,6 +797,7 @@ class RemoteBridge(Node):
     def _cmd_nav_cancel(self, cmd, payload, msg_id, task_id):
         cancelled = self._cancel_active_goal()
         self._paused = False
+        self._base_mode = 'idle'
         self._activate_mode('idle')
         self._ack(msg_id, True, 'ACCEPTED',
                   '已取消导航' if cancelled else '当前没有活动导航',
@@ -706,6 +807,7 @@ class RemoteBridge(Node):
         cancelled = self._cancel_active_goal()
         self._paused = False
         self._last_goal = None
+        self._base_mode = 'idle'
         self._activate_mode('idle')
         self._ack(msg_id, True, 'ACCEPTED',
                   f'任务已取消（活动目标：{"是" if cancelled else "否"}）',
@@ -728,6 +830,7 @@ class RemoteBridge(Node):
             return
         kind, goal = self._last_goal
         self._paused = False
+        self._base_mode = self.indoor_mode
         self._activate_mode(self.indoor_mode)
         self._send_goal(kind, goal, msg_id, task_id, '恢复任务')
         # 注意：resume 是「重新下发上次目标」，不是从断点续跑；
@@ -753,6 +856,8 @@ class RemoteBridge(Node):
     def _cmd_teleop_enable(self, cmd, payload, msg_id, task_id):
         self._teleop = True
         self._teleop_last = time.monotonic()
+        # 人工接管是“瞬时叠加”：不改 _base_mode。松开/异常后 _stop_teleop
+        # 会回到用户进入接管前的任务（base_mode），而不是写死 idle。
 
         max_v = abs(_as_float(
             self._get(payload, cmd, 'max_v', self.teleop_max_v),
@@ -807,7 +912,8 @@ class RemoteBridge(Node):
             return
         self._teleop = False
         self._cmd_pub.publish(Twist())     # 立刻发一帧 0，不等看门狗
-        self._activate_mode('idle')
+        # 结束人工接管：回到进入接管前的任务模式（base_mode），而不是写死 idle。
+        self._activate_mode(self._base_mode)
         self._event('teleop_stopped', reason)
 
     def _teleop_watchdog(self):
@@ -844,9 +950,10 @@ class RemoteBridge(Node):
                       'chassis/estop 服务不可用，未解除急停')
             return
         self._estop = False
-        self._activate_mode('idle')
-        self._ack(msg_id, True, 'ACCEPTED', '急停解除已下发',
-                  task_id=task_id)
+        # 急停是叠加态，解除后回到急停前的任务模式，不要甩回空闲。
+        self._activate_mode(self._base_mode)
+        self._ack(msg_id, True, 'ACCEPTED',
+                  f'急停解除已下发（回到 {self._base_mode}）', task_id=task_id)
 
     def _cmd_safety_clear_fault(self, cmd, payload, msg_id, task_id):
         if not self._call_trigger(self._clear_fault_client,
@@ -930,27 +1037,140 @@ class RemoteBridge(Node):
     def _on_mode_state(self, msg):
         self._mode = str(msg.data).strip().lower()
         self._mode_state_at = time.monotonic()
+        # 上电首次同步：用户还没显式选过任务时，把整机初始模式当作基准并一次性
+        # 锁定（置 user_set），之后被动广播不再覆盖——否则配了非空 teleop_mode 时，
+        # 一次 teleop 广播就会把基准污染成 'teleop' 卡住。
+        if not self._base_mode_user_set and self._mode not in ('', 'estop'):
+            self._base_mode = self._mode
+            self._base_mode_user_set = True
+
+    def _on_voice_text(self, msg):
+        """语音识别整句 -> event 上行，让网页「回执/事件」卡片显示「听到：…」。
+
+        只转发不动作：语音切模式由 cerberus_voice 自己调 mode_service 完成，
+        这里纯粹是把文本搬上 MQTT 给前端看，避免同一句话触发两次。
+        """
+        text = str(msg.data).strip()
+        if text:
+            self._event('voice', text)
+
+    def _on_voice_intent(self, msg):
+        """语音命中指令 -> voice_cmd 事件（带 mode），供网页顶部横幅高亮。
+
+        intent 话题内容是 {"text":..,"mode":..} 的 JSON。解析失败就退化成
+        把原文当 message，不让一条坏消息打断上行。
+        """
+        raw = str(msg.data)
+        try:
+            data = json.loads(raw)
+            text = str(data.get('text', '')).strip()
+            mode = str(data.get('mode', '')).strip()
+        except (ValueError, AttributeError):
+            text, mode = raw.strip(), ''
+        if text or mode:
+            self._event('voice_cmd', text or mode, mode=mode)
+
+    def _on_voice_status(self, msg):
+        """语音状态变迁 -> voice_state 事件，供网页语音卡片显状态灯/倒计时。
+
+        status 话题内容 {"state":"awake|cmd|idle","text":..,"mode":..,"window":..}。
+        解析失败退化成把原文当 state，不让坏消息打断上行。
+        """
+        raw = str(msg.data)
+        try:
+            data = json.loads(raw)
+            state = str(data.get('state', '')).strip()
+            text = str(data.get('text', '')).strip()
+            mode = str(data.get('mode', '')).strip()
+            window = float(data.get('window', 0.0) or 0.0)
+        except (ValueError, AttributeError):
+            state, text, mode, window = raw.strip(), '', '', 0.0
+        if state:
+            self._event('voice_state', text or state, state=state,
+                        mode=mode, window=window)
+
+    def _on_voice_reply(self, msg):
+        """云端/兜底回复 -> voice_reply 事件，网页语音卡片显对话气泡。
+
+        内容是 {"text":..,"source":"cloud|offline","audio":bool}。解析失败
+        退化为把原文当回复文本。
+        """
+        raw = str(msg.data)
+        try:
+            data = json.loads(raw)
+            text = str(data.get('text', '')).strip()
+            source = str(data.get('source', 'cloud')).strip()
+            audio = bool(data.get('audio', False))
+        except (ValueError, AttributeError):
+            text, source, audio = raw.strip(), 'cloud', False
+        if text:
+            self._event('voice_reply', text, source=source, audio=audio)
+
+    # ================= 网页人工播报 =================
+
+    def _cmd_voice_say(self, cmd, payload, msg_id, task_id):
+        """网页输入一段文字 -> 车上念出来。
+
+        只转发、不自己合成：TTS 引擎和放音设备都在 cloud_gateway 那边
+        （它有 edge-tts + ffmpeg + 正确的 plughw 设备和对声卡的使用顺序），
+        这里再实现一遍只会多一份竞态。语音节点/网关没起时直接回 NOT_READY，
+        比让操作员盯着网页等一个永远不会响的喇叭强。
+        """
+        text = str(self._get(payload, cmd, 'text', '')).strip()
+        if not text:
+            self._ack(msg_id, False, 'BAD_ARGUMENT', 'text 不能为空')
+            return
+        if len(text) > 200:
+            # 200 字 ≈ 40 秒语音。再长大概率是误粘贴，且 TTS 请求会超时。
+            self._ack(msg_id, False, 'BAD_ARGUMENT',
+                      f'text 太长（{len(text)} 字），上限 200 字')
+            return
+        if self._voice_say_pub is None:
+            self._ack(msg_id, False, 'NOT_READY',
+                      'voice_say_topic 未配置，网页播报不可用')
+            return
+        msg = String()
+        msg.data = text
+        self._voice_say_pub.publish(msg)
+        self._ack(msg_id, True, 'OK', '已发送到车上播报', text=text)
+        # 网页不知道 TTS 是否成功（异步），先记一条事件让操作员看到自己的话
+        self._event('voice_say', text, source='web')
 
     def _on_diagnostics(self, msg):
         """缓存底盘诊断（chassis_driver 1Hz 发布）。
 
         只做「摊平成 key -> 字符串」，类型转换放到 _publish_telemetry 里做：
         这里跑在 ROS 回调线程，越简单越不容易卡住 1Hz 的诊断流。
+
+        必须只认 name 含 chassis 的那一段：/diagnostics 上有多路发布者
+        （chassis_driver、Nav2 的 lifecycle_manager、robot_localization 的 ekf），
+        各按自己节奏发**整帧**。旧实现把"最后到达的那一帧"整体覆盖进缓存，
+        于是 Nav2/ekf 帧一到就把 chassis 的 batt_* 键冲没，网页电压/电量随机
+        变空（实测 power=None 即此）。其余发布者的键与电池/底盘无关，忽略。
         """
         if not msg.status:
             return
-        values = {}
+        chassis = None
         for st in msg.status:
-            for kv in st.values:
-                values[kv.key] = kv.value
-        self._diag_values = values
+            if 'chassis' in st.name:
+                chassis = st
+                break
+        if chassis is None:
+            return
+        self._diag_values = {kv.key: kv.value for kv in chassis.values}
+        state = str(self._diag_values.get('state', '')).strip().upper()
+        flags = {flag.strip().upper() for flag in
+                 str(self._diag_values.get('flags', '')).split(',')}
+        self._hardware_estop = (
+            state == 'ESTOP' or 'ESTOP' in flags
+            or 'ESTOP' in str(chassis.message).upper())
         # DiagnosticStatus.level 在 rclpy 里是 byte（uint8），不是 int：
         # 直接 int(level) 会抛 ValueError: invalid literal ... b'\x00'
-        level = msg.status[0].level
+        level = chassis.level
         if isinstance(level, (bytes, bytearray)):
             level = level[0] if len(level) else 0
         self._diag_level = int(level)
-        self._diag_message = str(msg.status[0].message)
+        self._diag_message = str(chassis.message)
 
     def _mode_manager_alive(self):
         return (self._mode_state_at > 0.0
@@ -1141,6 +1361,18 @@ class RemoteBridge(Node):
         except (OSError, AttributeError):
             load1 = None
 
+        # 真实 CPU 占用率：load1 是"可运行任务数"，40 个节点/900+ 线程下会
+        # 远大于核数，拿它除核数当占用率会显示成 150%+ 的假过载。
+        cur = _read_cpu_times()
+        prev = self._cpu_prev
+        self._cpu_prev = cur
+        busy_pct = None
+        if cur and prev:
+            d_total = cur[0] - prev[0]
+            d_idle = cur[1] - prev[1]
+            if d_total > 0:
+                busy_pct = round(100.0 * (1.0 - d_idle / d_total), 1)
+
         # 底盘诊断 -> 结构化字段。诊断里的值全是字符串，这里统一转类型，
         # 转换失败（含固件侧报的 'None'）一律给 None，不要塞 'None' 给前端。
         diag = self._diag_values
@@ -1176,7 +1408,7 @@ class RemoteBridge(Node):
             'ts': time.time(),
             'mqtt_connected': self.mqtt.is_connected(),
             'mode': self._mode,
-            'estop': self._estop,
+            'estop': self._estop or self._hardware_estop,
             'teleop': self._teleop,
             'paused': self._paused,
             'active_goal': self._active_kind or None,
@@ -1193,6 +1425,9 @@ class RemoteBridge(Node):
             },
             'cpu': {
                 'load1': None if load1 is None else round(load1, 2),
+                'cores': os.cpu_count(),
+                'busy_pct': busy_pct,
+                'procs_running': _read_procs_running(),
                 'temp_c': _read_temp_c(),
             },
             'mem': {'total_mb': mem_total, 'used_pct': mem_used_pct},
