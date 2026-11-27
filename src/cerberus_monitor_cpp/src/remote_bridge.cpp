@@ -986,7 +986,14 @@ void RemoteBridge::cmd_teleop_cmd(
   const std::string & /*task_id*/)
 {
   if (!teleop_) {
-    ack(msg_id, false, "NEED_ENABLE", "请先发送 teleop.enable");
+    // 按住方向键时 cmd 是 10~20Hz。接管已失效（看门狗超时/手动 disable）后
+    // 若每帧都回 ack，MQTT 流量直接翻倍，而调用方只需要知道一次。
+    // 与 ack_teleop_cmd 的初衷一致：限到 1 秒一次。
+    const double now = now_sec();
+    if (now - need_enable_ack_at_ >= 1.0) {
+      need_enable_ack_at_ = now;
+      ack(msg_id, false, "NEED_ENABLE", "请先发送 teleop.enable");
+    }
     return;
   }
   const double vx = clampd(get_double(payload, cmd, "vx", 0.0),

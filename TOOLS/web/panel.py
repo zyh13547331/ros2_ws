@@ -160,7 +160,7 @@ class Bridge:
     # ---- 发送 ----
     def send(self, command_type, payload=None, ttl_ms=3000):
         if self.client is None or not STATE['connected']:
-            return False, '未连接 broker'
+            return False, '未连接 broker', ''
         envelope = {
             'msg_id': str(uuid.uuid4()),
             'ts': time.time(),
@@ -172,7 +172,9 @@ class Bridge:
         }
         # teleop.cmd 20Hz 级别，不给它 ack，避免流量翻倍（与桥的约定一致）
         info = self.client.publish(self.cmd_topic, json.dumps(envelope), qos=1)
-        return info.rc == 0, ''
+        # msg_id 一起返回：前端要按它去 /api/state 里找车端回执，
+        # 不能把"发布成功"当成"车端接受"
+        return info.rc == 0, '', envelope['msg_id']
 
 
 # ------------------------------------------------------------------ HTTP 侧
@@ -496,6 +498,7 @@ PAGE = """<!doctype html>
 </main>
 <script>
 let teleopOn=false, timer=null, teleopEnableRequest=null, lastAckSeen='';
+let lastEvtSeen=null, teleopFailAt=0, teleopFailMsg='';
 // 语音：顶部横幅（voice_cmd 高亮）+ 语音卡片（状态灯/唤醒倒计时/识别记录）。
 // events 是最近 N 条滚动缓存（含历史），用 ts 认新事件，避免每 500ms 轮询
 // 把同一条重复弹/重复触发状态变迁。
@@ -629,17 +632,62 @@ async function sendGoal(){
   if(!isFinite(x)||!isFinite(y)){document.getElementById('err').textContent='x/y 必须是数字';return;}
   await cmd('nav.goto_indoor',{x,y,yaw_deg:yaw,frame_id:'map'});
 }
+// 等车端对某个 msg_id 的回执。发布成功只说明消息进了 broker，
+// 不代表 remote_bridge 收到并接受——必须看 ack。
+async function waitAck(msgId,timeoutMs){
+  const t0=Date.now();
+  while(Date.now()-t0<timeoutMs){
+    try{
+      const r=await fetch('/api/state',{cache:'no-store'});
+      const s=await r.json();
+      const a=(s.acks||[]).find(x=>x&&x.msg_id===msgId);
+      if(a)return a;
+    }catch(e){}
+    await new Promise(z=>setTimeout(z,80));
+  }
+  return null;
+}
+function teleopFail(msg){
+  teleopFailAt=Date.now();teleopFailMsg=msg;
+  document.getElementById('err').textContent=msg;
+  teleopOn=false;
+}
+async function enableTeleop(){
+  // 失败后 1.5s 内不重试：否则按住键不放会每 100ms 打一次 enable
+  if(Date.now()-teleopFailAt<1500){document.getElementById('err').textContent=teleopFailMsg;return false;}
+  if(teleopEnableRequest)return teleopEnableRequest;
+  teleopEnableRequest=(async()=>{
+    let j;
+    try{
+      const r=await fetch('/api/command',{method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({command_type:'teleop.enable',payload:{}})});
+      j=await r.json();
+    }catch(e){j={ok:false,message:'面板未响应'};}
+    if(!j.ok){teleopFail(j.message||'发送失败');return false;}
+    const a=await waitAck(j.msg_id,1500);
+    if(!a){teleopFail('车端无响应：remote_bridge 未运行？检查整机栈是否已启动');return false;}
+    if(!a.ok){teleopFail(a.message||('接管被拒绝('+(a.code||'?')+')'));return false;}
+    teleopFailAt=0;teleopFailMsg='';
+    teleopOn=true;
+    return true;
+  })();
+  try{return await teleopEnableRequest;}finally{teleopEnableRequest=null;}
+}
+let teleSending=false, telePending=null;
 async function tele(vx,wz){
   if(hardwareEstop){document.getElementById('err').textContent='底盘硬件急停仍锁存，解除前不发送运动命令';return;}
-  if(!teleopOn){
-    if(!teleopEnableRequest){
-      teleopEnableRequest=post('/api/command',{command_type:'teleop.enable',payload:{}})
-        .then(j=>{teleopOn=!!j.ok;return teleopOn;})
-        .finally(()=>{teleopEnableRequest=null;});
+  if(!teleopOn){if(!await enableTeleop())return;}
+  // 等 enable 回执期间 tick() 攒下的十几帧不能一股脑全发出去：
+  // 只留最新值，同一时刻最多一个请求在飞。松手的 (0,0) 也是最新的，不会丢。
+  telePending={vx,wz};
+  if(teleSending)return;
+  teleSending=true;
+  try{
+    while(telePending){
+      const p=telePending;telePending=null;
+      await post('/api/teleop',p);
     }
-    if(!await teleopEnableRequest)return;
-  }
-  await post('/api/teleop',{vx,wz});
+  }finally{teleSending=false;}
 }
 // ---- 按键 -> 动作 ----
 // 用 e.code 而不是 e.key：不依赖输入法/大小写/键盘布局，W 就是 W。
@@ -666,6 +714,11 @@ function release(t){
 function stopTimer(disable=true){
   if(timer){clearInterval(timer);timer=null;}
   held.clear(); paintPad();
+  // 指示器只在 tick() 里更新，定时器一停就再也没人刷它，
+  // 于是松手后 #tvst 会一直停在"接管中"、速度也停在最后值。
+  document.getElementById('tvst').textContent='就绪';
+  document.getElementById('tvvx').textContent='0.00';
+  document.getElementById('tvwz').textContent='0.00';
   if(hardwareEstop){teleopOn=false;return;}
   if(!teleopOn&&!teleopEnableRequest)return;
   const zero=tele(0,0).catch(()=>{});
@@ -818,6 +871,13 @@ async function poll(){
     if(newestAck&&newestAck.msg_id!==lastAckSeen){
       lastAckSeen=newestAck.msg_id;
       if(newestAck.code==='NEED_ENABLE')teleopOn=false;
+    }
+    // 车端主动结束接管（看门狗超时、或别处发了 teleop.disable）时立刻清状态。
+    // 只靠 NEED_ENABLE 要等下一帧被拒才发现，中间会有最长 500ms 的"假接管中"。
+    const newestEvt=(s.events||[])[0];
+    if(newestEvt&&newestEvt.ts!==lastEvtSeen){
+      lastEvtSeen=newestEvt.ts;
+      if(newestEvt.kind==='teleop_stopped'){teleopOn=false;stopTimer(false);}
     }
   }catch(e){document.getElementById('conn').textContent='面板断开';}
 }
@@ -1076,23 +1136,24 @@ class Handler(BaseHTTPRequestHandler):
             self._send(400, '{"ok":false,"message":"bad json"}')
             return
 
+        msg_id = ''
         if self.path == '/api/teleop':
             vx = float(body.get('vx', 0.0))
             wz = float(body.get('wz', 0.0))
-            ok, msg = self.bridge.send(
+            ok, msg, msg_id = self.bridge.send(
                 'teleop.cmd', {'vx': vx, 'wz': wz}, ttl_ms=1500)
         elif self.path == '/api/command':
             ctype = str(body.get('command_type', '')).strip()
             if not ctype:
                 self._send(400, '{"ok":false,"message":"缺少 command_type"}')
                 return
-            ok, msg = self.bridge.send(ctype, body.get('payload') or {})
+            ok, msg, msg_id = self.bridge.send(ctype, body.get('payload') or {})
         else:
             self._send(404, '{"ok":false,"message":"not found"}')
             return
 
         self._send(200 if ok else 503,
-                   json.dumps({'ok': ok, 'message': msg}))
+                   json.dumps({'ok': ok, 'message': msg, 'msg_id': msg_id}))
 
 
 def main():

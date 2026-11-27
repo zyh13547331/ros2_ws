@@ -180,6 +180,9 @@ private:
   double mode_state_at_ = 0.0;
   bool estop_ = false, hardware_estop_ = false, teleop_ = false;
   double teleop_last_ = 0.0;
+  // NEED_ENABLE 回执限流：前端按住方向键时 cmd 是 10~20Hz，
+  // 接管失效后不能每帧都回 ack（见 cmd_teleop_cmd 注释）
+  double need_enable_ack_at_ = 0.0;
   bool paused_ = false;
   std::string active_kind_;
   bool have_last_nav_ = false;
