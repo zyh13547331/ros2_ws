@@ -42,8 +42,9 @@ public:
   void restore_stack();
 
   // ---- 建图进程 ----
+  // explore=true 时额外拉起 Nav2 与 frontier 探索节点（自主建图）。
   bool start_mapping(const std::string & backend, bool use_task,
-    const std::string & task_mode, bool rviz, bool restore_stack,
+    const std::string & task_mode, bool rviz, bool explore, bool restore_stack,
     std::string & message);
   bool stop_mapping(int restore_stack /*-1=沿用上次*/, std::string & message);
   bool mapping_running() const;

@@ -179,7 +179,8 @@ int main(int argc, char ** argv)
       std::string msg;
       const bool ok = node->processes().start_mapping(
         backend, body.value("use_task", false), body.value("task_mode", "idle"),
-        body.value("rviz", false), body.value("restore_stack", true), msg);
+        body.value("rviz", false), body.value("explore", false),
+        body.value("restore_stack", true), msg);
       reply_json(res, json{{"ok", ok}, {"message", msg}}, ok ? 200 : 409);
     });
 
@@ -193,12 +194,12 @@ int main(int argc, char ** argv)
       } catch (const std::exception &) {
         body = json::object();
       }
-      int rs = -1;
-      if (body.contains("restore_stack") && body["restore_stack"].is_boolean()) {
-        rs = body["restore_stack"].get<bool>() ? 1 : 0;
-      }
       std::string msg;
-      const bool ok = node->processes().stop_mapping(rs, msg);
+      // restore_stack 缺省 false：不带这个字段就是"别拉起整机栈"。
+      // 只有明确发 true 才恢复 —— 恢复整机栈等于让车重新上电运动，
+      // 不能靠缺省值触发（2026-11-27 误启动事故的根因之一）。
+      const bool ok = node->processes().stop_mapping(
+        body.value("restore_stack", false) ? 1 : 0, msg);
       reply_json(res, json{{"ok", ok}, {"message", msg}}, ok ? 200 : 409);
     });
 
@@ -293,7 +294,13 @@ int main(int argc, char ** argv)
       reply_json(res, json{{"ok", ok}, {"message", msg}}, ok ? 200 : 409);
     });
 
+  // cpp-httplib 0.10.3 会在「响应 status >= 400」时调用 error_handler，
+  // 这会把业务层有意返回的 403/409 一并覆盖成 404。error_handler 只在
+  // 真正没匹配到路由（body 仍为空）时才该接管，所以这里先看 body。
   srv.set_error_handler([](const httplib::Request &, httplib::Response & res) {
+      if (!res.body.empty()) {
+        return;
+      }
       reply_json(res, json{{"ok", false}, {"message", "not found"}}, 404);
     });
 

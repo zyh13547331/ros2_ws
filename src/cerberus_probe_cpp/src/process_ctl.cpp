@@ -102,7 +102,10 @@ void ProcessCtl::restore_stack()
 bool ProcessCtl::control_stack(
   const std::string & action, std::string & message)
 {
-  if (action != "start" && action != "stop") {
+  const bool is_start = (action == "start");
+  const bool is_stop = (action == "stop");
+  const bool is_restart = (action == "restart");
+  if (!is_start && !is_stop && !is_restart) {
     message = "不支持的整机操作";
     return false;
   }
@@ -110,13 +113,36 @@ bool ProcessCtl::control_stack(
     message = "建图正在运行；请先停止建图，再操作整机栈";
     return false;
   }
+
+  // restart 拆成 stop -> start：systemd 的 restart 任务会连带停掉
+  // cerberus-probe 自己（probe 与栈没有依赖关系，但 systemd 的 restart
+  // 会让本进程在返回前就拿到信号）。分两步走，停下来之后立刻起，
+  // 停留窗口只有 systemctl 一次调用的时间。
+  if (is_restart) {
+    std::string err;
+    if (!stack_active()) {
+      message = "整机栈当前未运行，无需重启";
+      return true;
+    }
+    if (systemctl({"stop", stack_unit_}, 90, &err) != 0) {
+      message = "停止整机栈失败：" + err;
+      return false;
+    }
+    if (systemctl({"start", stack_unit_}, 90, &err) != 0) {
+      message = "整机栈已停止，但重新启动失败：" + err;
+      return false;
+    }
+    message = "整机栈已重启，模块设置已生效";
+    return true;
+  }
+
   std::string err;
   const int rc = systemctl({action, stack_unit_}, 90, &err);
   if (rc != 0) {
-    message = (action == "start" ? "启动" : "停止") + std::string("整机栈失败：") + err;
+    message = (is_start ? "启动" : "停止") + std::string("整机栈失败：") + err;
     return false;
   }
-  message = std::string("整机栈") + (action == "start" ? "启动" : "停止") + "命令已完成";
+  message = std::string("整机栈") + (is_start ? "启动" : "停止") + "命令已完成";
   return true;
 }
 
@@ -182,8 +208,15 @@ std::string ProcessCtl::mapping_args() const
 
 bool ProcessCtl::start_mapping(
   const std::string & backend, bool use_task, const std::string & task_mode,
-  bool rviz, bool do_restore, std::string & message)
+  bool rviz, bool explore, bool do_restore, std::string & message)
 {
+  // 自主探索要靠 slam 的 /map 喂 Nav2 的 global_costmap；板上没装
+  // cartographer_ros，静默改 backend 会让人以为参数没生效。
+  if (explore && backend != "slam_toolbox") {
+    message = "自主探索只支持 backend:=slam_toolbox"
+              "（cartographer_ros 未安装，且需要 slam 的 /map）";
+    return false;
+  }
   {
     std::lock_guard<std::mutex> lk(mutex_);
     if (mapping_pid_ > 0 && ::kill(-mapping_pid_, 0) == 0) {
@@ -216,6 +249,7 @@ bool ProcessCtl::start_mapping(
     std::string("use_task:=") + (use_task ? "true" : "false"),
     "task_mode:=" + task_mode,
     std::string("rviz:=") + (rviz ? "true" : "false"),
+    std::string("explore:=") + (explore ? "true" : "false"),
   };
 
   const pid_t pid = ::fork();
@@ -260,10 +294,11 @@ bool ProcessCtl::start_mapping(
     }
     mapping_args_ = args;
   }
-  char buf[256];
+  char buf[320];
+  const int wait_s = explore ? 46 : (rviz ? 30 : 24);
   std::snprintf(buf, sizeof(buf),
-    "建图启动中（分步上电，约 %ds 后出图），日志 %s%s",
-    rviz ? 30 : 24, log_path.c_str(),
+    "建图启动中（分步上电，约 %ds 后%s），日志 %s%s",
+    wait_s, explore ? "开始自主探索" : "出图", log_path.c_str(),
     do_restore ? "；已暂停整机栈，建图结束后自动恢复" : "");
   message = buf;
   return true;
@@ -271,7 +306,16 @@ bool ProcessCtl::start_mapping(
 
 bool ProcessCtl::stop_mapping(int restore_flag, std::string & message)
 {
-  const bool do_restore = (restore_flag < 0) ? restore_after_ : (restore_flag != 0);
+  // restore_flag: 1 = 明确要求恢复，0 = 明确不恢复，<0 = 调用方没表态。
+  //
+  // 【2026-11-27 安全修复】原来 <0 会回落到 restore_after_（默认 true），
+  // 于是任何不带 restore_stack 字段的 POST /mapping/stop 都会静默
+  // systemctl start cerberus-stack。配合旧的 task_mode:=follow 默认值，
+  // 一次误发的请求就能让车自己开走（实测已发生）。
+  // 现在没表态一律不拉起：恢复整机栈是"让车重新上电运动"的动作，
+  // 必须由调用方明确要求，不能靠默认值。
+  // restore_after_（--no-restore-stack）仍是总开关：关掉后任何路径都不拉起。
+  const bool do_restore = restore_after_ && restore_flag > 0;
 
   pid_t pid = -1;
   {
