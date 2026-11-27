@@ -470,8 +470,10 @@ PAGE = """<!doctype html>
      </select>
      <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:4px">
       <input type="checkbox" id="mapTask" checked>遥控</label>
+     <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:4px" title="车自己按未探索边界(frontier)建图：额外拉起 Nav2，任务层固定 waypoint，探完原地停车等你点保存。只支持 slam_toolbox">
+      <input type="checkbox" id="mapExplore">自主探索</label>
      <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:4px" title="建图会先停开机自启的整机栈(cerberus-stack)，停止建图后自动拉起">
-      <input type="checkbox" id="mapRestore" checked>建图后恢复整机栈</label>
+      <input type="checkbox" id="mapRestore">建图后恢复整机栈</label>
     </div>
     <div style="display:flex;gap:8px">
      <button class="go" id="mapStart" onclick="mapStart()">开始建图</button>
@@ -889,7 +891,20 @@ async function probePost(p,b){const r=await fetch('/probe'+p,{method:'POST',head
 function perr(j){document.getElementById('err').textContent=(j&&j.message)||'操作失败';}
 function tsStr(s){if(!s)return '—';const d=new Date(s*1000);return d.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});}
 async function mapStart(){
-  const j=await probePost('/mapping/start',{backend:document.getElementById('mapBackend').value,use_task:document.getElementById('mapTask').checked,task_mode:'teleop',restore_stack:document.getElementById('mapRestore').checked});
+  const explore=document.getElementById('mapExplore').checked;
+  const backend=document.getElementById('mapBackend').value;
+  if(explore&&backend!=='slam_toolbox'){
+    document.getElementById('err').textContent='自主探索只支持 slam_toolbox（cartographer_ros 未安装）';
+    return;
+  }
+  if(explore&&!confirm('自主探索会自己开动车辆（Nav2 规划、任务层 waypoint）。请确认场地无障碍、急停在手，继续？'))return;
+  // 自主探索时任务层必须是 waypoint：那是 Nav2 速度进仲裁器的唯一入口。
+  const j=await probePost('/mapping/start',{
+    backend:backend,
+    use_task:explore||document.getElementById('mapTask').checked,
+    task_mode:explore?'waypoint':'teleop',
+    explore:explore,
+    restore_stack:document.getElementById('mapRestore').checked});
   if(!j.ok)perr(j);document.getElementById('mapstat').textContent=j.message;refreshMap();
 }
 async function mapStop(){const j=await probePost('/mapping/stop',{restore_stack:document.getElementById('mapRestore').checked});if(!j.ok)perr(j);document.getElementById('mapstat').textContent=j.message;refreshMap();}
@@ -1001,6 +1016,20 @@ async function refreshMap(){
     document.getElementById('mapstat').textContent=(run?'● 建图运行中':'○ 建图未运行')+' · '+stack+' · '+
       (age!=null?('/map '+(age<30?age.toFixed(0)+'s 前':'已停更 '+age.toFixed(0)+'s')):'暂无 /map')+
       (s.save&&s.save.running?'  [保存中…]':(s.save&&s.save.code!=null?(s.save.code===0?'  [上次保存完成]':'  [上次保存失败]'):''));
+    // 自主探索进度（探索节点 1Hz 发 /cerberus/explore/state，探针透传）。
+    // 只在建图运行中显示：建图停掉后探针里还留着最后一帧，显示出来会误导。
+    const ex=s.explore;
+    if(run&&ex&&ex.state){
+      const label={wait_map:'等 /map',stale_map:'地图超时',no_tf:'等 TF',wait_nav:'等 Nav2',
+        robot_off_map:'车不在地图上',paused_mode:'已暂停（模式非 waypoint）',
+        exploring:'探索中',goal_sent:'已下目标',no_frontier:'暂无边界',finished:'探索完成'}[ex.state]||ex.state;
+      let t=' · 探索：'+label;
+      if(ex.clusters!=null)t+=' 边界 '+ex.clusters;
+      if(ex.goal&&ex.goal_x!=null)t+=' 目标('+Number(ex.goal_x).toFixed(1)+','+Number(ex.goal_y).toFixed(1)+')';
+      if(ex.blacklist)t+=' 黑名单 '+ex.blacklist;
+      if(ex.state==='finished')t+=' · 请点「保存」';
+      document.getElementById('mapstat').textContent+=t;
+    }
     const maps=s.maps||[];
     document.getElementById('maplist').innerHTML=maps.length?maps.map(m=>
       `<div style="display:flex;gap:6px;align-items:center;padding:2px 0">`+

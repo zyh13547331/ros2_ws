@@ -55,6 +55,11 @@ ProbeNode::ProbeNode(
   sub_mode_ = create_subscription<std_msgs::msg::String>(
     "/cerberus/mode/state", 10,
     [this](std_msgs::msg::String::ConstSharedPtr m) {on_mode(m);});
+  // 自主探索的状态（探索节点发的 JSON）。没起探索节点时这里就是空的，
+  // 面板据此判断要不要显示探索进度。
+  sub_explore_ = create_subscription<std_msgs::msg::String>(
+    "/cerberus/explore/state", 10,
+    [this](std_msgs::msg::String::ConstSharedPtr m) {on_explore(m);});
 
   auto be_qos = rclcpp::QoS(rclcpp::KeepLast(1)).best_effort();
   sub_scan_ = create_subscription<sensor_msgs::msg::LaserScan>(
@@ -102,6 +107,13 @@ void ProbeNode::on_mode(const std_msgs::msg::String::ConstSharedPtr & m)
     [](unsigned char c) {return std::tolower(c);});
   std::lock_guard<std::mutex> lk(mutex_);
   mode_ = s;
+}
+
+void ProbeNode::on_explore(const std_msgs::msg::String::ConstSharedPtr & m)
+{
+  std::lock_guard<std::mutex> lk(mutex_);
+  explore_state_ = m->data;
+  explore_at_ = wall_now();
 }
 
 void ProbeNode::on_info(const sensor_msgs::msg::CameraInfo::ConstSharedPtr &)
@@ -186,12 +198,23 @@ bool ProbeNode::set_modules_json(
     return false;
   }
   if (proc_->stack_active()) {
-    message = "配置已保存，整机栈正在重启并应用模块设置";
-    (void)proc_->control_stack("restart", message);
-    return true;
+    // 必须把 control_stack 的结果传出去：以前这里是 (void) 丢弃返回值，
+    // 而 control_stack 会把 message 覆盖成失败原因，网页只看到
+    // 「不支持的整机操作」，配置却已落盘、栈没重启，新设置不生效。
+    std::string ctl_msg;
+    const bool ok = proc_->control_stack("restart", ctl_msg);
+    message = ok ? ("配置已保存，" + ctl_msg) : ("配置已保存，但重启失败：" + ctl_msg);
+    return ok;
   }
-  message = "配置已保存；整机栈当前未运行，启动时将应用";
-  return true;
+  // 栈没在跑：点「应用负载设置」的意图就是让这套配置生效。
+  // 只存不启会让人以为按钮没反应（页面上还写着「应用设置会重启整机」），
+  // 这里直接把栈拉起来，让「应用」在运行/未运行两种情况下语义一致。
+  std::string ctl_msg;
+  const bool ok = proc_->control_stack("start", ctl_msg);
+  message = ok
+    ? ("配置已保存，" + ctl_msg + "（整机分步上电，约 60s 起全）")
+    : ("配置已保存，但启动失败：" + ctl_msg);
+  return ok;
 }
 
 std::string ProbeNode::modules_json() const
@@ -227,6 +250,20 @@ std::string ProbeNode::status_json() const
     });
   }
 
+  // 探索状态直接透传（探索节点发的就是 JSON），额外补一个新鲜度。
+  json explore = json(nullptr);
+  {
+    std::lock_guard<std::mutex> lk(mutex_);
+    if (!explore_state_.empty()) {
+      try {
+        explore = json::parse(explore_state_);
+        explore["age"] = std::round((wall_now() - explore_at_) * 10.0) / 10.0;
+      } catch (const std::exception &) {
+        explore = json(nullptr);
+      }
+    }
+  }
+
   return json{
     {"ok", true},
     {"mapping_running", mapping},
@@ -236,6 +273,7 @@ std::string ProbeNode::status_json() const
     {"modules", json::parse(module_state_json(st))},
     {"tf2", tf_buffer_ != nullptr},
     {"maps", maps},
+    {"explore", explore},
     {"save", json{
         {"running", sv.running},
         {"code", sv.code < 0 ? json(nullptr) : json(sv.code)},

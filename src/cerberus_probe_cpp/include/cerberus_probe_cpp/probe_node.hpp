@@ -72,6 +72,7 @@ private:
   void on_odom(const nav_msgs::msg::Odometry::ConstSharedPtr & m);
   void on_batt(const sensor_msgs::msg::BatteryState::ConstSharedPtr & m);
   void on_mode(const std_msgs::msg::String::ConstSharedPtr & m);
+  void on_explore(const std_msgs::msg::String::ConstSharedPtr & m);
   void on_info(const sensor_msgs::msg::CameraInfo::ConstSharedPtr & m);
 
   mutable std::mutex mutex_;
@@ -82,6 +83,9 @@ private:
   sensor_msgs::msg::BatteryState::ConstSharedPtr batt_;
   double batt_at_ = 0.0;
   std::string mode_;
+  // /cerberus/explore/state 的原始 JSON（探索节点没起就是空串）
+  std::string explore_state_;
+  double explore_at_ = 0.0;
 
   // 话题频率窗口：topic -> 单调时刻队列
   mutable std::mutex hz_mutex_;
@@ -98,6 +102,7 @@ private:
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_;
   rclcpp::Subscription<sensor_msgs::msg::BatteryState>::SharedPtr sub_batt_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_mode_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_explore_;
   rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr sub_scan_;
   rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr sub_info_;
 };
