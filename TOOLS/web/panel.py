@@ -84,6 +84,36 @@ STATE = {
 }
 ACKS = deque(maxlen=20)
 EVENTS = deque(maxlen=20)
+# 上一条 teleop.cmd 的时刻（monotonic）。见 /api/teleop 的 ensure：
+# 只在命令流断过之后才补发 teleop.enable。
+TELEOP_LAST = [0.0]
+
+# --------------------------------------------------------------- 探针位置
+POSE_CACHE = {'at': 0.0, 'data': None}
+POSE_LOCK = threading.Lock()
+
+
+def probe_pose(probe_base, ttl=0.4):
+    """取探针 /pose（map 系位姿 + odom 基准），带短缓存。
+
+    不让浏览器直接请求 /probe/pose：那样每 500ms 多一跳代理，探针一抖动
+    面板只能回 502，页面就刷一屏错误。这里在面板侧取并缓存 0.4s，
+    失败返回 None（页面显示 —），不把错误抛给浏览器。
+    """
+    now = time.monotonic()
+    with POSE_LOCK:
+        if POSE_CACHE['data'] is not None and now - POSE_CACHE['at'] < ttl:
+            return POSE_CACHE['data']
+    data = None
+    try:
+        with urllib.request.urlopen(probe_base + '/pose', timeout=2.0) as resp:
+            data = json.loads(resp.read() or b'{}')
+    except Exception:                    # noqa: BLE001 - 探针没起/超时都算"暂时没有"
+        data = None
+    with POSE_LOCK:
+        POSE_CACHE['at'] = now
+        POSE_CACHE['data'] = data
+    return data
 
 
 # --------------------------------------------------------------- MQTT 侧
@@ -484,6 +514,15 @@ PAGE = """<!doctype html>
     <img id="mapcv" alt="暂无地图" style="width:100%;border-radius:10px;background:#0a0c11;margin-top:8px;display:block;aspect-ratio:4/3;object-fit:contain;border:1px solid var(--line);cursor:zoom-in" src="" onclick="openMapBig()">
     <div class="small">点地图可放大查看</div>
     <pre id="maplist" style="max-height:140px"></pre>
+    <div class="camrow" style="margin-top:6px">
+      <span style="color:var(--dim);font-size:12px">初始位姿</span>
+      <input id="ipX" type="number" step="0.01" placeholder="X" style="width:66px">
+      <input id="ipY" type="number" step="0.01" placeholder="Y" style="width:66px">
+      <input id="ipYaw" type="number" step="1" placeholder="朝向°" style="width:72px">
+      <button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="fillInitPose()">填当前</button>
+      <button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="setInitPose()">下发</button>
+    </div>
+    <div class="small">定位偏了用：填地图系 X/Y/朝向再下发，等价 RViz 的 2D Pose Estimate。</div>
    </section>
    <section class="card"><h2>系统总览</h2>
     <div class="kv" id="sys"></div>
@@ -666,11 +705,17 @@ async function enableTeleop(){
       j=await r.json();
     }catch(e){j={ok:false,message:'面板未响应'};}
     if(!j.ok){teleopFail(j.message||'发送失败');return false;}
-    const a=await waitAck(j.msg_id,1500);
-    if(!a){teleopFail('车端无响应：remote_bridge 未运行？检查整机栈是否已启动');return false;}
-    if(!a.ok){teleopFail(a.message||('接管被拒绝('+(a.code||'?')+')'));return false;}
+    // 【不能等回执再发帧】回执要等下轮 poll（500ms）才能读到，往返 0.5~1s；
+    // 而车端 remote_bridge 的 teleop 看门狗只有 0.5s，等回执必然超时，
+    // 第一帧到的时候已经被判 NEED_ENABLE —— 这就是"遥控按了没反应"。
+    // MQTT 同一个 command topic 是有序的，enable 先入队，随后发的
+    // teleop.cmd 一定排在它后面被处理，所以入队成功就可以直接发。
     teleopFailAt=0;teleopFailMsg='';
     teleopOn=true;
+    // 回执只用来兜底报错，不阻塞发送
+    waitAck(j.msg_id,1500).then(a=>{
+      if(a&&!a.ok)teleopFail(a.message||('接管被拒绝('+(a.code||'?')+')'));
+    }).catch(()=>{});
     return true;
   })();
   try{return await teleopEnableRequest;}finally{teleopEnableRequest=null;}
@@ -678,10 +723,11 @@ async function enableTeleop(){
 let teleSending=false, telePending=null;
 async function tele(vx,wz){
   if(hardwareEstop){document.getElementById('err').textContent='底盘硬件急停仍锁存，解除前不发送运动命令';return;}
-  if(!teleopOn){if(!await enableTeleop())return;}
-  // 等 enable 回执期间 tick() 攒下的十几帧不能一股脑全发出去：
-  // 只留最新值，同一时刻最多一个请求在飞。松手的 (0,0) 也是最新的，不会丢。
-  telePending={vx,wz};
+  // 不再单独发 teleop.enable 等回执：enable 由面板在 /api/teleop 里
+  // 紧跟在本条命令之前发（ensure），一个请求搞定，与网络延迟无关。
+  teleopOn=true;
+  // 同一时刻最多一个请求在飞；只保留最新一帧（松手的 (0,0) 也是最新的）
+  telePending={vx,wz,ensure:true};
   if(teleSending)return;
   teleSending=true;
   try{
@@ -828,15 +874,11 @@ document.querySelectorAll('#modes button').forEach(btn=>{
 let last='';
 async function poll(){
   try{
-    const [r,pres]=await Promise.all([
-      fetch('/api/state'),
-      fetch('/probe/pose',{cache:'no-store'}).catch(()=>null)]);
-    const s=await r.json();
-    let poseMap=null, poseOdom=null;
-    try{
-      if(pres&&pres.ok){const pj=await pres.json();
-        poseMap=pj&&pj.pose||null; poseOdom=pj&&pj.odom||null;}
-    }catch(e){}
+    const r=await fetch('/api/state'); const s=await r.json();
+    // 位姿由面板侧代取并塞进 /api/state（不再每 500ms 直连 /probe/pose，
+    // 那样探针一抖动页面就刷一屏 502）
+    const pj=s.pose||null;
+    const poseMap=pj&&pj.pose||null, poseOdom=pj&&pj.odom||null;
     const dot=document.getElementById('dot');
     dot.className=s.connected?'ok':'bad';
     document.getElementById('conn').textContent=s.connected?'已连接':'未连接';
@@ -1055,6 +1097,31 @@ async function refreshMap(){
 }
 // 用某张已保存地图定位：先停建图，提示用系统栈加载（posegraph 加载在 bringup 启动时选）
 function useMap(n){document.getElementById('mapstat').textContent='定位加载需在启动时选地图：ros2 launch cerberus_bringup bringup.launch.py slam_map:=.../maps/'+n;}
+// ---- 初始位姿（定位模式下校正 map->odom）----
+async function fillInitPose(){
+  try{
+    const s=await (await fetch('/api/state',{cache:'no-store'})).json();
+    const p=s.pose&&s.pose.pose;
+    if(!p){document.getElementById('mapstat').textContent='还没有 map 位姿（定位/建图没在跑？）';return;}
+    document.getElementById('ipX').value=p.x;
+    document.getElementById('ipY').value=p.y;
+    document.getElementById('ipYaw').value=p.yaw_deg;
+  }catch(e){document.getElementById('mapstat').textContent='读取当前位姿失败';}
+}
+async function setInitPose(){
+  const x=parseFloat(document.getElementById('ipX').value);
+  const y=parseFloat(document.getElementById('ipY').value);
+  let yaw=parseFloat(document.getElementById('ipYaw').value);
+  if(!isFinite(yaw))yaw=0;
+  if(!isFinite(x)||!isFinite(y)){
+    document.getElementById('err').textContent='初始位姿：X/Y 需要是数字';return;
+  }
+  const j=await post('/api/command',{command_type:'localization.relocalize',
+    payload:{x:x,y:y,yaw_deg:yaw}});
+  document.getElementById('mapstat').textContent=j.ok
+    ? ('已下发初始位姿 X '+x+' Y '+y+' 朝'+yaw+'°，几秒后看地图标记是否对上')
+    : ('下发失败：'+(j.message||''));
+}
 async function loadSystem(force){
   try{
     if(force)sysCache=null;
@@ -1082,6 +1149,11 @@ setInterval(()=>loadModules(false),4000); loadModules(false);
 class Handler(BaseHTTPRequestHandler):
     bridge = None
     probe_base = 'http://127.0.0.1:8095'
+    # 【必须】默认是 HTTP/1.0，每个响应后关连接。浏览器每 500ms 轮询一次，
+    # 每次都要重开 TCP；实测这条链路上新建连接要 ~1s（SYN 重传），
+    # 于是页面每帧 2~3s，看起来像"网页死了"，遥控命令也赶不上 0.5s 看门狗。
+    # 改 1.1 + Content-Length（_send 已带）就能复用连接，退回几十毫秒。
+    protocol_version = 'HTTP/1.1'
 
     def log_message(self, fmt, *args):      # 静音默认访问日志
         return
@@ -1157,6 +1229,8 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path.startswith('/api/state'):
             with STATE_LOCK:
                 snapshot = json.loads(json.dumps(STATE, default=str))
+            # 位姿由面板侧代取（见 probe_pose 注释），取不到就是 None
+            snapshot['pose'] = probe_pose(self.probe_base)
             self._send(200, json.dumps(snapshot))
         elif self.path.startswith('/probe'):
             self._proxy('GET')
@@ -1181,6 +1255,19 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/api/teleop':
             vx = float(body.get('vx', 0.0))
             wz = float(body.get('wz', 0.0))
+            # ensure：同一条 MQTT 连接里先发 teleop.enable 再发 teleop.cmd。
+            # 不能拆成两次 HTTP（浏览器先 enable 再 cmd）：那样两次请求之间隔
+            # 一个网络往返，链路一慢就超过车端 0.5s 的 teleop 看门狗，
+            # 第一帧到达时接管已失效 → 永远 NEED_ENABLE，遥控按了没反应。
+            # 同一连接顺序发布则由 MQTT 保证 enable 一定先被处理。
+            if body.get('ensure'):
+                now_m = time.monotonic()
+                # 只在"距上一条命令已超过 0.35s"时补发 enable：
+                # 按住键时命令 10Hz 连续到达，整段只补一次，不刷屏；
+                # 松手停顿后再按，间隔已超阈值，会重新补发。
+                if now_m - TELEOP_LAST[0] > 0.35:
+                    self.bridge.send('teleop.enable', {}, ttl_ms=1500)
+                TELEOP_LAST[0] = now_m
             ok, msg, msg_id = self.bridge.send(
                 'teleop.cmd', {'vx': vx, 'wz': wz}, ttl_ms=1500)
         elif self.path == '/api/command':
@@ -1189,6 +1276,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(400, '{"ok":false,"message":"缺少 command_type"}')
                 return
             ok, msg, msg_id = self.bridge.send(ctype, body.get('payload') or {})
+            # 主动结束接管后清掉"已补发 enable"的标记，下一次按键立刻重新补发，
+            # 不会因为 0.35s 去抖窗口把第一帧判成 NEED_ENABLE
+            if ctype == 'teleop.disable':
+                TELEOP_LAST[0] = 0.0
         else:
             self._send(404, '{"ok":false,"message":"not found"}')
             return
@@ -1229,6 +1320,9 @@ def main():
     Handler.bridge = Bridge(args.broker, args.broker_port, args.device,
                             args.prefix, args.username, args.password,
                             args.client_id)
+    # backlog 默认 5：浏览器轮询+地图+视频同时开连接时 SYN 会被丢，
+    # 触发 1s 重传，表现就是页面一顿一顿、偶尔 502。
+    ThreadingHTTPServer.request_queue_size = 128
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     auth_note = (f'，已启用 Basic Auth（用户 {args.auth_user}）'
                  if args.auth_user else '，未启用鉴权')
