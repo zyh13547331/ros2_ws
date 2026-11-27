@@ -74,6 +74,7 @@ private:
   void tick(const std::string & topic);
   void on_map(const nav_msgs::msg::OccupancyGrid::ConstSharedPtr & m);
   void on_odom(const nav_msgs::msg::Odometry::ConstSharedPtr & m);
+  void on_odom_fused(const nav_msgs::msg::Odometry::ConstSharedPtr & m);
   void on_batt(const sensor_msgs::msg::BatteryState::ConstSharedPtr & m);
   void on_mode(const std_msgs::msg::String::ConstSharedPtr & m);
   void on_explore(const std_msgs::msg::String::ConstSharedPtr & m);
@@ -84,6 +85,10 @@ private:
   double map_at_ = 0.0;
   nav_msgs::msg::Odometry::ConstSharedPtr odom_;
   double odom_at_ = 0.0;
+  // EKF 融合里程计（/odometry/filtered）。和 TF odom->base_footprint 同源、
+  // 含 IMU 航向；/odom 是轮式里程计，静止时航向恒 0。两者不能混用。
+  nav_msgs::msg::Odometry::ConstSharedPtr odom_fused_;
+  double odom_fused_at_ = 0.0;
   sensor_msgs::msg::BatteryState::ConstSharedPtr batt_;
   double batt_at_ = 0.0;
   std::string mode_;
@@ -104,6 +109,7 @@ private:
 
   rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::SharedPtr sub_map_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_;
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_fused_;
   rclcpp::Subscription<sensor_msgs::msg::BatteryState>::SharedPtr sub_batt_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_mode_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_explore_;

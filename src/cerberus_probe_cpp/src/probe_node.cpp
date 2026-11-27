@@ -49,6 +49,9 @@ ProbeNode::ProbeNode(
   sub_odom_ = create_subscription<nav_msgs::msg::Odometry>(
     "/odom", 10,
     [this](nav_msgs::msg::Odometry::ConstSharedPtr m) {on_odom(m);});
+  sub_odom_fused_ = create_subscription<nav_msgs::msg::Odometry>(
+    "/odometry/filtered", 10,
+    [this](nav_msgs::msg::Odometry::ConstSharedPtr m) {on_odom_fused(m);});
   sub_batt_ = create_subscription<sensor_msgs::msg::BatteryState>(
     "/battery_state", 10,
     [this](sensor_msgs::msg::BatteryState::ConstSharedPtr m) {on_batt(m);});
@@ -155,14 +158,30 @@ double ProbeNode::hz(const std::string & topic) const
   return 0.0;
 }
 
+void ProbeNode::on_odom_fused(const nav_msgs::msg::Odometry::ConstSharedPtr & m)
+{
+  std::lock_guard<std::mutex> lk(mutex_);
+  odom_fused_ = m;
+  odom_fused_at_ = wall_now();
+}
+
 Snapshot ProbeNode::snapshot() const
 {
   std::lock_guard<std::mutex> lk(mutex_);
   Snapshot s;
   s.map = map_;
   s.map_at = map_at_;
-  s.odom = odom_;
-  s.odom_at = odom_at_;
+  // 优先 /odometry/filtered：它和 TF odom->base_footprint 同源（含 IMU 航向），
+  // 而 /odom 是轮式里程计，静止时航向恒 0 —— 混用会让位置和地图对不上。
+  // 注意不能用时间戳比较：两个话题都在高频刷新，谁后到就用谁会让显示来回跳。
+  const bool fused_fresh = odom_fused_ && (wall_now() - odom_fused_at_) < 1.0;
+  if (fused_fresh) {
+    s.odom = odom_fused_;
+    s.odom_at = odom_fused_at_;
+  } else {
+    s.odom = odom_;
+    s.odom_at = odom_at_;
+  }
   s.batt = batt_;
   s.batt_at = batt_at_;
   s.mode = mode_;
