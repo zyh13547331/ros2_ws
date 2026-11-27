@@ -10,11 +10,11 @@ Orange AI Pro 8 TOP 的旧数据已随迁移作废，X5 实测见 TOOLS/migrate_
 板端登录用户为 root。
 
 > **功能边界：** 底盘速度控制、软件急停、Nav2 导航、视觉运行时控制和远程
-> 命令执行均有实现。`cerberus_task` 可选提供速度仲裁和跟随模式；`waypoint` 无内置调度器，由语音/远程（`remote_bridge`）下发目标。（原 `patrol` 巡检模式已随"商场导购"方向调整移除，历史见 `Ai` 分支。）`remote_bridge` 在 `with_bridge:=true` 时可直接调用
+> 命令执行均有实现。`cerberus_task_cpp` 可选提供速度仲裁和跟随模式；`waypoint` 无内置调度器，由语音/远程（`remote_bridge`）下发目标。（原 `patrol` 巡检模式已随"商场导购"方向调整移除，历史见 `Ai` 分支。）`remote_bridge` 在 `with_bridge:=true` 时可直接调用
 > Nav2 室内单点/航点动作，并处理遥控和底盘安全命令；基础 `monitor_node` 仍只
 > 转发 `TaskCommand` 消息。网页控制台位于 `TOOLS/web/panel.py`，视频走单独的
 > MJPEG 服务；建图全生命周期（起停/实时预览/保存/列表/删除）与系统总览由
-> 本机探针 `TOOLS/web/ros_probe.py` 提供，控制台经 `/probe/*` 反代访问。
+> 本机探针 `cerberus_probe_cpp` 的 `ros_probe_cpp` 提供，控制台经 `/probe/*` 反代访问。
 > 室外 GPS/RTK 融合和经纬度导航尚未实现。
 
 ## 0. 打开终端与查看命令
@@ -66,9 +66,9 @@ ros2 node list
 
 ```bash
 ros2 pkg list | grep '^cerberus'
-ros2 pkg executables cerberus_chassis
-ros2 pkg executables cerberus_monitor
-ros2 pkg executables cerberus_task
+ros2 pkg executables cerberus_chassis_cpp
+ros2 pkg executables cerberus_monitor_cpp
+ros2 pkg executables cerberus_task_cpp
 ros2 launch <包名> <启动文件>.launch.py --show-args
 ```
 
@@ -84,12 +84,12 @@ source install/setup.bash
 如需使用可选任务层，单独确认/构建该包：
 
 ```bash
-ros2 pkg prefix cerberus_task
-ros2 pkg executables cerberus_task
+ros2 pkg prefix cerberus_task_cpp
+ros2 pkg executables cerberus_task_cpp
 cd ~/ros2_ws
-colcon build --packages-up-to cerberus_task
+colcon build --packages-up-to cerberus_task_cpp
 source install/setup.bash
-ros2 launch cerberus_task task.launch.py --show-args
+ros2 launch cerberus_task_cpp task.launch.py --show-args
 ```
 
 查看当前节点、话题、服务、动作和参数：
@@ -206,7 +206,7 @@ SLAM Toolbox 定位需要地图中的启动参考位姿；当前 bringup 没有�
 AMCL 或 SLAM Toolbox 已启动后，也可用工程脚本设置初始位姿：
 
 ```bash
-ros2 run cerberus_bringup_cpp set_initial_pose.py \
+ros2 run cerberus_bringup_cpp set_initial_pose \
   --ros-args -p pose:="1.20,-0.50,90"
 ```
 
@@ -261,13 +261,13 @@ ros2 launch cerberus_bringup_cpp bringup.launch.py \
 ### 单独启动底盘
 
 ```bash
-ros2 launch cerberus_chassis chassis_driver.launch.py
+ros2 launch cerberus_chassis_cpp chassis_driver.launch.py
 ```
 
 常用覆盖参数：
 
 ```bash
-ros2 launch cerberus_chassis chassis_driver.launch.py \
+ros2 launch cerberus_chassis_cpp chassis_driver.launch.py \
   port:=/dev/ttyS1 baud:=115200 track_mm:=211 \
   cmd_timeout:=0.5 publish_tf:=false \
   cmd_vel_topic:=cmd_vel
@@ -276,11 +276,11 @@ ros2 launch cerberus_chassis chassis_driver.launch.py \
 启用 EKF 时必须 `publish_tf:=false`，避免底盘和 EKF 同时发布
 `odom -> base_footprint`。底盘配置文件还包括 `odom_rate`、`imu_rate`、
 `gps_rate`、`ultrasonic_rate`、`battery_rate`、`seq_file` 和 `imu_invert_yaw`；
-这几个发布频率可在参数 YAML 中调整。若单独启用 `cerberus_task`，底盘速度输入必须改为
+这几个发布频率可在参数 YAML 中调整。若单独启用 `cerberus_task_cpp`，底盘速度输入必须改为
 `cmd_vel_mux`，否则仲裁器输出无人接收：
 
 ```bash
-ros2 launch cerberus_chassis chassis_driver.launch.py \
+ros2 launch cerberus_chassis_cpp chassis_driver.launch.py \
   cmd_vel_topic:=cmd_vel_mux publish_tf:=false
 ```
 
@@ -439,8 +439,25 @@ ros2 launch cerberus_mapping mapping.launch.py \
 | `chassis_delay` / `lidar_delay` | `6` / `12` 秒 | 底盘/雷达启动延时 |
 | `ekf_delay` / `slam_delay` | `18` / `24` 秒 | EKF/SLAM 启动延时 |
 | `task_delay` | `20` 秒 | 任务层启动延时（晚于底盘、早于 SLAM） |
+| `use_nav` | `false` | 额外拉起 Nav2（在线 SLAM 模式：`map:=''`，`map->odom` 由 slam 发） |
+| `explore` | `false` | 自主探索建图；隐含 `use_task:=true`、`task_mode:=waypoint`、`use_nav:=true` |
+| `nav_delay` / `explore_delay` | `30` / `44` 秒 | Nav2 / 探索节点启动延时，必须晚于 SLAM、晚于 Nav2 active |
+| `with_monitor` | `true` | 启动 MQTT 监控链路（`monitor_node` + `remote_bridge`）；**网页遥控靠它** |
+| `with_bridge` | `true` | 启动 `remote_bridge`（命令下行）；关掉只剩遥测上行，收不到遥控 |
+| `web_video` | `true` | 启动 `web_video_server`（面板视频源，端口 8090） |
+| `monitor_delay` | `26` 秒 | 监控链路启动延时，晚于底盘与任务层 |
 | `rviz_delay` | `30` 秒 | RViz 启动延时 |
 | `fixed_resolution` / `stamp_mode` | 自动配对 | 高级雷达覆盖项；通常不要手动改，须与 `backend` 匹配 |
+
+建图时网页「人工接管」的完整链路（少一环车就不动）：
+
+```
+网页 /api/teleop -> MQTT teleop.cmd -> remote_bridge -> /cmd_vel_teleop
+  -> mode_manager(teleop) -> /cmd_vel_mux -> chassis_driver
+```
+
+因此 `use_task:=true`（底盘改订 `cmd_vel_mux`）、`task_mode:=teleop`、
+`with_bridge:=true` 三者缺一不可。
 
 SLAM Toolbox 建图时，可用工作区中的脚本同步保存栅格地图和 posegraph：
 
@@ -470,11 +487,17 @@ ros2 run nav2_map_server map_saver_cli \
 搬到网页：起停建图、实时 `/map` 预览（叠加车位姿）、保存/列出/删除地图、
 以及「系统总览」列出全部节点/话题/服务与传感器频率。
 
-它依赖一个只在车上跑的本机探针 `TOOLS/web/ros_probe.py`（监听 127.0.0.1:8095，
+它依赖一个只在车上跑的本机探针 `cerberus_probe_cpp` 的 `ros_probe_cpp`（监听 127.0.0.1:8095，
 由 `cerberus-probe.service` 开机自启；联调脚本 `demo_web.sh` 也会拉起）。浏览器
 只访问 panel，panel 经 `/probe/*` 反代到探针，所以探针不暴露到局域网。**建图与
 整机栈互斥**：点"开始建图"会先 `systemctl stop cerberus-stack` 释放雷达与 TF，
 点"停止建图"后自动恢复整机栈（可在卡片上取消勾选"建图后恢复整机栈"）。
+
+> **安全约定（2026-11-27 事故后加固）**：`POST /mapping/stop` 的 `restore_stack`
+> **缺省为 false**，必须显式发 `{"restore_stack": true}` 才会拉起整机栈。
+> 恢复整机栈等于让车重新上电运动，不能由缺省值触发。同时开机默认
+> `task_mode:=idle`（原来的 `follow` 会在恢复后立刻去找人），
+> 要跟随请手动切模式。
 
 ```bash
 # 一键起 web 栈（含探针），浏览器开 http://<车IP>:8080
@@ -496,7 +519,55 @@ ros2 launch cerberus_mapping mapping.launch.py \
   只有 slam_toolbox 后端能存位姿图，cartographer 只能存栅格图。
 * 加载某张地图做定位仍在启动时选：
   `ros2 launch cerberus_bringup_cpp bringup.launch.py slam_map:=.../maps/<name>`。
-* 探针只读模式（禁起停/保存/删除）：`ros_probe.py --read-only`。
+* 探针只读模式（禁起停/保存/删除）：`ros2 run cerberus_probe_cpp ros_probe_cpp --read-only`。
+
+### 3.2 自主建图（frontier 探索）
+
+不用人遥控，车自己找"已探索/未探索的交界"并逐个走过去，探完原地停车，
+等你在网页点「保存」。只发 Nav2 目标，不直接发 `cmd_vel`。
+
+```bash
+sudo systemctl stop cerberus-stack          # 命令行方式必须自己先停整机栈
+ros2 launch cerberus_mapping mapping.launch.py \
+  backend:=slam_toolbox explore:=true
+```
+
+网页方式：勾选「自主探索」再点「开始建图」——探针会自动停/恢复整机栈，
+并且只允许 `slam_toolbox`（`cartographer_ros` 未安装，且探索要用 slam 的
+`/map` 喂 Nav2 的全局代价地图）。
+
+启动顺序是 底盘 6s -> 雷达 12s -> EKF 18s -> 任务层(waypoint) 20s ->
+SLAM 24s -> Nav2 30s(内部再错峰 8s) -> 探索节点 44s。Nav2 的
+`global_costmap` 在 activate 时无限等 `map` 坐标系，所以 `nav_delay` 不能早于
+`slam_delay`。
+
+看进度：
+
+```bash
+ros2 topic echo /cerberus/explore/state          # JSON：state/clusters/goal/blacklist
+tail -f /tmp/cerberus_mapping.log                # 建图整组（含探索节点）的输出
+curl -s http://127.0.0.1:8095/status | jq .explore
+```
+
+`state` 含义：`wait_map` 等地图、`wait_nav` 等 Nav2 active、`paused_mode`
+模式不是 `waypoint`（此时不会动车）、`exploring`/`goal_sent` 正在去目标、
+`no_frontier` 本轮没有可用边界、`finished` 探索完成（请保存地图）。
+
+车不动或原地打转时按顺序查：
+
+1. `ros2 topic echo /cerberus/mode/state` 必须是 `waypoint`；否则
+   `ros2 service call /cerberus/mode/set_mode cerberus_msgs/srv/SetMode "{mode: waypoint}"`。
+2. `ros2 action list | grep navigate_to_pose` 有输出才说明 Nav2 起来了。
+3. `/map` 在涨（`ros2 topic hz /map` 约 1 Hz），`state` 不是 `stale_map`。
+4. `ros2 topic echo /cerberus/explore/state` 里 `blacklist` 一直涨 =
+   老在同一个地方失败：门坎/玻璃/太窄。调 `blacklist_ttl` 或换场地，
+   别靠调大速度硬冲。
+5. 目标发得出来但车不动：看 `cmd_vel_mux` 有没有速度
+   （`ros2 topic hz /cmd_vel_mux`），没有就是 Nav2 规划失败或控制器被卡。
+
+参数在 `src/cerberus_explore_cpp/config/explore_params.yaml`，改完重启建图即可
+（`--symlink-install` 下不用重编）。算法自检：`ros2 run cerberus_explore_cpp
+explore_node --selftest`（10 组合成地图用例，不需要机器人）。
 
 ## 4. Nav2 导航命令
 
@@ -604,7 +675,7 @@ ros2 launch cerberus_navigation ekf.launch.py
 
 ### 可选任务层（默认关闭）
 
-`cerberus_task` 包已在当前工作区中。它负责速度仲裁和模式管理；默认不随整机
+`cerberus_task_cpp` 包已在当前工作区中。它负责速度仲裁和模式管理；默认不随整机
 启动。开启后底盘订阅 `/cmd_vel_mux`，Nav2/跟随节点的速度须经仲裁器转发，
 不要绕过仲裁器直接给底盘发 `/cmd_vel`。
 
@@ -633,7 +704,7 @@ ros2 launch cerberus_bringup_cpp bringup.launch.py \
   use_task:=true task_mode:=idle rviz:=true
 
 # 也可单独启动跟随任务层；完整依赖（含定位、Nav2、视觉和雷达）须先就绪
-ros2 launch cerberus_task task.launch.py mode:=follow
+ros2 launch cerberus_task_cpp task.launch.py mode:=follow
 ```
 
 上面的整机命令会启动底盘、雷达、深度相机、视觉检测、定位、Nav2 和任务层。
@@ -641,14 +712,14 @@ ros2 launch cerberus_task task.launch.py mode:=follow
 避免重复占用相机或设备。首次实车测试须有人看护、在空旷区域进行，并确保实体
 急停可用。
 
-`cerberus_task task.launch.py` **只启动任务层**（`mode_manager` 和当前初始模式
+`cerberus_task_cpp task.launch.py` **只启动任务层**（`mode_manager` 和当前初始模式
 对应的节点），不会启动底盘、雷达、相机、视觉或 Nav2。单独启动时，须先由其它
 launch 确认这些输入设备/节点已经运行；底盘驱动还必须订阅仲裁器出口：
 
 ```bash
-ros2 launch cerberus_chassis chassis_driver.launch.py \
+ros2 launch cerberus_chassis_cpp chassis_driver.launch.py \
   cmd_vel_topic:=cmd_vel_mux
-ros2 launch cerberus_task task.launch.py mode:=follow
+ros2 launch cerberus_task_cpp task.launch.py mode:=follow
 ```
 
 上面两条命令**不包含**雷达、相机和视觉启动命令；这些仍须由已有传感器/
@@ -656,14 +727,14 @@ bringup launch 启动。不要同时运行整机 bringup 和独立底盘/相机 
 独立启动时，任务层上电进入 `follow` 不会自动调用视觉联动服务；若视觉此前被
 关闭，按第 5 节调用 `/cerberus/vision/set_vision` 明确启用并将类别设为
 `person`。整机 bringup 默认会启动视觉。
-直接 `ros2 run cerberus_task follow_person` 也不是完整启动方式：没有
+直接 `ros2 run cerberus_follow_cpp follow_person` 也不是完整启动方式：没有
 `mode_manager` 时节点收不到跟随模式状态，也不会提交跟随导航目标。
 
 启动后检查安装、节点和接口：
 
 ```bash
-ros2 pkg prefix cerberus_task
-ros2 pkg executables cerberus_task
+ros2 pkg prefix cerberus_task_cpp
+ros2 pkg executables cerberus_task_cpp
 ros2 node list
 ros2 service list | grep -E '^/cerberus/(mode|vision)/'
 ros2 topic list | grep -E '^/(cerberus|camera|scan|cmd_vel)'
@@ -700,12 +771,12 @@ ros2 topic info --verbose /cmd_vel_mux
 雷达直接产生受限速度，不提交 Nav2 目标，因此无需地图、定位或 Nav2。它不能像
 Nav2 那样规划绕过障碍；障碍检查和停车只是补充保护，不能替代现场看护或实体急停。
 
-先将 `src/cerberus_task/config/task_params.yaml` 中
+先将 `src/cerberus_task_cpp/config/task_params.yaml` 中
 `follow_person.ros__parameters.use_nav2` 改为 `false`，然后重建并重新加载工作区：
 
 ```bash
 cd ~/ros2_ws
-colcon build --packages-select cerberus_task
+colcon build --packages-select cerberus_task_cpp
 source install/setup.bash
 ```
 
@@ -760,7 +831,7 @@ ros2 topic echo /cerberus/task/status
 
 #### 任务层参数
 
-完整默认值见 `src/cerberus_task/config/task_params.yaml`；运行中的值可查看：
+完整默认值见 `src/cerberus_task_cpp/config/task_params.yaml`；运行中的值可查看：
 
 ```bash
 ros2 param dump /mode_manager
@@ -773,7 +844,19 @@ ros2 param get /follow_person follow_distance
 需与安装标定一致）、`distance_scale`（单目地面测距校准）、
 `goal_update_distance` / `goal_update_interval`（动态目标更新阈值/频率）以及
 `safety_stop`（雷达前向取消目标距离）。运动速度上限由 Nav2 controller 参数控制。
-调整前
+
+雷达判障有两道过滤，避免车载附件把车锁死：
+
+- `safety_body_half_length` / `safety_body_half_width`（默认 0.1425 / 0.075，
+  取自 URDF 的 `body_length/2`、`body_width/2）：激光读数落在车体轮廓内时
+  只可能是车载附件（相机排线就悬在雷达上方），一律丢弃。设 0 关闭。
+- `safety_min_points`（默认 3）/ `safety_near_margin`（默认 0.10 米）：
+  扇区内至少有这么多条 beam 落在 `safety_stop + safety_near_margin` 内才算
+  真障碍；更少的零星近点（反光、水雾、误码）降级为警告，不触发硬停。
+  `safety_min_points: 1` 关闭这层过滤。
+
+改这两个参数前请确认车体尺寸与 URDF 一致；它们只过滤“物理上不可能”的读数
+和零星噪点，真实的多 beam 障碍仍然会停车。调整前
 应先确保参数单位和实际安装匹配；不要为了让车“动起来”而降低安全限制。
 
 注意：`follow_person` 和 `mode_manager` 在启动时读取参数并缓存到节点成员变量，
@@ -783,7 +866,7 @@ ros2 param get /follow_person follow_distance
 
 ```bash
 cd ~/ros2_ws
-colcon build --packages-select cerberus_task
+colcon build --packages-select cerberus_task_cpp
 source install/setup.bash
 ```
 
@@ -869,11 +952,11 @@ ros2 topic echo /semantic_obstacles --once
 
 ## 6. MQTT 远程监控与任务命令
 
-启动 MQTT 桥（默认配置见 `src/cerberus_monitor/config/monitor_params.yaml`）：
+启动 MQTT 桥（默认配置见 `src/cerberus_monitor_cpp/config/monitor_params.yaml`）：
 
 ```bash
-ros2 launch cerberus_monitor monitor.launch.py
-ros2 launch cerberus_monitor monitor.launch.py \
+ros2 launch cerberus_monitor_cpp monitor.launch.py
+ros2 launch cerberus_monitor_cpp monitor.launch.py \
   broker_host:=192.168.1.10 device_id:=cerberus_02 mqtt_client_id:=c02
 ```
 
@@ -882,7 +965,7 @@ MQTT 参数还可通过 launch 参数覆盖：`broker_host`、`broker_port`、`k
 `mqtt_topic_prefix`、`position_interval`、`task_status_topic`、`odom_topic`、
 `task_command_topic`、`params_file`。
 
-当前默认 broker 为 `10.50.240.172:1883`，设备标识为 `cerberus_01`，用户名和
+当前默认 broker 为 `100.103.205.8:1883`，设备标识为 `cerberus_01`，用户名和
 密码为空（匿名连接），位姿每 2 秒上报一次。部署到其他网络或 broker 时应通过
 launch 参数或独立参数文件覆盖；不要把真实凭据提交到仓库。
 
@@ -904,20 +987,20 @@ launch 参数或独立参数文件覆盖；不要把真实凭据提交到仓库�
 
 ```bash
 # 看全部上行（-v 会打印主题名）
-mosquitto_sub -h 10.50.240.172 -t 'cerberus/cerberus_01/#' -v
+mosquitto_sub -h 100.103.205.8 -t 'cerberus/cerberus_01/#' -v
 
 # 只看遥测，取一帧后退出
-mosquitto_sub -h 10.50.240.172 -t 'cerberus/cerberus_01/telemetry' -C 1 | python3 -m json.tool
+mosquitto_sub -h 100.103.205.8 -t 'cerberus/cerberus_01/telemetry' -C 1 | python3 -m json.tool
 
 # 多台设备一起看
-mosquitto_sub -h 10.50.240.172 -t 'cerberus/+/telemetry' -v
+mosquitto_sub -h 100.103.205.8 -t 'cerberus/+/telemetry' -v
 ```
 
 `telemetry` 周期由 `telemetry_interval` 控制（默认 2 s，约 21 MB/天；纯省流量可改回 10~30 s）：
 
 ```bash
-ros2 launch cerberus_monitor monitor.launch.py with_bridge:=true
-timeout 40 mosquitto_sub -h 10.50.240.172 -t 'cerberus/+/telemetry' -v
+ros2 launch cerberus_monitor_cpp monitor.launch.py with_bridge:=true
+timeout 40 mosquitto_sub -h 100.103.205.8 -t 'cerberus/+/telemetry' -v
 ```
 
 `telemetry` 中包含电池与底盘状态（来自 `/diagnostics`）：
@@ -965,7 +1048,56 @@ timeout 40 mosquitto_sub -h 10.50.240.172 -t 'cerberus/+/telemetry' -v
 > `mode_manager` 服务、Nav2 action、底盘急停服务。所以带完整命令信封
 > （`msg_id`/`ttl_ms`/`priority`/`command_type`/`payload`）的报文会被两个节点同时
 > 收到——`remote_bridge` 执行，`monitor_node` 另行转发。命令清单见
-> `src/cerberus_monitor/README.md`。
+> `src/cerberus_monitor_cpp/README.md`。
+
+### 网页遥控（人工接管）的状态确认
+
+网页方向键（WASD）走的是 MQTT 命令链路，不是直连底盘。一条速度要落到底盘，
+必须整条链都在：
+
+```
+浏览器按键 -> panel.py /api/command(teleop.enable) -> MQTT command
+  -> remote_bridge 收到并回 ack(ACCEPTED) -> activate_mode(teleop)
+  -> mode_manager 把 cmd_vel_teleop 转发到 cmd_vel_mux -> 底盘
+```
+
+**判"接管是否真的生效"只能看车端 ack，不能看 HTTP 200。** panel 的
+`/api/command` 返回 200 只代表消息发进了 broker；`remote_bridge` 是否收到、
+是否接受，要按信封里的 `msg_id` 去 `ack` 主题查回执。前端已按此实现：
+
+- `teleop.enable` 发出后等对应 `msg_id` 的 ack（最多 1.5 s）。
+- 收到 `ACCEPTED` → 显示"接管中"；被拒 → 显示车端给的原因；
+  无回执 → 提示"车端无响应：remote_bridge 未运行？检查整机栈是否已启动"。
+- 车端主动结束接管（看门狗超时、或他处发了 `teleop.disable`）会发
+  `event: teleop_stopped`，前端收到立即清状态，不再"假接管中"。
+
+命令行核对整条链：
+
+```bash
+# 1) 桥在不在、订没订上命令主题
+ros2 node list | grep remote_bridge
+# 2) 直接测切模式服务通不通（网页 enable 内部就是调它）
+ros2 service call /cerberus/mode/set_mode cerberus_msgs/srv/SetMode "{mode: teleop}"
+# 3) 看接管速度有没有进仲裁器、有没有被转发到底盘
+ros2 topic echo /cmd_vel_teleop     # 应见网页发的 vx/wz
+ros2 topic echo /cmd_vel_mux        # teleop 模式下应等于上面的值
+ros2 topic echo /cerberus/mode/state  # 应为 teleop
+```
+
+几个容易踩的点：
+
+- **`teleop_timeout`（默认 0.5 s）看门狗**：按住键时前端 10 Hz 发 `teleop.cmd`；
+  只要 0.5 s 内没收到（切标签页、断网、4G 抖动），车端自动停车并结束接管。
+  所以"按住不动却自己停了"多半是网络卡顿，不是 bug。
+- **`teleop_mode: teleop` 必须配**：`teleop.enable` 时桥会自动 `activate_mode`
+  切到 teleop。若留空，mode_manager 在别的模式（如 follow/waypoint）会一直
+  发自己的速度，人工接管被盖掉。见 `monitor_params.yaml` 注释。
+- **接管上限只能收紧**：`teleop_max_v`(0.30 m/s) / `teleop_max_w`(0.80 rad/s)
+  是硬上限，远程 payload 里的 `max_v/max_w` 只能调小不能调大。
+- **`NEED_ENABLE` 已限流**：接管失效后，桥对 `teleop.cmd` 的拒绝回执限到
+  1 s 一次（按住键 10~20 Hz 不会刷屏）。
+- 松开按键一定发 `(0,0)`：前端 `tele()` 合并发送，同一时刻最多一个请求在飞，
+  且松手的 0 速度总是最新值，不会被攒着的旧帧挤掉。
 
 ## 7. 常用话题与服务速查
 
@@ -973,7 +1105,7 @@ timeout 40 mosquitto_sub -h 10.50.240.172 -t 'cerberus/+/telemetry' -v
 |---|---|---|
 | `/cmd_vel` | `geometry_msgs/msg/Twist` | 默认底盘速度输入；Nav2 平滑速度输出 |
 | `/cmd_vel_follow` | `geometry_msgs/msg/Twist` | follow 节点按目标距离限幅后的速度源 |
-| `/cmd_vel_mux` | `geometry_msgs/msg/Twist` | 启用 `cerberus_task` 后仲裁器到达底盘的唯一速度输入 |
+| `/cmd_vel_mux` | `geometry_msgs/msg/Twist` | 启用 `cerberus_task_cpp` 后仲裁器到达底盘的唯一速度输入 |
 | `/odom` | `nav_msgs/msg/Odometry` | 底盘里程计 |
 | `/imu` | `sensor_msgs/msg/Imu` | IMU 数据 |
 | `/gps/fix` | `sensor_msgs/msg/NavSatFix` | 原始 GPS；无 fix 时不发布 |
@@ -1006,7 +1138,7 @@ timeout 40 mosquitto_sub -h 10.50.240.172 -t 'cerberus/+/telemetry' -v
 | `/navigate_through_poses` | `nav2_msgs/action/NavigateThroughPoses` | Nav2 多点连续路径导航 |
 | `/follow_waypoints` | `nav2_msgs/action/FollowWaypoints` | Nav2 按航点依次导航 |
 
-`/cerberus/mode/set_mode` 仅在 `cerberus_task` 的 `mode_manager` 启动后存在。
+`/cerberus/mode/set_mode` 仅在 `cerberus_task_cpp` 的 `mode_manager` 启动后存在。
 `VerifyCode` 服务类型当前只有接口定义，没有对应服务服务器。
 
 ## 8. 录包与外场数据采集

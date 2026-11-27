@@ -1,0 +1,51 @@
+# cerberus_probe_cpp
+
+本机 ROS 探针 `ros_probe_cpp`：给网页控制台提供「建图 / 地图 / 系统总览」
+三张卡片背后的 HTTP 接口。原 Python 版（`TOOLS/web/ros_probe.py`）已移植为
+C++，实测 CPU 显著下降。只监听 `127.0.0.1:8095`，panel 经 `/probe/*` 反代。
+
+## 可执行
+
+```bash
+ros2 run cerberus_probe_cpp ros_probe_cpp --host 127.0.0.1 --port 8095
+# 加 --read-only 则禁用起停建图/保存/删除，只读
+```
+
+由 `cerberus-probe.service` 常驻（见 `TOOLS/migrate_x5/install_autostart.sh`）。
+
+## HTTP 接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/status` | 建图状态、地图列表、探索进度（透传 `/cerberus/explore/state`） |
+| GET | `/maps` | 已保存地图清单（含 .pgm/.posegraph 是否齐全、mtime） |
+| GET | `/map.png` | 渲染 `/map` 预览（叠加车位姿）。**吃 CPU**，panel 侧已限流 |
+| POST | `/mapping/start` | 起建图（backend/use_task/explore/restore_stack） |
+| POST | `/mapping/stop` | 停建图，可选恢复整机栈 |
+| POST | `/map/save` | 保存当前地图 |
+| POST | `/map/delete` | 删除地图 |
+| POST | `/modules` | 读写模块配置（见下） |
+| POST | `/stack/start` `/stack/stop` | 起停 `cerberus-stack.service` |
+| GET | `/system` | 节点/话题/服务清单与传感器频率 |
+
+## 模块配置
+
+`/modules` 读写 `/etc/default/cerberus-modules`（`MODULE_ARGS=...`），
+被 `cerberus-stack.service` 的 EnvironmentFile 加载。语义：
+
+- 栈在跑 → 保存后 **restart**（stop→start）让新配置生效
+- 栈没跑 → 保存后 **start**（2026-11 改：点「应用负载设置」就该把车起起来，
+  否则用户以为按钮坏了）
+
+## 源文件
+
+`probe_node`（ROS 侧：订 /map /odom /scan 等）、`process_ctl`（systemd/pgrep
+起停建图与栈）、`module_config`（读写 MODULE_ARGS）、`map_render`/`png`
+（/map → PNG）、`map_store`（保存/列表/删除）、`pose`（位姿换算）、`main`。
+
+## 注意
+
+- `/map.png` 渲染一次实测吃 ~26% CPU，panel 已多处节制（缓存、低分辨率档）。
+- 判「建图在跑」不能用 `pgrep -f mapping.launch.py`：popen 起的 shell 自身
+  命令行含该串会自匹配。已改为遍历 /proc 自查并排除自身。
+- 探针只监听本机，别暴露到公网；对外走 panel 的 Basic Auth 或 VPN。

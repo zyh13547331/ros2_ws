@@ -9,6 +9,10 @@
 | 类别 | 包数 | 处理 |
 |---|---|---|
 | 原样搬（不改一行代码） | 10 | `cerberus_msgs` `cerberus_description` `cerberus_chassis` `cerberus_mapping` `cerberus_navigation` `cerberus_task` `cerberus_monitor` `cerberus_bringup_cpp` `ros2_astra_camera` `ydlidar_ros2_driver` |
+
+> 表中是**迁移当时**的包名。之后 `cerberus_chassis` / `cerberus_task` /
+> `cerberus_monitor` 已移植为 C++（现名 `*_cpp`，旧包骨架归档到
+> `_archive/python_pkg_skeletons/`），`cerberus_bringup` 也改为 ament_cmake。
 | 改配置值 | 4 个文件 | 串口名、雷达设备名、broker IP、启动延迟 |
 | **重写** | 1 | `cerberus_vision_cpp`（Ascend ACL/DVPP → Horizon BPU） |
 
@@ -257,7 +261,7 @@ vision / slam / navigation / rviz / set_pose / task），实测 Nav2 在
   sudo bash TOOLS/migrate_x5/install_autostart.sh       # 同时装 cerberus-panel + cerberus-probe
   ```
   - `LAUNCH_ARGS` 必须带 `with_monitor:=true`，否则 `monitor_node` / `remote_bridge` 不启动
-  - `cerberus-probe.service`（`TOOLS/web/ros_probe.py`，只监听 `127.0.0.1:8095`）给网页
+  - `cerberus-probe.service`（`ros2 run cerberus_probe_cpp ros_probe_cpp`，只监听 `127.0.0.1:8095`）给网页
     提供建图控制与系统总览；panel 经 `/probe/*` 反代。**建图与整机栈互斥**：网页点
     "开始建图"会先 `systemctl stop cerberus-stack`（释放雷达串口与 odom TF），
     "停止建图"后自动 `systemctl start cerberus-stack` 恢复定位导航。
@@ -266,7 +270,7 @@ vision / slam / navigation / rviz / set_pose / task），实测 Nav2 在
     - 面板 `http://100.103.205.8:8080`（`TOOLS/web/panel.py`）
     - 视频 `http://100.103.205.8:8090/stream?topic=/camera/color/image_raw&type=mjpeg&quality=60`
       （`web_video_server`，由 `system.launch.py` 的 `with_web_video`/`web_video_port` 控制）
-  - broker 地址只维护一处：`src/cerberus_monitor/config/monitor_params.yaml`。
+  - broker 地址只维护一处：`src/cerberus_monitor_cpp/config/monitor_params.yaml`（原 `cerberus_monitor` 包的配置已迁入 C++ 包）。
     `system.launch.py` 读该文件作为 launch 默认值——**不要**把 launch 默认值改成空串，
     父 launch 的空串会覆盖子 launch 的默认值（`int('')` 直接把整机栈打挂）。
   - 视频不用 `ffmpeg -f v4l2 /dev/video0`：相机被 OpenNI2 独占，系统里没有
