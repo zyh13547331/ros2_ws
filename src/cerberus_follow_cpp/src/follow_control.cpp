@@ -41,9 +41,20 @@ ControlCommand compute_direct(
       cfg.angular_gain * bearing, -cfg.max_angular, cfg.max_angular);
   }
 
-  // 人偏得太多时先原地转向：边走边转会斜切到人身上
+  // 人偏得太多时先原地转向：边走边转会斜切到人身上。
+  // 但硬切线速度会让车"走走停停"——偏 22° 就停平移，人稍微横走就跟不上。
+  // 改成在 arc_slowdown_span 内衰减：偏得越多走得越慢，转得越多，
+  // 但仍保留一部分前进分量，走弧线绕过去（和手动 W+D 一样）。
   if (std::fabs(bearing) > cfg.turn_in_place_angle) {
-    linear = 0.0;
+    if (cfg.arc_steering) {
+      const double over = std::fabs(bearing) - cfg.turn_in_place_angle;
+      const double span = cfg.arc_slowdown_span > 1e-3 ?
+        cfg.arc_slowdown_span : 1e-3;
+      const double k = clamp(1.0 - over / span, 0.0, 1.0);
+      linear *= k;
+    } else {
+      linear = 0.0;
+    }
   }
 
   cmd.linear = linear;

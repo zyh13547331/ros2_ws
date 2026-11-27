@@ -14,6 +14,11 @@ struct ControlConfig
   double angular_gain = 1.5;
   double angular_deadband = 0.05;
   double turn_in_place_angle = 0.60;
+  // 弧线（边走边转）：偏角超过 turn_in_place_angle 后不是硬切线速度，
+  // 而是在 arc_slowdown_span 的角宽内把线速度线性衰减到 0。
+  // 关掉（false）恢复旧行为：先原地转正再走，走走停停跟不上人。
+  bool arc_steering = true;
+  double arc_slowdown_span = 0.55;
   double uncertain_timeout = 0.25;
   double uncertain_speed_scale = 0.5;
   double ground_speed_scale = 0.7;

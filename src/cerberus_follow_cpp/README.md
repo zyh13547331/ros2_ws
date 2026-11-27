@@ -34,6 +34,12 @@ ros2 run cerberus_follow_cpp follow_person
 - **默认走 Nav2**（`use_nav2: true`）：在目标后方生成导航目标，由 Nav2 绕障；
   `use_nav2: false` 时是纯局部 P 控（省约 110% CPU，但没有全局避障）。
   launch 层可用 `follow_force_nav2:=false` 覆盖。
+- **弧线跟随（边走边转）**：局部 P 控下，偏角超过 `turn_in_place_angle` 后
+  线速度在 `arc_slowdown_span` 弧度内线性衰减，而不是直接切零 —— 和手动
+  W+D 一样走弧线，不会"偏一点就停平移、走走停停"。两个参数之和
+  （默认 0.38+0.55=0.93rad≈53°）以内都保留前进分量，超过才纯转。
+  `arc_steering: false` 可退回旧的"先转正再走"。
+  Nav2 模式本来就只采样 `min_vel_x>0` 的速度，天然走弧线。
 - **停止条件**：雷达数据过期、近障、目标丢失、模式不是 follow，任一命中
   立即停止输出并（如适用）取消 Nav2 目标。
 

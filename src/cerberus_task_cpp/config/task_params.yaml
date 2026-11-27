@@ -190,6 +190,13 @@ follow_person:
     # 0.60(34°) -> 0.38(22°)：阈值太大时人一偏就停平移、只转不走，
     # 表现是"走走停停、跟不上"。22° 以内允许边走边转，转弯半径仍够大
     turn_in_place_angle: 0.38
+    # 边走边转（弧线）：偏角超过 turn_in_place_angle 后不硬切线速度，
+    # 而是在 arc_slowdown_span 弧度内线性衰减到 0。
+    # 关掉就是老的"先转正再走"，表现是走走停停、人一横走就跟不上。
+    # 逻辑与死区：turn_in_place_angle + arc_slowdown_span = 0.93rad(53°)
+    # 以内都保留前进分量，超过才纯转。
+    arc_steering: true
+    arc_slowdown_span: 0.55
     # 前向激光余量小于此值时按比例减速；设 0 关闭减速
     slow_margin: 0.50
 

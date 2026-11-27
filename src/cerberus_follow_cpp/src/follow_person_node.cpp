@@ -104,6 +104,8 @@ FollowPersonNode::FollowPersonNode(const rclcpp::NodeOptions & options)
   ctrl_cfg_.angular_gain = p_.angular_gain;
   ctrl_cfg_.angular_deadband = p_.angular_deadband;
   ctrl_cfg_.turn_in_place_angle = p_.turn_in_place_angle;
+  ctrl_cfg_.arc_steering = p_.arc_steering;
+  ctrl_cfg_.arc_slowdown_span = p_.arc_slowdown_span;
   ctrl_cfg_.uncertain_timeout = p_.uncertain_timeout;
   ctrl_cfg_.uncertain_speed_scale = p_.uncertain_speed_scale;
   ctrl_cfg_.ground_speed_scale = p_.ground_speed_scale;

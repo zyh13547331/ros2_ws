@@ -92,6 +92,8 @@ FollowParams load_params(rclcpp::Node & n)
   p.angular_gain = d(n, "angular_gain", 1.5);
   p.angular_deadband = d(n, "angular_deadband", 0.05);
   p.turn_in_place_angle = d(n, "turn_in_place_angle", 0.60);
+  p.arc_steering = b(n, "arc_steering", true);
+  p.arc_slowdown_span = d(n, "arc_slowdown_span", 0.55);
   p.slow_margin = d(n, "slow_margin", 0.50);
   p.goal_min_advance = d(n, "goal_min_advance", 0.45);
 

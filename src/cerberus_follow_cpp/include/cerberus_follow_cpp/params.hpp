@@ -66,6 +66,8 @@ struct FollowParams
   double angular_gain = 1.5;
   double angular_deadband = 0.05;
   double turn_in_place_angle = 0.60;
+  bool arc_steering = true;
+  double arc_slowdown_span = 0.55;
   double slow_margin = 0.50;
   double goal_min_advance = 0.45;
 
