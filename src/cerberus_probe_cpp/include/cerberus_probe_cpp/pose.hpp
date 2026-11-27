@@ -10,7 +10,7 @@
 #include <memory>
 #include <optional>
 
-#include "geometry_msgs/msg/pose_stamped.hpp"
+#include "geometry_msgs/msg/pose.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "tf2_ros/buffer.hpp"
 
@@ -35,11 +35,19 @@ Pose2D to_xyaw(const std::array<double, 7> & t);
 Pose2D compose(const std::array<double, 7> & t1, const std::array<double, 7> & t2);
 
 // 车在 map 系的位姿。
-// allow_odom_fallback：仅建图模式（map≈odom）才允许退化到 /odom 兜底；
-// 定位模式宁可返回空也不画错位置。
-std::optional<Pose2D> lookup_map_base(
+// allow_odom_fallback：TF map->odom 还在、只是 odom->base 断了时，允许用
+// /odom 消息补 odom->base。注意 /odom 只是 odom 系姿态，必须再乘一次
+// map->odom 才在 map 系 —— 实测两者可差 1m / 100°，直接拿 /odom 当
+// map 坐标就会"网页位置和地图位置对不上"。
+struct MapPose
+{
+  Pose2D pose;
+  bool from_odom = false;   // true = /odom 兜底出来的近似值
+};
+
+std::optional<MapPose> lookup_map_base(
   const std::shared_ptr<tf2_ros::Buffer> & buffer,
-  const geometry_msgs::msg::PoseStamped * odom_pose,
+  const geometry_msgs::msg::Pose * odom_pose,
   bool allow_odom_fallback);
 
 }  // namespace cerberus_probe_cpp

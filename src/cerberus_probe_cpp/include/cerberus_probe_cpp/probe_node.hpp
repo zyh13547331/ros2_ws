@@ -60,6 +60,10 @@ public:
   // /map.png
   std::string map_png(int scale) const;
 
+  // /pose：车在 map 系的位姿。网页显示的"位置"必须用它，
+  // 不能用 /odom —— 两者相差一个 map->odom（实测可达 1m / 100°）。
+  std::string pose_json() const;
+
   // 进程管理转发（HTTP 层不直接持有 ProcessCtl）
   ProcessCtl & processes() {return *proc_;}
   ModuleState module_state() const;

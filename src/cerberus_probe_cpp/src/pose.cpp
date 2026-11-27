@@ -54,9 +54,9 @@ Pose2D compose(const std::array<double, 7> & t1, const std::array<double, 7> & t
     std::atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))};
 }
 
-std::optional<Pose2D> lookup_map_base(
+std::optional<MapPose> lookup_map_base(
   const std::shared_ptr<tf2_ros::Buffer> & buffer,
-  const geometry_msgs::msg::PoseStamped * odom_pose,
+  const geometry_msgs::msg::Pose * odom_pose,
   bool allow_odom_fallback)
 {
   const auto t_mo = tf_latest(buffer, "map", "odom");
@@ -64,25 +64,37 @@ std::optional<Pose2D> lookup_map_base(
     // map->odom 缺失时试整链直查（建图初期 slam_toolbox 可能直接给 map->base）
     const auto direct = tf_latest(buffer, "map", "base_footprint");
     if (direct) {
-      return to_xyaw(*direct);
+      return MapPose{to_xyaw(*direct), false};
     }
     const auto direct_link = tf_latest(buffer, "map", "base_link");
-    return direct_link ? std::optional<Pose2D>(to_xyaw(*direct_link)) : std::nullopt;
+    if (direct_link) {
+      return MapPose{to_xyaw(*direct_link), false};
+    }
+    // 连 map 系都没有：建图刚起的瞬间 map≈odom，可以拿 /odom 顶一下，
+    // 但必须标成近似，调用方要能区分。
+    if (allow_odom_fallback && odom_pose) {
+      const auto & p = odom_pose->position;
+      const auto & q = odom_pose->orientation;
+      return MapPose{Pose2D{p.x, p.y,
+        std::atan2(2.0 * (q.w * q.z + q.x * q.y),
+        1.0 - 2.0 * (q.y * q.y + q.z * q.z))}, true};
+    }
+    return std::nullopt;
   }
   auto base = tf_latest(buffer, "odom", "base_footprint");
   if (!base) {
     base = tf_latest(buffer, "odom", "base_link");
   }
   if (base) {
-    return compose(*t_mo, *base);
+    return MapPose{compose(*t_mo, *base), false};
   }
-  // 建图模式：map 由 slam_toolbox 从 odom 起，两者近似重合，可用 /odom 兜底
+  // odom->base 的 TF 断了但 map->odom 还在：/odom 消息本身就是 odom->base，
+  // 乘上 map->odom 才是 map 坐标。
   if (allow_odom_fallback && odom_pose) {
-    const auto & p = odom_pose->pose.position;
-    const auto & q = odom_pose->pose.orientation;
-    return Pose2D{p.x, p.y,
-      std::atan2(2.0 * (q.w * q.z + q.x * q.y),
-      1.0 - 2.0 * (q.y * q.y + q.z * q.z))};
+    const auto & p = odom_pose->position;
+    const auto & q = odom_pose->orientation;
+    const std::array<double, 7> as_tf{p.x, p.y, p.z, q.x, q.y, q.z, q.w};
+    return MapPose{compose(*t_mo, as_tf), true};
   }
   return std::nullopt;
 }

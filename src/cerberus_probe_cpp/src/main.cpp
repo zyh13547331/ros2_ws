@@ -113,6 +113,16 @@ int main(int argc, char ** argv)
       }
     });
 
+  srv.Get("/pose", [&](const httplib::Request &, httplib::Response & res) {
+      try {
+        res.status = 200;
+        res.set_content(node->pose_json(), "application/json; charset=utf-8");
+        res.set_header("Cache-Control", "no-store");
+      } catch (const std::exception & e) {
+        reply_json(res, json{{"ok", false}, {"message", e.what()}}, 500);
+      }
+    });
+
   srv.Get("/system", [&](const httplib::Request &, httplib::Response & res) {
       try {
         res.status = 200;

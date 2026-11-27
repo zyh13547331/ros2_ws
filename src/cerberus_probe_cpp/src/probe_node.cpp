@@ -364,34 +364,56 @@ std::string ProbeNode::map_png(int scale) const
     RenderMeta meta;
     return render_map_png(nav_msgs::msg::OccupancyGrid(), std::nullopt, scale, &meta);
   }
-  // 车位姿：优先 TF map->base；退化到 /odom 只在建图模式下允许
+  // 车姿一律走 map 系。之前这里自带一套取姿逻辑，且 /odom 兜底时
+  // 直接把 odom 坐标当 map 坐标画，SLAM 修正后标记会漂到地图外。
   std::optional<Pose2D> robot;
-  const auto t_mo = tf_latest(tf_buffer_, "map", "odom");
-  if (t_mo) {
-    auto base = tf_latest(tf_buffer_, "odom", "base_footprint");
-    if (!base) {
-      base = tf_latest(tf_buffer_, "odom", "base_link");
-    }
-    if (base) {
-      robot = compose(*t_mo, *base);
-    }
-  } else {
-    const auto direct = tf_latest(tf_buffer_, "map", "base_footprint");
-    if (direct) {
-      robot = to_xyaw(*direct);
-    }
-  }
-  if (!robot && proc_->mapping_running() && snap.odom &&
-    (wall_now() - snap.odom_at) < 3.0)
-  {
-    const auto & p = snap.odom->pose.pose.position;
-    const auto & q = snap.odom->pose.pose.orientation;
-    robot = Pose2D{p.x, p.y,
-        std::atan2(2.0 * (q.w * q.z + q.x * q.y),
-        1.0 - 2.0 * (q.y * q.y + q.z * q.z))};
+  const bool fresh_odom = snap.odom && (wall_now() - snap.odom_at) < 3.0;
+  const auto mp = lookup_map_base(
+    tf_buffer_, fresh_odom ? &snap.odom->pose.pose : nullptr,
+    proc_->mapping_running() && fresh_odom);
+  if (mp) {
+    robot = mp->pose;
   }
   RenderMeta meta;
   return render_map_png(*snap.map, robot, scale, &meta);
+}
+
+std::string ProbeNode::pose_json() const
+{
+  auto r2 = [](double v) {return std::round(v * 100.0) / 100.0;};
+  auto r1 = [](double v) {return std::round(v * 10.0) / 10.0;};
+  constexpr double kRad2Deg = 180.0 / 3.14159265358979323846;
+  const auto snap = snapshot();
+  const bool fresh_odom = snap.odom && (wall_now() - snap.odom_at) < 3.0;
+
+  json pose = nullptr;
+  const auto mp = lookup_map_base(
+    tf_buffer_, fresh_odom ? &snap.odom->pose.pose : nullptr,
+    proc_->mapping_running() && fresh_odom);
+  if (mp) {
+    pose = json{
+      {"x", r2(mp->pose.x)},
+      {"y", r2(mp->pose.y)},
+      {"yaw_deg", r1(mp->pose.yaw * kRad2Deg)},
+      {"frame", "map"},
+      {"source", mp->from_odom ? "odom" : "tf"},
+    };
+  }
+
+  json odom = nullptr;
+  if (fresh_odom) {
+    const auto & p = snap.odom->pose.pose.position;
+    const auto & q = snap.odom->pose.pose.orientation;
+    odom = json{
+      {"x", r2(p.x)},
+      {"y", r2(p.y)},
+      {"yaw_deg", r1(std::atan2(
+          2.0 * (q.w * q.z + q.x * q.y),
+          1.0 - 2.0 * (q.y * q.y + q.z * q.z)) * kRad2Deg)},
+      {"frame", "odom"},
+    };
+  }
+  return json{{"ok", true}, {"pose", pose}, {"odom", odom}}.dump();
 }
 
 }  // namespace cerberus_probe_cpp

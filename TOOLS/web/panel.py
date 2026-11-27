@@ -828,7 +828,12 @@ document.querySelectorAll('#modes button').forEach(btn=>{
 let last='';
 async function poll(){
   try{
-    const r=await fetch('/api/state'); const s=await r.json();
+    const [r,pres]=await Promise.all([
+      fetch('/api/state'),
+      fetch('/probe/pose',{cache:'no-store'}).catch(()=>null)]);
+    const s=await r.json();
+    let poseMap=null;
+    try{ if(pres&&pres.ok){const pj=await pres.json(); poseMap=pj&&pj.pose||null;} }catch(e){}
     const dot=document.getElementById('dot');
     dot.className=s.connected?'ok':'bad';
     document.getElementById('conn').textContent=s.connected?'已连接':'未连接';
@@ -855,6 +860,8 @@ async function poll(){
       '电压(底盘)':battV!=null?(battV+' V'):'—',
       电压原始值:pw.batt_mv!=null?(pw.batt_mv+' mV'):'—',
       '电量(固件)':battP!=null?(battP+' %'):'未知',
+      // 地图上画的是 map 系，这里必须显示 map 系，否则数字和标记对不上。
+      '位置(map)':poseMap?`X ${poseMap.x} Y ${poseMap.y} 朝${poseMap.yaw_deg}°${poseMap.source==='odom'?' (近似)':''}`:'—',
       '位置(odom)':t.pose?`X ${t.pose.x} Y ${t.pose.y} 朝${t.pose.yaw}°`:'—',
       速度:t.pose?`${t.pose.vx||0} m/s ${t.pose.wz||0} rad/s`:'—',
       雷达:t.sensors?`${t.sensors.scan_hz}Hz 最近${t.sensors.scan_min_m}m ${t.sensors.scan_points}点`:'—',

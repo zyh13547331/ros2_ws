@@ -20,6 +20,7 @@ ros2 run cerberus_probe_cpp ros_probe_cpp --host 127.0.0.1 --port 8095
 | GET | `/status` | 建图状态、地图列表、探索进度（透传 `/cerberus/explore/state`） |
 | GET | `/maps` | 已保存地图清单（含 .pgm/.posegraph 是否齐全、mtime） |
 | GET | `/map.png` | 渲染 `/map` 预览（叠加车位姿）。**吃 CPU**，panel 侧已限流 |
+| GET | `/pose` | 车在 **map 系**的位姿（x/y/yaw_deg）+ `/odom` 原始位姿。网页显示位置以它为准 |
 | POST | `/mapping/start` | 起建图（backend/use_task/explore/restore_stack） |
 | POST | `/mapping/stop` | 停建图，可选恢复整机栈 |
 | POST | `/map/save` | 保存当前地图 |
