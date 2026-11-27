@@ -143,6 +143,16 @@ FollowParams load_params(rclcpp::Node & n)
   p.safety_stop = d(n, "safety_stop", 0.35);
   p.max_scan_range = d(n, "max_scan_range", 8.0);
   p.scan_timeout = d(n, "scan_timeout", 1.0);
+  p.safety_min_points = static_cast<int>(d(n, "safety_min_points", 3.0));
+  if (p.safety_min_points < 1) {
+    p.safety_min_points = 1;
+  }
+  p.safety_near_margin = d(n, "safety_near_margin", 0.10);
+  if (p.safety_near_margin < 0.0) {
+    p.safety_near_margin = 0.0;
+  }
+  p.safety_body_half_length = d(n, "safety_body_half_length", 0.1425);
+  p.safety_body_half_width = d(n, "safety_body_half_width", 0.075);
 
   // ---- 丢失 ----
   p.lost_timeout = d(n, "lost_timeout", 2.0);

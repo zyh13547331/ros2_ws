@@ -11,8 +11,9 @@ void MotionGuard::front_clearance(
   bool & fresh) const
 {
   fresh = scan.fresh(now, scan.stamp(), cfg_.scan_timeout);
-  has = scan.nearest_in_window(
-    0.0, cfg_.safety_arc, cfg_.max_scan_range, value);
+  has = scan.nearest_in_window_filtered(
+    0.0, cfg_.safety_arc, cfg_.max_scan_range, cfg_.safety_stop,
+    cfg_.isolation, value);
 }
 
 bool MotionGuard::min_clearance(const ScanView & scan, double & out) const
@@ -22,7 +23,10 @@ bool MotionGuard::min_clearance(const ScanView & scan, double & out) const
   double best = 0.0;
   for (double a : windows) {
     double v = 0.0;
-    if (scan.nearest_in_window(a, cfg_.safety_arc, cfg_.max_scan_range, v)) {
+    if (scan.nearest_in_window_filtered(
+        a, cfg_.safety_arc, cfg_.max_scan_range, cfg_.safety_stop,
+        cfg_.isolation, v))
+    {
       if (!found || v < best) {
         best = v;
         found = true;
@@ -49,13 +53,17 @@ GuardResult MotionGuard::evaluate(
 {
   GuardResult g;
 
-  // ---- 激光两个硬停窗口 ----
+  // ---- 激光两个硬停窗口（已应用孤立点过滤）----
+    // 过滤后：只有孤立近点时值会重算到 gate 之外，返回值仍代表「这个方向
+    // 最近的可靠距离」，所以下面和安全距离的比较逻辑一个字都不用改。
   double forward = 0.0;
-  const bool has_forward = scan.nearest_in_window(
-    0.0, cfg_.safety_arc, cfg_.max_scan_range, forward);
+    const bool has_forward = scan.nearest_in_window_filtered(
+      0.0, cfg_.safety_arc, cfg_.max_scan_range, cfg_.safety_stop,
+      cfg_.isolation, forward);
   double turning = 0.0;
-  const bool has_turning = scan.nearest_in_window(
-    bearing, cfg_.safety_arc, cfg_.max_scan_range, turning);
+    const bool has_turning = scan.nearest_in_window_filtered(
+      bearing, cfg_.safety_arc, cfg_.max_scan_range, cfg_.safety_stop,
+      cfg_.isolation, turning);
 
   bool has_hard = false;
   double hard_min = 0.0;
@@ -97,8 +105,9 @@ GuardResult MotionGuard::evaluate(
 
   // ---- 侧方余量按比例减速 ----
   double wide = 0.0;
-  const bool has_wide = scan.nearest_in_window(
-    0.0, cfg_.safety_arc * 2.4, cfg_.max_scan_range, wide);
+    const bool has_wide = scan.nearest_in_window_filtered(
+      0.0, cfg_.safety_arc * 2.4, cfg_.max_scan_range, cfg_.safety_stop,
+      cfg_.isolation, wide);
 
   const bool has_ref = has_hard || has_wide;
   const double ref = has_hard ? hard_min : wide;

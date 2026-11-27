@@ -117,6 +117,14 @@ struct FollowParams
   double safety_stop = 0.35;
   double max_scan_range = 8.0;
   double scan_timeout = 1.0;
+  // 孤立点过滤：窗口内至少这么多 beam 落在 safety_stop 附近才算真障碍。
+  // 1 = 关闭过滤（回到「单点即否决」的老行为）。
+  int safety_min_points = 3;
+  double safety_near_margin = 0.10;
+  // 车体轮廓（半长 / 半宽）。该矩形内的激光读数视为车载附件丢弃。
+  // <= 0 关闭。默认取自 URDF：0.285/2、0.150/2。
+  double safety_body_half_length = 0.1425;
+  double safety_body_half_width = 0.075;
 
   // ---- 目标丢失 ----
   double lost_timeout = 2.0;

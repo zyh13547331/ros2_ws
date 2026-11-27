@@ -314,6 +314,17 @@ follow_person:
     safety_stop: 0.35
     max_scan_range: 8.0
     scan_timeout: 1.0
+    # 孤立点过滤：扇区内至少这么多条激光落在 safety_stop+near_margin 内，
+    # 才认为前方真的被挡住；单 beam 假回波（悬空排线、反光、水雾）不算。
+    # 1 = 关闭过滤（单点即否决，回归老行为）。
+    safety_min_points: 3
+    # 「近点」判定相对 safety_stop 的放宽量（米）
+    safety_near_margin: 0.10
+    # 车体轮廓（半长 / 半宽，米）。落在这个矩形里的激光读数只可能是车载
+    # 附件（相机排线就在雷达上方），一律丢弃。取自 URDF body_length/2、
+    # body_width/2。设 0 关闭。
+    safety_body_half_length: 0.1425
+    safety_body_half_width: 0.075
 
     # ---- 目标丢失 ----
     # 单帧漏检不算丢，超过这个时长取消 Nav2 目标并停车

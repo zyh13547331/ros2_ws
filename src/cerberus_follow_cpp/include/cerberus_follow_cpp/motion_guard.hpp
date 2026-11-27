@@ -22,6 +22,7 @@ struct GuardConfig
   double obstacle_slow = 0.90;
   double obstacle_interval = 0.10;
   bool obstacle_check = true;
+  IsolationFilter isolation;      // 孤立近点过滤（单 beam 不否决整片区域）
   ObstacleConfig obstacle;
 };
 
@@ -39,7 +40,7 @@ public:
   void configure(const GuardConfig & cfg) {cfg_ = cfg;}
   const GuardConfig & config() const {return cfg_;}
 
-  // 前方最小距离 + 数据新鲜度。
+  // 前方最小距离 + 数据新鲜度。已应用孤立点过滤。
   void front_clearance(
     const ScanView & scan, double now, bool & has, double & value,
     bool & fresh) const;

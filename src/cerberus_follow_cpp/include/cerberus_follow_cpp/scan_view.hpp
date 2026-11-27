@@ -10,6 +10,31 @@
 
 namespace cerberus_follow_cpp
 {
+// 激光回波过滤。
+//
+// 两道独立的口径，解决两个不同的坑：
+//
+// 1) `body_half_length / body_half_width` —— 车体自身的规避。
+//    雷达在车体几何中心，读数只要落在车体轮廓内部，物理上就不可能是外部
+//    障碍，只能是车身附件。实测：相机排线悬在雷达上方，在 −21°~−15° 连续
+//    打了 7 条 0.12m 的 beam，而该角度上车身轮廓延伸到 0.15m —— 全在车里。
+//    按矩形轮廓逐 beam 求交（不是用一个半径）才对：正前方车体伸到 0.1425m，
+//    侧向只有 0.075m，用单一半径会把侧向的真障碍误删。
+//
+// 2) `min_beams` —— 反光、水雾、单点误码会零星打出假近点。窗口内落在
+//    (车体轮廓, safety_stop + near_margin] 的点数少于 min_beams 时降级为
+//    警告，不触发硬停。
+struct IsolationFilter
+{
+  bool enabled = true;
+  int min_beams = 3;          // 窗口内近点数达到这个值才算真障碍
+  double near_margin = 0.10;  // 「近点」的判定放宽量：r < safety_stop + margin
+  // 车体轮廓（半长 / 半宽，米）。<= 0 关闭车体过滤。默认值取自 URDF：
+  // body_length 0.285 / 2 = 0.1425，body_width 0.150 / 2 = 0.075。
+  double body_half_length = 0.1425;
+  double body_half_width = 0.075;
+};
+
 class ScanView
 {
 public:
@@ -35,6 +60,19 @@ public:
   // 用点积即可，不需要逐元素 atan2，也自动处理 ±pi 接缝。
   bool nearest_in_window(
     double center, double half, double max_range, double & out) const;
+
+  // 带孤立点过滤的版本。
+  //
+  // 窗口内落在 (0, gate] 的点数 < filter.min_beams 时，把这些点当作孤立
+  // 异常丢弃，再在窗口内重新求最近距离：
+  //   * 剩下的点都 >= gate  -> 返回 gate 之外的最小值（正常环境里的墙）
+  //   * 剩下的点全都更远/没有 -> 返回 false（前方空）
+  // 这样「一个点在 0.12m」不再把车锁死，而「真的贴近障碍」因为点数多
+  // 依然会被判为 blocked。
+  bool nearest_in_window_filtered(
+    double center, double half, double max_range, double gate,
+    const IsolationFilter & filter, double & out,
+    bool * isolated_only = nullptr) const;
 
   // 某条射线的方向余弦，供调用方做「按 bearing 查窗口」以外的计算。
   size_t size() const {return cos_.size();}

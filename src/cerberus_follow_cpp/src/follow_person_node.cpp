@@ -113,6 +113,11 @@ FollowPersonNode::FollowPersonNode(const rclcpp::NodeOptions & options)
   guard_cfg_.safety_stop = p_.safety_stop;
   guard_cfg_.max_scan_range = p_.max_scan_range;
   guard_cfg_.scan_timeout = p_.scan_timeout;
+  guard_cfg_.isolation.enabled = p_.safety_min_points > 1;
+  guard_cfg_.isolation.min_beams = std::max(1, p_.safety_min_points);
+  guard_cfg_.isolation.near_margin = p_.safety_near_margin;
+  guard_cfg_.isolation.body_half_length = p_.safety_body_half_length;
+  guard_cfg_.isolation.body_half_width = p_.safety_body_half_width;
   guard_cfg_.slow_margin = p_.slow_margin;
   guard_cfg_.obstacle_stop = p_.obstacle_stop;
   guard_cfg_.obstacle_slow = p_.obstacle_slow;
