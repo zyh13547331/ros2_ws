@@ -104,6 +104,10 @@ def generate_launch_description():
         name='cerberus_monitor',
         output='screen',
         parameters=node_params,
+        # 下行报文畸形（云端口径变更、网页直发对象）曾把节点打死，
+        # 而它负责整条遥测上行，一死就等于网页全瞎。让 launch 兜底重启。
+        respawn=True,
+        respawn_delay=2.0,
     )
 
     bridge_node = Node(

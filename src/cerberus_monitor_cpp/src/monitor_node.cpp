@@ -24,6 +24,26 @@
 
 namespace cerberus_monitor_cpp {
 
+namespace {
+
+// 下行报文里的字段取字符串。
+//
+// 不能用 json::value("k", std::string{})：键存在但类型不是字符串时它会抛
+// type_error.302。网页面板的 payload 就是对象，实测直接把 monitor_node 打死，
+// 而它负责全部遥测上行，一死网页就全瞎。这里把非字符串降级成 JSON 文本，
+// 下游 remote_bridge 本来就会 parse 字符串形式的 payload。
+std::string json_text(const nlohmann::json & j, const char * key)
+{
+  const auto it = j.find(key);
+  if (it == j.end() || it->is_null()) {
+    return {};
+  }
+  return it->is_string() ? it->get<std::string>() : it->dump();
+}
+
+}  // namespace
+
+
 class MonitorNode : public rclcpp::Node
 {
 public:
@@ -187,11 +207,11 @@ private:
 
     cerberus_msgs::msg::TaskCommand cmd;
     cmd.header.stamp = now();
-    cmd.task_id = j.value("task_id", std::string{});
-    cmd.command_type = j.value("command_type", std::string{});
-    cmd.target_location = j.value("target_location", std::string{});
-    cmd.order_id = j.value("order_id", std::string{});
-    cmd.payload = j.value("payload", std::string{});
+    cmd.task_id = json_text(j, "task_id");
+    cmd.command_type = json_text(j, "command_type");
+    cmd.target_location = json_text(j, "target_location");
+    cmd.order_id = json_text(j, "order_id");
+    cmd.payload = json_text(j, "payload");
     pub_command_->publish(cmd);
     RCLCPP_INFO(
       get_logger(), "Downlink task_command: id=%s type=%s",
