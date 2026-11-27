@@ -53,9 +53,16 @@ void walk_tensor(
     }
     return;
   }
+  // 【2026-11-27】原来取的是 stride[dim + 1]，整体错一维：
+  // 官方 yolo11n 头的 stride 是 [aligned, W*C*4, C*4, 4]，
+  // 用 stride[dim+1] 会把 x 轴的 80 元素步长错当成 1，
+  // 于是 y*6400 + x*1 + c 三个轴互相重叠 —— 读出来全是垃圾，
+  // 所有 logit 都落在 -25 以下，任何阈值都过不了，
+  // 表现就是"推理正常但永远 0 个检测"。
+  // 正确是第 dim 维自己的 stride：y*6400 + x*80 + c。
   size_t step = 0;
-  if (props.stride[dim + 1] > 0) {
-    step = static_cast<size_t>(props.stride[dim + 1]) / sizeof(float);
+  if (props.stride[dim] > 0) {
+    step = static_cast<size_t>(props.stride[dim]) / sizeof(float);
   } else {
     step = 1;
     for (int d = dim + 1; d < props.validShape.numDimensions; ++d) {
