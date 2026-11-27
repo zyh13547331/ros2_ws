@@ -1,0 +1,39 @@
+# 自主建图（frontier 探索）参数；由 mapping.launch.py 在 explore:=true 时加载。
+#
+# 调参不用重编：改这个文件后重启建图即可（launch 是 symlink-install，
+# config 目录也是软链，改完只要停/起建图）。
+explore_node:
+  ros__parameters:
+    # 话题与坐标
+    map_topic: /map
+    map_frame: map
+    base_frame: base_footprint
+    action_name: navigate_to_pose
+
+    # 只在任务层的 waypoint 模式下发目标：别的模式下 Nav2 的速度会被
+    # mode_manager 当"非激活源"丢掉，车不动却把边界全拉黑。
+    require_mode: waypoint
+
+    # 节奏。/map 的 map_update_interval 是 1 s，1 Hz 刚好；
+    # map_timeout 超过它就判定 slam 挂了，暂停而不是瞎选。
+    tick_period: 1.0
+    map_timeout: 3.0
+
+    # 边界筛选
+    min_frontier_cells: 10      # 0.05 m 下约 0.5 m 长的一段边界，滤掉噪声小尖角
+    min_goal_distance: 0.5      # 太近的边界没意义（原地转两下就探掉了）
+    max_goal_distance: 8.0      # 太远的目标在履带里程计漂移下不划算
+    goal_clearance: 0.20        # 终点离障碍至少这么远（内切半径 0.138 + 余量）
+    switch_hysteresis: 0.20     # 新目标要近 20% 以上才换，防两个等距边界来回摆头
+
+    # 失败处理：门坎、玻璃、家具底下这些"到了也探不出来"的地方，
+    # 不拉黑就会一直原地重规划。
+    goal_timeout: 120.0
+    no_progress_timeout: 30.0
+    progress_epsilon: 0.10
+    blacklist_radius: 0.8
+    blacklist_ttl: 180.0
+    goal_abort_radius: 0.45     # 目标周围这么大范围内没有边界了，就算已被探掉
+
+    # 连续多少轮没有可用边界才算探索结束（防地图刷新抖动误判）
+    finish_confirm_cycles: 5
