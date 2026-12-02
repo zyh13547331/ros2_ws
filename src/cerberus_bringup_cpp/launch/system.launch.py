@@ -82,24 +82,44 @@ def _map_defaults():
         os.path.expanduser('~/ros2_ws/src/cerberus_mapping/maps'),
     ]
 
-    def pick(names, suffix):
-        for name in names:
-            for directory in dirs:
-                path = os.path.join(directory, name + suffix)
-                if os.path.isfile(path):
-                    return path[:-len(suffix)] if suffix else path
-        return ''
+    def newest_complete(primary, companion):
+        """找 primary+companion 都存在的、mtime 最新的前缀（不带扩展名）。
 
-    # 有 .posegraph + .data 的优先（slam_toolbox 只认这一对）
-    posegraphs = []
-    for directory in dirs:
-        if os.path.isdir(directory):
-            posegraphs += [os.path.join(directory, f[:-len('.posegraph')])
-                           for f in sorted(os.listdir(directory))
-                           if f.endswith('.posegraph')]
-    slam_map = next((p for p in posegraphs if os.path.isfile(p + '.data')),
-                    posegraphs[0] if posegraphs else '')
-    return pick(['room_1025', 'room_1029', 'room_1028'], '.yaml'), slam_map
+        为什么不再写死候选名：以前用 pick(['room_1025','room_1029','room_1028'])，
+        这些文件一旦被删掉或改名，默认值就变成空串 —— amcl 分支直接 return，
+        Nav2 静默不起，表现为「没有 map 坐标系」。改成扫目录取最新后，
+        新建的图保存完立刻就会被选中，也不用每次来改代码加名字。
+
+        断链软链接会因 os.path.isfile() 为假被自然排除。
+        时间并列时取 dirs 里靠前的目录（安装目录优先、源码目录兜底）。
+        """
+        best = ''
+        best_mt = -1.0
+        for directory in dirs:
+            if not os.path.isdir(directory):
+                continue
+            for f in os.listdir(directory):
+                if not f.endswith(primary):
+                    continue
+                base = os.path.join(directory, f[:-len(primary)])
+                if not (os.path.isfile(base + primary)
+                        and os.path.isfile(base + companion)):
+                    continue
+                try:
+                    mt = os.path.getmtime(base + primary)
+                except OSError:
+                    continue
+                if mt > best_mt:
+                    best_mt = mt
+                    best = base
+        return best
+
+    # 栅格图必须 yaml+pgm 齐套；位姿图必须 posegraph+data 齐套。
+    # 注意：这里返回 map 的【完整 yaml 路径】，map_server 的 yaml_filename
+    # 不接受不带扩展名的前缀。
+    map_base = newest_complete('.yaml', '.pgm')
+    slam_base = newest_complete('.posegraph', '.data')
+    return (map_base + '.yaml') if map_base else '', slam_base
 
 
 def _monitor_defaults():
@@ -187,16 +207,30 @@ def _setup(context):
 
     bringup = _include('cerberus_bringup_cpp', 'bringup.launch.py', bringup_args)
 
-    # 网页面板的视频源：web_video_server 把 ROS 图像转成 MJPEG。
+    # 网页面板的视频源：cerberus_video_cpp 的 mjpeg_relay 把 ROS 图像转 MJPEG。
     # 不用 ffmpeg 直读 /dev/video0——相机被 OpenNI2 独占，V4L2 节点根本不存在。
+    # 为什么不用 web_video_server：它忽略 fps 参数，而且帧会排队——客户端带宽
+    # 跟不上时队列越积越长，表现为「车都开过去了画面还没到」。mjpeg_relay
+    # 每个连接永远只发最新帧，旧帧直接丢，延迟因此有上界。
     web_video = TimerAction(
         period=monitor_delay,
         actions=[Node(
-            package='web_video_server',
-            executable='web_video_server',
-            name='web_video_server',
+            package='cerberus_video_cpp',
+            executable='mjpeg_relay',
+            name='mjpeg_relay',
             output='screen',
-            parameters=[{'port': int(_value(context, 'web_video_port') or 8090)}],
+            parameters=[{
+                'port': int(_value(context, 'web_video_port') or 8090),
+                'topic': '/camera/color/image_raw',
+                # 10 -> 20：遥控手感的关键。mjpeg_relay 每连接只发最新帧、
+                # 旧帧直接丢（见上面注释），所以提高 fps 不会堆积延迟，
+                # 只是把「按方向键到看见车动」的等待从 100ms 降到 50ms。
+                'fps': int(_value(context, 'web_video_fps') or 20),
+                # 60 -> 55：实测 640x480@q60 单帧 21.9KB / 1.8Mbps，走
+                # Tailscale 中继时会在链路排队；q55 单帧约 17KB，肉眼几乎
+                # 看不出差别，但排队延迟明显下降。
+                'quality': int(_value(context, 'web_video_quality') or 55),
+            }],
             condition=IfCondition(LaunchConfiguration('with_web_video')),
         )],
     )
@@ -299,12 +333,13 @@ def generate_launch_description():
             description='定位后端：slam_toolbox 或 amcl'),
         DeclareLaunchArgument(
             'map', default_value=_map_defaults()[0],
-            description='【amcl 用】地图 yaml。默认取包内/源码目录里存在的那份；'
+            description='【amcl 用】地图 yaml。默认自动挑包内/源码目录里'
+                        '「最新且 .yaml+.pgm 齐套」的那张；'
                         'localization:=slam_toolbox 时本参数被忽略'),
         DeclareLaunchArgument(
             'slam_map', default_value=_map_defaults()[1],
             description='【slam_toolbox 用】posegraph 路径前缀（不带扩展名）。'
-                        '默认自动挑有 .posegraph+.data 的那个'),
+                        '默认自动挑「最新且 .posegraph+.data 齐套」的那个'),
         DeclareLaunchArgument(
             'global_map', default_value='',
             description='【slam_toolbox 用】全局栅格图 yaml，留空则用 '
@@ -381,10 +416,16 @@ def generate_launch_description():
         # ---- 视频（网页面板的 <img>）----
         DeclareLaunchArgument(
             'with_web_video', default_value='true',
-            description='是否启动 web_video_server（MJPEG 视频流，面板视频卡用）'),
+            description='是否启动 mjpeg_relay（低延迟 MJPEG 视频流，面板视频卡用）'),
         DeclareLaunchArgument(
             'web_video_port', default_value='8090',
-            description='web_video_server 端口'),
+            description='mjpeg_relay 端口'),
+        DeclareLaunchArgument(
+            'web_video_fps', default_value='20',
+            description='面板视频帧率。mjpeg_relay 只发最新帧，调高不堆延迟'),
+        DeclareLaunchArgument(
+            'web_video_quality', default_value='55',
+            description='面板视频 JPEG 质量（1-100），越低带宽越小、排队越少'),
 
         OpaqueFunction(function=_setup),
     ])

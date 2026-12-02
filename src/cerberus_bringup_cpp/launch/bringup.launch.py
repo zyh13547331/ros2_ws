@@ -121,9 +121,44 @@ def generate_launch_description():
         os.path.join(mapping_dir, 'maps'),
         os.path.expanduser('~/ros2_ws/src/cerberus_mapping/maps'),
     ]
-    _map_candidates = [os.path.join(d, 'room_1025.yaml') for d in _map_dirs]
-    default_map = next(
-        (p for p in _map_candidates if os.path.isfile(p)), _map_candidates[0])
+
+    def newest_complete(primary, companion):
+        """找 primary+companion 都存在的、mtime 最新的前缀（不带扩展名）。
+
+        为什么不再写死候选名：以前用 pick(['room_1025','room_1029','room_1028'])，
+        这些文件一旦被删掉或改名，默认值就变成空串 —— amcl 分支直接 return，
+        Nav2 静默不起，表现为「没有 map 坐标系」。改成扫目录取最新后，
+        新建的图保存完立刻就会被选中，也不用每次来改代码加名字。
+
+        断链软链接会因 os.path.isfile() 为假被自然排除。
+        时间并列时取 dirs 里靠前的目录（安装目录优先、源码目录兜底）。
+        """
+        best = ''
+        best_mt = -1.0
+        for directory in _map_dirs:
+            if not os.path.isdir(directory):
+                continue
+            for f in os.listdir(directory):
+                if not f.endswith(primary):
+                    continue
+                base = os.path.join(directory, f[:-len(primary)])
+                if not (os.path.isfile(base + primary)
+                        and os.path.isfile(base + companion)):
+                    continue
+                try:
+                    mt = os.path.getmtime(base + primary)
+                except OSError:
+                    continue
+                if mt > best_mt:
+                    best_mt = mt
+                    best = base
+        return best
+
+    # 栅格图必须 yaml+pgm 齐套；位姿图必须 posegraph+data 齐套。
+    # 注意 map 必须是【完整 yaml 路径】：map_server 的 yaml_filename
+    # 不接受不带扩展名的前缀。
+    _map_base = newest_complete('.yaml', '.pgm')
+    default_map = (_map_base + '.yaml') if _map_base else ''
 
     def available_maps():
         """列出两处地图目录里所有 yaml，供报错时提示可选值。"""
@@ -134,12 +169,8 @@ def generate_launch_description():
                           if f.endswith('.yaml')]
         return found
 
-    # slam_toolbox 的 posegraph 前缀（不带扩展名）。和 yaml 地图一样两处都找一遍。
-    # 不能写死 room_1025：那台机器上 room_1025 只有 cartographer 的 .pbstream
-    # 和 map_saver 的 .pgm/.yaml，没有 .posegraph，写死会让默认启动必然回退。
-    # 这里优先挑「真实存在 posegraph 的」那个，择优顺序与 _map_dirs 一致。
-    _slam_candidates = [os.path.join(d, 'room_1025') for d in _map_dirs]
-
+    # slam_toolbox 的 posegraph 前缀（不带扩展名）。规则与 default_map 相同：
+    # 挑最新的、且 .posegraph + .data 都在的那个（缺一个都加载不起来）。
     def _posegraph_prefixes():
         found = []
         for d in _map_dirs:
@@ -149,11 +180,7 @@ def generate_launch_description():
                           if f.endswith('.posegraph')]
         return found
 
-    default_slam_map = next(
-        (p for p in _posegraph_prefixes()
-         if os.path.isfile(p + '.data')),
-        next((p for p in _slam_candidates
-              if os.path.isfile(p + '.posegraph')), _slam_candidates[0]))
+    default_slam_map = newest_complete('.posegraph', '.data')
 
     def available_posegraphs():
         """列出两处地图目录里所有 posegraph 前缀，供报错时提示可选值。"""
@@ -995,8 +1022,9 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'map', default_value=default_map,
             description='【amcl 用】已保存地图的 yaml 路径。非空则 navigation '
-                        '会起 map_server+amcl。默认 room_1025.yaml；路径不存在'
-                        '会报错并跳过导航。localization:=slam_toolbox 时本参数被忽略'),
+                        '会起 map_server+amcl。默认自动挑最新且 .yaml+.pgm 齐套的那张；'
+                        '路径不存在会报错并跳过导航。'
+                        'localization:=slam_toolbox 时本参数被忽略'),
         DeclareLaunchArgument(
             'slam_map', default_value=default_slam_map,
             description='【slam_toolbox 用】posegraph 路径前缀，不带扩展名。'

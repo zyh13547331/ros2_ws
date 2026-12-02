@@ -236,6 +236,12 @@ PAGE = """<!doctype html>
  .grouphd::after{content:"";flex:1;height:1px;background:var(--line)}
  .row{display:grid;gap:16px;grid-template-columns:1fr}
  @media(min-width:820px){.row.c2{grid-template-columns:1fr 1fr}.row.c3{grid-template-columns:1fr 1fr 1fr}}
+ /* 视野（视频 | 地图）是遥控主界面，屏幕矮/窄时单独放宽：
+    两块都是 4:3，并排才省滚动；600px 起就分两列。 */
+ @media(min-width:600px){.row.vision{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+ /* 网格项默认 min-width:auto，内容（视频 URL 输入框等）会把轨道撑歪，
+    必须显式 minmax(0,1fr) 才是严格等宽。 */
+ .row.vision>*{min-width:0}
  .split{display:grid;gap:16px;grid-template-columns:1fr}
  @media(min-width:980px){.split{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
  /* 说明性文字统一成 callout，区别于日志用的等宽 pre */
@@ -277,8 +283,28 @@ PAGE = """<!doctype html>
  .kv b{color:var(--dim);font-weight:500}
  .kv span{font-variant-numeric:tabular-nums}
  .cam{width:100%;border-radius:10px;background:#000;display:block;aspect-ratio:4/3;object-fit:contain;border:1px solid var(--line)}
+ .camwrap{position:relative}
+ .camwrap canvas.ovl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+ .usbar{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+ .uscell{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#0d1117;font:12px/1.35 ui-monospace,monospace;color:var(--dim);text-align:center}
+ .uscell b{display:block;font-size:19px;font-weight:600;color:var(--fg);font-variant-numeric:tabular-nums;margin-top:2px}
+ .uscell.warn{background:#3a1d05;border-color:#b45309;color:#fcd34d}
+ .uscell.warn b{color:#fbbf24}
+ .uscell.danger{background:#3b0d0d;border-color:#b91c1c;color:#fca5a5}
+ .uscell.danger b{color:#f87171}
+ #blindbar{margin-top:8px;padding:8px 10px;border-radius:8px;background:#0d1117;border:1px solid var(--line);font:12px/1.5 ui-monospace,monospace;color:var(--dim)}
+ #blindbar.warn{background:#3a1d05;border-color:#b45309;color:#fde68a}
+ #blindbar.danger{background:#3b0d0d;border-color:#b91c1c;color:#fecaca}
+ #blindbar b{color:inherit}
  .camrow{display:flex;gap:8px;margin-top:8px}
- .camrow input{flex:1;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg);font:12px/1 ui-monospace,monospace}
+ /* 地图卡顶部的后端下拉 + 三个开关：并排两列时这一行放不下，
+    必须允许换行，否则整页横向溢出。 */
+ .mapopt{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-bottom:8px}
+ .mapopt select{flex:1 1 100%;min-width:0}
+ .mapopt label{white-space:nowrap}
+ /* flex:1 的 input 默认 min-width:auto（约 20 字符宽），两列布局下会把
+    同一行的按钮顶出容器，必须压到 0 才能真正收缩。 */
+ .camrow input{flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg);font:12px/1 ui-monospace,monospace}
  .camrow button{width:auto;margin:0;padding:8px 12px;font-size:13px}
  .goalrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:2px 0 8px}
  .goalrow input{width:100%;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg);font:12px/1 ui-monospace,monospace}
@@ -329,6 +355,16 @@ PAGE = """<!doctype html>
  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
  .vstate .txt{font-size:14px;font-weight:600}
  .vstate .cd{margin-left:auto;font:13px/1 ui-monospace,monospace;color:var(--warn)}
+ /* 麦克风电平条：现场"叫不醒"先看这里有没有反应 */
+ .micbar{margin-top:8px;font:11px/1.4 ui-monospace,monospace;color:var(--dim)}
+ .micbar .track{position:relative;height:8px;border-radius:4px;background:#11151d;
+   border:1px solid var(--line);overflow:hidden;margin-top:3px}
+ .micbar .fill{position:absolute;left:0;top:0;bottom:0;width:0%;background:#22c55e;transition:width .12s linear}
+ .micbar .fill.mid{background:#eab308}
+ .micbar .fill.hot{background:#ef4444}
+ .micbar .peak{position:absolute;top:0;bottom:0;width:2px;background:#e5e7eb;opacity:.85}
+ .micbar .row{display:flex;justify-content:space-between;gap:8px}
+ .micbar b{color:var(--fg);font-weight:600}
  .vlog{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto}
  .vlog .row{display:flex;align-items:baseline;gap:8px;font-size:13px;padding:4px 2px;
   border-bottom:1px solid var(--line)}
@@ -360,6 +396,51 @@ PAGE = """<!doctype html>
  .sayact button{margin:0;white-space:nowrap;min-width:72px}
  .sayact button:disabled{opacity:.5;cursor:not-allowed}
  .vlog .row.say .said{color:#ffe8a3}
+/* ---------- 点位（POI）列表 ---------- */
+.poihd{display:flex;align-items:center;gap:6px;margin:10px 0 6px}
+.poiht{font-size:12px;color:var(--dim);letter-spacing:.5px;flex:1}
+.poihd button{width:auto;margin:0;padding:4px 10px;font-size:12px;border-radius:8px}
+.poihd .poiadd{color:#9ec1ff;border-color:#2f4670;background:#182236}
+.poihd .poiadd:hover{background:#1e2b44;border-color:#3d5a8c}
+.poirow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;
+  border:1px solid transparent;transition:background .12s,border-color .12s}
+.poirow:hover{background:#1a2130}
+.poirow.sel{background:#1d2637;border-color:#3d5a8c}
+.poinm{flex:1;min-width:0;cursor:pointer;font-size:12.5px;display:flex;align-items:center;gap:6px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.poidot{width:8px;height:8px;border-radius:50%;background:#8fa4c8;flex:none;
+  box-shadow:0 0 0 2px rgba(143,164,200,.18)}
+.poidot.sel{background:#ffc83c;box-shadow:0 0 0 2px rgba(255,200,60,.25)}
+.poicd{color:#5f6b80;font-size:11px;font-family:ui-monospace,monospace;margin-left:2px}
+.poiact{display:flex;gap:4px;flex:none;opacity:.35;transition:opacity .12s}
+.poirow:hover .poiact,.poirow.sel .poiact{opacity:1}
+.poiact button{width:auto;margin:0;padding:3px 8px;font-size:11.5px;border-radius:7px;
+  background:#1c2331;border:1px solid #2d3446;color:var(--fg)}
+.poiact button:hover{background:#243044;border-color:#3d5a8c}
+.poiact button.del:hover{background:#3a1f1f;border-color:#7a3030;color:#ff8b80}
+
+/* ---------- 通用弹窗 ---------- */
+.dlgmask{display:none;position:fixed;inset:0;background:rgba(4,6,10,.62);
+  z-index:200;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+.dlgbox{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 12px 40px rgba(0,0,0,.55);width:min(360px,92vw);padding:0;overflow:hidden}
+.dlghd{display:flex;align-items:center;padding:14px 16px 10px;font-size:14px;font-weight:600}
+.dlghd span:first-child{flex:1}
+.dlgx{cursor:pointer;color:var(--dim);font-size:20px;line-height:1;padding:0 4px}
+.dlgx:hover{color:var(--fg)}
+.dlgrow{display:flex;align-items:center;gap:10px;padding:6px 16px}
+.dlgrow label{width:64px;flex:none;font-size:12px;color:var(--dim)}
+.dlgrow input{flex:1;min-width:0;padding:8px 10px;border-radius:8px;
+  border:1px solid #2d3446;background:#11161f;color:var(--fg);font-size:13px}
+.dlgrow input:focus{outline:none;border-color:#3d5a8c;background:#141b26}
+.dlgcoord{font-family:ui-monospace,monospace;font-size:12px;color:#9aa7bd}
+.dlgf{display:flex;gap:8px;padding:14px 16px 16px;justify-content:flex-end}
+.dlgf button{width:auto;margin:0;padding:8px 18px;font-size:13px;border-radius:9px}
+.dlgf .ghost{background:#1a2130;border:1px solid #2d3446;color:var(--fg)}
+.dlgf .ghost:hover{background:#222b3c}
+.dlgf .go{background:#2b5fd9;border:1px solid #3d6fe0;color:#fff}
+.dlgf .go:hover{background:#366ae0}
+
 </style></head><body>
 <header><div id="dot" class="bad"></div><b>Cerberus</b><span id="conn" class="badge">连接中…</span>
 <span style="flex:1"></span><span id="mode" class="badge">模式 —</span></header>
@@ -410,6 +491,125 @@ PAGE = """<!doctype html>
   </div>
  </section>
  <section class="group">
+  <h2 class="grouphd">视野</h2>
+  <div class="row c2 vision">
+   <section class="card"><h2>视频</h2>
+    <div class="camwrap">
+     <canvas class="cam" id="camcv" width="320" height="240"></canvas>
+     <canvas class="ovl" id="camovl"></canvas>
+    </div>
+    <div id="camstate" style="font:12px ui-monospace,monospace;color:var(--dim);margin-top:4px">未连接</div>
+    <div id="blindbar">四周：等待雷达数据…</div>
+    <div class="usbar">
+     <div class="uscell" id="usL">左前 45°<b>—</b></div>
+     <div class="uscell" id="usC">正前<b>—</b></div>
+     <div class="uscell" id="usR">右前 45°<b>—</b></div>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:8px">
+     <button id="q_low" style="margin:0" onclick="setCam('low')">流畅 240p8</button>
+     <button id="q_mid" style="margin:0" onclick="setCam('mid')">标准 360p12</button>
+     <button id="q_high" style="margin:0" onclick="setCam('high')">高清 480p20</button>
+    </div>
+    <div class="camrow">
+     <input id="camurl" value="">
+     <button onclick="camReconnect()">重连</button>
+    </div>
+    <pre class="note">画面外圈是 360° 激光的实时距离环（越红越近），车头方向朝上；上方三格是车头前脸的超声波，能抓到激光下限 0.1m 以内的贴脸距离。数据走探针 /scan.json，与视频链路互不影响，视频卡住时告警照常更新。</pre>
+   </section>
+   <section class="card"><h2>建图 / 地图</h2>
+    <div class="mapopt">
+     <select id="mapBackend" style="flex:1;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg)">
+      <option value="slam_toolbox">slam_toolbox（可保存/定位）</option>
+      <option value="cartographer">cartographer（畸变更好）</option>
+     </select>
+     <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:4px">
+      <input type="checkbox" id="mapTask" checked>遥控</label>
+     <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:4px" title="车自己按未探索边界(frontier)建图：额外拉起 Nav2，任务层固定 waypoint，探完原地停车等你点保存。只支持 slam_toolbox">
+      <input type="checkbox" id="mapExplore">自主探索</label>
+     <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:4px" title="建图会先停开机自启的整机栈(cerberus-stack)，停止建图后自动拉起">
+      <input type="checkbox" id="mapRestore">建图后恢复整机栈</label>
+    </div>
+    <div style="display:flex;gap:8px">
+     <button class="go" id="mapStart" onclick="mapStart()">开始建图</button>
+     <button class="stop" id="mapStop" onclick="mapStop()">停止建图</button>
+    </div>
+    <div id="mapstat" style="font:12px/1.5 ui-monospace,monospace;color:var(--dim);margin:8px 0"></div>
+    <div class="camrow"><input id="saveName" placeholder="地图名 room_1122_1530"><button onclick="saveMap()">保存</button></div>
+    <div id="mapwrap" style="position:relative;margin-top:8px;line-height:0">
+     <img id="mapcv" alt="暂无地图" style="width:100%;border-radius:10px;background:#0a0c11;display:block;aspect-ratio:4/3;object-fit:contain;border:1px solid var(--line);cursor:crosshair" src="">
+     <div id="mapcardmark" style="position:absolute;display:none;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid #ffc83c;border-radius:50%;box-shadow:0 0 0 1px #000;pointer-events:none"></div>
+     <canvas id="mappoi" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></canvas>
+     <canvas id="maprobot" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></canvas>
+    </div>
+    <div id="mapcardpos" style="font:12px/1.6 ui-monospace,monospace;color:var(--dim);margin:4px 0">在图上移动读坐标，点击锁定；双击放大</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+     <button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="mapCardToGoal()">填入导航目标</button>
+     <button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="mapCardToInitPose()">填入初始位姿</button>
+     <button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="openMapBig()">全屏</button>
+    </div>
+    <div class="poihd">
+      <span class="poiht">点位</span>
+      <button class="poiadd" onclick="poiStartAdd()" title="先在图上点位置，再点这里加名字">＋ 加点位</button>
+      <button onclick="poiReload()" title="从车端重新读取">↻</button>
+    </div>
+    <div id="poilist"></div>
+    <pre id="maplist" style="max-height:140px"></pre>
+    <div class="camrow" style="margin-top:6px">
+      <span style="color:var(--dim);font-size:12px">初始位姿</span>
+      <input id="ipX" type="number" step="0.01" placeholder="X" style="width:66px">
+      <input id="ipY" type="number" step="0.01" placeholder="Y" style="width:66px">
+      <input id="ipYaw" type="number" step="1" placeholder="朝向°" style="width:72px">
+      <button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="fillInitPose()">填当前</button>
+      <button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="setInitPose()">下发</button>
+    </div>
+    <div class="small">定位偏了用：填地图系 X/Y/朝向再下发，等价 RViz 的 2D Pose Estimate。</div>
+   </section>
+   <div id="poiDlg" class="dlgmask">
+    <div class="dlgbox">
+     <div class="dlghd"><span id="poiDlgTitle">新增点位</span>
+      <span class="dlgx" onclick="poiDlgClose()">×</span></div>
+     <div class="dlgrow"><label>名称</label>
+      <input id="poiName" placeholder="柜台" maxlength="32"></div>
+     <div class="dlgrow"><label>语音别名</label>
+      <input id="poiAlias" placeholder="前台 收银台（空格分隔，可留空）"></div>
+     <div class="dlgrow"><label>位置</label>
+      <span id="poiCoord" class="dlgcoord">—</span></div>
+     <div class="dlgf" >
+      <button class="ghost" onclick="poiDlgClose()">取消</button>
+      <button class="go" onclick="poiDlgOk()">保存</button>
+     </div>
+    </div>
+   </div>
+  </div>
+ </section>
+ <section class="group">
+  <h2 class="grouphd">遥测与语音</h2>
+  <div class="row c2">
+   <section class="card"><h2>语音助手</h2>
+    <div class="vstate idle" id="vstate">
+     <span class="lamp"></span><span class="txt" id="vstatetxt">待唤醒</span>
+     <span class="cd" id="vcd"></span>
+    </div>
+    <div class="micbar">
+     <div class="row"><span>麦克风 <b id="micrms">—</b></span><span id="micinfo">等待电平…</span></div>
+     <div class="track"><div class="fill" id="micfill"></div><div class="peak" id="micpeak" style="left:0"></div></div>
+    </div>
+    <div class="vlog" id="vlog"><div class="empty">说「乐乐」唤醒，再下指令</div></div>
+    <div class="sayrow">
+     <textarea id="saytext" rows="3" maxlength="200"
+            placeholder="输入要车上喇叭念的话（Enter 发送，Shift+Enter 换行）"
+            onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendSay();}"></textarea>
+     <div class="sayact">
+      <span class="cnt" id="saycnt">0/200</span>
+      <button id="saybtn" onclick="sendSay()">播报</button>
+     </div>
+    </div>
+    <pre class="note">先喊「乐乐」，听到「乐乐在呢」后 6 秒内说指令才执行（跟随/停止/急停/接管/导航）。窗口外的话只记录不动作。上面输入框可让人工直接接管喇叭说话（急停/接管期间也能用）。</pre>
+   </section>
+   <section class="card"><h2>状态</h2><div class="kv" id="tele"></div></section>
+  </div>
+ </section>
+ <section class="group">
   <h2 class="grouphd">整机与负载</h2>
   <div class="split">
    <section class="card"><h2>模块开关</h2>
@@ -454,87 +654,16 @@ PAGE = """<!doctype html>
   </div>
  </section>
  <section class="group">
-  <h2 class="grouphd">画面与遥测</h2>
-  <div class="row c3">
-   <section class="card"><h2>语音助手</h2>
-    <div class="vstate idle" id="vstate">
-     <span class="lamp"></span><span class="txt" id="vstatetxt">待唤醒</span>
-     <span class="cd" id="vcd"></span>
-    </div>
-    <div class="vlog" id="vlog"><div class="empty">说「乐乐」唤醒，再下指令</div></div>
-    <div class="sayrow">
-     <textarea id="saytext" rows="3" maxlength="200"
-            placeholder="输入要车上喇叭念的话（Enter 发送，Shift+Enter 换行）"
-            onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendSay();}"></textarea>
-     <div class="sayact">
-      <span class="cnt" id="saycnt">0/200</span>
-      <button id="saybtn" onclick="sendSay()">播报</button>
-     </div>
-    </div>
-    <pre class="note">先喊「乐乐」，听到「乐乐在呢」后 6 秒内说指令才执行（跟随/停止/急停/接管/导航）。窗口外的话只记录不动作。上面输入框可让人工直接接管喇叭说话（急停/接管期间也能用）。</pre>
-   </section>
-   <section class="card"><h2>视频</h2>
-    <img class="cam" id="cam" alt="视频流未连接" src="">
-    <div style="display:flex;gap:6px;margin-top:8px">
-     <button id="q_low" style="margin:0" onclick="setCam('low')">流畅 240p8</button>
-     <button id="q_mid" style="margin:0" onclick="setCam('mid')">标准 360p12</button>
-     <button id="q_high" style="margin:0" onclick="setCam('high')">高清 480p20</button>
-    </div>
-    <div class="camrow">
-     <input id="camurl" value="">
-     <button onclick="camReconnect()">重连</button>
-    </div>
-    <pre class="note">视频走 web_video_server(:8090)直连相机话题，与遥控(MQTT)是两条独立链路，互不影响。延迟主要看板子 CPU：整机栈满载时编码排队，选"流畅"最跟手。</pre>
-   </section>
-   <section class="card"><h2>状态</h2><div class="kv" id="tele"></div></section>
-  </div>
- </section>
- <section class="group">
-  <h2 class="grouphd">建图与系统</h2>
+  <h2 class="grouphd">系统</h2>
   <div class="row c2">
-   <section class="card"><h2>建图 / 地图</h2>
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-     <select id="mapBackend" style="flex:1;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg)">
-      <option value="slam_toolbox">slam_toolbox（可保存/定位）</option>
-      <option value="cartographer">cartographer（畸变更好）</option>
-     </select>
-     <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:4px">
-      <input type="checkbox" id="mapTask" checked>遥控</label>
-     <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:4px" title="车自己按未探索边界(frontier)建图：额外拉起 Nav2，任务层固定 waypoint，探完原地停车等你点保存。只支持 slam_toolbox">
-      <input type="checkbox" id="mapExplore">自主探索</label>
-     <label style="font-size:12px;color:var(--dim);display:flex;align-items:center;gap:4px" title="建图会先停开机自启的整机栈(cerberus-stack)，停止建图后自动拉起">
-      <input type="checkbox" id="mapRestore">建图后恢复整机栈</label>
-    </div>
-    <div style="display:flex;gap:8px">
-     <button class="go" id="mapStart" onclick="mapStart()">开始建图</button>
-     <button class="stop" id="mapStop" onclick="mapStop()">停止建图</button>
-    </div>
-    <div id="mapstat" style="font:12px/1.5 ui-monospace,monospace;color:var(--dim);margin:8px 0"></div>
-    <div class="camrow"><input id="saveName" placeholder="地图名 room_1122_1530"><button onclick="saveMap()">保存</button></div>
-    <img id="mapcv" alt="暂无地图" style="width:100%;border-radius:10px;background:#0a0c11;margin-top:8px;display:block;aspect-ratio:4/3;object-fit:contain;border:1px solid var(--line);cursor:zoom-in" src="" onclick="openMapBig()">
-    <div class="small">点地图可放大查看</div>
-    <pre id="maplist" style="max-height:140px"></pre>
-    <div class="camrow" style="margin-top:6px">
-      <span style="color:var(--dim);font-size:12px">初始位姿</span>
-      <input id="ipX" type="number" step="0.01" placeholder="X" style="width:66px">
-      <input id="ipY" type="number" step="0.01" placeholder="Y" style="width:66px">
-      <input id="ipYaw" type="number" step="1" placeholder="朝向°" style="width:72px">
-      <button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="fillInitPose()">填当前</button>
-      <button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="setInitPose()">下发</button>
-    </div>
-    <div class="small">定位偏了用：填地图系 X/Y/朝向再下发，等价 RViz 的 2D Pose Estimate。</div>
-   </section>
    <section class="card"><h2>系统总览</h2>
     <div class="kv" id="sys"></div>
     <button style="margin-top:8px" onclick="loadSystem(true)">刷新清单</button>
     <details><summary style="cursor:pointer;font-size:12px;color:var(--dim);margin-top:8px">节点 / 话题 / 服务</summary>
      <pre id="syslist" style="max-height:260px"></pre></details>
    </section>
-  </div>
- </section>
- <section class="group">
-  <h2 class="grouphd">日志</h2>
   <section class="card"><h2>回执 / 事件</h2><pre id="log"></pre></section>
+  </div>
  </section>
 </main>
 <script>
@@ -825,29 +954,280 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('blur',()=>stopTimer());
 window.addEventListener('focus',()=>{ poll(); });
-// 视频默认降分辨率 + 限帧：web_video_server 按全尺寸 640x480@30 软编码要吃
-// ~50% CPU（板子 8 核但 load 20+），降到 480x360@12 后画面延迟明显下降、
-// 编码开销减半。需要看清细节时手动改回 640 或调高质量。
-// 三档预设：延迟优先选"流畅"，看清细节选"高清"（更吃板子 CPU）。
+// 视频：自己用 fetch 读 MJPEG 流，只解最新一帧。
+// 为什么不用 <img src="...mjpeg">：浏览器会持续缓冲，而且流断掉后还停在最后一帧，
+// 看起来就像「车都开过去了画面还没到」。这里每轮只保留最后一张完整 JPEG，
+// 积压的旧帧直接丢掉；断开或无新帧时自动重连，所以延迟始终有上界。
 const CAM_PRESETS={
-  low:`http://${location.hostname}:8090/stream?topic=/camera/color/image_raw&type=mjpeg&quality=45&width=320&height=240&fps=8`,
-  mid:`http://${location.hostname}:8090/stream?topic=/camera/color/image_raw&type=mjpeg&quality=55&width=480&height=360&fps=12`,
-  high:`http://${location.hostname}:8090/stream?topic=/camera/color/image_raw&type=mjpeg&quality=70&width=640&height=480&fps=20`};
+  low:`http://${location.hostname}:8090/stream?type=mjpeg&topic=/camera/color/image_raw&quality=45&width=320&height=240&fps=8`,
+  mid:`http://${location.hostname}:8090/stream?type=mjpeg&topic=/camera/color/image_raw&quality=55&width=480&height=360&fps=12`,
+  high:`http://${location.hostname}:8090/stream?type=mjpeg&topic=/camera/color/image_raw&quality=70&width=640&height=480&fps=20`};
 let camKey='mid';
+let camAbort=null, camRetry=null, camLastFrame=0, camDecoding=false, camPending=null;
+function camStatus(t){
+  const el=document.getElementById('camstate');
+  if(el)el.textContent=t;
+}
+// 从后往前找字节序列，用来定位缓冲区里最后一张完整 JPEG
+function camFindLast(arr,pat,from){
+  const end=(from===undefined)?arr.length:from;
+  for(let i=end-pat.length;i>=0;i--){
+    let ok=true;
+    for(let j=0;j<pat.length;j++){if(arr[i+j]!==pat[j]){ok=false;break;}}
+    if(ok)return i;
+  }
+  return -1;
+}
+// 只解最新帧：解码期间新来的帧只更新 camPending，旧的直接被覆盖
+function camDraw(bytes){
+  camPending=bytes;
+  if(camDecoding)return;
+  camDecoding=true;
+  (async()=>{
+    while(camPending){
+      const b=camPending; camPending=null;
+      try{
+        const bmp=await createImageBitmap(new Blob([b],{type:'image/jpeg'}));
+        const cv=document.getElementById('camcv');
+        if(!cv)return;
+        if(cv.width!==bmp.width||cv.height!==bmp.height){cv.width=bmp.width;cv.height=bmp.height;}
+        cv.getContext('2d').drawImage(bmp,0,0);
+        camLastFrame=Date.now();
+        // 只在视频尺寸变化时重铺告警环。每帧都重画整圈是白烧 CPU：
+        // 环的数据 150ms 才更新一次，重画 12 次画面一模一样。
+        if(ovW!==bmp.width||ovH!==bmp.height){ovW=bmp.width;ovH=bmp.height;drawBlind();}
+        if(bmp.close)bmp.close();
+      }catch(e){}
+    }
+    camDecoding=false;
+  })();
+}
+// ============ 四周盲区：360° 激光距离环 + 车头超声波 ============
+// 数据来自探针 /scan.json（本地 HTTP，不走 MQTT 的 2s 遥测节流），
+// 视频卡住时这里照常更新 —— 遥控最需要的正是"周围有没有东西"。
+const BLIND_WARN=0.6, BLIND_DANGER=0.3;   // 米
+const BLIND_MAX=2.0;                       // 环上最大量程，超出的画在最外圈淡色
+let blindData=null, blindAt=0, blindTimer=null, blindBusy=false;
+let ovW=0, ovH=0;   // overlay 上次按哪个尺寸画的
+
+// 8 个方向的中文名与索引（索引 0 = 正前，逆时针，与 scan BINS 的角度顺序对应）
+const DIR8=['前','左前','左','左后','后','右后','右','右前'];
+
+function blindColor(d){
+  if(d==null)return 'rgba(120,130,150,0.25)';
+  if(d<BLIND_DANGER)return '#ef4444';
+  if(d<BLIND_WARN)return '#f59e0b';
+  if(d<1.0)return '#eab308';
+  return 'rgba(120,130,150,0.55)';
+}
+
+// 把 bins 折成 8 个方向的最小值（环上的格子数通常远多于 8）
+function blindSectors(bins,angleMin,angleMax){
+  const n=bins.length; if(!n)return [];
+  const span=(angleMax-angleMin)||(2*Math.PI);
+  const out=new Array(8).fill(null);
+  for(let i=0;i<n;i++){
+    const v=bins[i]; if(v==null)continue;
+    // 该格中心角，直接用 ROS 角度归一化：不能减去 angle_min，
+    // 本雷达 angle_min=-pi，减掉等于把整圈方向旋转 180 度（右前会被报成左后）。
+    // ROS 惯例：0=正前，逆时针为正（+pi/2 是左）。
+    let a=angleMin+(i+0.5)/n*span;
+    a=((a%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+    const k=Math.round(a/(2*Math.PI)*8)%8;
+    if(out[k]==null||v<out[k])out[k]=v;
+  }
+  return out;
+}
+
+function drawBlind(){
+  const cv=document.getElementById('camcv'), ov=document.getElementById('camovl');
+  if(!cv||!ov)return;
+  // overlay 尺寸跟随视频画布的真实像素，避免拉伸糊掉
+  if(ov.width!==cv.width||ov.height!==cv.height){ov.width=cv.width;ov.height=cv.height;}
+  ovW=cv.width; ovH=cv.height;
+  const g=ov.getContext('2d');
+  g.clearRect(0,0,ov.width,ov.height);
+  if(!blindData)return;
+
+  const W=ov.width,H=ov.height;
+  const cx=W/2, cy=H/2;
+  const R=Math.min(W,H)/2-6;          // 环半径
+  const rin=R*0.78;                    // 环内边（画成有厚度的扇形带）
+
+  const bins=blindData.bins||[];
+  const n=bins.length;
+  if(n){
+    const span=(blindData.angle_max-blindData.angle_min)||(2*Math.PI);
+    // 每个格子画一个扇形；车头朝上 = 角度 0 在 -90°，逆时针（角度增大往左）
+    for(let i=0;i<n;i++){
+      const v=bins[i];
+      // bins 是从 angle_min 开始按增量排的，画的时候直接用绝对角度，
+      // 不要再叠加任何偏移（旋转量与 blindSectors 保持一致）。
+      const a0=blindData.angle_min+i/n*span;
+      const a1=a0+span/n;
+      g.beginPath();
+      // canvas 角度顺时针为正，ROS 角度逆时针为正 => 取负
+      g.arc(cx,cy,rin,-90*Math.PI/180-a1,-90*Math.PI/180-a0);
+      g.arc(cx,cy,R,-90*Math.PI/180-a0,-90*Math.PI/180-a1,true);
+      g.closePath();
+      if(v==null){
+        g.fillStyle='rgba(120,130,150,0.10)';
+      }else{
+        // 越近越红：把距离映射成透明度，近距离满不透明
+        const d=Math.min(v,BLIND_MAX);
+        const alpha=0.25+0.7*(1-d/BLIND_MAX);
+        g.globalAlpha=Math.max(0.2,Math.min(0.95,alpha));
+        g.fillStyle=blindColor(v);
+      }
+      g.fill();
+      g.globalAlpha=1;
+    }
+  }
+
+  // 车体（三角形，指向正前）
+  g.beginPath();
+  const bw=R*0.16, bl=R*0.26;
+  g.moveTo(cx,cy-bl);
+  g.lineTo(cx-bw,cy+bl);
+  g.lineTo(cx+bw,cy+bl);
+  g.closePath();
+  g.fillStyle='rgba(56,189,248,0.85)';
+  g.fill();
+  g.strokeStyle='rgba(255,255,255,0.8)';
+  g.lineWidth=Math.max(1,W/320);
+  g.stroke();
+
+  // 8 个方向的距离文字，只标有读数的
+  const secs=blindSectors(bins,blindData.angle_min,blindData.angle_max);
+  g.font=`600 ${Math.max(9,Math.round(W/32))}px ui-monospace,monospace`;
+  g.textAlign='center'; g.textBaseline='middle';
+  for(let k=0;k<8;k++){
+    const d=secs[k]; if(d==null)continue;
+    if(d>BLIND_MAX*1.6)continue;      // 太远的不标，避免糊一圈
+    const ang=-Math.PI/2 - k/8*2*Math.PI;   // k=0 正前(上)，逆时针
+    const rr=R*0.52;
+    const x=cx+Math.cos(ang)*rr, y=cy+Math.sin(ang)*rr;
+    g.fillStyle='rgba(0,0,0,0.55)';
+    g.fillText(d.toFixed(1),x,y+0.5);
+    g.fillStyle=blindColor(d);
+    g.fillText(d.toFixed(1),x,y);
+  }
+}
+
+function blindUpdate(){
+  if(!blindData)return;
+  const secs=blindSectors(blindData.bins||[],blindData.angle_min,blindData.angle_max);
+  const bar=document.getElementById('blindbar');
+  const named=[];
+  let worst=null,worstK=-1;
+  for(let k=0;k<8;k++){
+    if(secs[k]!=null&&(worst==null||secs[k]<worst)){worst=secs[k];worstK=k;}
+  }
+  if(bar){
+    if(!blindData.fresh){
+      bar.className='';
+      bar.innerHTML='四周：<b>雷达无数据</b>（'+((blindData.age_s==null)?'从未收到':blindData.age_s+'s 前')+'）';
+    }else if(worst==null){
+      bar.className='';
+      bar.innerHTML='四周：2m 内无遮挡';
+    }else{
+      // 最近的两三个方向列出来，遥控时最想知道"哪边近"
+      const order=secs.map((d,k)=>[k,d]).filter(x=>x[1]!=null)
+                      .sort((a,b)=>a[1]-b[1]).slice(0,3);
+      const txt=order.map(([k,d])=>DIR8[k]+' '+d.toFixed(2)+'m').join('   ');
+      bar.className=(worst<BLIND_DANGER)?'danger':(worst<BLIND_WARN?'warn':'');
+      bar.innerHTML='四周最近：<b>'+txt+'</b>';
+    }
+  }
+  // 车头三路超声波
+  const us=blindData.ultrasonic||[];
+  const ids=['usL','usC','usR'];
+  for(let i=0;i<3;i++){
+    const el=document.getElementById(ids[i]); if(!el)continue;
+    const b=el.querySelector('b');
+    const v=us[i];
+    if(v==null){b.textContent='—';el.className='uscell';continue;}
+    b.textContent=v.range.toFixed(2)+'m';
+    el.className='uscell'+(v.range<0.35?' danger':(v.range<0.8?' warn':''));
+  }
+}
+
+async function blindTick(){
+  if(blindBusy)return;
+  blindBusy=true;
+  try{
+    const r=await probeGet('/scan.json?sectors=96');   // 96 格 ≈ 3.75°一个，够细
+    blindData=r; blindAt=Date.now();
+    blindUpdate(); drawBlind();
+  }catch(e){
+    const bar=document.getElementById('blindbar');
+    if(bar&&Date.now()-blindAt>1500){bar.className='danger';bar.innerHTML='四周：<b>探针不可达</b>';}
+  }finally{blindBusy=false;}
+}
+
+function blindStart(){
+  if(blindTimer)return;
+  blindTick();
+  blindTimer=setInterval(blindTick,150);   // 6~7Hz，跟雷达 8.5Hz 基本同步
+}
+
+function camStop(){
+  if(camAbort){try{camAbort.abort();}catch(e){} camAbort=null;}
+  if(camRetry){clearTimeout(camRetry);camRetry=null;}
+}
+async function camRun(){
+  const u=(document.getElementById('camurl').value||CAM_PRESETS[camKey]).trim();
+  camStop();
+  const ac=new AbortController(); camAbort=ac;
+  camLastFrame=Date.now();
+  camStatus('连接中…');
+  try{
+    const res=await fetch(u+(u.indexOf('?')<0?'?':'&')+'_='+Date.now(),
+                          {signal:ac.signal,cache:'no-store'});
+    if(!res.ok||!res.body)throw new Error('HTTP '+res.status);
+    camStatus('已连接');
+    const reader=res.body.getReader();
+    let buf=new Uint8Array(0);
+    for(;;){
+      const r=await reader.read();
+      if(r.done)break;
+      const v=r.value;
+      const nb=new Uint8Array(buf.length+v.length);
+      nb.set(buf,0); nb.set(v,buf.length); buf=nb;
+      const eoi=camFindLast(buf,[0xFF,0xD9]);
+      if(eoi<0){
+        if(buf.length>4*1024*1024)buf=new Uint8Array(0);   // 防止半截帧把缓冲撑爆
+        continue;
+      }
+      const soi=camFindLast(buf,[0xFF,0xD8,0xFF],eoi);
+      if(soi>=0)camDraw(buf.slice(soi,eoi+2));
+      buf=(eoi+2<buf.length)?buf.slice(eoi+2):new Uint8Array(0);
+    }
+  }catch(e){
+    if(e&&e.name==='AbortError')return;
+    camStatus('断开：'+((e&&e.message)||e));
+  }
+  if(camAbort===ac){
+    camAbort=null;
+    camStatus('重连中…');
+    camRetry=setTimeout(camRun,800);
+  }
+}
 function setCam(k){
   camKey=k||camKey;
-  const u=CAM_PRESETS[camKey];
-  document.getElementById('camurl').value=u;
-  document.getElementById('cam').src=u+'#'+Date.now();
+  document.getElementById('camurl').value=CAM_PRESETS[camKey];
   ['low','mid','high'].forEach(x=>{const b=document.getElementById('q_'+x);
     if(b)b.style.borderColor=x===camKey?'var(--accent)':'#2d3446';});
+  camRun();
 }
-// "重连"：用输入框里的当前 URL（可手改话题/分辨率），不回到预设
-function camReconnect(){
-  const u=(document.getElementById('camurl').value||CAM_PRESETS[camKey]).trim();
-  document.getElementById('cam').src=u+'#'+Date.now();
-}
+// "重连"：用输入框里的当前 URL（可手改分辨率/画质），不回到预设
+function camReconnect(){ camRun(); }
+// 看门狗：4 秒收不到新帧就重连（服务重启、切网络后能自愈）
+setInterval(()=>{
+  if(camAbort&&Date.now()-camLastFrame>4000){camStatus('无新帧，重连…');camRun();}
+},2000);
 setCam('mid');
+blindStart();
 
 // ---- 任务模式按钮：点击切换，当前模式高亮 ----
 // follow 用 follow.start（会打开视觉白名单），其余直接 mode.set。
@@ -872,6 +1252,37 @@ document.querySelectorAll('#modes button').forEach(btn=>{
   });
 });
 let last='';
+// 麦克风电平条。dBFS 映射到 0~100%：-60dB(基本无声) 到 -6dB(很响)。
+// 说话时条子要明显动起来；如果喊了它也不动，说明麦克风根本没收到，
+// 这时调 gain / vad 都是白费，得先查硬件。
+function paintMic(v){
+  const fill=document.getElementById('micfill');
+  const peakEl=document.getElementById('micpeak');
+  const rmsEl=document.getElementById('micrms');
+  const info=document.getElementById('micinfo');
+  if(!fill)return;
+  if(!v){
+    rmsEl.textContent='—';
+    info.textContent='语音节点未上报';
+    fill.style.width='0%'; fill.className='fill';
+    peakEl.style.left='0%';
+    return;
+  }
+  const db = (v.dbfs!=null) ? v.dbfs : -120;
+  // -60dB..-6dB -> 0..100%
+  const pct = Math.max(0, Math.min(100, (db + 60) / 54 * 100));
+  const pkDb = 20*Math.log10(Math.max(v.peak||0, 1e-6));
+  const pkPct = Math.max(0, Math.min(100, (pkDb + 60) / 54 * 100));
+  fill.style.width = pct.toFixed(1)+'%';
+  fill.className = 'fill' + (db > -12 ? ' hot' : (db > -30 ? ' mid' : ''));
+  peakEl.style.left = Math.min(99.5, pkPct).toFixed(1)+'%';
+  rmsEl.textContent = db.toFixed(0)+' dB';
+  const ok = db > -45;
+  info.textContent = (ok ? '有声音' : '太安静') +
+    ' · 增益'+ (v.gain!=null?v.gain.toFixed(1):'?') +
+    ' · VAD ' + (v.vad!=null?v.vad.toFixed(2):'?');
+}
+
 async function poll(){
   try{
     const r=await fetch('/api/state'); const s=await r.json();
@@ -879,10 +1290,20 @@ async function poll(){
     // 那样探针一抖动页面就刷一屏 502）
     const pj=s.pose||null;
     const poseMap=pj&&pj.pose||null, poseOdom=pj&&pj.odom||null;
+    // 车标跟随：位姿来自 /api/state（500ms），地图是静态图层，
+    // 两者分离后车能动而地图不用重下。meta 里也带 robot，一起刷新。
+    if(poseMap){
+      const key=poseMap.x+','+poseMap.y+','+poseMap.yaw_deg;
+      if(key!==lastRobotKey){
+        lastRobotKey=key;
+        refreshMapMeta(400).then(drawMapRobot);
+      }
+    }
     const dot=document.getElementById('dot');
     dot.className=s.connected?'ok':'bad';
     document.getElementById('conn').textContent=s.connected?'已连接':'未连接';
     const t=s.telemetry||{};
+    paintMic(t.voice_level);
     const chassis=t.chassis||{};
     hardwareEstop=!!t.estop||String(chassis.state||'').toUpperCase()==='ESTOP'||
       String(chassis.flags||'').split(',').some(x=>x.trim().toUpperCase()==='ESTOP');
@@ -1035,41 +1456,470 @@ function loadMapImg(force,mappingRunning){
   const key=mappingRunning?Date.now():'static';
   if(!force && key===mapImgKey)return;
   mapImgKey=key;
-  document.getElementById('mapcv').src='/probe/map.png?scale=1&t='+Date.now();
+  // robot=0：车标由 #maprobot 图层单独画，随位姿高频跟随。
+  // 原来车标烤在 PNG 里，定位模式下这张图是静态的（key='static'），
+  // 车开到哪车标都不动，和"位置更新不及时"的现象完全一致。
+  const el=document.getElementById('mapcv');
+  // 图是异步加载的：位姿先到、图后到时 drawMapRobot 会因为 naturalWidth=0
+  // 直接返回，而位姿不变就不会再重画。所以必须挂 onload 补一次。
+  el.onload=()=>drawMapRobot();
+  el.src='/probe/map.png?scale=1&robot=0&t='+Date.now();
+  bindMapCard();
 }
-// 全屏看地图：建图时想看清细节，小卡片不够大。点击遮罩或按 Esc 关闭。
-function openMapBig(){
+
+// 把 map 系位姿画到地图卡上。用 imgDrawnRect 还原 object-fit:contain 的
+// 实际绘制区域，否则 aspect-ratio 留下的空白会让车标整体偏移。
+// ==================== 命名点位（POI）====================
+// 在地图上点一个位置起名（如"柜台"），之后可以语音「去柜台」导航过去。
+// 数据存在探针侧 maps/pois.json，跟随地图名分组。
+let poiPoints=[];          // 当前地图的点位
+let poiSelected=null;      // 当前选中的点位（高亮显示）
+let poiMapName='';         // 点位所属地图名（防止切图后写过期的图）
+let poiBusy=false;
+
+async function poiReload(force){
+  if(poiBusy)return;
+  poiBusy=true;
+  try{
+    const mapName=(mapMeta&&mapMeta.map_name)||'';
+    const j=await probeGet('/poi.json'+(mapName?('?map='+encodeURIComponent(mapName)):''));
+    if(j&&j.ok){
+      poiPoints=j.points||[];
+      poiMapName=j.map||'';
+      if(poiSelected&&!poiPoints.some(x=>x.name===poiSelected.name))poiSelected=null;
+      poiRenderList();
+      drawMapPoiOn('mappoi','mapcv');
+      drawMapPoiOn('mapbigpoi','mapbigimg');
+    }
+  }catch(e){/* 探针没起时静默，别刷屏 */}
+  poiBusy=false;
+}
+
+function poiRenderList(){
+  const el=document.getElementById('poilist');
+  if(!el)return;
+  if(!poiPoints.length){el.textContent='点位：无（点「保存为点位」新增）';return;}
+  el.innerHTML='点位('+poiPoints.length+')：'+poiPoints.map((p,i)=>{
+    const al=(p.aliases&&p.aliases.length)?('('+p.aliases.join('/')+')'):'';
+    return '<span style="cursor:pointer;color:#7dd3fc" onclick="poiGoto('+i+')" title="点击填入导航目标">'
+      +p.name+al+'</span>';
+  }).join('、');
+}
+
+// 把点位画到指定 canvas 上（与车标同一套坐标映射）
+function drawMapPoiOn(cvId, imgId){
+  const cv=document.getElementById(cvId), img=document.getElementById(imgId);
+  if(!cv||!img)return;
+  const box=img.getBoundingClientRect();
+  const W=Math.round(box.width), H=Math.round(box.height);
+  if(W<=0||H<=0)return;
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+  const g=cv.getContext('2d');
+  g.clearRect(0,0,W,H);
+  const m=mapMeta;
+  if(!m||!m.has_map||!img.naturalWidth||!poiPoints.length)return;
+  const d=imgDrawnRect(img);
+  const relX=d.left-box.left, relY=d.top-box.top;
+  const fs=Math.max(10,Math.min(13,Math.min(W,H)*0.042));
+  const r=Math.max(6,Math.min(10,Math.min(W,H)*0.020));   // 标记半径跟着缩放
+  g.font=fs+'px ui-monospace,monospace';
+  g.textBaseline='middle';
+
+  for(const p of poiPoints){
+    const fx=(p.x-m.origin_x)/m.resolution/m.width;
+    const fy=1-(p.y-m.origin_y)/m.resolution/(m.height-1||1);
+    const x=relX+fx*d.width, y=relY+fy*d.height;
+    if(!isFinite(x)||!isFinite(y))continue;
+
+    const sel=(poiSelected&&poiSelected.name===p.name);
+    const main=sel?'#ffc83c':'#8fa4c8';       // 选中黄，普通是柔和蓝灰（不刺眼）
+
+    // ---- 标记本体：水滴形图钉（尖朝下，落点就是坐标点）----
+    // 用图钉而不是圆，是为了让"锚点"一眼可见，也不会被误认成范围圈。
+    const tipY=y, headY=y-r*2.1, headR=r;
+    g.beginPath();
+    g.arc(x, headY, headR, Math.PI*0.82, Math.PI*0.18, false);   // 上部圆头
+    g.lineTo(x, tipY);                                          // 收成尖
+    g.closePath();
+    // 描边 + 填充
+    g.fillStyle=sel?'rgba(255,200,60,0.96)':'rgba(143,164,200,0.94)';
+    g.fill();
+    g.lineWidth=Math.max(1.2,r*0.26);
+    g.strokeStyle='rgba(10,14,22,0.95)';
+    g.stroke();
+    // 圆头中心一个深色小点，看起来像图钉的孔
+    g.beginPath();
+    g.arc(x, headY, headR*0.34, 0, Math.PI*2);
+    g.fillStyle='rgba(10,14,22,0.85)';
+    g.fill();
+
+    // ---- 落点十字（很小的准心，标出真正的坐标位置）----
+    g.beginPath();
+    g.moveTo(x-r*0.55, tipY); g.lineTo(x+r*0.55, tipY);
+    g.moveTo(x, tipY-r*0.55); g.lineTo(x, tipY+r*0.55);
+    g.strokeStyle=sel?'rgba(255,200,60,0.9)':'rgba(143,164,200,0.8)';
+    g.lineWidth=Math.max(1,r*0.18);
+    g.stroke();
+
+    // ---- 名称：贴在图钉上方，带底衬保证任何地图底色都能读 ----
+    const label=p.name;
+    const tw=g.measureText(label).width;
+    const tx=x-tw/2, ty=headY-headR-fs*0.85;
+    const padX=fs*0.36, padY=fs*0.24;
+    g.beginPath();
+    const bx=tx-padX, by=ty-fs*0.62-padY;
+    const bw=tw+padX*2, bh=fs*1.24+padY*2;
+    const rr=Math.min(4, fs*0.3);
+    g.moveTo(bx+rr,by);
+    g.arcTo(bx+bw,by,bx+bw,by+bh,rr);
+    g.arcTo(bx+bw,by+bh,bx,by+bh,rr);
+    g.arcTo(bx,by+bh,bx,by,rr);
+    g.arcTo(bx,by,bx+bw,by,rr);
+    g.closePath();
+    g.fillStyle='rgba(10,14,22,0.78)';
+    g.fill();
+    if(sel){g.strokeStyle='rgba(255,200,60,0.75)';g.lineWidth=1;g.stroke();}
+    g.fillStyle=sel?'#ffd97a':'#c8d4e8';
+    g.fillText(label, tx, ty);
+  }
+}
+
+function poiGoto(i){
+  const p=poiPoints[i];
+  if(!p)return;
+  document.getElementById('gx').value=p.x.toFixed(2);
+  document.getElementById('gy').value=p.y.toFixed(2);
+  document.getElementById('gyaw').value=(p.yaw_deg||0).toFixed(1);
+  poiSelected=p;
+  drawMapPoiOn('mappoi','mapcv');
+  drawMapPoiOn('mapbigpoi','mapbigimg');
+  document.getElementById('mapcardpos').textContent=
+    '已选「'+p.name+'」 X '+p.x.toFixed(2)+' Y '+p.y.toFixed(2)+'（导航目标已填好，点「下发目标」）';
+}
+
+// 点地图上的点位标记时选中（在图钉半径内）
+function poiHitTest(ev,img){
+  if(!mapMeta||!mapMeta.has_map||!img.naturalWidth||!poiPoints.length)return null;
+  const box=img.getBoundingClientRect();
+  const d=imgDrawnRect(img);
+  const m=mapMeta;
+  const tol=Math.max(14, Math.min(box.width,box.height)*0.030);
+  let best=null, bestD=1e9;
+  for(const p of poiPoints){
+    const fx=(p.x-m.origin_x)/m.resolution/m.width;
+    const fy=1-(p.y-m.origin_y)/m.resolution/(m.height-1||1);
+    const px=d.left+fx*d.width, py=d.top+fy*d.height;
+    const dd=Math.hypot(ev.clientX-px, ev.clientY-py);
+    if(dd<tol && dd<bestD){best=p;bestD=dd;}
+  }
+  return best;
+}
+
+// 新增/编辑点位：在图上点一下 -> 弹窗填名字
+let poiPending=null;   // {x,y,yaw_deg}
+function poiStartAdd(){
+  const w=mapCardPick||window._mapPick;
+  if(!w){alert('先在地图上点一下要放点位的位置');return;}
+  poiPending={x:w.x,y:w.y,yaw_deg:(w.yaw_deg!=null?w.yaw_deg:0)};
+  document.getElementById('poiDlgTitle').textContent='新增点位';
+  document.getElementById('poiName').value='';
+  document.getElementById('poiAlias').value='';
+  document.getElementById('poiCoord').textContent=
+    'X '+w.x.toFixed(2)+'  Y '+w.y.toFixed(2)+'  朝向 '+(w.yaw_deg!=null?w.yaw_deg.toFixed(0):0)+'°';
+  document.getElementById('poiDlg').style.display='flex';
+  setTimeout(()=>document.getElementById('poiName').focus(),50);
+}
+
+function poiStartEdit(p){
+  poiPending={x:p.x,y:p.y,yaw_deg:p.yaw_deg||0,oldName:p.name};
+  document.getElementById('poiDlgTitle').textContent='编辑「'+p.name+'」';
+  document.getElementById('poiName').value=p.name;
+  document.getElementById('poiAlias').value=(p.aliases||[]).join(' ');
+  document.getElementById('poiCoord').textContent=
+    'X '+p.x.toFixed(2)+'  Y '+p.y.toFixed(2)+'  朝向 '+(p.yaw_deg||0).toFixed(0)+'°';
+  document.getElementById('poiDlg').style.display='flex';
+  setTimeout(()=>document.getElementById('poiName').focus(),50);
+}
+
+function poiDlgClose(){document.getElementById('poiDlg').style.display='none';poiPending=null;}
+
+async function poiDlgOk(){
+  if(!poiPending)return;
+  const nm=(document.getElementById('poiName').value||'').trim();
+  if(!nm){alert('点位名称不能为空');return;}
+  const al=(document.getElementById('poiAlias').value||'')
+    .split(/[,，、;；\s]+/).map(x=>x.trim()).filter(Boolean);
+  const mapName=poiMapName||(mapMeta&&mapMeta.map_name)||'';
+  if(!mapName){alert('还没有地图，先建图或载入一张地图');return;}
+  const j=await probePost('/poi/save',{map:mapName,name:nm,aliases:al,
+    x:poiPending.x,y:poiPending.y,yaw_deg:poiPending.yaw_deg||0});
+  document.getElementById('mapcardpos').textContent=j.message||'';
+  if(!j.ok){perr(j);return;}
+  poiDlgClose();
+  await poiReload(true);
+}
+
+async function poiDelete(name){
+  if(!confirm('删除点位「'+name+'」？'))return;
+  const mapName=poiMapName||(mapMeta&&mapMeta.map_name)||'';
+  const j=await probePost('/poi/delete',{map:mapName,name:name});
+  document.getElementById('mapcardpos').textContent=j.message||'';
+  if(!j.ok)perr(j);
+  if(poiSelected&&poiSelected.name===name)poiSelected=null;
+  await poiReload(true);
+}
+
+// 点位列表：每行 = 名称 + 三个动作（导航/编辑/删除）
+
+// ======================================================
+
+function drawMapRobotOn(cvId, imgId){
+  const cv=document.getElementById(cvId), img=document.getElementById(imgId);
+  if(!cv||!img)return;
+  const box=img.getBoundingClientRect();
+  const W=Math.round(box.width), H=Math.round(box.height);
+  if(W<=0||H<=0)return;
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+  const g=cv.getContext('2d');
+  g.clearRect(0,0,W,H);
+  const m=mapMeta;
+  const rb=m&&m.robot;
+  if(!m||!m.has_map||!rb||!img.naturalWidth)return;
+  const d=imgDrawnRect(img);
+  const relX=d.left-box.left, relY=d.top-box.top;
+  // map 系 -> 图上归一化坐标（与 mapClientToWorld 互逆）
+  const fx=(rb.x-m.origin_x)/m.resolution/m.width;
+  const fy=1-(rb.y-m.origin_y)/m.resolution/(m.height-1||1);
+  const x=relX+fx*d.width, y=relY+fy*d.height;
+  if(!isFinite(x)||!isFinite(y))return;
+  // 尺寸随卡片缩放：小卡片上也要看得见
+  const r=Math.max(5,Math.min(W,H)*0.035);
+  const yaw=(rb.yaw_deg||0)*Math.PI/180;
+  g.save();
+  g.translate(x,y);
+  g.rotate(-yaw);            // canvas y 向下，ROS yaw 逆时针为正 => 取负
+  // 朝向三角
+  g.beginPath();
+  g.moveTo(r*1.5,0);
+  g.lineTo(-r*0.9,r*0.95);
+  g.lineTo(-r*0.45,0);
+  g.lineTo(-r*0.9,-r*0.95);
+  g.closePath();
+  g.fillStyle='rgba(56,189,248,0.92)';
+  g.fill();
+  g.lineWidth=Math.max(1,r*0.22);
+  g.strokeStyle='rgba(8,12,20,0.9)';
+  g.stroke();
+  g.restore();
+}
+
+function drawMapRobot(){
+  drawMapPoiOn('mappoi','mapcv');
+  drawMapPoiOn('mapbigpoi','mapbigimg');
+  drawMapRobotOn('maprobot','mapcv');
+  drawMapRobotOn('mapbigrobot','mapbigimg');
+}
+// 全屏看地图：建图时想看清细节；同时把点击位置换算成 map 系米制坐标，
+// 免去肉眼估数。换算参数来自探针 /map/meta（resolution/origin/宽高/车位姿）。
+let mapMeta=null, mapMetaAt=0, mapMetaBusy=false;
+let lastRobotKey='';
+// minMs>0 时做节流：/api/state 每 500ms 拉一次，每次都打 /map/meta 会白烧探针。
+// 车标只需要 robot 字段（探针自己走 TF 取，很便宜），地图尺寸不会秒变。
+async function refreshMapMeta(minMs){
+  const now=Date.now();
+  if(minMs>0 && now-mapMetaAt<minMs)return mapMeta;
+  if(mapMetaBusy)return mapMeta;
+  mapMetaBusy=true;
+  try{mapMeta=await probeGet('/map/meta');mapMetaAt=Date.now();}
+  catch(e){mapMeta=null;}
+  finally{mapMetaBusy=false;}
+  return mapMeta;
+}
+// 求出图片真正画在屏幕上的那块矩形。
+// 卡片是 width:100% + aspect-ratio + object-fit:contain，元素框比图大，
+// 按元素框算会整体偏移；contain 的缩放/居中规则必须还原出来。
+function imgDrawnRect(img){
+  const r=img.getBoundingClientRect();
+  const bx=img.clientLeft, by=img.clientTop;      // 去掉边框
+  const cw=Math.max(1,r.width-bx*2), ch=Math.max(1,r.height-by*2);
+  const nw=img.naturalWidth||1, nh=img.naturalHeight||1;
+  const k=Math.min(cw/nw,ch/nh);                  // contain: 取较小缩放
+  const dw=nw*k, dh=nh*k;
+  return {left:r.left+bx+(cw-dw)/2, top:r.top+by+(ch-dh)/2,
+          width:dw, height:dh, elLeft:r.left, elTop:r.top};
+}
+// 屏幕坐标 -> 栅格像素 -> map 系米制。
+// 取整到像素而不是给连续值：PNG 每个像素代表一格，取连续值会算出
+// 图外半格的坐标，而且和 world_to_px 的 round() 对不上。
+function mapClientToWorld(ev,img){
+  const m=mapMeta;
+  const d=imgDrawnRect(img);
+  const fx=(ev.clientX-d.left)/d.width;
+  const fy=(ev.clientY-d.top)/d.height;
+  const px=Math.min(m.width-1,Math.max(0,Math.floor(fx*m.width)));
+  const py=Math.min(m.height-1,Math.max(0,Math.floor(fy*m.height)));
+  // 与 map_render.cpp 的 world_to_px 互逆：像素 i 的中心 = origin + i*res；
+  // PNG 第 0 行在顶部、世界 y 向上，这里把 y 翻回来。
+  return {x:m.origin_x+px*m.resolution,
+          y:m.origin_y+(m.height-1-py)*m.resolution,
+          lx:ev.clientX-d.elLeft, ly:ev.clientY-d.elTop};
+}
+// ---- 小卡片上的取点（不用全屏也能读数值）----
+// 与全屏共用 mapClientToWorld，保证两处算出的坐标一模一样。
+let mapCardPick=null,mapCardLocked=false;
+function mapCardShow(ev,lock){
+  const img=document.getElementById('mapcv');
+  if(!mapMeta||!mapMeta.has_map||!img.naturalWidth)return;
+  if(lock===true)mapCardLocked=true;
+  else if(lock===false)mapCardLocked=false;
+  else if(mapCardLocked)return;      // 已锁定：移动鼠标不再改数
+  const w=mapClientToWorld(ev,img);
+  mapCardPick=w;
+  const mark=document.getElementById('mapcardmark');
+  mark.style.display='block';
+  mark.style.left=w.lx+'px';mark.style.top=w.ly+'px';
+  document.getElementById('mapcardpos').textContent=
+    mapWorldText(w)+(mapCardLocked?'  [已锁定，再点取消]':'');
+}
+function mapCardToGoal(){
+  const el=document.getElementById('mapcardpos');
+  const w=mapCardPick;
+  if(!w){el.textContent='先在图上点一下选点';return;}
+  document.getElementById('gx').value=w.x.toFixed(2);
+  document.getElementById('gy').value=w.y.toFixed(2);
+  document.getElementById('gyaw').value=(w.yaw_deg!=null?w.yaw_deg:0).toFixed(1);
+  el.textContent='已填入导航目标 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2);
+}
+function mapCardToInitPose(){
+  const el=document.getElementById('mapcardpos');
+  const w=mapCardPick;
+  if(!w){el.textContent='先在图上点一下选点';return;}
+  document.getElementById('ipX').value=w.x.toFixed(2);
+  document.getElementById('ipY').value=w.y.toFixed(2);
+  document.getElementById('ipYaw').value=(w.yaw_deg!=null?w.yaw_deg:0).toFixed(1);
+  el.textContent='已填入初始位姿 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2);
+}
+// 卡片交互只绑定一次：loadMapImg 只改 src，不重建元素。
+function bindMapCard(){
+  const img=document.getElementById('mapcv');
+  if(!img||img.dataset.bound)return;
+  img.dataset.bound='1';
+  img.addEventListener('mousemove',e=>mapCardShow(e));
+  // 单击在「锁定/解锁」之间切换，双击才放大，避免取点时误开全屏。
+  img.addEventListener('click',e=>{
+    // 点在图钉上 = 选中该点位（比拖到列表里点更直觉）
+    const hit=poiHitTest(e,img);
+    if(hit){
+      const i=poiPoints.indexOf(hit);
+      if(i>=0){poiGoto(i);return;}
+    }
+    mapCardShow(e,!mapCardLocked);
+  });
+  img.addEventListener('dblclick',e=>{e.preventDefault();openMapBig();});
+}
+document.addEventListener('DOMContentLoaded',bindMapCard);
+if(document.readyState!=='loading')bindMapCard();
+
+function mapWorldText(w){
+  let t='X '+w.x.toFixed(2)+'  Y '+w.y.toFixed(2);
+  const rb=mapMeta&&mapMeta.robot;
+  if(rb){
+    const dx=w.x-rb.x, dy=w.y-rb.y;
+    w.yaw_deg=Math.atan2(dy,dx)*180/Math.PI;
+    t+='  朝向 '+w.yaw_deg.toFixed(1)+'°  距车 '+Math.hypot(dx,dy).toFixed(2)+' m';
+  }
+  return t;
+}
+// 全屏看地图：点图取坐标，Esc 或点空白关闭。
+async function openMapBig(){
   let ov=document.getElementById('mapbig');
   if(!ov){
     ov=document.createElement('div');ov.id='mapbig';
-    ov.style.cssText='position:fixed;inset:0;background:rgba(6,8,12,.94);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:zoom-out;padding:16px';
-    ov.innerHTML='<div style="color:var(--dim);font-size:13px;margin-bottom:8px">实时地图（点任意处或按 Esc 关闭）</div><img id="mapbigimg" style="max-width:96vw;max-height:88vh;image-rendering:pixelated;border:1px solid var(--line);border-radius:8px;background:#0a0c11">';
-    ov.onclick=()=>ov.style.display='none';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(6,8,12,.94);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px';
+    ov.innerHTML=
+      '<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;color:var(--dim);font-size:13px;flex-wrap:wrap">'+
+      '<span>实时地图</span>'+
+      '<span id="mapbigpos" style="font:12px ui-monospace,monospace;color:var(--fg)">—</span>'+
+      '<button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="mapBigToGoal()">填入导航目标</button>'+
+      '<button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="mapBigToInitPose()">填入初始位姿</button>'+
+      '<span>移动鼠标读坐标 · 点击锁定 · Esc 关闭</span></div>'+
+      '<div id="mapbigwrap" style="position:relative;line-height:0">'+
+      '<img id="mapbigimg" style="max-width:96vw;max-height:84vh;image-rendering:pixelated;border:1px solid var(--line);border-radius:8px;background:#0a0c11">'+
+      '<canvas id="mapbigpoi" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></canvas>'+
+      '<canvas id="mapbigrobot" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></canvas>'+
+      '<div id="mapbigmark" style="position:absolute;display:none;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid #ffc83c;border-radius:50%;box-shadow:0 0 0 1px #000;pointer-events:none"></div>'+
+      '</div>';
+    // 只有点到遮罩空白才关闭，点图/按钮不能关。
+    ov.onclick=e=>{if(e.target===ov){ov.style.display='none';}};
     document.body.appendChild(ov);
+    const img=document.getElementById('mapbigimg');
+    img.style.cursor='crosshair';
+    img.addEventListener('mousemove',e=>mapBigShow(e));
+    img.addEventListener('click',e=>{
+      const hit=poiHitTest(e,img);
+      if(hit){
+        const i=poiPoints.indexOf(hit);
+        if(i>=0){poiGoto(i);mapBigShow(e);return;}
+      }
+      mapBigShow(e);
+    });
     document.addEventListener('keydown',e=>{if(e.key==='Escape')ov.style.display='none';});
   }
-  document.getElementById('mapbigimg').src='/probe/map.png?scale=3&t='+Date.now();
   ov.style.display='flex';
-  // 建图过程中大图也持续刷新，关掉了就停，别白耗流量。
-  // 3s：全屏图一次渲染 26% CPU 起（scale=3 还要多两次 np.repeat），
-  // 看地图不需要 0.5Hz 以上的更新。
+  await refreshMapMeta();
+  const big=document.getElementById('mapbigimg');
+  big.onload=()=>{drawMapRobot();poiReload();};
+  big.src='/probe/map.png?scale=3&robot=0&t='+Date.now();
+  poiReload();
+  // 建图时地图会长大，元数据和图片一起刷新，否则换算仍按旧原点/尺寸。
   if(window._mapBigTimer)clearInterval(window._mapBigTimer);
   window._mapBigTimer=setInterval(()=>{
     if(ov.style.display==='none'){clearInterval(window._mapBigTimer);window._mapBigTimer=null;return;}
-    document.getElementById('mapbigimg').src='/probe/map.png?scale=3&t='+Date.now();
+    refreshMapMeta(0).then(drawMapRobot);
+    document.getElementById('mapbigimg').src='/probe/map.png?scale=3&robot=0&t='+Date.now();
   },3000);
+}
+function mapBigShow(ev){
+  const img=document.getElementById('mapbigimg');
+  if(!mapMeta||!mapMeta.has_map||!img.naturalWidth)return;
+  const w=mapClientToWorld(ev,img);
+  const mark=document.getElementById('mapbigmark');
+  mark.style.display='block';
+  mark.style.left=w.lx+'px';mark.style.top=w.ly+'px';
+  document.getElementById('mapbigpos').textContent=mapWorldText(w);
+  window._mapPick=w;
+}
+function mapBigToGoal(){
+  const w=window._mapPick;
+  const el=document.getElementById('mapbigpos');
+  if(!w){el.textContent='先在地图上点一下选点';return;}
+  document.getElementById('gx').value=w.x.toFixed(2);
+  document.getElementById('gy').value=w.y.toFixed(2);
+  document.getElementById('gyaw').value=(w.yaw_deg!=null?w.yaw_deg:0).toFixed(1);
+  el.textContent='已填入导航目标 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2);
+}
+function mapBigToInitPose(){
+  const w=window._mapPick;
+  const el=document.getElementById('mapbigpos');
+  if(!w){el.textContent='先在地图上点一下选点';return;}
+  document.getElementById('ipX').value=w.x.toFixed(2);
+  document.getElementById('ipY').value=w.y.toFixed(2);
+  document.getElementById('ipYaw').value=(w.yaw_deg!=null?w.yaw_deg:0).toFixed(1);
+  el.textContent='已填入初始位姿 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2);
 }
 async function refreshMap(){
   try{
     const s=await probeGet('/status');
     const run=s.mapping_running;
+    await refreshMapMeta();
     document.getElementById('mapStart').disabled=!!run;
     document.getElementById('mapStop').disabled=!run;
     const age=s.map_age;
     const stack=s.stack_active?('整机栈运行'):(run?'整机栈已停':'整机栈已停!');
     document.getElementById('mapstat').textContent=(run?'● 建图运行中':'○ 建图未运行')+' · '+stack+' · '+
       (age!=null?('/map '+(age<30?age.toFixed(0)+'s 前':'已停更 '+age.toFixed(0)+'s')):'暂无 /map')+
-      (s.save&&s.save.running?'  [保存中…]':(s.save&&s.save.code!=null?(s.save.code===0?'  [上次保存完成]':'  [上次保存失败]'):''));
+      (s.save&&s.save.running?'  [保存中…]':(s.save&&s.save.code!=null?(s.save.code===0?'  [上次保存完成]':'  [上次保存失败]'):'')
+      +(mapMeta&&mapMeta.has_map?'  · res '+mapMeta.resolution.toFixed(3)+' m/px 原点 '+mapMeta.origin_x.toFixed(2)+','+mapMeta.origin_y.toFixed(2):''));
     // 自主探索进度（探索节点 1Hz 发 /cerberus/explore/state，探针透传）。
     // 只在建图运行中显示：建图停掉后探针里还留着最后一帧，显示出来会误导。
     const ex=s.explore;

@@ -29,7 +29,7 @@ have() { pgrep -f "$1" >/dev/null 2>&1; }
 if [ "${1:-}" = "--stop" ]; then
   pkill -f 'TOOLS/web/fake_chassis.py'      >/dev/null 2>&1
   pkill -f 'cerberus_probe_cpp/ros_probe_cpp' >/dev/null 2>&1
-  pkill -f 'cerberus_monitor/remote_bridge' >/dev/null 2>&1
+  pkill -f 'cerberus_monitor_cpp/remote_bridge' >/dev/null 2>&1
   pkill -f 'TOOLS/web/panel.py'             >/dev/null 2>&1
   echo "已停止 web 联调进程"
   exit 0
@@ -40,7 +40,7 @@ fuser -k "$PORT"/tcp >/dev/null 2>&1
 fuser -k "${PROBE_PORT:-8095}"/tcp >/dev/null 2>&1
 pkill -f 'TOOLS/web/fake_chassis.py'      >/dev/null 2>&1
 pkill -f 'cerberus_probe_cpp/ros_probe_cpp' >/dev/null 2>&1
-pkill -f 'cerberus_monitor/remote_bridge' >/dev/null 2>&1
+pkill -f 'cerberus_monitor_cpp/remote_bridge' >/dev/null 2>&1
 sleep 1
 
 echo "== broker 连通性 =="
@@ -63,7 +63,7 @@ set -u
 # teleop_topic 必须与 mode_manager 的 source_teleop 一致（都是 cmd_vel_teleop），
 # 否则网页速度进了 /cmd_vel，仲裁器在 follow/waypoint 模式下只转发别的源，
 # 表现为「网页按方向键车不动」。teleop_mode=teleop 让接管时自动切模式。
-nohup ros2 run cerberus_monitor remote_bridge --ros-args \
+nohup ros2 run cerberus_monitor_cpp remote_bridge --ros-args \
   -p broker_host:="$BROKER" -p device_id:="$DEVICE" \
   -p teleop_topic:=cmd_vel_teleop -p teleop_mode:=teleop \
   -p telemetry_interval:=2.0 >/tmp/web_bridge.log 2>&1 &
