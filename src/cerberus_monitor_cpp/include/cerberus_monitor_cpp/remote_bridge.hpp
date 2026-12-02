@@ -66,6 +66,10 @@ private:
 
   // ---- 下行入口（MQTT 网络线程）----
   void on_mqtt_message(const std::string & payload);
+  // ROS 话题形式的本地命令入口（语音节点用）。格式化与 MQTT 完全一致，
+  // 直接复用 on_mqtt_message 的解析/幂等/优先级/ACK 全套逻辑，
+  // 这样「语音导航」和「网页点下发」走的是同一条路径，急停锁存不会被绕过。
+  void on_local_command(const std_msgs::msg::String::ConstSharedPtr msg);
   void remember(const std::string & msg_id);
 
   // ---- 消费队列（ROS 执行器线程）----
@@ -97,6 +101,7 @@ private:
   void cmd_follow_start(const json &, const json &, const std::string &, const std::string &);
   void cmd_follow_stop(const json &, const json &, const std::string &, const std::string &);
   void cmd_nav_goto_indoor(const json &, const json &, const std::string &, const std::string &);
+  void cmd_nav_goto_poi(const json &, const json &, const std::string &, const std::string &);
   void cmd_nav_waypoints(const json &, const json &, const std::string &, const std::string &);
   void cmd_nav_goto_outdoor(const json &, const json &, const std::string &, const std::string &);
   void cmd_nav_cancel(const json &, const json &, const std::string &, const std::string &);
@@ -124,6 +129,7 @@ private:
   void on_voice_text(const std_msgs::msg::String::ConstSharedPtr & msg);
   void on_voice_intent(const std_msgs::msg::String::ConstSharedPtr & msg);
   void on_voice_status(const std_msgs::msg::String::ConstSharedPtr & msg);
+  void on_voice_level(const std_msgs::msg::String::ConstSharedPtr & msg);
   void on_voice_reply(const std_msgs::msg::String::ConstSharedPtr & msg);
   void on_diagnostics(const diagnostic_msgs::msg::DiagnosticArray::ConstSharedPtr & msg);
   void on_odom(const nav_msgs::msg::Odometry::ConstSharedPtr & msg);
@@ -150,6 +156,7 @@ private:
   // ---- 遥测 ----
   json pose_payload() const;
   json sensors_payload();
+  json voice_level_payload();
   void publish_telemetry();
 
   // ---- 配置 ----
@@ -157,6 +164,13 @@ private:
   std::string topic_command_, topic_ack_, topic_event_, topic_telemetry_;
   std::string topic_mode_state_, topic_cancel_, topic_diagnostics_;
   std::string topic_odom_, topic_scan_;
+  // 麦克风电平（5Hz）。只进遥测快照，不发 event —— 5Hz 发 MQTT 事件会把
+  // 事件缓冲区刷满，面板上的语音记录就全被冲掉了。
+  std::mutex level_mutex_;
+  nlohmann::json voice_level_ = nullptr;
+  double voice_level_at_ = 0.0;
+  std::string topic_voice_level_;
+
   std::string topic_voice_text_, topic_voice_intent_, topic_voice_status_,
     topic_voice_reply_, topic_voice_say_;
   std::string topic_teleop_, topic_initial_pose_;
@@ -231,12 +245,14 @@ private:
 
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_mode_state_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_cancel_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_local_cmd_;
   rclcpp::Subscription<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr sub_diag_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_;
   rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr sub_scan_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_voice_text_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_voice_intent_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_voice_status_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_voice_level_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_voice_reply_;
 
   rclcpp::TimerBase::SharedPtr timer_drain_;

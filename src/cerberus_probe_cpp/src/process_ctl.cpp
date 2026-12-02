@@ -29,6 +29,39 @@ void sleep_s(double s)
 {
   std::this_thread::sleep_for(std::chrono::duration<double>(s));
 }
+
+// 建图进程组 id 落盘。
+// 为什么要这个文件：建图用 setsid() 起独立进程组，组 id 就是当初的 pid。
+// 探针一旦重启，内存里的 mapping_pid_ 就没了，stop_mapping 只能靠
+// pgrep_mapping() 去找 mapping.launch.py —— 但 launch 进程可能先死，
+// 那时它找不到任何东西，于是 astra_camera / ydlidar / ekf 这些子进程
+// 全留成孤儿，占着雷达串口和 USB 相机，下一次建图直接起不来。
+// 把 pgid 存下来，重启后重新认领，就能对整组发信号收拾干净。
+constexpr const char * kMappingPidFile = "/run/cerberus-mapping.pid";
+
+void write_mapping_pid(pid_t pgid)
+{
+  std::ofstream f(kMappingPidFile, std::ios::trunc);
+  if (f) {
+    f << static_cast<long>(pgid) << "\n";
+  }
+}
+
+pid_t read_mapping_pid()
+{
+  std::ifstream f(kMappingPidFile);
+  long v = -1;
+  if (f) {
+    f >> v;
+  }
+  return v > 0 ? static_cast<pid_t>(v) : static_cast<pid_t>(-1);
+}
+
+void clear_mapping_pid()
+{
+  std::error_code ec;
+  std::filesystem::remove(kMappingPidFile, ec);
+}
 }  // namespace
 
 ProcessCtl::ProcessCtl(
@@ -36,7 +69,18 @@ ProcessCtl::ProcessCtl(
   bool restore_after_stop)
 : stack_unit_(std::move(stack_unit)), ws_dir_(std::move(ws_dir)),
   save_script_(std::move(save_script)), restore_after_(restore_after_stop)
-{}
+{
+  // 认领上一轮遗留的建图进程组（探针重启后内存句柄丢失的情况）
+  const pid_t prev = read_mapping_pid();
+  if (prev > 0) {
+    if (::kill(-prev, 0) == 0) {
+      mapping_pid_ = prev;
+      mapping_args_ = "(探针重启前拉起的建图)";
+    } else {
+      clear_mapping_pid();   // 组已经没了，文件是过期的
+    }
+  }
+}
 
 int ProcessCtl::systemctl(
   const std::vector<std::string> & args, int timeout_s, std::string * out_err) const
@@ -294,6 +338,7 @@ bool ProcessCtl::start_mapping(
     }
     mapping_args_ = args;
   }
+  write_mapping_pid(pid);
   char buf[320];
   const int wait_s = explore ? 46 : (rviz ? 30 : 24);
   std::snprintf(buf, sizeof(buf),
@@ -334,6 +379,7 @@ bool ProcessCtl::stop_mapping(int restore_flag, std::string & message)
         message = "建图进程已不在；整机栈恢复中";
         return true;
       }
+      clear_mapping_pid();
       message = "当前没有由控制台拉起的建图进程";
       return false;
     }
@@ -345,6 +391,7 @@ bool ProcessCtl::stop_mapping(int restore_flag, std::string & message)
       ::kill(o, SIGKILL);
     }
     sleep_s(2.0);
+    clear_mapping_pid();
     if (do_restore) {
       restore_stack();
       message = "已清理孤儿建图进程，整机栈恢复中";
@@ -366,6 +413,7 @@ bool ProcessCtl::stop_mapping(int restore_flag, std::string & message)
     ::kill(-pid, SIGKILL);
     sleep_s(0.5);
   }
+  clear_mapping_pid();
   // 等雷达驱动自己释放串口再拉整机栈，否则 stack 里的底盘 bind 失败
   sleep_s(3.0);
   if (do_restore) {
@@ -392,8 +440,7 @@ bool ProcessCtl::save_map(const std::string & name, std::string & message)
       return false;
     }
   }
-  const std::string prefix = std::filesystem::path(ws_dir_).parent_path()
-    .append("src/cerberus_mapping/maps/" + name).string();
+  const std::string prefix = ws_dir_ + "/src/cerberus_mapping/maps/" + name;
 
   const pid_t pid = ::fork();
   if (pid < 0) {

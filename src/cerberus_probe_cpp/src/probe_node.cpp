@@ -65,9 +65,28 @@ ProbeNode::ProbeNode(
     [this](std_msgs::msg::String::ConstSharedPtr m) {on_explore(m);});
 
   auto be_qos = rclcpp::QoS(rclcpp::KeepLast(1)).best_effort();
+  // /scan 既要统计频率，也要给 /scan.json 提供数据，所以缓存最新整帧。
+  // 用 SensorDataQoS 的 depth=1：宁可丢旧帧，也不要积压（本机 CPU 紧张）。
   sub_scan_ = create_subscription<sensor_msgs::msg::LaserScan>(
     "/scan", be_qos,
-    [this](sensor_msgs::msg::LaserScan::ConstSharedPtr) {tick("/scan");});
+    [this](sensor_msgs::msg::LaserScan::ConstSharedPtr m) {
+      {
+        std::lock_guard<std::mutex> lk(mutex_);
+        scan_ = m;
+        scan_at_ = wall_now();
+      }
+      tick("/scan");
+    });
+
+  // 超声波三路：车头前脸左前45/正前/右前45。底盘没接时不会回调，
+  // /scan.json 里对应字段就是 null，前端据此隐藏那几条近距离指示。
+  static const char * kUsTopics[3] = {
+    "/ultrasonic/left", "/ultrasonic/center", "/ultrasonic/right"};
+  for (size_t i = 0; i < 3; ++i) {
+    sub_us_[i] = create_subscription<sensor_msgs::msg::Range>(
+      kUsTopics[i], 10,
+      [this, i](sensor_msgs::msg::Range::ConstSharedPtr m) {on_us(m, i);});
+  }
   // 相机帧率用 camera_info 测（与 image 同频），不订 image_raw：
   // 订整帧 640x480x3 会给本已满载的板子凭空加一路 DDS 拷贝+反序列化
   sub_info_ = create_subscription<sensor_msgs::msg::CameraInfo>(
@@ -77,6 +96,109 @@ ProbeNode::ProbeNode(
     });
 
   RCLCPP_INFO(get_logger(), "ros_probe (C++) started");
+}
+
+void ProbeNode::on_us(
+  const sensor_msgs::msg::Range::ConstSharedPtr & m, size_t idx)
+{
+  if (idx >= 3) {
+    return;
+  }
+  std::lock_guard<std::mutex> lk(mutex_);
+  us_[idx] = *m;
+  us_valid_[idx] = std::isfinite(m->range) &&
+    m->range >= m->min_range && m->range <= m->max_range;
+  us_at_[idx] = wall_now();
+}
+
+std::string ProbeNode::scan_json(int sector_count) const
+{
+  sector_count = std::max(8, std::min(720, sector_count));
+  const double now = wall_now();
+
+  sensor_msgs::msg::LaserScan::ConstSharedPtr scan;
+  double scan_at = 0.0;
+  std::array<sensor_msgs::msg::Range, 3> us;
+  std::array<bool, 3> us_ok;
+  std::array<double, 3> us_at;
+  {
+    std::lock_guard<std::mutex> lk(mutex_);
+    scan = scan_;
+    scan_at = scan_at_;
+    us = us_;
+    us_ok = us_valid_;
+    us_at = us_at_;
+  }
+
+  // 每格记该角度扇区内的最小距离；没有有效回波就是 null（前端透明处理）。
+  // 用 ±半格宽度聚合而不是单点采样：单点会漏掉细柱子和桌腿。
+  std::vector<double> bins(static_cast<size_t>(sector_count), -1.0);
+  int points = 0;
+  if (scan) {
+    const double two_pi = 2.0 * M_PI;
+    double dir = scan->angle_min;
+    for (float r : scan->ranges) {
+      const double a = dir;
+      dir += scan->angle_increment;
+      if (!std::isfinite(r) || r < scan->range_min || r > scan->range_max) {
+        continue;
+      }
+      ++points;
+      // 角度归一到 [0, 2pi)，再映射到格号
+      double t = std::fmod(a - scan->angle_min, two_pi);
+      if (t < 0.0) {
+        t += two_pi;
+      }
+      int b = static_cast<int>(t / two_pi * sector_count);
+      if (b < 0) {
+        b = 0;
+      }
+      if (b >= sector_count) {
+        b = sector_count - 1;
+      }
+      double & cur = bins[static_cast<size_t>(b)];
+      if (cur < 0.0 || r < cur) {
+        cur = r;
+      }
+    }
+  }
+
+  json bins_json = json::array();
+  for (double v : bins) {
+    bins_json.push_back(v < 0.0 ? json(nullptr) : json(std::round(v * 100.0) / 100.0));
+  }
+
+  const bool fresh = scan && (now - scan_at) < 2.0;
+  json us_json = json::array();
+  static const char * kNames[3] = {"left", "center", "right"};
+  for (size_t i = 0; i < 3; ++i) {
+    if (!us_ok[i] || (now - us_at[i]) > 2.0) {
+      us_json.push_back(nullptr);
+      continue;
+    }
+    us_json.push_back(json{
+        {"name", kNames[i]},
+        {"range", std::round(us[i].range * 100.0) / 100.0},
+        {"frame", us[i].header.frame_id},
+        {"fov", std::round(us[i].field_of_view * 1000.0) / 1000.0},
+      });
+  }
+
+  json out{
+    {"ok", true},
+    {"fresh", fresh},
+    {"frame_id", scan ? scan->header.frame_id : std::string()},
+    {"age_s", scan ? json(std::round((now - scan_at) * 10.0) / 10.0) : json(nullptr)},
+    {"angle_min", scan ? scan->angle_min : 0.0},
+    {"angle_max", scan ? scan->angle_max : 0.0},
+    {"range_min", scan ? scan->range_min : 0.0},
+    {"range_max", scan ? scan->range_max : 0.0},
+    {"points", points},
+    {"sector_count", sector_count},
+    {"bins", bins_json},
+    {"ultrasonic", us_json},
+  };
+  return out.dump();
 }
 
 void ProbeNode::on_map(const nav_msgs::msg::OccupancyGrid::ConstSharedPtr & m)
@@ -376,7 +498,7 @@ std::string ProbeNode::system_json() const
   }.dump();
 }
 
-std::string ProbeNode::map_png(int scale) const
+std::string ProbeNode::map_png(int scale, bool draw_robot) const
 {
   const auto snap = snapshot();
   if (!snap.map) {
@@ -386,15 +508,63 @@ std::string ProbeNode::map_png(int scale) const
   // 车姿一律走 map 系。之前这里自带一套取姿逻辑，且 /odom 兜底时
   // 直接把 odom 坐标当 map 坐标画，SLAM 修正后标记会漂到地图外。
   std::optional<Pose2D> robot;
+  if (draw_robot) {
+    const bool fresh_odom = snap.odom && (wall_now() - snap.odom_at) < 3.0;
+    const auto mp = lookup_map_base(
+      tf_buffer_, fresh_odom ? &snap.odom->pose.pose : nullptr,
+      proc_->mapping_running() && fresh_odom);
+    if (mp) {
+      robot = mp->pose;
+    }
+  }
+  RenderMeta meta;
+  return render_map_png(*snap.map, robot, scale, &meta);
+}
+
+std::string ProbeNode::map_meta_json() const
+{
+  const auto snap = snapshot();
+  if (!snap.map) {
+    return json{{"ok", true}, {"has_map", false}}.dump();
+  }
+  const auto & info = snap.map->info;
+  // 点位分组要按"当前这张图"走，网页得知道图叫什么名字。
+  // 定位模式下没有显式的"当前地图"概念（Nav2 载的 yaml 才是真相），
+  // 这里取 maps 目录里最新的那张作为约定，与网页默认选中一致。
+  std::string map_name;
+  {
+    const auto ms = list_maps(maps_dir_);
+    if (!ms.empty()) {
+      map_name = ms.front().name;
+    }
+  }
+  json out{
+    {"ok", true},
+    {"has_map", true},
+    {"map_name", map_name},
+    {"width", static_cast<int>(info.width)},
+    {"height", static_cast<int>(info.height)},
+    {"resolution", info.resolution},
+    {"origin_x", info.origin.position.x},
+    {"origin_y", info.origin.position.y},
+  };
+
+  // 车位姿与 /map.png 用同一套取姿逻辑，否则前端画的标记会和 PNG 错开。
   const bool fresh_odom = snap.odom && (wall_now() - snap.odom_at) < 3.0;
   const auto mp = lookup_map_base(
     tf_buffer_, fresh_odom ? &snap.odom->pose.pose : nullptr,
     proc_->mapping_running() && fresh_odom);
   if (mp) {
-    robot = mp->pose;
+    constexpr double kRad2Deg = 180.0 / 3.14159265358979323846;
+    out["robot"] = json{
+      {"x", std::round(mp->pose.x * 100.0) / 100.0},
+      {"y", std::round(mp->pose.y * 100.0) / 100.0},
+      {"yaw_deg", std::round(mp->pose.yaw * kRad2Deg * 10.0) / 10.0},
+    };
+  } else {
+    out["robot"] = nullptr;
   }
-  RenderMeta meta;
-  return render_map_png(*snap.map, robot, scale, &meta);
+  return out.dump();
 }
 
 std::string ProbeNode::pose_json() const

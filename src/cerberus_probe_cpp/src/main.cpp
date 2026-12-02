@@ -18,6 +18,7 @@
 #include <rclcpp/rclcpp.hpp>
 
 #include "cerberus_probe_cpp/map_store.hpp"
+#include "cerberus_probe_cpp/poi_store.hpp"
 #include "cerberus_probe_cpp/probe_node.hpp"
 #include "cerberus_probe_cpp/process_ctl.hpp"
 
@@ -123,6 +124,23 @@ int main(int argc, char ** argv)
       }
     });
 
+  // 遥控时网页要给"周围"一圈实时距离：激光按方向压成 N 条 + 三路超声波。
+  srv.Get("/scan.json", [&](const httplib::Request & req, httplib::Response & res) {
+      try {
+        int sectors = 72;
+        try {
+          sectors = std::stoi(query_value(req, "sectors", "72"));
+        } catch (const std::exception &) {
+          sectors = 72;
+        }
+        res.status = 200;
+        res.set_content(node->scan_json(sectors), "application/json; charset=utf-8");
+        res.set_header("Cache-Control", "no-store");
+      } catch (const std::exception & e) {
+        reply_json(res, json{{"ok", false}, {"message", e.what()}}, 500);
+      }
+    });
+
   srv.Get("/system", [&](const httplib::Request &, httplib::Response & res) {
       try {
         res.status = 200;
@@ -143,6 +161,51 @@ int main(int argc, char ** argv)
       }
     });
 
+  srv.Get("/map/meta", [&](const httplib::Request &, httplib::Response & res) {
+      try {
+        res.status = 200;
+        res.set_content(node->map_meta_json(), "application/json; charset=utf-8");
+        res.set_header("Cache-Control", "no-store");
+      } catch (const std::exception & e) {
+        reply_json(res, json{{"ok", false}, {"message", e.what()}}, 500);
+      }
+    });
+
+  // 命名点位（POI）：网页在地图上点一个位置起名，之后可语音导航过去。
+  // ?map=xxx 指定地图（缺省取最近修改的那张，与网页默认选中一致）。
+  srv.Get("/poi.json", [&](const httplib::Request & req, httplib::Response & res) {
+      try {
+        std::string map_name = query_value(req, "map", "");
+        if (map_name.empty()) {
+          const auto ms = cerberus_probe_cpp::list_maps(maps_dir);
+          if (!ms.empty()) {
+            map_name = ms.front().name;   // list_maps 已按 mtime 降序
+          }
+        }
+        std::vector<cerberus_probe_cpp::Poi> pois;
+        std::string err;
+        if (!cerberus_probe_cpp::load_pois(maps_dir, map_name, pois, err) && !err.empty()) {
+          // 文件损坏不该让整个页面挂掉，回报错误但给空数组
+          reply_json(res, json{{"ok", false}, {"message", err},
+              {"map", map_name}, {"points", json::array()}}, 200);
+          return;
+        }
+        json arr = json::array();
+        for (const auto & p : pois) {
+          arr.push_back(json{
+            {"name", p.name},
+            {"aliases", p.aliases},
+            {"x", p.x},
+            {"y", p.y},
+            {"yaw_deg", p.yaw_deg},
+          });
+        }
+        reply_json(res, json{{"ok", true}, {"map", map_name}, {"points", arr}}, 200);
+      } catch (const std::exception & e) {
+        reply_json(res, json{{"ok", false}, {"message", e.what()}}, 500);
+      }
+    });
+
   srv.Get("/map.png", [&](const httplib::Request & req, httplib::Response & res) {
       try {
         int scale = 1;
@@ -153,7 +216,11 @@ int main(int argc, char ** argv)
           scale = 1;
         }
         scale = std::max(1, std::min(6, scale));
-        const std::string png = node->map_png(scale);
+        // robot=0 不要车标：网页把车标当独立图层叠在图上，
+        // 地图只在尺寸/内容变化时重下，车标按位姿高频跟随。
+        const std::string rs = query_value(req, "robot", "1");
+        const bool draw_robot = !(rs == "0" || rs == "false" || rs == "no");
+        const std::string png = node->map_png(scale, draw_robot);
         res.status = 200;
         res.set_content(png, "image/png");
         res.set_header("Cache-Control", "no-store");
@@ -264,6 +331,123 @@ int main(int argc, char ** argv)
         msg = err;
       }
       reply_json(res, json{{"ok", ok}, {"message", msg}}, ok ? 200 : 409);
+    });
+
+  // 新增/修改一个点位。同名（含别名冲突）就覆盖，网页侧不用区分新增和编辑。
+  srv.Post("/poi/save", [&](const httplib::Request & req, httplib::Response & res) {
+      if (!guard(res)) {
+        return;
+      }
+      json body;
+      try {
+        body = req.body.empty() ? json::object() : json::parse(req.body);
+      } catch (const std::exception &) {
+        reply_json(res, json{{"ok", false}, {"message", "请求体不是合法 JSON"}}, 400);
+        return;
+      }
+      const std::string map_name = body.value("map", "");
+      if (!cerberus_probe_cpp::valid_map_name(map_name)) {
+        reply_json(res, json{{"ok", false}, {"message", "地图名不合法"}}, 409);
+        return;
+      }
+      cerberus_probe_cpp::Poi poi;
+      poi.name = body.value("name", "");
+      if (!cerberus_probe_cpp::valid_poi_name(poi.name)) {
+        reply_json(res, json{{"ok", false},
+            {"message", "点位名不合法（1~32 字符，不能含引号/反斜杠/分号/竖线）"}}, 409);
+        return;
+      }
+      if (!body.contains("x") || !body.contains("y") ||
+        !body["x"].is_number() || !body["y"].is_number())
+      {
+        reply_json(res, json{{"ok", false}, {"message", "缺少数值型 x/y"}}, 400);
+        return;
+      }
+      poi.x = body["x"].get<double>();
+      poi.y = body["y"].get<double>();
+      poi.yaw_deg = body.value("yaw_deg", 0.0);
+      if (body.contains("aliases") && body["aliases"].is_array()) {
+        for (const auto & a : body["aliases"]) {
+          if (!a.is_string()) {
+            continue;
+          }
+          const std::string s2 = a.get<std::string>();
+          if (cerberus_probe_cpp::valid_poi_name(s2)) {
+            poi.aliases.push_back(s2);
+          }
+        }
+      }
+
+      std::vector<cerberus_probe_cpp::Poi> pois;
+      std::string err;
+      if (!cerberus_probe_cpp::load_pois(maps_dir, map_name, pois, err)) {
+        reply_json(res, json{{"ok", false}, {"message", err}}, 409);
+        return;
+      }
+      // 删掉同名或别名冲突的旧记录，再追加（等价于"编辑"/"改名"）
+      const std::string keep = poi.name;
+      std::vector<std::string> keys = poi.aliases;
+      keys.push_back(keep);
+      auto conflicts = [&](const cerberus_probe_cpp::Poi & p) {
+          for (const auto & k : keys) {
+            if (p.name == k) {
+              return true;
+            }
+            for (const auto & a : p.aliases) {
+              if (a == k) {
+                return true;
+              }
+            }
+          }
+          return false;
+        };
+      pois.erase(std::remove_if(pois.begin(), pois.end(), conflicts), pois.end());
+      pois.push_back(poi);
+      if (!cerberus_probe_cpp::save_pois(maps_dir, map_name, pois, err)) {
+        reply_json(res, json{{"ok", false}, {"message", err}}, 500);
+        return;
+      }
+      reply_json(res, json{{"ok", true}, {"message", "已保存：" + poi.name},
+          {"count", static_cast<int>(pois.size())}}, 200);
+    });
+
+  srv.Post("/poi/delete", [&](const httplib::Request & req, httplib::Response & res) {
+      if (!guard(res)) {
+        return;
+      }
+      json body;
+      try {
+        body = req.body.empty() ? json::object() : json::parse(req.body);
+      } catch (const std::exception &) {
+        reply_json(res, json{{"ok", false}, {"message", "请求体不是合法 JSON"}}, 400);
+        return;
+      }
+      const std::string map_name = body.value("map", "");
+      const std::string name = body.value("name", "");
+      if (!cerberus_probe_cpp::valid_map_name(map_name)) {
+        reply_json(res, json{{"ok", false}, {"message", "地图名不合法"}}, 409);
+        return;
+      }
+      std::vector<cerberus_probe_cpp::Poi> pois;
+      std::string err;
+      if (!cerberus_probe_cpp::load_pois(maps_dir, map_name, pois, err)) {
+        reply_json(res, json{{"ok", false}, {"message", err}}, 409);
+        return;
+      }
+      const size_t before = pois.size();
+      pois.erase(std::remove_if(pois.begin(), pois.end(),
+          [&](const cerberus_probe_cpp::Poi & p) {return p.name == name;}),
+        pois.end());
+      if (pois.size() == before) {
+        reply_json(res, json{{"ok", false}, {"message", "没有这个点位：" + name}}, 404);
+        return;
+      }
+      if (!cerberus_probe_cpp::save_pois(maps_dir, map_name, pois, err)) {
+        reply_json(res, json{{"ok", false}, {"message", err}}, 500);
+        return;
+      }
+      reply_json(res, json{{"ok", true}, {"message", "已删除：" + name},
+          {"count", static_cast<int>(pois.size())}}, 200);
     });
 
   srv.Post("/modules", [&](const httplib::Request & req, httplib::Response & res) {

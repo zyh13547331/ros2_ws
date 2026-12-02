@@ -95,8 +95,14 @@ std::string render_map_png(
   const double oy = grid.info.origin.position.y;
 
   std::vector<uint8_t> rgb(static_cast<size_t>(w) * h * 3);
-  // 三态着色：unknown->灰, free->近白, occupied->深色
-  for (size_t i = 0; i < grid.data.size() && i < static_cast<size_t>(w) * h; ++i) {
+  // 三态着色：unknown->灰, free->近白, occupied->深色。
+  // OccupancyGrid 的 data 是行主序、第 0 行对应世界最低 y（地图底边），
+  // 而 PNG 第 0 行在顶部。这里必须上下翻转：draw_robot 和前端
+  // mapClientToWorld 都是按 (h-1)-(y-oy)/res 算行号的，不翻转就差一次镜像。
+  const size_t sw = static_cast<size_t>(w);
+  const size_t sh = static_cast<size_t>(h);
+  const size_t cells = grid.data.size() < sw * sh ? grid.data.size() : sw * sh;
+  for (size_t i = 0; i < cells; ++i) {
     const int8_t v = grid.data[i];
     uint8_t r = 205, g = 205, b = 205;   // unknown
     if (v >= 0 && v <= 25) {
@@ -104,9 +110,10 @@ std::string render_map_png(
     } else if (v >= 65) {
       r = 30; g = 34; b = 44;            // occupied
     }
-    rgb[i * 3] = r;
-    rgb[i * 3 + 1] = g;
-    rgb[i * 3 + 2] = b;
+    const size_t dst = (sh - 1 - i / sw) * sw + (i % sw);
+    rgb[dst * 3] = r;
+    rgb[dst * 3 + 1] = g;
+    rgb[dst * 3 + 2] = b;
   }
 
   if (robot) {

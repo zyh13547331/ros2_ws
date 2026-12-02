@@ -1,5 +1,8 @@
 #include "cerberus_monitor_cpp/remote_bridge.hpp"
 
+#include <filesystem>
+#include <fstream>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -16,7 +19,7 @@ namespace {
 const std::unordered_map<std::string, int> kPriority = {
   {"safety.estop", 0}, {"safety.clear_estop", 0}, {"safety.clear_fault", 0},
   {"teleop.enable", 1}, {"teleop.disable", 1}, {"teleop.cmd", 1},
-  {"nav.goto_indoor", 2}, {"nav.waypoints", 2}, {"nav.goto_outdoor", 2},
+  {"nav.goto_indoor", 2}, {"nav.goto_poi", 2}, {"nav.waypoints", 2}, {"nav.goto_outdoor", 2},
   {"nav.cancel", 2}, {"follow.start", 2}, {"follow.stop", 2},
   {"mode.set", 2}, {"task.pause", 2}, {"task.resume", 2}, {"task.cancel", 2},
   {"mode.get", 3}, {"task.status", 3}, {"telemetry.get", 3}, {"config.set", 3},
@@ -190,6 +193,7 @@ void RemoteBridge::init_params()
   declare_parameter("voice_text_topic", "/cerberus/voice/text");
   declare_parameter("voice_intent_topic", "/cerberus/voice/intent");
   declare_parameter("voice_status_topic", "/cerberus/voice/status");
+  declare_parameter("voice_level_topic", "/cerberus/voice/level");
   declare_parameter("voice_reply_topic", "/cerberus/voice/reply");
   declare_parameter("voice_say_topic", "/cerberus/voice/say");
 
@@ -230,6 +234,7 @@ void RemoteBridge::init_params()
   topic_voice_text_ = get_parameter("voice_text_topic").as_string();
   topic_voice_intent_ = get_parameter("voice_intent_topic").as_string();
   topic_voice_status_ = get_parameter("voice_status_topic").as_string();
+  topic_voice_level_ = get_parameter("voice_level_topic").as_string();
   topic_voice_reply_ = get_parameter("voice_reply_topic").as_string();
   topic_voice_say_ = get_parameter("voice_say_topic").as_string();
 
@@ -316,6 +321,11 @@ void RemoteBridge::init_ros()
   sub_mode_state_ = create_subscription<std_msgs::msg::String>(
     topic_mode_state_, 10,
     [this](std_msgs::msg::String::ConstSharedPtr m) {on_mode_state(m);});
+  // 本地命令入口：语音节点把 nav.goto_poi 等命令以与 MQTT 相同的 envelope
+  // 发到这个话题，无需让语音节点自己连 broker。
+  sub_local_cmd_ = create_subscription<std_msgs::msg::String>(
+    declare_parameter<std::string>("local_cmd_topic", "/cerberus/local_command"), 10,
+    [this](std_msgs::msg::String::ConstSharedPtr m) {on_local_command(m);});
   sub_cancel_ = create_subscription<std_msgs::msg::String>(
     topic_cancel_, 10,
     [this](std_msgs::msg::String::ConstSharedPtr m) {on_nav_cancel(m);});
@@ -339,6 +349,11 @@ void RemoteBridge::init_ros()
     sub_voice_status_ = create_subscription<std_msgs::msg::String>(
       topic_voice_status_, 10,
       [this](std_msgs::msg::String::ConstSharedPtr m) {on_voice_status(m);});
+  }
+  if (!topic_voice_level_.empty()) {
+    sub_voice_level_ = create_subscription<std_msgs::msg::String>(
+      topic_voice_level_, 10,
+      [this](std_msgs::msg::String::ConstSharedPtr m) {on_voice_level(m);});
   }
   if (!topic_voice_reply_.empty()) {
     sub_voice_reply_ = create_subscription<std_msgs::msg::String>(
@@ -379,6 +394,15 @@ void RemoteBridge::init_timers()
 // ============================================================================
 // 下行入口（MQTT 网络线程！不能碰 ROS future）
 // ============================================================================
+
+void RemoteBridge::on_local_command(const std_msgs::msg::String::ConstSharedPtr msg)
+{
+  if (!msg || msg->data.empty()) {
+    return;
+  }
+  // 与 MQTT 完全同一条路径：解析、幂等去重、优先级仲裁、ACK 全部复用。
+  on_mqtt_message(msg->data);
+}
 
 void RemoteBridge::on_mqtt_message(const std::string & payload)
 {
@@ -636,6 +660,7 @@ void RemoteBridge::register_handlers()
     {"follow.start", [this](auto & a, auto & b, auto & c, auto & d) {cmd_follow_start(a, b, c, d);}},
     {"follow.stop", [this](auto & a, auto & b, auto & c, auto & d) {cmd_follow_stop(a, b, c, d);}},
     {"nav.goto_indoor", [this](auto & a, auto & b, auto & c, auto & d) {cmd_nav_goto_indoor(a, b, c, d);}},
+    {"nav.goto_poi", [this](auto & a, auto & b, auto & c, auto & d) {cmd_nav_goto_poi(a, b, c, d);}},
     {"nav.waypoints", [this](auto & a, auto & b, auto & c, auto & d) {cmd_nav_waypoints(a, b, c, d);}},
     {"nav.goto_outdoor", [this](auto & a, auto & b, auto & c, auto & d) {cmd_nav_goto_outdoor(a, b, c, d);}},
     {"nav.cancel", [this](auto & a, auto & b, auto & c, auto & d) {cmd_nav_cancel(a, b, c, d);}},
@@ -783,6 +808,110 @@ void RemoteBridge::cmd_nav_goto_indoor(
   std::snprintf(summary, sizeof(summary), "室内点 (%.2f, %.2f, yaw=%.1f°)",
     x, y, yaw * 180.0 / M_PI);
   send_nav_goal(pose, msg_id, task_id, summary);
+}
+
+// 按「点位名」导航：先去 pois.json 查这张地图的点位表，再复用室内点逻辑。
+// 找不到点位就明确回 BAD_ARGUMENT，不能静默什么都不做 —— 语音侧无法区分
+// "没听到"和"点位不存在"，用户会觉得机器人没反应。
+void RemoteBridge::cmd_nav_goto_poi(
+  const json & cmd, const json & payload, const std::string & msg_id,
+  const std::string & task_id)
+{
+  const std::string name = get_str(payload, cmd, "name", "");
+  if (name.empty()) {
+    ack(msg_id, false, "BAD_ARGUMENT", "缺少点位名 name");
+    return;
+  }
+  // 点位文件与探针共用：~/ros2_ws/src/cerberus_mapping/maps/pois.json
+  std::string maps_dir;
+  {
+    const char * home = std::getenv("HOME");
+    maps_dir = std::string(home ? home : "/root") +
+      "/ros2_ws/src/cerberus_mapping/maps";
+  }
+  std::string map_name = get_str(payload, cmd, "map", "");
+  if (map_name.empty()) {
+    // 缺省取最新那张图，与网页/探针 /map/meta 的 map_name 保持一致
+    try {
+      for (const auto & de : std::filesystem::directory_iterator(maps_dir)) {
+        if (!de.is_regular_file()) {
+          continue;
+        }
+        const std::string ext = de.path().extension().string();
+        if (ext == ".yaml" || ext == ".pgm") {
+          map_name = de.path().stem().string();
+          break;
+        }
+      }
+    } catch (const std::exception &) {
+      // 目录不存在等，走下面的空名报错
+    }
+  }
+  if (map_name.empty()) {
+    ack(msg_id, false, "BAD_ARGUMENT", "没有可用地图");
+    return;
+  }
+
+  // 这里刻意不做 JSON 解析复用（monitor 包不依赖探针包的 poi_store），
+  // 直接读同一个文件、同一套字段，保持两边格式一致即可。
+  json all;
+  try {
+    std::ifstream in(maps_dir + "/pois.json");
+    if (in) {
+      in >> all;
+    }
+  } catch (const std::exception & e) {
+    ack(msg_id, false, "BAD_ARGUMENT", std::string("点位文件损坏：") + e.what());
+    return;
+  }
+  if (!all.is_object() || !all.contains(map_name) || !all[map_name].is_array()) {
+    ack(msg_id, false, "BAD_ARGUMENT",
+      "地图 " + map_name + " 还没有点位，先在网页上添加");
+    return;
+  }
+
+  const json & arr = all[map_name];
+  json found = nullptr;
+  for (const auto & p : arr) {
+    if (!p.is_object() || !p.contains("name") || !p["name"].is_string()) {
+      continue;
+    }
+    bool hit = (p["name"].get<std::string>() == name);
+    if (!hit && p.contains("aliases") && p["aliases"].is_array()) {
+      for (const auto & a : p["aliases"]) {
+        if (a.is_string() && a.get<std::string>() == name) {
+          hit = true;
+          break;
+        }
+      }
+    }
+    if (hit) {
+      found = p;
+      break;
+    }
+  }
+  if (found.is_null()) {
+    ack(msg_id, false, "BAD_ARGUMENT", "找不到点位「" + name + "」");
+    return;
+  }
+  if (!found.contains("x") || !found.contains("y")) {
+    ack(msg_id, false, "BAD_ARGUMENT", "点位「" + name + "」缺少坐标");
+    return;
+  }
+
+  RCLCPP_INFO(get_logger(), "点位导航：name=%s map=%s -> (%.2f, %.2f) yaw=%.1f",
+    name.c_str(), map_name.c_str(), found["x"].get<double>(), found["y"].get<double>(),
+    found.value("yaw_deg", 0.0));
+
+  // 转交给室内点逻辑：把解析出的坐标塞进 payload 再走一遍
+  json p2 = payload;
+  p2["x"] = found["x"];
+  p2["y"] = found["y"];
+  p2["frame_id"] = "map";
+  if (found.contains("yaw_deg")) {
+    p2["yaw_deg"] = found["yaw_deg"];
+  }
+  cmd_nav_goto_indoor(cmd, p2, msg_id, task_id);
 }
 
 void RemoteBridge::cmd_nav_waypoints(
@@ -1303,6 +1432,21 @@ void RemoteBridge::on_voice_status(const std_msgs::msg::String::ConstSharedPtr &
   }
 }
 
+void RemoteBridge::on_voice_level(const std_msgs::msg::String::ConstSharedPtr & msg)
+{
+  // 只缓存最新一帧，上报节奏跟 telemetry_interval 走。
+  // 麦克风电平单独给面板画音量条：现场"叫不醒"时先看这是不是 0，
+  // 是 0 就是硬件没收到（调 gain 无用），不是 0 才去调 VAD。
+  try {
+    auto data = json::parse(msg->data);
+    std::lock_guard<std::mutex> lk(level_mutex_);
+    voice_level_ = data;
+    voice_level_at_ = wall_sec();
+  } catch (const std::exception &) {
+    // 解析不了就当没收到，别让一帧脏数据把面板的音量条卡死
+  }
+}
+
 void RemoteBridge::on_voice_reply(const std_msgs::msg::String::ConstSharedPtr & msg)
 {
   std::string text, source = "cloud";
@@ -1617,6 +1761,15 @@ json RemoteBridge::pose_payload() const
   };
 }
 
+json RemoteBridge::voice_level_payload()
+{
+  std::lock_guard<std::mutex> lk(level_mutex_);
+  if (voice_level_.is_null() || wall_sec() - voice_level_at_ > 2.0) {
+    return nullptr;   // 超过 2s 没更新就当没有（语音节点没起/挂了）
+  }
+  return voice_level_;
+}
+
 json RemoteBridge::sensors_payload()
 {
   const double now = wall_sec();
@@ -1710,6 +1863,7 @@ void RemoteBridge::publish_telemetry()
     {"active_goal", active_kind_.empty() ? json(nullptr) : json(active_kind_)},
     {"pose", pose_payload()},
     {"sensors", sensors_payload()},
+    {"voice_level", voice_level_payload()},
     {"power", power},
     {"chassis", chassis},
     {"net", json{

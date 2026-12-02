@@ -35,6 +35,7 @@ endif()
 #   pose.cpp           TF 查询 / 位姿复合
 #   map_render.cpp     栅格图着色 + 车位姿绘制
 #   map_store.cpp      已存地图枚举/删除
+#   poi_store.cpp      地图命名点位（POI）读写
 #   module_config.cpp  整机模块设置读写与校验
 #   process_ctl.cpp    systemd / 建图进程 / 保存进程
 #   probe_node.cpp     ROS 订阅与快照
@@ -45,6 +46,7 @@ set(PROBE_SOURCES
   src/pose.cpp
   src/map_render.cpp
   src/map_store.cpp
+  src/poi_store.cpp
   src/module_config.cpp
   src/process_ctl.cpp
   src/probe_node.cpp

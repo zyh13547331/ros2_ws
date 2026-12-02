@@ -14,3 +14,9 @@ runs/
 # 迁移临时文件；厂商改动备份（已并入主仓库，仅作还原点）
 .tmp_*.sh
 /TOOLS/migrate_x5/_vendor_backup/
+
+# 地图数据：pgm/yaml 是最终产物（几十 KB，留作定位基准），
+# posegraph/data 是建图中间态（单个 12MB，随时可重建，不跟代码走）
+/src/cerberus_mapping/maps/*.posegraph
+/src/cerberus_mapping/maps/*.data
+/src/cerberus_mapping/maps/*.pbstream

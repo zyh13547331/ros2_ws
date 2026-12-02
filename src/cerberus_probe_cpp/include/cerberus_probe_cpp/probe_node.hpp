@@ -5,6 +5,7 @@
 #pragma once
 
 #include <array>
+#include <array>
 #include <atomic>
 #include <deque>
 #include <memory>
@@ -20,6 +21,7 @@
 #include "sensor_msgs/msg/battery_state.hpp"
 #include "sensor_msgs/msg/camera_info.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
+#include "sensor_msgs/msg/range.hpp"
 #include "std_msgs/msg/string.hpp"
 
 #include "cerberus_probe_cpp/map_render.hpp"
@@ -58,11 +60,23 @@ public:
   bool set_modules_json(const std::string & updates_json, std::string & message);
 
   // /map.png
-  std::string map_png(int scale) const;
+  // draw_robot=false 时返回纯地图（不含车位姿）。
+  // 网页把车标拆成独立图层用 /map/meta 的 robot 字段驱动，
+  // 这样车能动而地图不用重下——原来车标烤在 PNG 里，6s 才动一次。
+  std::string map_png(int scale, bool draw_robot) const;
+
+  // /map/meta：地图坐标系元数据（分辨率/原点/宽高/车位姿）。
+  // 前端靠它把点击的像素换算成 map 系米制坐标，不渲染 PNG，几乎不吃 CPU。
+  std::string map_meta_json() const;
 
   // /pose：车在 map 系的位姿。网页显示的"位置"必须用它，
   // 不能用 /odom —— 两者相差一个 map->odom（实测可达 1m / 100°）。
   std::string pose_json() const;
+
+  // /scan.json：一圈激光按方向压缩成固定条数，外加三路超声波。
+  // 遥控时车看不到四周，画面旁边要一圈实时距离环；590 点原始数据
+  // 对浏览器太重（8.5Hz x 590），这里降到 sector_count 条，几 KB。
+  std::string scan_json(int sector_count) const;
 
   // 进程管理转发（HTTP 层不直接持有 ProcessCtl）
   ProcessCtl & processes() {return *proc_;}
@@ -92,6 +106,18 @@ private:
   sensor_msgs::msg::BatteryState::ConstSharedPtr batt_;
   double batt_at_ = 0.0;
   std::string mode_;
+
+  // 一圈激光：只留最新一帧，HTTP 侧按需压成扇区。
+  // 存整帧而不是预先算好扇区，是为了让 /scan.json 的 sector_count 可调。
+  sensor_msgs::msg::LaserScan::ConstSharedPtr scan_;
+  double scan_at_ = 0.0;
+
+  // 三路超声波（底盘上报，装在车头前脸：左前45/正前/右前45）。
+  // range_min 0.02 远小于激光的 0.10，专门补正前贴脸距离。
+  std::array<sensor_msgs::msg::Range, 3> us_;
+  std::array<bool, 3> us_valid_{{false, false, false}};
+  std::array<double, 3> us_at_{{0.0, 0.0, 0.0}};
+  void on_us(const sensor_msgs::msg::Range::ConstSharedPtr & m, size_t idx);
   // /cerberus/explore/state 的原始 JSON（探索节点没起就是空串）
   std::string explore_state_;
   double explore_at_ = 0.0;
@@ -114,6 +140,7 @@ private:
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_mode_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_explore_;
   rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr sub_scan_;
+  std::array<rclcpp::Subscription<sensor_msgs::msg::Range>::SharedPtr, 3> sub_us_;
   rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr sub_info_;
 };
 
