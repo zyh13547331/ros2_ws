@@ -58,6 +58,38 @@ namespace
 using cerberus_voice_cpp::AsrEngine;
 using cerberus_voice_cpp::AsrOptions;
 using cerberus_voice_cpp::AlsaCapture;
+
+namespace
+{
+// 分号/逗号/空格分隔的简单列表（配置里用）
+std::vector<std::string> split_list(const std::string & spec)
+{
+  std::vector<std::string> out;
+  std::string cur;
+  for (size_t i = 0; i < spec.size(); ++i) {
+    const unsigned char c = static_cast<unsigned char>(spec[i]);
+    // 分号、逗号、空格都当分隔符；全角分号/逗号（E3 80 81 / EF BC 8C）单独判
+    const bool is_fullsep =
+      (i + 2 < spec.size() && c == 0xEF && static_cast<unsigned char>(spec[i + 1]) == 0xBC &&
+      (static_cast<unsigned char>(spec[i + 2]) == 0x8C || static_cast<unsigned char>(spec[i + 2]) == 0x9B));
+    if (c == ';' || c == ',' || c == ' ' || is_fullsep) {
+      if (!cur.empty()) {
+        out.push_back(cur);
+        cur.clear();
+      }
+      if (is_fullsep) {
+        i += 2;
+      }
+    } else {
+      cur.push_back(spec[i]);
+    }
+  }
+  if (!cur.empty()) {
+    out.push_back(cur);
+  }
+  return out;
+}
+}  // namespace
 using cerberus_voice_cpp::AlsaPlayback;
 using cerberus_voice_cpp::CommandRule;
 
@@ -127,8 +159,14 @@ public:
 
     text_pub_ = create_publisher<std_msgs::msg::String>(text_topic_, 10);
     intent_pub_ = create_publisher<std_msgs::msg::String>(intent_topic_, 10);
+    // 语音导航命令走桥的本地入口，不直接连 MQTT（免得语音节点也要 broker 凭据）
+    cmd_pub_ = create_publisher<std_msgs::msg::String>(
+      declare_parameter<std::string>("local_cmd_topic", "/cerberus/local_command"), 10);
     if (!status_topic_.empty()) {
       status_pub_ = create_publisher<std_msgs::msg::String>(status_topic_, 10);
+      level_pub_ = create_publisher<std_msgs::msg::String>(
+        declare_parameter<std::string>(
+          "level_topic", "/cerberus/voice/level"), 10);
     }
     mode_client_ = create_client<cerberus_msgs::srv::SetMode>(mode_service_);
     drain_timer_ = create_wall_timer(
@@ -219,6 +257,7 @@ private:
     // 同进程再开一条放音流时录音 hw_params 会被判 Invalid argument；
     // plughw:0,0 实测同卡录+放双工正常。
     alsa_device_ = declare_parameter<std::string>("alsa_device", "plughw:0,0");
+    mic_channel_ = static_cast<int>(declare_parameter<int>("mic_channel", -1));
     num_threads_ = static_cast<int>(declare_parameter<int64_t>("num_threads", 1));
     vad_threshold_ = static_cast<float>(declare_parameter<double>("vad_threshold", 0.5));
     min_silence_ = static_cast<float>(declare_parameter<double>("min_silence_duration", 0.5));
@@ -264,6 +303,8 @@ private:
       "command_map",
       "跟随=follow;停止=idle;停下=idle;空闲=idle;急停=estop;接管=teleop;"
       "遥控=teleop;导航=waypoint;目标点=waypoint");
+    poi_prefixes_ = split_list(
+      declare_parameter<std::string>("poi_prefixes", "导航到;导航去;带我去;去;到"));
     test_wav_ = declare_parameter<std::string>("test_wav", "");
     rules_ = cerberus_voice_cpp::parse_command_map(command_map_);
   }
@@ -326,13 +367,18 @@ private:
           continue;
         }
         opened = true;
+        capture.set_mic_channel(mic_channel_);
         if (attempt > 0) {
           RCLCPP_INFO(get_logger(), "录音设备就绪（重试 %d 次后）", attempt);
         }
         attempt = 0;
-        RCLCPP_INFO(get_logger(), "录音已开启：%s", alsa_device_.c_str());
+        RCLCPP_INFO(
+          get_logger(), "录音已开启：%s 原生 %s/%uch/%uHz -> 输出 %uHz/mono/S16",
+          alsa_device_.c_str(), capture.in_format_name(), capture.in_channels(),
+          capture.in_rate(), static_cast<unsigned>(kSampleRate));
       }
 
+      level_channel_.store(capture.mic_channel());
       const int got = capture.read(raw.data(), AsrEngine::kWindowSamples);
       if (got == 0) {
         continue;  // 瞬时错误，设备已恢复
@@ -348,7 +394,34 @@ private:
       }
       to_float(raw.data(), got, win.data());
       engine_->feed(win.data(), got);
+      publish_level();
     }
+  }
+
+  // 每秒最多 5 次。走独立话题，不塞进 /cerberus/voice/status ——
+  // 那条 status 被 cloud_gateway 和 remote_bridge 当作状态机在用，
+  // 混进"只有电平、没有 state"的帧会让它们判成 idle 并误触发。
+  //
+  // 现场"叫不醒"时就看这个数：
+  //   说话时 rms 上不到 0.01  -> 麦克风没收到，gain 再大也没用（查硬件/接法）
+  //   能到 0.05+ 但识别不出   -> VAD 门限或模型问题（调 vad_threshold）
+  void publish_level()
+  {
+    const double now = get_clock()->now().seconds();
+    if (now - level_sent_at_ < 0.2 || !level_pub_) {
+      return;
+    }
+    level_sent_at_ = now;
+    char buf[224];
+    std::snprintf(
+      buf, sizeof(buf),
+      "{\"rms\":%.4f,\"peak\":%.4f,\"dbfs\":%.1f,\"gain\":%.2f,\"vad\":%.2f,"
+      "\"device\":\"%s\",\"ch\":%d}",
+      level_rms_, level_peak_, level_dbfs_, gain_, vad_threshold_, alsa_device_.c_str(),
+      level_channel_.load());
+    std_msgs::msg::String msg;
+    msg.data = buf;
+    level_pub_->publish(msg);
   }
 
   // ------------------------------------------------------------------ 离线自检线程
@@ -404,10 +477,27 @@ private:
     rclcpp::shutdown();
   }
 
-  void to_float(const int16_t * in, int n, float * out) const
+  // 顺便统计原始（未乘 gain）的 RMS 与峰值。
+  // 电平要在乘 gain 之前统计，否则面板上调 gain 会让数字跟着变，
+  // 看不出"麦克风本来收到多少"，没法判断是麦太小还是 gain 不够。
+  void to_float(const int16_t * in, int n, float * out)
   {
+    double acc = 0.0;
+    int peak = 0;
     for (int i = 0; i < n; ++i) {
-      out[i] = static_cast<float>(in[i]) / 32768.0f * gain_;
+      const int v = in[i];
+      acc += static_cast<double>(v) * v;
+      const int a = v < 0 ? -v : v;
+      if (a > peak) {
+        peak = a;
+      }
+      out[i] = static_cast<float>(v) / 32768.0f * gain_;
+    }
+    if (n > 0) {
+      level_rms_ = static_cast<float>(std::sqrt(acc / n) / 32768.0);
+      level_peak_ = static_cast<float>(peak) / 32768.0f;
+      // 平滑一下再上报，避免每帧跳
+      level_dbfs_ = 20.0f * std::log10(std::max(level_rms_, 1e-6f));
     }
   }
 
@@ -623,17 +713,27 @@ private:
         continue;
       }
 
+      // 点位导航优先于模式切换：「导航到柜台」里的"导航"会命中 waypoint 规则，
+      // 但用户真正想要的是到那个点，所以先查点位。
+      const std::string poi_target =
+        cerberus_voice_cpp::match_poi_target(text, poi_prefixes_);
+
       if (is_wake(text)) {
         // 唤醒：开窗、应答、上报。若这句连指令一起说了（「乐乐跟随」）就地执行。
         open_window();
-        if (!mode.empty()) {
+        if (!poi_target.empty()) {
+          fire_goto_poi(text, poi_target);
+        } else if (!mode.empty()) {
           fire_intent(text, mode);
         }
         continue;
       }
 
       if (window_open_) {
-        if (!mode.empty()) {
+        if (!poi_target.empty()) {
+          fire_goto_poi(text, poi_target);
+          window_open_ = false;
+        } else if (!mode.empty()) {
           fire_intent(text, mode);
           window_open_ = false;  // 一次唤醒只认一条指令
         } else {
@@ -655,6 +755,32 @@ private:
     request_reply();
     RCLCPP_INFO(get_logger(), "唤醒！开 %.1fs 命令窗口", wake_window_);
     publish_status("awake", "", "", wake_window_);
+  }
+
+  // 语音导航到点位：把「去柜台」变成 nav.goto_poi 命令。
+  // 走 MQTT 命令通道而不是直接调 Nav2：和网页点「下发目标」同一条路径，
+  // 这样急停锁存/仲裁/ACK 全都复用，不会出现"语音能绕过急停"。
+  void fire_goto_poi(const std::string & text, const std::string & poi_name)
+  {
+    if (!cmd_pub_) {
+      RCLCPP_WARN(get_logger(), "导航命令通道未就绪，忽略「去%s」", poi_name.c_str());
+      return;
+    }
+    const std::string msg_id = "voice-" + std::to_string(++poi_seq_);
+    // 与网页 /api/command 发的 envelope 完全同构，桥那边才能走同一条解析路径
+    const std::string env =
+      std::string("{\"msg_id\":\"") + msg_id + "\""
+      + ",\"ts\":" + std::to_string(get_clock()->now().seconds())
+      + ",\"ttl_ms\":5000,\"priority\":2"
+      + ",\"command_type\":\"nav.goto_poi\""
+      + ",\"task_id\":\"voice-"
+      + std::to_string(static_cast<long>(get_clock()->now().seconds()) % 100000) + "\""
+      + ",\"payload\":{\"name\":\"" + json_escape(poi_name) + "\"}}";
+    std_msgs::msg::String msg;
+    msg.data = env;
+    cmd_pub_->publish(msg);
+    RCLCPP_INFO(get_logger(), "语音导航：%s -> 点位「%s」", text.c_str(), poi_name.c_str());
+    publish_status("cmd", text, "nav.goto_poi", 0.0f);
   }
 
   // 上报意图 + 执行切模式。先上报再执行：即便 mode_service 不在线，
@@ -697,16 +823,25 @@ private:
 
   // 参数
   std::string model_path_, tokens_path_, vad_path_, alsa_device_;
+  // 麦克风声道：-1=自动挑能量最大的一路，>=0=固定。voicehat 只有一路接了麦。
+  int mic_channel_{-1};
+  // 采集线程实际选中的声道（面板/诊断用）
+  std::atomic<int> level_channel_{-1};
   std::string wake_word_, mode_service_, text_topic_, intent_topic_, status_topic_;
   std::string command_map_, test_wav_, reply_wav_, playback_device_;
   std::vector<std::string> wake_aliases_;
   int num_threads_{1};
   float vad_threshold_{0.5f}, min_silence_{0.5f}, max_speech_{8.0f}, gain_{1.0f};
+  // 实时电平（乘 gain 前统计），供面板显示麦克风是否真的收到声音
+  float level_rms_{0.0f}, level_peak_{0.0f}, level_dbfs_{-120.0f};
+  double level_sent_at_{0.0};
   float wake_window_{6.0f};
   bool half_duplex_{true};
   int half_duplex_reopen_ms_{30};
   std::string release_service_;
   std::vector<CommandRule> rules_;
+  // 「去柜台」这类导航到点位的触发前缀。只在唤醒窗口内生效。
+  std::vector<std::string> poi_prefixes_;
 
   std::unique_ptr<AsrEngine> engine_;
   std::atomic_bool running_{false};
@@ -741,6 +876,9 @@ private:
   bool reply_pending_{false};
 
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr text_pub_, intent_pub_, status_pub_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr cmd_pub_;   // 本地命令（语音导航）
+  std::atomic<unsigned long> poi_seq_{0};
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr level_pub_;
   rclcpp::Client<cerberus_msgs::srv::SetMode>::SharedPtr mode_client_;
   rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr release_srv_;
   rclcpp::TimerBase::SharedPtr drain_timer_;

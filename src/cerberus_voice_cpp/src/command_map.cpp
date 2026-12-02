@@ -50,4 +50,50 @@ std::string match_intent(const std::vector<CommandRule> & rules, const std::stri
   return {};
 }
 
+std::string match_poi_target(
+  const std::string & text, const std::vector<std::string> & nav_prefixes)
+{
+  // 前缀越长越具体，先试长的（"导航到"优先于"到"），否则「导航到柜台」
+  // 会被"到"先命中、剩下"柜台"倒也对，但「去」出现在句中时更易误判。
+  std::vector<std::string> sorted = nav_prefixes;
+  std::sort(sorted.begin(), sorted.end(),
+    [](const std::string & a, const std::string & b) {return a.size() > b.size();});
+
+  for (const auto & pre : sorted) {
+    if (pre.empty()) {
+      continue;
+    }
+    const auto pos = text.find(pre);
+    if (pos == std::string::npos) {
+      continue;
+    }
+    std::string rest = text.substr(pos + pre.size());
+    // 去掉尾部标点/空白（ASR 会补句号）
+    while (!rest.empty()) {
+      const unsigned char c = static_cast<unsigned char>(rest.back());
+      if (c == ' ' || c == '\t' || c == '.' || c == ',' || c == '!' || c == '?' ||
+        c == 0xE3 || c == 0x82 || c == 0x80)   // UTF-8 全角标点的残余字节
+      {
+        rest.pop_back();
+      } else {
+        break;
+      }
+    }
+    // 再去掉开头的空白
+    rest = strip(rest);
+    // 去掉完整的全角标点（"。"=E3 80 82 已被上面拆散，这里兜底）
+    const std::string puncts[] = {u8"。", u8"，", u8"！", u8"？", u8"、", u8" "};
+    for (const auto & pc : puncts) {
+      while (rest.size() >= pc.size() && rest.compare(rest.size() - pc.size(), pc.size(), pc) == 0) {
+        rest.erase(rest.size() - pc.size());
+      }
+    }
+    rest = strip(rest);
+    if (!rest.empty()) {
+      return rest;
+    }
+  }
+  return {};
+}
+
 }  // namespace cerberus_voice_cpp

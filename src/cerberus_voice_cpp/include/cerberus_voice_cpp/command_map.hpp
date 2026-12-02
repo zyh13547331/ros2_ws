@@ -24,6 +24,15 @@ std::vector<CommandRule> parse_command_map(const std::string & spec);
 // 避免「停止跟随」同时命中 停止 和 跟随 两条规则。
 std::string match_intent(const std::vector<CommandRule> & rules, const std::string & text);
 
+// 从「去柜台」「导航到前台」这类话里抽出点位名。
+//
+// 只在 text 里出现 nav_prefixes 中的某个前缀时才返回非空，取的是
+// "前缀之后"的子串（去掉尾部标点）。这样「去柜台」->"柜台"，
+// 「去柜台拿东西」->"柜台拿东西"（由调用方再查表，查不到就不导航），
+// 不会把「今天不去」误判成导航。
+std::string match_poi_target(
+  const std::string & text, const std::vector<std::string> & nav_prefixes);
+
 // 去首尾空白（多个 .cpp 都要用，放这里统一一份）。
 std::string strip(const std::string & s);
 
