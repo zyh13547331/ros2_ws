@@ -98,6 +98,7 @@ FollowPersonNode::FollowPersonNode(const rclcpp::NodeOptions & options)
   shape_cfg_.control_rate = p_.control_rate;
   shape_cfg_.speed_ramp_min = p_.speed_ramp_min;
   shape_cfg_.speed_ramp_max = p_.speed_ramp_max;
+  shape_cfg_.speed_ramp_exp = p_.speed_ramp_exp;
 
   ctrl_cfg_.max_linear = p_.max_linear;
   ctrl_cfg_.max_angular = p_.max_angular;

@@ -391,16 +391,23 @@ def generate_launch_description():
         )],
     )
 
-    # 网页面板的视频源。相机被 OpenNI2 独占，只能由 web_video_server 转 MJPEG。
+    # 网页面板的视频源。相机被 OpenNI2 独占，只能由 mjpeg_relay 转 MJPEG。
     # 遥控没画面等于闭眼开车，所以建图栈也带上它。
+    # 用 mjpeg_relay 而不是 web_video_server：后者忽略 fps 且帧会排队，
+    # 带宽跟不上时延迟无上界；mjpeg_relay 每个连接只发最新帧。
     video = TimerAction(
         period=delay('monitor_delay'),
         actions=[Node(
-            package='web_video_server',
-            executable='web_video_server',
-            name='web_video_server',
+            package='cerberus_video_cpp',
+            executable='mjpeg_relay',
+            name='mjpeg_relay',
             output='screen',
-            parameters=[{'port': int(os.environ.get('WEB_VIDEO_PORT', '8090'))}],
+            parameters=[{
+                'port': int(os.environ.get('WEB_VIDEO_PORT', '8090')),
+                'topic': '/camera/color/image_raw',
+                'fps': 10,
+                'quality': 60,
+            }],
             condition=IfCondition(web_video),
         )],
     )
@@ -507,7 +514,7 @@ def generate_launch_description():
             description='监控链路启动延迟(s)，晚于底盘/任务层'),
         DeclareLaunchArgument(
             'web_video', default_value='true',
-            description='启动 web_video_server（网页面板的 MJPEG 视频源）'),
+            description='启动 mjpeg_relay（网页面板的低延迟 MJPEG 视频源）'),
         DeclareLaunchArgument(
             'use_camera', default_value='true',
             description='启动深度相机彩色流（网页遥控要看画面）；'

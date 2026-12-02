@@ -37,7 +37,7 @@ struct FollowParams
   double camera_height = 0.135;
   double distance_scale = 1.0;
   double bearing_offset = 0.0;
-  double min_distance = 0.35;
+  double min_distance = 0.50;
   double max_distance = 4.0;
 
   // ---- 深度测距 ----
@@ -93,6 +93,8 @@ struct FollowParams
   // ---- 速度爬升曲线 ----
   double speed_ramp_min = 0.50;
   double speed_ramp_max = 1.00;
+  // 爬升曲线形状指数；1=线性(旧)，2=近端更软
+  double speed_ramp_exp = 1.0;
   std::string nav_cmd_vel_topic;
   double nav_cmd_timeout = 0.30;
 

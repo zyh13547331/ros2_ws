@@ -63,7 +63,7 @@ FollowParams load_params(rclcpp::Node & n)
   p.camera_height = d(n, "camera_height", 0.135);
   p.distance_scale = d(n, "distance_scale", 1.0);
   p.bearing_offset = d(n, "bearing_offset", 0.0);
-  p.min_distance = d(n, "min_distance", 0.35);
+  p.min_distance = d(n, "min_distance", 0.50);
   p.max_distance = d(n, "max_distance", 4.0);
 
   // ---- 深度测距 ----
@@ -119,6 +119,7 @@ FollowParams load_params(rclcpp::Node & n)
   // ---- 速度爬升曲线 ----
   p.speed_ramp_min = d(n, "speed_ramp_min", 0.50);
   p.speed_ramp_max = d(n, "speed_ramp_max", 1.00);
+  p.speed_ramp_exp = d(n, "speed_ramp_exp", 1.0);
   p.nav_cmd_vel_topic = s(n, "nav_cmd_vel_topic", "cmd_vel");
   p.nav_cmd_timeout = d(n, "nav_cmd_timeout", 0.30);
 
@@ -145,7 +146,7 @@ FollowParams load_params(rclcpp::Node & n)
   p.safety_stop = d(n, "safety_stop", 0.35);
   p.max_scan_range = d(n, "max_scan_range", 8.0);
   p.scan_timeout = d(n, "scan_timeout", 1.0);
-  p.safety_min_points = static_cast<int>(d(n, "safety_min_points", 3.0));
+  p.safety_min_points = i(n, "safety_min_points", 3);
   if (p.safety_min_points < 1) {
     p.safety_min_points = 1;
   }

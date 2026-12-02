@@ -25,6 +25,9 @@
 """
 
 import os
+import tempfile
+
+import yaml
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
@@ -45,6 +48,32 @@ MODE_NODES = {
 }
 
 VALID_MODES = ('idle', 'follow', 'waypoint', 'estop', 'teleop')
+
+# 这些模式节点常驻启动，不等 mode:= 命中。
+# 原因：网页只能在运行中切模式（发 /cerberus/mode/set_mode），而 launch 的
+# 模式节点只在启动时按 mode 创建，导致「切到 follow 却不跟随」——
+# mode_manager 反复告警 cmd_vel_follow 没有发布者。
+# follow_person 内部有 active_ 门控（on_mode: active_=(mode=="follow")，
+# tick() 开头 !active_ 直接 return），常驻时模式不是 follow 就完全不动，
+# 所以常驻不改变安全性，启动默认模式仍是 idle。
+ALWAYS_ON_NODES = ('follow',)
+
+
+def _follow_override(force_nav2):
+    """生成 follow_person 的 use_nav2 覆盖文件。
+
+    不能直接在 Node(parameters=[...]) 里塞嵌套 dict：launch_ros 会把 dict
+    展平成字面键名 ``follow_person.ros__parameters.use_nav2``，ROS 当成
+    一个不存在的参数忽略掉，于是 follow_force_nav2:=false 实际不生效、
+    follow 仍然等 Nav2（表现为 cmd_vel_follow 恒为 0）。
+    自己写一个只有节点专属段的 yaml，优先级确定高于 task_params.yaml。
+    """
+    fd, path = tempfile.mkstemp(prefix='follow_use_nav2_', suffix='.yaml')
+    with os.fdopen(fd, 'w') as f:
+        yaml.safe_dump(
+            {'follow_person': {'ros__parameters': {
+                'use_nav2': force_nav2}}}, f)
+    return path
 
 
 def _launch(context):
@@ -84,12 +113,15 @@ def _launch(context):
         actions.append(LogInfo(msg='task: start_mode_nodes:=false，只起仲裁器'))
         return actions
 
-    if mode in MODE_NODES:
-        package, executable, name = MODE_NODES[mode]
+    # 当前模式对应的节点 + 常驻节点（去重）。启动模式不进 follow 时，
+    # follow_person 照样起来待命，网页切模式立刻生效，不必重启整机。
+    spawn = [m for m in dict.fromkeys([mode, *ALWAYS_ON_NODES])
+             if m in MODE_NODES]
+    for m in spawn:
+        package, executable, name = MODE_NODES[m]
         node_params = [params_file]
         if name == 'follow_person':
-            # 字典参数排在 params_file 之后，优先级更高，覆盖 yaml 里的 use_nav2。
-            node_params.append({'use_nav2': force_nav2})
+            node_params.append(_follow_override(force_nav2))
         actions.append(Node(
             package=package,
             executable=executable,
@@ -97,17 +129,19 @@ def _launch(context):
             parameters=node_params,
             output='screen',
         ))
-    elif mode == 'waypoint':
+    if mode == 'waypoint':
         # 室外点到点没有独立调度器：Nav2 的 controller_server ->
         # velocity_smoother 发布 cmd_vel，仲裁器按当前模式转发该速度源。
         actions.append(LogInfo(msg=(
             f'task: 模式 {mode} 直接复用 Nav2（速度源 cmd_vel）。'
             f'请另开终端用 navigate_to_pose 下发目标点')))
-    else:
+    elif mode not in MODE_NODES:
         actions.append(LogInfo(msg=(
-            f'task: 模式 {mode} 无对应节点，只起仲裁器')))
+            f'task: 模式 {mode} 无对应任务节点，只起仲裁器'
+            f'（常驻待命：{"/".join(ALWAYS_ON_NODES)}）')))
 
-    # 模式节点只在「启动时的模式」下创建：运行时切模式不会动态创建节点。
+    # 常驻节点（ALWAYS_ON_NODES）在启动时就建好，运行时切模式只切仲裁器
+    # 的转发源；不在常驻名单里的模式节点仍只在启动模式命中时创建。
     return actions
 
 

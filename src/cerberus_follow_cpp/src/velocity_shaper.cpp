@@ -26,7 +26,11 @@ double VelocityShaper::ramp_ratio(double dist) const
   if (span <= 0.0) {
     return dist > cfg_.speed_ramp_min ? 1.0 : 0.0;
   }
-  return clamp((dist - cfg_.speed_ramp_min) / span, 0.0, 1.0);
+  const double t = clamp((dist - cfg_.speed_ramp_min) / span, 0.0, 1.0);
+  // 线性时近端尾太长：区间中点就给了 50% 速度，人走近时车还在冲。
+  // 指数 >1 把曲线压向远端，近距离先收速；1.0 保持原行为。
+  const double e = cfg_.speed_ramp_exp;
+  return (e > 1.0 && e < 8.0) ? std::pow(t, e) : t;
 }
 
 void VelocityShaper::slew(double & linear, double & angular, double now)

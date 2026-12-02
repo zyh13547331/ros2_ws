@@ -16,6 +16,11 @@ struct ShapeConfig
   double control_rate = 20.0;
   double speed_ramp_min = 0.50;
   double speed_ramp_max = 1.00;
+  // 爬升曲线的形状指数。1.0 = 线性（旧行为）；>1 让近端更"软"：
+  // 同样在 [min,max] 区间里，速度在远侧涨得快、近侧压得更低。
+  // 2.0 时 0.75m（区间中点）只输出 25% 而不是 43%，
+  // 车靠近人时会明显先收速，不会冲到脚边才丢目标。
+  double speed_ramp_exp = 1.0;
 };
 
 class VelocityShaper
