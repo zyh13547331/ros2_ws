@@ -9,8 +9,8 @@
 
   "clangd.path": "/usr/bin/clangd-14",
   "clangd.arguments": [
-    // 合并后的编译索引在 <工程根>/build/cross/build 下（src 的上一级）
-    "--compile-commands-dir=${workspaceFolder}/../build/cross/build",
+    // 合并后的编译索引在 <工程根>/build/cross/build（本文件就在工程根）
+    "--compile-commands-dir=${workspaceFolder}/build/cross/build",
     // 让 clangd 认识交叉编译器，否则它会用 x86 的默认 include 去解析
     "--query-driver=/usr/bin/aarch64-linux-gnu-*",
     "--background-index",

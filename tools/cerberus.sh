@@ -328,8 +328,10 @@ doctor)
 
   echo ""
   echo "[编辑器]"
-  [ -f "$SRC/.vscode/settings.json" ] && ok ".vscode/settings.json" || bad "缺 settings.json"
-  [ -f "$SRC/.clangd" ] && ok ".clangd" || bad "缺 .clangd"
+  # 编辑器配置在仓库根（重组后 src/ 只是包目录，.vscode/.clangd 在上一层）
+  [ -f "$ROOT/.vscode/settings.json" ] && ok ".vscode/settings.json" || bad "缺 .vscode/settings.json"
+  [ -f "$ROOT/.vscode/tasks.json" ]    && ok ".vscode/tasks.json"    || bad "缺 .vscode/tasks.json"
+  [ -f "$ROOT/.clangd" ]               && ok ".clangd"               || bad "缺 .clangd"
   [ -f "$CROSS/build/compile_commands.json" ] && \
     ok "compile_commands.json ($(python3 -c 'import json;print(len(json.load(open("'"$CROSS/build/compile_commands.json"'"))))' 2>/dev/null) 个单元)" || \
     bad "缺 compile_commands.json（先跑 cerberus cross）"
