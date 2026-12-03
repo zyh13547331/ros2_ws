@@ -17,7 +17,8 @@
 #   cerberus clean [--all]     清构建产物（--all 连 install 一起清）
 #   cerberus doctor            环境自检（依赖/配置/连通性）
 #   cerberus board [set <host>] 查看/设置板子地址（每人不同）
-#   cerberus bootstrap         新机器一条命令配好环境（幂等）
+#   cerberus board-build [pkg...] 在板子上原生 colcon build（交叉编译的备用方案）
+#   cerberus bootstrap [--install-deps] 新机器一条命令配好环境（幂等）
 set -eo pipefail
 
 # 工程根目录由脚本自身位置反推：本脚本在 <root>/tools/ 下。
@@ -509,6 +510,53 @@ doctor)
     bad "缺 compile_commands.json（先跑 cerberus cross）"
   ;;
 
+board-build)
+  # 在板子上原生 colcon build（不交叉编译）。
+  # 用途：板端装新库、改系统头文件、或需要在真机验证时使用。
+  # 交叉编译（cerberus cross）仍是日常首选：开发机上快得多。
+  shift
+  PKGS="$*"
+  if ! ssh -o BatchMode=yes -o ConnectTimeout=8 "$BOARD" "test -d $BOARD_WS/src" 2>/dev/null; then
+    echo "✗ 板端 $BOARD_WS/src 不存在或 ssh 不通" >&2
+    exit 1
+  fi
+  if [ -z "$PKGS" ]; then
+    echo "==> 板端原生编译（全部包，$BOARD:$BOARD_WS）"
+  else
+    echo "==> 板端原生编译（$PKGS）"
+  fi
+  # 每次新终端都必须 source：systemd/非交互 shell 不读 ~/.bashrc，
+  # 且 /opt/tros/humble 提供 BPU 的 dnn/hb_dnn.h 与 libdnn。
+  ssh $BOARD 'bash -s' -- "$BOARD_WS" "$PKGS" <<'REMOTE_EOF'
+set -eo pipefail
+BOARD_WS="$1"
+PKGS="$2"
+source /opt/ros/humble/setup.bash
+if [ -f /opt/tros/humble/setup.bash ]; then
+  source /opt/tros/humble/setup.bash
+else
+  echo "  ! 未找到 /opt/tros/humble/setup.bash（视觉包需要 BPU 运行时）" >&2
+fi
+cd "$BOARD_WS"
+LOG=/tmp/cerberus-board-build.log
+SEL=""
+[ -n "$PKGS" ] && SEL="--packages-up-to $PKGS"
+start=$(date +%s)
+rc=0
+colcon build $SEL --symlink-install --event-handlers console_direct- >"$LOG" 2>&1 || rc=$?
+grep -E "Finished|Failed|error:|Error|Summary|not found" "$LOG" | head -60 || true
+if ! grep -qE "Summary|Failed|error:|Error|not found" "$LOG" 2>/dev/null; then
+  echo "  （未匹配到关键行，日志末尾）"
+  tail -20 "$LOG" | sed 's/^/  /'
+fi
+echo "  耗时: $(( $(date +%s) - start ))s"
+if [ "$rc" -ne 0 ]; then
+  echo "  ✗ 构建失败，完整日志: $LOG"
+fi
+exit $rc
+REMOTE_EOF
+  ;;
+
 sysroot-add)
   shift
   echo "==> 从板子取 $* 进 sysroot"
@@ -573,7 +621,20 @@ board)
 
 bootstrap)
   # 一条命令完成新机器环境搭建（幂等，可重复跑）
+  # 选项：--install-deps  自动用 apt 安装缺失的依赖（需要 sudo）
   shift
+  INSTALL_DEPS=0
+  for a in "$@"; do
+    case "$a" in
+      --install-deps) INSTALL_DEPS=1 ;;
+      -h|--help)
+        echo "用法: cerberus bootstrap [--install-deps]"
+        echo "  --install-deps  自动安装缺失的 apt 依赖（会调用 sudo）"
+        exit 0
+        ;;
+      *) echo "未知参数: $a" >&2; exit 2 ;;
+    esac
+  done
   echo "========== cerberus bootstrap =========="
   echo "工程根: $ROOT"
   echo ""
@@ -596,27 +657,85 @@ bootstrap)
   # --- 2/6 依赖 ---
   echo ""
   echo "[2/6] 依赖检查"
-  MISSING=()
-  command -v aarch64-linux-gnu-g++ >/dev/null || MISSING+=("g++-aarch64-linux-gnu")
-  command -v cmake                 >/dev/null || MISSING+=("cmake")
-  command -v rsync                 >/dev/null || MISSING+=("rsync")
-  command -v patchelf              >/dev/null || MISSING+=("patchelf")
-  command -v clangd-14             >/dev/null || MISSING+=("clangd-14")
-  command -v python3               >/dev/null || MISSING+=("python3")
-  [ -f /opt/ros/humble/setup.bash ] || MISSING+=("ROS-Humble")
-  if [ ${#MISSING[@]} -eq 0 ]; then
+  # 分成两类：
+  #   APT_PKGS  可直接 apt 安装的普通包
+  #   ROS 单独判断，因为需要先加 ROS 源（本脚本不代加源，避免动系统配置）
+  APT_PKGS=()
+  command -v aarch64-linux-gnu-g++ >/dev/null || APT_PKGS+=("g++-aarch64-linux-gnu")
+  command -v cmake                 >/dev/null || APT_PKGS+=("cmake")
+  command -v rsync                 >/dev/null || APT_PKGS+=("rsync")
+  command -v patchelf              >/dev/null || APT_PKGS+=("patchelf")
+  command -v clangd-14             >/dev/null || APT_PKGS+=("clangd-14")
+  command -v python3               >/dev/null || APT_PKGS+=("python3")
+  HAVE_ROS=0
+  [ -f /opt/ros/humble/setup.bash ] && HAVE_ROS=1
+
+  if [ ${#APT_PKGS[@]} -eq 0 ] && [ "$HAVE_ROS" = "1" ]; then
     echo "  ✓ 全部就绪"
   else
-    echo "  ! 缺少: ${MISSING[*]}"
-    echo "    安装方式:"
-    echo "      sudo apt update"
-    echo "      sudo apt install -y g++-aarch64-linux-gnu cmake rsync patchelf clangd-14 python3"
-    echo "    ROS 2 Humble 若缺，按官方文档添加源后:"
-    echo "      sudo apt install -y ros-humble-desktop"
-    echo ""
-    echo "  ⚠️  依赖不全，后续编译必然失败，bootstrap 提前结束。"
-    echo "     装完后重跑: ./tools/cerberus.sh bootstrap"
-    exit 1
+    # 缺失清单只用于展示
+    MISSING_DESC=("${APT_PKGS[@]}")
+    [ "$HAVE_ROS" = "1" ] || MISSING_DESC+=("ROS-Humble")
+    echo "  ! 缺少: ${MISSING_DESC[*]}"
+
+    # 先尝试自动安装普通包
+    if [ ${#APT_PKGS[@]} -gt 0 ]; then
+      if [ "$INSTALL_DEPS" = "1" ]; then
+        echo "  → 自动安装: ${APT_PKGS[*]}"
+        if ! command -v apt-get >/dev/null; then
+          echo "    ✗ 没有 apt-get，请手动安装: ${APT_PKGS[*]}"
+        elif ! sudo -n true 2>/dev/null && [ ! -t 0 ]; then
+          echo "    ✗ 需要 sudo 密码但当前非交互，无法自动安装。请手动执行:"
+          echo "        sudo apt install -y ${APT_PKGS[*]}"
+        else
+          sudo apt-get update -qq || echo "    ! apt update 失败，继续尝试安装"
+          if sudo apt-get install -y "${APT_PKGS[@]}"; then
+            echo "    ✓ 安装完成"
+            # 重新确认
+            REMAIN=()
+            command -v aarch64-linux-gnu-g++ >/dev/null || REMAIN+=("g++-aarch64-linux-gnu")
+            command -v cmake                 >/dev/null || REMAIN+=("cmake")
+            command -v rsync                 >/dev/null || REMAIN+=("rsync")
+            command -v patchelf              >/dev/null || REMAIN+=("patchelf")
+            command -v clangd-14             >/dev/null || REMAIN+=("clangd-14")
+            command -v python3               >/dev/null || REMAIN+=("python3")
+            APT_PKGS=("${REMAIN[@]}")
+          else
+            echo "    ✗ 安装失败"
+          fi
+        fi
+      else
+        echo "    手动安装: sudo apt install -y ${APT_PKGS[*]}"
+        echo "    或重跑并加 --install-deps 让脚本自动装:"
+        echo "      ./tools/cerberus.sh bootstrap --install-deps"
+      fi
+    fi
+
+    # ROS 缺了就一定编不过，直接给出指引并退出
+    if [ "$HAVE_ROS" = "0" ]; then
+      echo ""
+      echo "    ✗ 未找到 ROS 2 Humble（/opt/ros/humble/setup.bash）"
+      echo "      需先添加 ROS 源后安装（脚本不代加源，避免改动系统配置）:"
+      echo "        sudo apt install -y software-properties-common curl"
+      echo "        sudo add-apt-repository universe"
+      echo "        sudo curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \\"
+      echo "             -o /usr/share/keyrings/ros-archive-keyring.gpg"
+      echo "        echo \"deb [arch=\$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu \$(. /etc/os-release && echo \$UBUNTU_CODENAME) main\" \\"
+      echo "             | sudo tee /etc/apt/sources.list.d/ros2.list > /dev/null"
+      echo "        sudo apt update && sudo apt install -y ros-humble-desktop"
+      echo ""
+      echo "  ⚠️  缺 ROS 无法继续，bootstrap 结束。"
+      exit 1
+    fi
+
+    # 普通包仍缺（未自动装或装失败）
+    if [ ${#APT_PKGS[@]} -gt 0 ]; then
+      echo ""
+      echo "  ⚠️  仍缺: ${APT_PKGS[*]}，后续编译必然失败，bootstrap 结束。"
+      echo "     装完后重跑: ./tools/cerberus.sh bootstrap"
+      exit 1
+    fi
+    echo "  ✓ 依赖已补齐"
   fi
 
   # --- 3/6 板子配置 ---

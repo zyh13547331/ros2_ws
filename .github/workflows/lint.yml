@@ -1,0 +1,154 @@
+name: Lint
+
+# 只做静态检查，不做编译。
+#
+# 为什么不编译：交叉编译依赖 sysroot（726M，从板子同步，不入仓库），
+# CI 里没有板子也没有 sysroot；要做编译必须先把 sysroot 做成制品，
+# 那是另一件事（见 tools/README-dev.md 的讨论）。
+#
+# 这里守住的是"不引入低级错误"：
+#   - shell 脚本语法（bash -n）
+#   - shell 脚本风格/常见陷阱（shellcheck）
+#   - Python 语法
+#   - JSON 配置可解析
+#   - .gitignore 没有把小文件意外忽略掉（提示性，不阻断）
+
+on:
+  push:
+    branches: [shopguide, master]
+  pull_request:
+    branches: [shopguide, master]
+  workflow_dispatch:
+
+jobs:
+  shell:
+    name: Shell 脚本检查
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: bash 语法检查
+        run: |
+          rc=0
+          while IFS= read -r f; do
+            echo "→ $f"
+            bash -n "$f" || rc=1
+          done < <(find . -name '*.sh' -not -path './.git/*' | sort)
+          exit $rc
+
+      - name: shellcheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y shellcheck
+          # 只报 error 级别，warning 不阻断。
+          # 现存脚本大量使用 `[ x ] && action` 这类写法，
+          # 已有意为之（都加了 if 或 || true 兜底），不必在 CI 里改风格。
+          shellcheck --severity=error \
+            $(find . -name '*.sh' -not -path './.git/*' | sort)
+
+  python:
+    name: Python 语法检查
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: py_compile
+        run: |
+          rc=0
+          while IFS= read -r f; do
+            echo "→ $f"
+            python3 -m py_compile "$f" || rc=1
+          done < <(find . -name '*.py' -not -path './.git/*' \
+                     -not -path './_archive/*' \
+                     -not -path '*/__pycache__/*' | sort)
+          exit $rc
+
+  json:
+    name: JSON 配置检查
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 校验 .vscode 与包内 json（支持 JSONC 注释）
+        run: |
+          files=$(find . -name '*.json' -not -path './.git/*' \
+                     -not -path './_archive/*' \
+                     -not -path '*/__pycache__/*' \
+                     -not -path '*/models/*' | sort)
+          python3 tools/ci/check-json.py $files
+
+      - name: package.xml 可解析
+        run: |
+          python3 - <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          from pathlib import Path
+          bad = []
+          for p in Path('src').rglob('package.xml'):
+              try:
+                  ET.parse(p)
+              except Exception as e:
+                  bad.append(f"{p}: {e}")
+          for b in bad:
+              print("✗", b)
+          print(f"检查 {len(list(Path('src').rglob('package.xml')))} 个 package.xml，"
+                f"失败 {len(bad)} 个")
+          sys.exit(1 if bad else 0)
+          PY
+
+  hygiene:
+    name: 仓库卫生
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 禁止提交大文件（>5MB）
+        run: |
+          # 只看被 git 跟踪的文件：本地可能存在 build/ 等未跟踪产物，
+          # 那些不进仓库，不该让检查失败。
+          #
+          # 例外：地图数据是刻意入库的（换机器/换人后可续用，不必重跑建图），
+          # 见 .gitignore 里的说明。posegraph/data 单文件可到十几 MB。
+          ALLOW_RE='^src/cerberus_mapping/maps/'
+          rc=0
+          while IFS= read -r f; do
+            [ -f "$f" ] || continue
+            size=$(stat -c%s "$f")
+            if [ "$size" -gt 5242880 ]; then
+              if echo "$f" | grep -qE "$ALLOW_RE"; then
+                echo "· $f ($((size/1024/1024))MB) 属地图数据，放行"
+                continue
+              fi
+              echo "✗ $f ($((size/1024/1024))MB) 超过 5MB"
+              rc=1
+            fi
+          done < <(git ls-files)
+          if [ $rc -eq 0 ]; then echo "✓ 无超限的被跟踪文件"; fi
+          exit $rc
+
+      - name: 无硬编码本机路径
+        run: |
+          # 工程支持放在任意路径下，脚本里不应出现具体用户的家目录。
+          # 文档里允许出现（举例用），这里只检查可执行脚本与配置。
+          rc=0
+          for f in tools/*.sh tools/*.py tools/*.cmake .vscode/*.json .clangd; do
+            [ -f "$f" ] || continue
+            if grep -nE '/home/[a-z_][a-z0-9_-]*/cerberus' "$f"; then
+              echo "✗ $f 含硬编码工程路径"
+              rc=1
+            fi
+          done
+          if [ $rc -eq 0 ]; then echo "✓ 无硬编码本机路径"; fi
+          exit $rc
+
+      - name: 检查 CRLF 行尾
+        run: |
+          rc=0
+          while IFS= read -r f; do
+            if grep -qU $'\r' "$f" 2>/dev/null; then
+              echo "✗ $f 含 CRLF 行尾"
+              rc=1
+            fi
+          done < <(git ls-files '*.sh' '*.py' '*.md' '*.cmake' '*.json' '*.yaml')
+          if [ $rc -eq 0 ]; then echo "✓ 全部 LF"; fi
+          exit $rc

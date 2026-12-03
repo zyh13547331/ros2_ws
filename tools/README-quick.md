@@ -11,6 +11,15 @@ cd ~/cerberus
 它会依次检查系统、装依赖、问一次**你自己板子的 IP**、从板子拉 sysroot、
 建构建树，最后试编一个包验证。
 
+**依赖缺失时**会自动提示，加上 `--install-deps` 让它用 apt 装（需要 sudo）：
+
+```bash
+./tools/cerberus.sh bootstrap --install-deps
+```
+
+> ROS 2 Humble 需要先加 ROS 源，脚本**不会**代加源（避免改动系统配置），
+> 缺 ROS 时会打印完整安装指引后退出。
+
 > 板子 IP 每人不同（Tailscale 地址），只需填一次，存在 `tools/board.env`（不进仓库）。
 > 之后用 `cerberus board` 随时查看，`cerberus board set <user@ip>` 可改。
 
@@ -108,6 +117,26 @@ cerberus install cerberus_probe_cpp
 
 **不是每次都要全跑**：clangd 已经在你打字时实时检查了，`build` 只是二次确认。
 
+### 什么时候不用交叉编译
+
+交叉编译是日常首选（开发机上快得多）。但下面几种情况要直接在板子上编
+（`cerberus board-build`）：
+
+| 场景 | 为什么交叉编译不行 |
+|---|---|
+| 板端新装了库/改了系统头文件 | sysroot 是快照，不会自动跟着变；先 `cerberus sysroot-add` 也行 |
+| 需要真机验证第三方位 | 交叉链接靠 `--allow-shlib-undefined` 放过了运行时缺库 |
+| 排查“板上跑的版本和编的不一致” | 板端 `colcon build` 产物直接覆盖 install/ |
+
+```bash
+cerberus board-build                    # 板端全量编译
+cerberus board-build cerberus_msgs      # 只编指定包（含其依赖）
+```
+
+板端编译约 15 秒/小包，全量 41 秒~2 分钟（RK3588 八核）。
+它会自动 source `/opt/ros/humble` 与 `/opt/tros/humble`（BPU 运行时），
+用 `--symlink-install` 避免反复拷文件。
+
 ---
 
 ## VSCode 里怎么做（不用记命令）
@@ -117,11 +146,12 @@ cerberus install cerberus_probe_cpp
 | 任务 | 等价命令 |
 |---|---|
 | cerberus: 交叉编译（当前工程） | `cerberus cross` |
-| cerberus: 交叉编译全部 17 包 | `cerberus cross` |
+| cerberus: 交叉编译全部 18 包 | `cerberus cross` |
 | cerberus: 部署到板子 | `cerberus deploy` |
 | cerberus: 部署并重启栈 | `cerberus install` |
 | **cerberus: 板子状态** | `cerberus status` |
 | cerberus: x86 语法快检 | `cerberus build` |
+| cerberus: 环境自检 | `cerberus doctor` |
 
 编译错误会出现在 **Problems 面板**（`Ctrl+Shift+M`），点一下跳到源码行。
 
@@ -132,7 +162,7 @@ cerberus install cerberus_probe_cpp
 ### 场景 1：改一个 C++ 节点
 
 ```bash
-# 1. VSCode 里改 ~/cerberus/src/src/cerberus_probe_cpp/src/poi_store.cpp
+# 1. VSCode 里改 src/cerberus_probe_cpp/src/poi_store.cpp
 #    → 打字时 clangd 就报错了，先修到没有红波浪线
 # 2. 编译确认
 cerberus cross cerberus_probe_cpp
@@ -324,7 +354,8 @@ cerberus clean --all     # 连 CMake 缓存一起清（更彻底，但下次要�
 | `cerberus sysroot-add <路径>` | 从板子补文件进 sysroot |
 | `cerberus board` | **查看**板子地址配置与连通性 |
 | `cerberus board set <user@ip>` | **设置**自己板子的地址（每人不同） |
-| `cerberus bootstrap` | **新机器一键配环境**（幂等，可重复跑） |
+| `cerberus board-build [pkg]` | **板端原生编译**（交叉编译的备用方案） |
+| `cerberus bootstrap [--install-deps]` | **新机器一键配环境**（幂等，可重复跑） |
 
 ---
 
