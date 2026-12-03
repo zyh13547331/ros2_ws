@@ -145,8 +145,8 @@ F5 调试目前**不支持真正的板上断点**（那需要 gdbserver + 网络
 │   ├── board.env   板子地址（本机私有，不进仓库）
 │   ├── sync-sysroot.sh
 │   └── fix-abs-paths.py
-├── sysroot/        aarch64 目标根文件系统（~780MB，从自己板子拉）
-├── src/        ← VSCode 打开这里（17 个包 + TOOLS）
+├── sysroot/        aarch64 目标根文件系统（~730M，从自己板子拉）
+├── src/        ← VSCode 打开这里（17 个目录 / 18 个 ROS 包）
 │   ├── .vscode/    clangd / tasks 配置
 │   └── .clangd
 ├── build/native/      x86 构建树
@@ -174,7 +174,9 @@ F5 调试目前**不支持真正的板上断点**（那需要 gdbserver + 网络
 | `cerberus board [set <host>]` | 查看/设置板子地址（每人不同） | 1 秒 |
 | `cerberus bootstrap` | 新机器一键配环境（幂等） | 5~10 分 |
 
-不带包名 = 全部 17 个包，按依赖顺序编译。
+不带包名 = 全部 18 个 ROS 包，按依赖顺序编译。
+（`src/` 下是 17 个目录，其中 `ros2_astra_camera/` 内含
+`astra_camera` 与 `astra_camera_msgs` 两个包。）
 
 ### 板子地址怎么配
 

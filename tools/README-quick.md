@@ -203,7 +203,8 @@ sudo apt install libnewlib-dev
 cerberus sync
 ```
 
-> ⚠️ 这会**覆盖** `~/cerberus/src/src` 下所有包。你的改动如果只在 WSL 没推到板子，会丢。
+> ⚠️ 这会用**板子上的源码覆盖**本地 `src/` 下所有包。你的改动如果只在 WSL 没推到板子，会丢。
+> 脚本会先要求输入 `yes` 确认；非交互环境直接中止。
 > 先用 `cerberus push` 推上去，或者先 `git status` 看看。
 
 ### 场景 5：只想看板子什么状态
@@ -284,15 +285,15 @@ ssh -o BatchMode=yes board hostname
 
 | 目录 | 大小 | 是什么 | 能删吗 |
 |---|---|---|---|
-| `sysroot/` | 726M | aarch64 目标根文件系统（板子的 ROS + 系统库 + 头文件） | ❌ 交叉编译必需 |
+| `sysroot/` | ~730M | aarch64 目标根文件系统（板子的 ROS + 系统库 + 头文件） | ❌ 交叉编译必需 |
 | `build/cross/` | 415M | 交叉编译的 build + install | ✅ `cerberus clean` |
 | `build/native/` | 382M | x86 编译的 build + install | ✅ `cerberus clean` |
-| `src/` | **45M** | **你的源码**（17 包 + TOOLS） | ❌ 这是本体 |
+| `src/` | **45M** | **你的源码**（17 目录 / 18 个 ROS 包） | ❌ 这是本体 |
 | `cross/` | 60K | 脚本 + 文档 | ❌ |
 
 ### 各占大头的具体文件
 
-**`sysroot/` 726M**
+**`sysroot/` ~730M**
 
 ```
 438M  usr/include        头文件
@@ -362,18 +363,23 @@ cerberus clean --all     # 连 CMake 缓存一起清（更彻底，但下次要�
 ## 目录速查
 
 ```
-cerberus/
-├── src/        ← VSCode 打开这个（17 个包 + TOOLS）
-├── sysroot/        aarch64 目标根文件系统（761M，从自己板子拉）
-├── build/
+cerberus/                       ← 仓库根 = 工程根
+├── src/        ← 17 个目录 / 18 个 ROS 包（VSCode 打开这个）
+├── TOOLS/          板端运维脚本（stack/web/check/bench/test/migrate_x5）
+├── sysroot/        aarch64 目标根文件系统（~730M，从自己板子拉，不入库）
+├── build/          编译产物（不入库）
 │   ├── native/     x86 编译树
 │   └── cross/      aarch64 编译树
 │       └── build/compile_commands.json  ← clangd 读这个
+├── .github/workflows/lint.yml    CI（shell/python/json/卫生检查）
 └── tools/
     ├── cerberus.sh      统一命令
-    ├── board.env        你的板子地址（本机私有，不进仓库）
+    ├── aarch64-toolchain.cmake  交叉编译工具链
+    ├── board.env        你的板子地址（本机私有，不入库）
     ├── board.env.example 配置模板
     ├── sync-sysroot.sh  从板子拉 sysroot
+    ├── fix-abs-paths.py 修补 sysroot 里的绝对路径
+    ├── ci/check-json.py CI 用（支持 JSONC 注释）
     ├── README-dev.md    完整技术文档（含所有坑）
     └── README-quick.md  本文件
 ```
