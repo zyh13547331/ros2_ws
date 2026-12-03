@@ -93,10 +93,10 @@ ensure_build_trees() {
 }
 
 # 包列表直接取源码目录（不依赖构建树，首次运行也能用）
-# 注意：这里列的是"目录名"，用于 sync/push 的整目录传输。
-# ros2_astra_camera 目录本身不是包（包在其子目录 astra_camera/、
-# astra_camera_msgs/ 里），所以不能按 package.xml 过滤，否则会漏掉它、
-# 导致 astra_camera 找不到依赖。colcon build 不加选择时会自己递归找包。
+# 注意：这里列的是"传输目录名"，用于 sync/push 与 deploy/install 的遍历。
+# ros2_astra_camera 目录本身不是 ROS 包（其中 astra_camera/、astra_camera_msgs/
+# 才是），所以不能只按 package.xml 过滤，否则整目录会被漏掉、astra_camera
+# 找不到依赖。colcon build 不加选择时会自己递归找包。
 ALL_PKGS=""
 for d in "$SRC"/*/; do
   [ -d "$d" ] || continue
@@ -105,6 +105,22 @@ for d in "$SRC"/*/; do
   esac
   ALL_PKGS="$ALL_PKGS$(basename "$d") "
 done
+
+# colcon 的 --packages-up-to 只认"包名"，不认传输目录名。
+# ros2_astra_camera 不是包名，直传会报
+# "Package 'ros2_astra_camera' specified with --packages-up-to was not found"，
+# 且 colcon 把它当空集合处理 → 构建什么都不做、退出码 0（静默失败）。
+# 所以构建类命令的默认值必须用真实包名列表，不能用 ALL_PKGS。
+list_build_pkgs() {
+  local out=""
+  local p
+  for p in $(cd "$SRC" && find . -maxdepth 3 -name package.xml -printf '%h\n' \
+                        | sed 's|^\./||' | xargs -r -n1 basename); do
+    out="$out$p "
+  done
+  echo "$out"
+}
+BUILD_PKGS="$(list_build_pkgs)"
 
 case "${1:-help}" in
 
@@ -131,7 +147,7 @@ push)
   ;;
 
 build)
-  shift; PKGS=${*:-$ALL_PKGS}
+  shift; PKGS=${*:-$BUILD_PKGS}
   ensure_build_trees
   cd "$NATIVE"
   source /opt/ros/humble/setup.bash
@@ -147,7 +163,7 @@ build)
   ;;
 
 cross)
-  shift; PKGS=${*:-$ALL_PKGS}
+  shift; PKGS=${*:-$BUILD_PKGS}
   ensure_build_trees
   compute_prefix_path
   cd "$CROSS"
@@ -195,8 +211,11 @@ PYEOF
   ;;
 
 deploy)
-  shift; PKGS=${*:-$ALL_PKGS}
-  "$0" cross $PKGS
+  shift
+  echo "==> 交叉编译（全量时不传参数，避开非包名目录）"
+  "$0" cross "$@"
+  # 传输用目录名：不带参数时推全部传输目录，否则推用户指定的
+  PKGS=${*:-$ALL_PKGS}
   echo ""
   echo "==> 推到板子 /tmp/xbuild"
   cd "$CROSS/install"
@@ -210,8 +229,10 @@ deploy)
   ;;
 
 install)
-  shift; PKGS=${*:-$ALL_PKGS}
-  "$0" cross $PKGS
+  shift
+  echo "==> 交叉编译（全量时不传参数，避开非包名目录）"
+  "$0" cross "$@"
+  PKGS=${*:-$ALL_PKGS}
   echo ""
   echo "==> 停栈替换"
   cd "$CROSS/install"
@@ -266,18 +287,16 @@ size)
   echo "==> 构建树细分"
   for t in native cross; do
     echo "  build/$t:"
-    du -sh "$ROOT/$t"/* 2>/dev/null | sort -hr | sed 's/^/      /'
+    du -sh "$BUILD/$t"/* 2>/dev/null | sort -hr | sed 's/^/      /'
   done
   ;;
 
 clean)
   shift
   ALL=0
-  VOL=""
   for a in "$@"; do
     case "$a" in
       --all) ALL=1 ;;
-      --volatile) VOL="--volatile" ;;
     esac
   done
   echo "==> 清理构建日志"
@@ -287,7 +306,6 @@ clean)
     rm -rf "$NATIVE/build" "$NATIVE/install" "$NATIVE/log" \
            "$CROSS/build" "$CROSS/install" "$CROSS/log"
   else
-    # --volatile 只删「改了源文件就会失效」的部分，保留 CMake 缓存和已编译的第三方
     echo "==> 清 build 里的中间产物（保留 CMake 缓存，增量编译仍然快）"
     find "$NATIVE/build" "$CROSS/build" -name "*.o" -delete 2>/dev/null || true
     find "$NATIVE/build" "$CROSS/build" -name "*.o.d" -delete 2>/dev/null || true
