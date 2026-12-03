@@ -2458,7 +2458,7 @@ MOBILE_PAGE = """<!doctype html>
  /* ---------- 视频 ---------- */
  #view{grid-area:view;position:relative;min-height:0;background:#000;
   display:flex;align-items:center;justify-content:center;overflow:hidden}
- #cam{max-width:100%;max-height:100%;display:block}
+ #cam{display:block;width:100%;height:auto;max-height:100%;object-fit:contain}
  #camtip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
   font-size:13px;color:var(--dim);text-align:center;padding:0 20px}
  #chips{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:6px;
@@ -2614,9 +2614,14 @@ MOBILE_PAGE = """<!doctype html>
     以前是「左视频 + 右控制」，摇杆跑到右半屏，左手根本够不到。 */
  @media (orientation:landscape){
   #app{grid-template-areas:"bar bar bar" "deck view side";
-   grid-template-columns:auto minmax(0,1fr) auto;
-   grid-template-rows:auto minmax(0,1fr)}
+   grid-template-columns:auto auto auto;
+   grid-template-rows:auto minmax(0,1fr);
+   justify-content:center}
   :root{--stick:min(34vh,30vw,190px)}
+  /* 宽度由 layoutVideo() 按真实宽高比算好写死（下面的 60vw 只是 JS 未跑时的兜底）。
+     不能用 auto 轨道 + aspect-ratio：空间不足时轨道会重叠，实测 640x360
+     下急停被视频盖住（elementFromPoint 命中 canvas）。 */
+  #view{height:100%;width:60vw}
   #deck{padding:10px 6px 10px 14px}
   #side{width:min(22vw,116px);padding:10px 14px 10px 6px}
   #mapview{grid-area:2/1/3/4}
@@ -3109,6 +3114,22 @@ function camUrl(){
   return '/cam?type=mjpeg&topic=/camera/color/image_raw&quality='+q.qq+
     '&width='+q.w+'&height='+q.h+'&fps='+q.f;
 }
+/* 横屏时视频要占满高度、宽度按真实比例算，两侧按钮才能贴着画面。
+   用 grid 的 auto 轨道 + aspect-ratio 算不准（空间不足时列会重叠），
+   所以直接量行高、按比例把宽度算好写死。 */
+function layoutVideo(){
+  const v=$('view'),cv=$('cam');
+  if(!v)return;
+  if(!matchMedia('(orientation:landscape)').matches){v.style.width='';return;}
+  const hdr=document.querySelector('header').getBoundingClientRect().height||46;
+  const availH=Math.max(80,v.getBoundingClientRect().height||(innerHeight-hdr));
+  const ar=(cv.width&&cv.height)?(cv.width/cv.height):(4/3);
+  const stickW=$('stickbase').getBoundingClientRect().width||110;
+  const sideW=Math.min(innerWidth*0.22,116);
+  const maxW=Math.max(80,innerWidth-(stickW+20)-sideW-2);
+  const w=Math.max(80,Math.min(availH*ar,maxW));
+  v.style.width=Math.round(w)+'px';
+}
 function camDraw(b){
   camPending=b;
   if(camDecoding)return;
@@ -3119,10 +3140,15 @@ function camDraw(b){
       try{
         const bmp=await createImageBitmap(new Blob([x],{type:'image/jpeg'}));
         const cv=$('cam');
-        if(cv.width!==bmp.width||cv.height!==bmp.height){
-          cv.width=bmp.width;cv.height=bmp.height;
+        const bw=bmp.width,bh=bmp.height;
+        if(cv.width!==bw||cv.height!==bh){
+          cv.width=bw;cv.height=bh;
         }
         cv.getContext('2d').drawImage(bmp,0,0);
+        /* 首帧/画质切换后按真实宽高比重排，横屏时视频宽度靠它定 */
+        if(bw>0&&bh>0&&(cv.width!==bw||cv.height!==bh||!cv.dataset.fit)){
+          cv.dataset.fit='1';layoutVideo();
+        }
         camLast=performance.now();camTip('');
         if(bmp.close)bmp.close();
       }catch(e){}
@@ -3230,7 +3256,7 @@ function setTab(t){
   }else{
     mapLeave();
     camLast=performance.now();
-    camRun();
+    camRun();layoutVideo();
   }
 }
 document.querySelectorAll('#tabs button').forEach(b=>{
@@ -3486,6 +3512,7 @@ mv.addEventListener('pointermove',e=>{
 $('mbFit').addEventListener('click',mapReset);
 window.addEventListener('resize',()=>{
   if(TAB==='map'){mapFitCalc();mapApply();}
+  else layoutVideo();
 });
 
 /* ---- 建图控制 ---- */
@@ -3561,6 +3588,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
 
 /* ---------------- 启动 ---------------- */
 paintBar();paintChips();paintEstop();paintGate();
+layoutVideo();
 poll();pollModules();camRun();
 setInterval(poll,500);
 setInterval(pollModules,3000);
