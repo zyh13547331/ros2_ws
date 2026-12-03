@@ -306,6 +306,27 @@ PAGE = """<!doctype html>
     同一行的按钮顶出容器，必须压到 0 才能真正收缩。 */
  .camrow input{flex:1;min-width:0;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg);font:12px/1 ui-monospace,monospace}
  .camrow button{width:auto;margin:0;padding:8px 12px;font-size:13px}
+ /* ---- 初始位姿取点/微调 ---- */
+ .ipbox{margin-top:8px;padding:8px;border:1px solid #2d3446;border-radius:10px;background:#0f131a}
+ .iprow{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+ .iprow:last-child{margin-bottom:0}
+ .iplbl{font-size:12px;color:var(--dim);white-space:nowrap;min-width:48px}
+ .ipnum{flex:1;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid #2d3446;
+        background:#11151d;color:var(--fg);font:12px/1 ui-monospace,monospace}
+ .ipbtn{width:auto;margin:0;padding:5px 8px;font-size:12px;border-radius:8px;
+        border:1px solid #2d3446;background:#171c26;color:var(--fg);cursor:pointer}
+ .ipbtn:hover{background:#1e2532;border-color:#3d4a63}
+ .ipbtn:active{transform:translateY(1px)}
+ .ipgo{flex:1;width:auto;margin:0;padding:7px 10px;font-size:13px;font-weight:600;
+       border-radius:8px;border:1px solid #2563eb;background:#1d4ed8;color:#fff;cursor:pointer}
+ .ipgo:hover{background:#2563eb}
+ .ipsel{width:auto;padding:5px 6px;border-radius:8px;border:1px solid #2d3446;
+        background:#11151d;color:var(--fg);font-size:12px}
+ .ipad{display:grid;grid-template-columns:repeat(3,26px);grid-template-rows:repeat(3,26px);
+       gap:3px}
+ .ipad .ipbtn{padding:0;width:26px;height:26px;line-height:1;font-size:13px}
+ .ipad .ipgap{grid-column:2;grid-row:2}
+
  .goalrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:2px 0 8px}
  .goalrow input{width:100%;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg);font:12px/1 ui-monospace,monospace}
  .hint{display:flex;gap:6px;justify-content:center;margin-top:10px;font-size:11px;color:var(--dim)}
@@ -441,6 +462,9 @@ PAGE = """<!doctype html>
 .dlgf .go{background:#2b5fd9;border:1px solid #3d6fe0;color:#fff}
 .dlgf .go:hover{background:#366ae0}
 
+.poiempty{color:var(--dim);font-size:12px;padding:8px 2px;line-height:1.6}
+.poial{color:#5f6b80;font-size:11px;margin-left:4px}
+
 </style></head><body>
 <header><div id="dot" class="bad"></div><b>Cerberus</b><span id="conn" class="badge">连接中…</span>
 <span style="flex:1"></span><span id="mode" class="badge">模式 —</span></header>
@@ -539,6 +563,7 @@ PAGE = """<!doctype html>
      <img id="mapcv" alt="暂无地图" style="width:100%;border-radius:10px;background:#0a0c11;display:block;aspect-ratio:4/3;object-fit:contain;border:1px solid var(--line);cursor:crosshair" src="">
      <div id="mapcardmark" style="position:absolute;display:none;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid #ffc83c;border-radius:50%;box-shadow:0 0 0 1px #000;pointer-events:none"></div>
      <canvas id="mappoi" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></canvas>
+     <canvas id="mapip" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></canvas>
      <canvas id="maprobot" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></canvas>
     </div>
     <div id="mapcardpos" style="font:12px/1.6 ui-monospace,monospace;color:var(--dim);margin:4px 0">在图上移动读坐标，点击锁定；双击放大</div>
@@ -554,15 +579,49 @@ PAGE = """<!doctype html>
     </div>
     <div id="poilist"></div>
     <pre id="maplist" style="max-height:140px"></pre>
-    <div class="camrow" style="margin-top:6px">
-      <span style="color:var(--dim);font-size:12px">初始位姿</span>
-      <input id="ipX" type="number" step="0.01" placeholder="X" style="width:66px">
-      <input id="ipY" type="number" step="0.01" placeholder="Y" style="width:66px">
-      <input id="ipYaw" type="number" step="1" placeholder="朝向°" style="width:72px">
-      <button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="fillInitPose()">填当前</button>
-      <button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="setInitPose()">下发</button>
+    <div class="ipbox">
+      <div class="iprow">
+        <span class="iplbl">初始位姿</span>
+        <input id="ipX" type="number" step="0.01" placeholder="X" class="ipnum">
+        <input id="ipY" type="number" step="0.01" placeholder="Y" class="ipnum">
+      </div>
+      <div class="iprow">
+        <span class="iplbl">朝向</span>
+        <input id="ipYaw" type="number" step="1" placeholder="朝向°" class="ipnum" style="flex:1">
+        <button class="ipbtn" onclick="ipYawStep(-5)" title="逆时针 5°">↺5°</button>
+        <button class="ipbtn" onclick="ipYawStep(5)" title="顺时针 5°">↻5°</button>
+        <button class="ipbtn" onclick="ipYawTowardRobot()" title="让车头朝向车当前位置的反方向（通常朝路外）">朝车</button>
+        <button class="ipbtn" onclick="ipYawFromOdom()" title="取里程计当前实际朝向">用里程计</button>
+      </div>
+      <div id="ipnudge">
+        <div class="iprow">
+          <span class="iplbl">微调</span>
+          <div class="ipad">
+            <button class="ipbtn ipwd" data-d="-1,-1" title="左上一格">↖</button>
+            <button class="ipbtn ipwd" data-d="0,-1" title="向上一格">↑</button>
+            <button class="ipbtn ipwd" data-d="1,-1" title="右上一格">↗</button>
+            <button class="ipbtn ipwd" data-d="-1,0" title="向左一格">←</button>
+            <span class="ipgap"></span>
+            <button class="ipbtn ipwd" data-d="1,0" title="向右一格">→</button>
+            <button class="ipbtn ipwd" data-d="-1,1" title="左下一格">↙</button>
+            <button class="ipbtn ipwd" data-d="0,1" title="向下一格">↓</button>
+            <button class="ipbtn ipwd" data-d="1,1" title="右下一格">↘</button>
+          </div>
+          <span class="iplbl" style="margin-left:4px">步长</span>
+          <select id="ipStep" class="ipsel">
+            <option value="1">1 格 (0.05m)</option>
+            <option value="2" selected>2 格 (0.10m)</option>
+            <option value="10">10 格 (0.50m)</option>
+          </select>
+        </div>
+      </div>
+      <div class="iprow ipact">
+        <button class="ipbtn" onclick="ipArmNextClick()" title="点一下地图，把位置放过去">图上选点</button>
+        <button class="ipbtn" onclick="ipFillCurrent()" title="用探针当前的 map 位姿">填当前</button>
+        <button class="ipgo" id="ipSendBtn" onclick="ipSend()">下发初始位姿</button>
+      </div>
+      <div class="small">点地图取位置 → 方向键/微调盘精调（1 格 = 1 个地图像素）→ 调朝向 → 下发。拖图上的黄箭头也能直接转朝向。</div>
     </div>
-    <div class="small">定位偏了用：填地图系 X/Y/朝向再下发，等价 RViz 的 2D Pose Estimate。</div>
    </section>
    <div id="poiDlg" class="dlgmask">
     <div class="dlgbox">
@@ -1498,12 +1557,38 @@ async function poiReload(force){
 function poiRenderList(){
   const el=document.getElementById('poilist');
   if(!el)return;
-  if(!poiPoints.length){el.textContent='点位：无（点「保存为点位」新增）';return;}
-  el.innerHTML='点位('+poiPoints.length+')：'+poiPoints.map((p,i)=>{
-    const al=(p.aliases&&p.aliases.length)?('('+p.aliases.join('/')+')'):'';
-    return '<span style="cursor:pointer;color:#7dd3fc" onclick="poiGoto('+i+')" title="点击填入导航目标">'
-      +p.name+al+'</span>';
-  }).join('、');
+  if(!poiPoints.length){
+    el.innerHTML='<div class="poiempty">还没有点位。在图上点一下位置，再点「＋ 加点位」。</div>';
+    return;
+  }
+  el.innerHTML=poiPoints.map((p,i)=>{
+    const sel=(poiSelected&&poiSelected.name===p.name);
+    const al=(p.aliases&&p.aliases.length)
+      ? '<span class="poial">'+p.aliases.map(esc).join(' / ')+'</span>' : '';
+    return '<div class="poirow'+(sel?' sel':'')+'" data-i="'+i+'">'
+      +'<span class="poidot'+(sel?' sel':'')+'"></span>'
+      +'<span class="poinm" data-i="'+i+'" title="点击填入导航目标">'+esc(p.name)+al
+      +'<span class="poicd">'+p.x.toFixed(2)+', '+p.y.toFixed(2)+'</span></span>'
+      +'<span class="poiact">'
+      +'<button data-act="nav" data-i="'+i+'" title="填入导航目标">导航</button>'
+      +'<button data-act="edit" data-i="'+i+'" title="改名或改别名">编辑</button>'
+      +'<button class="del" data-act="del" data-i="'+i+'" title="删除这个点位">删</button>'
+      +'</span></div>';
+  }).join('');
+
+  // 用事件委托：避免把点位名拼进 onclick 字符串（名字里有引号就会炸）
+  if(!el._poiBound){
+    el._poiBound=true;
+    el.addEventListener('click',ev=>{
+      const btn=ev.target.closest('[data-act]');
+      const i=btn?parseInt(btn.dataset.i,10):parseInt(ev.target.closest('[data-i]')?.dataset.i,10);
+      if(!isFinite(i)||!poiPoints[i])return;
+      const act=btn?btn.dataset.act:'nav';
+      if(act==='nav')poiGoto(i);
+      else if(act==='edit')poiStartEdit(poiPoints[i]);
+      else if(act==='del')poiDelete(poiPoints[i].name);
+    });
+  }
 }
 
 // 把点位画到指定 canvas 上（与车标同一套坐标映射）
@@ -1718,6 +1803,7 @@ function drawMapRobot(){
   drawMapPoiOn('mapbigpoi','mapbigimg');
   drawMapRobotOn('maprobot','mapcv');
   drawMapRobotOn('mapbigrobot','mapbigimg');
+  drawInitPoseMark();
 }
 // 全屏看地图：建图时想看清细节；同时把点击位置换算成 map 系米制坐标，
 // 免去肉眼估数。换算参数来自探针 /map/meta（resolution/origin/宽高/车位姿）。
@@ -1787,17 +1873,18 @@ function mapCardToGoal(){
   if(!w){el.textContent='先在图上点一下选点';return;}
   document.getElementById('gx').value=w.x.toFixed(2);
   document.getElementById('gy').value=w.y.toFixed(2);
-  document.getElementById('gyaw').value=(w.yaw_deg!=null?w.yaw_deg:0).toFixed(1);
-  el.textContent='已填入导航目标 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2);
+  document.getElementById('gyaw').value=(w.bearing_deg!=null?w.bearing_deg:0).toFixed(1);
+  el.textContent='已填入导航目标 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2)+'（朝向沿用当前值）';
 }
+// 只把位置带过去。朝向必须单独给：重定位时车的当前位姿本身不可信，
+// 拿它反推出来的角度只会把人带偏。
 function mapCardToInitPose(){
   const el=document.getElementById('mapcardpos');
   const w=mapCardPick;
   if(!w){el.textContent='先在图上点一下选点';return;}
-  document.getElementById('ipX').value=w.x.toFixed(2);
-  document.getElementById('ipY').value=w.y.toFixed(2);
-  document.getElementById('ipYaw').value=(w.yaw_deg!=null?w.yaw_deg:0).toFixed(1);
-  el.textContent='已填入初始位姿 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2);
+  ipSetPos(w);
+  el.textContent='已设初始位置 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2)+
+    '，朝向 '+(isFinite(ipYaw)?ipYaw.toFixed(0):'0')+'°（可用 ↺↻ 或拖黄箭头改）';
 }
 // 卡片交互只绑定一次：loadMapImg 只改 src，不重建元素。
 function bindMapCard(){
@@ -1807,6 +1894,11 @@ function bindMapCard(){
   img.addEventListener('mousemove',e=>mapCardShow(e));
   // 单击在「锁定/解锁」之间切换，双击才放大，避免取点时误开全屏。
   img.addEventListener('click',e=>{
+    // 初始位姿取点优先：点哪儿就放哪儿，不参与点位选中/锁定
+    if(mapMeta&&mapMeta.has_map&&mapMeta.has_map&&img.naturalWidth){
+      const wIP=mapClientToWorld(e,img);
+      if(ipHandleClick(wIP)){mapCardShow(e,true);return;}
+    }
     // 点在图钉上 = 选中该点位（比拖到列表里点更直觉）
     const hit=poiHitTest(e,img);
     if(hit){
@@ -1820,13 +1912,16 @@ function bindMapCard(){
 document.addEventListener('DOMContentLoaded',bindMapCard);
 if(document.readyState!=='loading')bindMapCard();
 
+// 只读：方位角只在显示时算，绝不写回 w.yaw_deg。
+// 之前 w.yaw_deg 被就地改成"车->该点"的方位角，然后被当成初始朝向填进去，
+// 结果重定位时车头全歪。
 function mapWorldText(w){
   let t='X '+w.x.toFixed(2)+'  Y '+w.y.toFixed(2);
   const rb=mapMeta&&mapMeta.robot;
   if(rb){
     const dx=w.x-rb.x, dy=w.y-rb.y;
-    w.yaw_deg=Math.atan2(dy,dx)*180/Math.PI;
-    t+='  朝向 '+w.yaw_deg.toFixed(1)+'°  距车 '+Math.hypot(dx,dy).toFixed(2)+' m';
+    w.bearing_deg=Math.atan2(dy,dx)*180/Math.PI;
+    t+='  方位 '+w.bearing_deg.toFixed(1)+'°  距车 '+Math.hypot(dx,dy).toFixed(2)+' m';
   }
   return t;
 }
@@ -1841,11 +1936,14 @@ async function openMapBig(){
       '<span>实时地图</span>'+
       '<span id="mapbigpos" style="font:12px ui-monospace,monospace;color:var(--fg)">—</span>'+
       '<button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="mapBigToGoal()">填入导航目标</button>'+
-      '<button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="mapBigToInitPose()">填入初始位姿</button>'+
-      '<span>移动鼠标读坐标 · 点击锁定 · Esc 关闭</span></div>'+
+      '<button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="mapBigToInitPose()">设初始位置</button>'+
+      '<button style="width:auto;padding:3px 8px;margin:0;font-size:12px" onclick="ipArmNextClick()">点图取位置</button>'+
+      '<button style="width:auto;padding:3px 8px;margin:0;font-size:12px;border-color:#2563eb;background:#1d4ed8;color:#fff" onclick="ipSend()">下发初始位姿</button>'+
+      '<span>点图取位置 · 拖黄箭头转朝向 · ↑↓←→ 微调 · [ ] 转 5° · Esc 关闭</span></div>'+
       '<div id="mapbigwrap" style="position:relative;line-height:0">'+
       '<img id="mapbigimg" style="max-width:96vw;max-height:84vh;image-rendering:pixelated;border:1px solid var(--line);border-radius:8px;background:#0a0c11">'+
       '<canvas id="mapbigpoi" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></canvas>'+
+      '<canvas id="mapbigip" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></canvas>'+
       '<canvas id="mapbigrobot" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none"></canvas>'+
       '<div id="mapbigmark" style="position:absolute;display:none;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid #ffc83c;border-radius:50%;box-shadow:0 0 0 1px #000;pointer-events:none"></div>'+
       '</div>';
@@ -1856,6 +1954,10 @@ async function openMapBig(){
     img.style.cursor='crosshair';
     img.addEventListener('mousemove',e=>mapBigShow(e));
     img.addEventListener('click',e=>{
+      if(mapMeta&&mapMeta.has_map&&mapMeta.has_map&&img.naturalWidth){
+        const wIP=mapClientToWorld(e,img);
+        if(ipHandleClick(wIP)){mapBigShow(e);return;}
+      }
       const hit=poiHitTest(e,img);
       if(hit){
         const i=poiPoints.indexOf(hit);
@@ -1895,17 +1997,16 @@ function mapBigToGoal(){
   if(!w){el.textContent='先在地图上点一下选点';return;}
   document.getElementById('gx').value=w.x.toFixed(2);
   document.getElementById('gy').value=w.y.toFixed(2);
-  document.getElementById('gyaw').value=(w.yaw_deg!=null?w.yaw_deg:0).toFixed(1);
+  document.getElementById('gyaw').value=(w.bearing_deg!=null?w.bearing_deg:0).toFixed(1);
   el.textContent='已填入导航目标 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2);
 }
 function mapBigToInitPose(){
   const w=window._mapPick;
   const el=document.getElementById('mapbigpos');
   if(!w){el.textContent='先在地图上点一下选点';return;}
-  document.getElementById('ipX').value=w.x.toFixed(2);
-  document.getElementById('ipY').value=w.y.toFixed(2);
-  document.getElementById('ipYaw').value=(w.yaw_deg!=null?w.yaw_deg:0).toFixed(1);
-  el.textContent='已填入初始位姿 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2);
+  ipSetPos(w);
+  el.textContent='已设初始位置 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2)+
+    '，朝向 '+(isFinite(ipYaw)?ipYaw.toFixed(0):'0')+'°';
 }
 async function refreshMap(){
   try{
@@ -1947,31 +2048,297 @@ async function refreshMap(){
 }
 // 用某张已保存地图定位：先停建图，提示用系统栈加载（posegraph 加载在 bringup 启动时选）
 function useMap(n){document.getElementById('mapstat').textContent='定位加载需在启动时选地图：ros2 launch cerberus_bringup bringup.launch.py slam_map:=.../maps/'+n;}
-// ---- 初始位姿（定位模式下校正 map->odom）----
-async function fillInitPose(){
-  try{
-    const s=await (await fetch('/api/state',{cache:'no-store'})).json();
-    const p=s.pose&&s.pose.pose;
-    if(!p){document.getElementById('mapstat').textContent='还没有 map 位姿（定位/建图没在跑？）';return;}
-    document.getElementById('ipX').value=p.x;
-    document.getElementById('ipY').value=p.y;
-    document.getElementById('ipYaw').value=p.yaw_deg;
-  }catch(e){document.getElementById('mapstat').textContent='读取当前位姿失败';}
+// ---- 初始位姿（重定位：校正 map->odom）----------------------------------
+// 取点与朝向分开：
+//   位置  = 点地图 / 方向键微调 / 手填 X Y
+//   朝向  = 拖图上的黄色箭头 / ↺↻ 按钮 / 用里程计 / 手填
+// 朝向绝不能从"车->目标点"的方位角推：重定位时车在地图上的位姿本来就
+// 是错的，拿它算出来的角度没有意义，而且那是"指向该点"不是车头朝向。
+let ipPos = null;        // {x, y} 地图系米制
+let ipYaw = 0;           // 度
+let ipArmed = false;     // 下一次点地图 = 放位置（而不是选中点位）
+
+function ipStepM(){      // 一格微调对应的米数
+  const sel = document.getElementById('ipStep');
+  const n = sel ? (parseFloat(sel.value) || 2) : 2;
+  const res = (mapMeta && mapMeta.resolution) || 0.05;
+  return n * res;
 }
-async function setInitPose(){
-  const x=parseFloat(document.getElementById('ipX').value);
-  const y=parseFloat(document.getElementById('ipY').value);
-  let yaw=parseFloat(document.getElementById('ipYaw').value);
-  if(!isFinite(yaw))yaw=0;
-  if(!isFinite(x)||!isFinite(y)){
-    document.getElementById('err').textContent='初始位姿：X/Y 需要是数字';return;
+function ipValid(){
+  return ipPos && isFinite(ipPos.x) && isFinite(ipPos.y) && isFinite(ipYaw);
+}
+// 控件 -> ipPos/ipYaw（用户手改了输入框）
+function ipSyncFromInputs(){
+  const x = parseFloat(document.getElementById('ipX').value);
+  const y = parseFloat(document.getElementById('ipY').value);
+  const w = parseFloat(document.getElementById('ipYaw').value);
+  if (isFinite(x) && isFinite(y)) ipPos = {x: x, y: y};
+  if (isFinite(w)) ipYaw = w;
+}
+// ipPos/ipYaw -> 控件 + 地图标记
+function ipSyncToUI(){
+  if (ipPos) {
+    document.getElementById('ipX').value = ipPos.x.toFixed(3);
+    document.getElementById('ipY').value = ipPos.y.toFixed(3);
   }
-  const j=await post('/api/command',{command_type:'localization.relocalize',
-    payload:{x:x,y:y,yaw_deg:yaw}});
-  document.getElementById('mapstat').textContent=j.ok
-    ? ('已下发初始位姿 X '+x+' Y '+y+' 朝'+yaw+'°，几秒后看地图标记是否对上')
-    : ('下发失败：'+(j.message||''));
+  document.getElementById('ipYaw').value = ((ipYaw % 360) + 540) % 360 - 180;
+  drawInitPoseMark();
 }
+function ipSetPos(p){
+  ipPos = {x: p.x, y: p.y};
+  ipArmed = false;
+  ipSyncToUI();
+}
+function ipNudge(dxCells, dyCells){
+  if (!ipPos) {
+    // 还没有位置时，微调按钮先当作"从当前位姿起步"
+    ipFillCurrent(true);
+    return;
+  }
+  const s = ipStepM();
+  // dxCells/dyCells 是「屏幕上的格数」，屏幕 y 向下为正。
+  // 地图 PNG 的 y 已经翻过一次，这里是世界系，所以屏幕 ↑(dy=-1) 要加 y。
+  ipPos.x += dxCells * s;
+  ipPos.y -= dyCells * s;   // dy=-1（屏幕向上）=> y 增加
+  ipSyncToUI();
+}
+function ipYawStep(deg){
+  if (!isFinite(ipYaw)) ipYaw = 0;
+  ipYaw += deg;
+  ipSyncToUI();
+}
+// 让车头朝向"车 -> 当前位置"的反方向：重定位时把车摆正对着已知道路，
+// 比猜一个角度实用。车位姿本身可能不准，所以只是一个起点。
+function ipYawTowardRobot(){
+  const rb = mapMeta && mapMeta.robot;
+  if (!rb || !ipPos) {
+    document.getElementById('err').textContent = '先取位置，且要有当前位姿';
+    return;
+  }
+  ipYaw = Math.atan2(rb.y - ipPos.y, rb.x - ipPos.x) * 180 / Math.PI;
+  ipSyncToUI();
+}
+// 用里程计的实时朝向：重定位前后差的正是 map->odom 的旋转，
+// 直接拿 odom yaw 当初始朝向，多数情况下比随手填一个准。
+async function ipYawFromOdom(){
+  try {
+    const s = await (await fetch('/api/state', {cache: 'no-store'})).json();
+    const od = s.pose && s.pose.odom;
+    if (!od || od.yaw_deg == null) {
+      document.getElementById('err').textContent = '拿不到里程计朝向';
+      return;
+    }
+    ipYaw = od.yaw_deg;
+    ipSyncToUI();
+  } catch (e) {
+    document.getElementById('err').textContent = '读取里程计失败';
+  }
+}
+function ipFillCurrent(quiet){
+  fetch('/api/state', {cache: 'no-store'}).then(r => r.json()).then(s => {
+    const p = s.pose && s.pose.pose;
+    if (!p) {
+      if (!quiet) document.getElementById('err').textContent = '还没有 map 位姿（定位没在跑？）';
+      return;
+    }
+    ipSetPos(p);
+    ipYaw = p.yaw_deg || 0;
+    ipSyncToUI();
+  }).catch(() => {
+    if (!quiet) document.getElementById('err').textContent = '读取当前位姿失败';
+  });
+}
+function ipArmNextClick(){
+  ipArmed = true;
+  const el = document.getElementById('mapcardpos');
+  if (el) el.textContent = '点地图上任意位置 = 设为初始位置';
+}
+// 地图点击入口：arm 状态下一律当作"放位置"，否则走原有的点位选中。
+// 返回 true 表示这次点击已被初始位姿逻辑吃掉。
+function ipHandleClick(w){
+  if (!ipArmed) return false;
+  ipSetPos(w);
+  const el = document.getElementById('mapcardpos');
+  if (el) el.textContent = '初始位置 X ' + w.x.toFixed(2) + ' Y ' + w.y.toFixed(2) + '（方向键微调）';
+  return true;
+}
+
+// ---- 地图上的初始位姿标记：圆点 + 可拖的朝向箭头 -------------------------
+// 与车标用同一套换算，保证和地图上看到的是一致的。
+function ipWorldToScreen(img, w, yawDeg) {
+  const m = mapMeta;
+  if (!m || !m.has_map || !img.naturalWidth) return null;
+  const d = imgDrawnRect(img);
+  const box = img.getBoundingClientRect();
+  const fx = (w.x - m.origin_x) / m.resolution / m.width;
+  const fy = 1 - (w.y - m.origin_y) / m.resolution / (m.height - 1 || 1);
+  const x = (d.left - box.left) + fx * d.width;
+  const y = (d.top - box.top) + fy * d.height;
+  if (!isFinite(x) || !isFinite(y)) return null;
+  return {x: x, y: y, r: Math.max(10, Math.min(box.width, box.height) * 0.05)};
+}
+function drawInitPoseOn(cvId, imgId) {
+  const cv = document.getElementById(cvId), img = document.getElementById(imgId);
+  if (!cv || !img) return;
+  if (cvId === 'mapbigip' && (!document.getElementById('mapbig') ||
+      document.getElementById('mapbig').style.display === 'none')) return;
+  const box = img.getBoundingClientRect();
+  const W = Math.round(box.width), H = Math.round(box.height);
+  if (W <= 0 || H <= 0) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  if (!ipValid()) return;
+  const s = ipWorldToScreen(img, ipPos, ipYaw);
+  if (!s) return;
+  const yaw = ipYaw * Math.PI / 180;
+  g.save();
+  g.translate(s.x, s.y);
+  // 朝向箭头（黄），反向留一小截表示车尾
+  g.beginPath();
+  g.moveTo(Math.cos(-yaw) * s.r * 2.4, Math.sin(-yaw) * s.r * 2.4);
+  g.lineTo(Math.cos(-yaw + 2.5) * s.r * 0.55, Math.sin(-yaw + 2.5) * s.r * 0.55);
+  g.lineTo(Math.cos(-yaw - 2.5) * s.r * 0.55, Math.sin(-yaw - 2.5) * s.r * 0.55);
+  g.closePath();
+  g.fillStyle = 'rgba(255,200,60,0.95)';
+  g.fill();
+  g.lineWidth = Math.max(1, s.r * 0.2);
+  g.strokeStyle = 'rgba(8,12,20,0.9)';
+  g.stroke();
+  g.beginPath();
+  g.arc(0, 0, s.r * 0.5, 0, Math.PI * 2);
+  g.fillStyle = '#ffc83c';
+  g.fill();
+  g.stroke();
+  g.restore();
+}
+function drawInitPoseMark() {
+  drawInitPoseOn('mapip', 'mapcv');
+  drawInitPoseOn('mapbigip', 'mapbigimg');
+}
+
+// ---- 拖朝向 -------------------------------------------------------------
+// 抓图上的黄箭头旋转，比按 5° 按钮快得多；拖动时实时预览角度。
+let ipDrag = null;
+function ipBindDrag(imgId) {
+  const img = document.getElementById(imgId);
+  if (!img || img.dataset.ipdrag) return;
+  img.dataset.ipdrag = '1';
+  const begin = e => {
+    if (!ipValid()) return;
+    const s = ipWorldToScreen(img, ipPos, ipYaw);
+    if (!s) return;
+    const box = img.getBoundingClientRect();
+    const px = e.clientX - box.left, py = e.clientY - box.top;
+    // 命中范围放宽到箭头长度，免得太难点中
+    if (Math.hypot(px - s.x, py - s.y) > s.r * 3.2) return;
+    ipDrag = {box: box, cx: s.x, cy: s.y};
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  img.addEventListener('mousedown', begin);
+  img.addEventListener('mousemove', e => {
+    if (!ipDrag) return;
+    const px = e.clientX - ipDrag.box.left, py = e.clientY - ipDrag.box.top;
+    ipYaw = Math.atan2(-(py - ipDrag.cy), px - ipDrag.cx) * 180 / Math.PI;
+    ipSyncToUI();
+    e.preventDefault();
+  });
+  const stop = () => { ipDrag = null; };
+  img.addEventListener('mouseup', stop);
+  img.addEventListener('mouseleave', stop);
+  document.addEventListener('mouseup', stop);
+}
+
+// ---- 下发 ---------------------------------------------------------------
+// 关键：必须等 ack。面板的 /api/command 只保证"发进了 MQTT"，
+// remote_bridge 是否接受要看 ack，否则失败也显示成功。
+async function ipSend() {
+  ipSyncFromInputs();
+  const el = document.getElementById('mapcardpos');
+  if (!ipValid()) {
+    document.getElementById('err').textContent = '初始位姿：请先取位置或手填 X/Y';
+    return;
+  }
+  const btn = document.getElementById('ipSendBtn');
+  const setTip = t => { if (el) el.textContent = t; };
+  if (btn) btn.disabled = true;
+  setTip('下发中…');
+  try {
+    const r = await fetch('/api/command', {
+      method: 'POST', headers: {'content-type': 'application/json'},
+      body: JSON.stringify({command_type: 'localization.relocalize',
+        payload: {x: ipPos.x, y: ipPos.y, yaw_deg: ipYaw, frame_id: 'map'}})
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) {
+      document.getElementById('err').textContent = '下发失败：' + (j.message || '面板未响应');
+      setTip('下发失败');
+      return;
+    }
+    if (!j.msg_id) { setTip('已发送（无回执编号）'); return; }
+    const a = await waitAck(j.msg_id, 3000);
+    if (!a) { setTip('已发送，但 3 秒内没收到回执'); return; }
+    if (a.ok) {
+      setTip('✓ 已下发 X ' + ipPos.x.toFixed(2) + ' Y ' + ipPos.y.toFixed(2) +
+             ' 朝 ' + (((ipYaw % 360) + 540) % 360 - 180).toFixed(1) + '°，2 秒后看车标是否对位');
+    } else {
+      document.getElementById('err').textContent = '车端拒绝：' + (a.message || '未知原因');
+      setTip('车端拒绝');
+    }
+  } catch (e) {
+    document.getElementById('err').textContent = '下发异常：' + e;
+    setTip('下发异常');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// 绑定：输入框手改、方向键、步长
+(function bindInitPose() {
+  const once = () => {
+    ['ipX', 'ipY', 'ipYaw'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && !el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.addEventListener('input', () => { ipSyncFromInputs(); drawInitPoseMark(); });
+      }
+    });
+    document.querySelectorAll('.ipwd').forEach(b => {
+      if (b.dataset.bound) return;
+      b.dataset.bound = '1';
+      b.addEventListener('click', () => {
+        const d = (b.dataset.d || '0,0').split(',').map(Number);
+        ipNudge(d[0], d[1]);
+      });
+    });
+    ipBindDrag('mapcv');
+    ipBindDrag('mapbigimg');
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', once);
+  else once();
+})();
+
+// 方向键：不需要点输入框，选完位置直接按就能微调
+document.addEventListener('keydown', e => {
+  if (!ipPos) return;
+  const t = e.target || {};
+  if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return;
+  if (document.getElementById('poiDlg').style.display === 'flex') return;
+  const step = ipStepM();
+  let used = true;
+  switch (e.key) {
+    case 'ArrowUp':    ipNudge(0, 1);  break;
+    case 'ArrowDown':  ipNudge(0, -1); break;
+    case 'ArrowLeft':  ipNudge(-1, 0); break;
+    case 'ArrowRight': ipNudge(1, 0);  break;
+    case '[':          ipYawStep(-5);  break;
+    case ']':          ipYawStep(5);   break;
+    default: used = false;
+  }
+  if (used) { e.preventDefault(); void step; }
+}, {passive: false});
+
 async function loadSystem(force){
   try{
     if(force)sysCache=null;
