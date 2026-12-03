@@ -15,10 +15,10 @@ runs/
 .tmp_*.sh
 /TOOLS/migrate_x5/_vendor_backup/
 
-# 地图数据：pgm/yaml 是最终产物（几十 KB，留作定位基准），
-# posegraph/data 是建图中间态（单个 12MB，随时可重建，不跟代码走）
-/src/cerberus_mapping/maps/*.posegraph
-/src/cerberus_mapping/maps/*.data
+# 地图数据：pgm/yaml 是栅格地图，posegraph/data 是建图中间态。
+# 三者都随源码提交，换机器或换人后可直接续用，不必重新跑车建图。
+# 合计约 14MB，只在重建地图时变化。
+# pbstream 是 slam_toolbox 的另一种序列化格式，本项目未使用，先忽略。
 /src/cerberus_mapping/maps/*.pbstream
 
 # 交叉编译部署时的二进制备份（约 12MB，可从源码重建）
