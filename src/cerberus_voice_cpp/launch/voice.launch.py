@@ -34,7 +34,7 @@ def generate_launch_description():
         # 注意：默认值必须与 yaml 里的一致，否则会把 yaml 覆盖掉。
         # alsa_device/playback_device 不放这里——它们有合法非空默认，做成
         # launch 参数会盖掉用户在 yaml 里的自定义，换设备请直接改 yaml。
-        DeclareLaunchArgument('wake_word', default_value='乐乐',
+        DeclareLaunchArgument('wake_word', default_value='小克',
                               description='唤醒词，空=听到指令即执行'),
         DeclareLaunchArgument('test_wav', default_value='',
                               description='离线自检 wav，空=实时麦克风'),

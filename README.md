@@ -22,7 +22,7 @@
 | `cerberus_task_cpp` | 模式管理与速度仲裁 `mode_manager`（idle/follow/waypoint/teleop/estop） |
 | `cerberus_monitor_cpp` | ROS↔MQTT 遥测桥 + 命令桥（`monitor_node` / `remote_bridge`） |
 | `cerberus_cloud_cpp` | 云端导购网关：云端回复→播报，含离线兜底 |
-| `cerberus_voice_cpp` | 离线语音：唤醒词 + 命令词识别（sherpa-onnx） |
+| `cerberus_voice_cpp` | 离线语音：ALSA 音频转换、Silero VAD、SenseVoice 唤醒/命令识别与点位导航（[包文档](src/cerberus_voice_cpp/README.md)） |
 | `cerberus_probe_cpp` | 本机探针 `ros_probe_cpp`（网页建图/地图/系统总览后端，:8095） |
 | `cerberus_bringup_cpp` | 整机启动入口（`bringup.launch.py` / `system.launch.py`） |
 | `ros2_astra_camera` | Astra RGB-D 官方驱动（上游，不改动） |
@@ -39,6 +39,7 @@
 5. **视觉跟随**：`follow_person` 选择并锁定 person 目标，优先使用检测框内深度测距，深度不可用时可按相机几何和地面约束估距；在目标后方生成 Nav2 导航目标，并结合雷达新鲜度、近障和目标丢失状态停止跟随。默认目标跟随距离约 1 m。
 6. **任务模式与速度仲裁**：启用任务层后，`mode_manager` 在 idle、follow、waypoint、teleop、estop 等模式间切换，只转发当前模式的速度源，并做限幅、切换静默和源超时停车。默认整机 `bringup.launch.py` 不启用任务层；`system.launch.py` 默认以 follow 模式启动。`waypoint` 只转发 Nav2 速度，目标点由语音/远程（`remote_bridge`）下发。离开移动模式时 `mode_manager` 广播 `/cerberus/nav/cancel`，由目标持有者自行取消，避免旧目标残留。
 7. **远程监控与网页控制**：`cerberus_monitor_cpp` 的基础节点将任务状态和位姿经 MQTT 上报、把 MQTT 命令转成 ROS 任务消息；可选 `remote_bridge` 负责模式切换、室内导航/航点、遥控、急停、重新定位和遥测。`TOOLS/web/panel.py` 提供网页任务按钮、方向键遥控、状态与回执显示；视频由单独的 MJPEG 服务提供，不属于 MQTT 命令桥。建图控制由只在车上跑的本机探针 `cerberus_probe_cpp` 的 `ros_probe_cpp` 提供：控制台经 `/probe/*` 反代访问它，可在网页上起停建图（`mapping.launch.py`，含任务层以便遥控落车）、实时预览 `/map`（叠加车位姿）、保存/列出/删除地图，并展示「系统总览」（全部节点/话题/服务与传感器频率）。
+8. **离线语音控制**：`cerberus_voice_cpp` 直接从 ALSA 采集并转换为 16 kHz 单声道 S16，使用 Silero VAD + SenseVoice 在板端识别；默认唤醒词为「小克」，可在短窗口内执行模式命令或通过 `remote_bridge` 导航到命名点位。语音不直接发布速度，也不能解除急停；音频格式协商、麦克风诊断话题和参数见[语音包文档](src/cerberus_voice_cpp/README.md)。
 
 ### 能力边界
 

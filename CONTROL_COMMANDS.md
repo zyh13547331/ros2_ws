@@ -1134,12 +1134,43 @@ ros2 topic echo /cerberus/mode/state  # 应为 teleop
 | `/cerberus/vision/set_vision` | `cerberus_msgs/srv/SetVision` | 视觉开关和运行时参数 |
 | `/cerberus/mode/set_mode` | `cerberus_msgs/srv/SetMode` | 任务层模式切换；任务层运行时可用 |
 | `/cerberus/mode/get_mode` | `std_srvs/srv/Trigger` | 查询任务层当前模式 |
+| `/cerberus/voice/text` | `std_msgs/msg/String` | 离线语音识别文本 |
+| `/cerberus/voice/intent` | `std_msgs/msg/String` | 语音命中模式命令时的意图 |
+| `/cerberus/voice/status` | `std_msgs/msg/String` | 语音唤醒窗口状态事件 |
+| `/cerberus/voice/level` | `std_msgs/msg/String` | 麦克风 RMS/peak/dBFS 与采集设备诊断信息 |
+| `/cerberus/voice/release_mic` | `std_srvs/srv/SetBool` | 半双工语音节点借出/归还麦克风 |
+| `/cerberus/local_command` | `std_msgs/msg/String` | 语音点位导航等本地命令入口，由 `remote_bridge` 消费 |
 | `/navigate_to_pose` | `nav2_msgs/action/NavigateToPose` | Nav2 点到点导航动作 |
 | `/navigate_through_poses` | `nav2_msgs/action/NavigateThroughPoses` | Nav2 多点连续路径导航 |
 | `/follow_waypoints` | `nav2_msgs/action/FollowWaypoints` | Nav2 按航点依次导航 |
 
 `/cerberus/mode/set_mode` 仅在 `cerberus_task_cpp` 的 `mode_manager` 启动后存在。
 `VerifyCode` 服务类型当前只有接口定义，没有对应服务服务器。
+
+### 语音控制与麦克风排查
+
+整机 `system.launch.py` 会启动离线语音节点；默认唤醒词为「小克」，唤醒后在
+6 秒内说出模式命令或点位导航命令。命令映射、唤醒别名和设备参数见
+[`cerberus_voice_cpp` 文档](src/cerberus_voice_cpp/README.md)。语音只切换模式或
+请求点位导航，不直接发送速度，也不能解除急停。
+
+```bash
+# 看识别文本、唤醒状态和麦克风电平（实时电平独立于状态话题）
+ros2 topic echo /cerberus/voice/text
+ros2 topic echo /cerberus/voice/status
+ros2 topic echo /cerberus/voice/level
+
+# 核对 ALSA 采集设备号；默认采集设备为 hw:0,0
+arecord -l
+
+# 查整机语音节点日志
+sudo journalctl -u cerberus-stack -f
+```
+
+若 `/cerberus/voice/level` 的说话 RMS 一直偏低，先检查 ALSA 设备号、麦克风连接
+和声道；电平正常但无识别结果时，再检查 VAD 阈值、模型文件和节点日志。实时电平
+只发布在 `/cerberus/voice/level`，不要并入 `/cerberus/voice/status`，后者是云端
+网关与网页使用的状态机事件。
 
 ## 8. 录包与外场数据采集
 

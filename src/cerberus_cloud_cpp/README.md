@@ -28,8 +28,11 @@
   `share/cerberus_cloud_cpp/media/`）。
 - TTS 引擎默认 `edge-tts`（联网合成），可换本地引擎；合成后走 `aplay` 播放，
   播放设备由 `playback_device` 指定（默认 ALSA 设备）。
-- **借麦**：播报期间通过 `/cerberus/voice/release_mic` 让语音节点暂时让出
-  麦克风，避免喇叭把自己念的话又录进去。
+- **借麦**：半双工配置下，播报期间通过 `/cerberus/voice/release_mic`
+  (`std_srvs/srv/SetBool`) 请求语音节点关闭采集流，服务在录音真正停止后才返回；
+  播放完成后归还麦克风。语音包默认启用半双工，设备与借麦参数见
+  [`cerberus_voice_cpp` 文档](../cerberus_voice_cpp/README.md)。若关闭半双工，语音节点
+  不会创建该服务，云端播报不能再依赖借麦来避免录放冲突。
 
 ## 关键参数（`cloud_params.cpp`）
 

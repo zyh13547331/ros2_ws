@@ -43,6 +43,11 @@ ros2 launch cerberus_bringup_cpp bringup.launch.py localization:=amcl slam_map:=
 = bringup + monitor（monitor_node + remote_bridge，延后 50s）+ voice + cloud。
 `cerberus-stack.service` 用的就是它。
 
+语音节点使用 `cerberus_voice_cpp/config/voice_params.yaml` 中的模型和 ALSA 参数；
+`voice.launch.py` 的唤醒词默认值为「小克」。云端网关依赖语音状态话题，且通过
+`/cerberus/voice/release_mic` 协调半双工麦克风。语音接口与音频处理细节见
+[`cerberus_voice_cpp` 文档](../cerberus_voice_cpp/README.md)。
+
 ```bash
 ros2 launch cerberus_bringup_cpp system.launch.py
 ros2 launch cerberus_bringup_cpp system.launch.py with_bridge:=false   # 只遥测不接命令
