@@ -2,6 +2,7 @@
 
 本仓库是运行于 ROS 2 Humble 的机器人工作区。项目自有 ROS 包位于
 `src/cerberus_*`；YDLIDAR 驱动以 Git 子模块形式位于 `src/ydlidar_ros2_driver`。
+项目阶段与主要变更记录见[开发日志](DEVELOPMENT_LOG.md)。
 
 ## 包结构
 

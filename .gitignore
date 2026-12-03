@@ -20,3 +20,6 @@ runs/
 /src/cerberus_mapping/maps/*.posegraph
 /src/cerberus_mapping/maps/*.data
 /src/cerberus_mapping/maps/*.pbstream
+
+# 交叉编译部署时的二进制备份（约 12MB，可从源码重建）
+/.xbuild-backup/
