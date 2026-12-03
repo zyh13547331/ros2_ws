@@ -1018,7 +1018,10 @@ bindSpeed('rngW','vW',v=>W=v);
 function tick(){
   // 空格优先：按下就是停，不与 W/A/D 叠加
   const vx = held.has('s') ? 0 : (held.has('f')?V:0) + (held.has('b')?-V*0.5:0);
-  const wz = held.has('s') ? 0 : (held.has('l')?W:0) + (held.has('r')?-W:0);
+  let wz = held.has('s') ? 0 : (held.has('l')?W:0) + (held.has('r')?-W:0);
+  // 倒车时方向盘左打，车尾向左；不取反的话「左+后」会让车尾往右摆，
+  // 现场看起来就是「按左下却往右下转」。
+  if(vx<0)wz=-wz;
   document.getElementById('tvvx').textContent=vx.toFixed(2);
   document.getElementById('tvwz').textContent=wz.toFixed(2);
   document.getElementById('tvst').textContent=teleopOn?'接管中':'待发送';
@@ -2894,9 +2897,12 @@ async function teleStop(){
 /* ---------------- 八方向键 ---------------- */
 /* 摇杆要推到位才有速度，手指稍微偏一点就是另一组速度，现场很难稳住；
    实际用得最多的还是「往前走一段 / 原地转个弯」，八方向一按即全速、松手即停。
-   仍然支持按住后滑到相邻方向，不用抬手指重按。 */
+   仍然支持按住后滑到相邻方向，不用抬手指重按。
+   **后退的两个斜角符号是反的**：差速车后退 + 左打方向会让车头向左、
+   车尾向右摆，现场看到的是「按左下却往右下转」。倒车时方向盘左打、
+   车尾向左，才是用户要的「往左后走」，所以 bl 用 wz<0、br 用 wz>0。*/
 const DVEC={f:[1,0],b:[-1,0],l:[0,1],r:[0,-1],
-            fl:[1,1],fr:[1,-1],bl:[-1,1],br:[-1,-1]};
+            fl:[1,1],fr:[1,-1],bl:[-1,-1],br:[-1,1]};
 let padId=null,padDir=null,padTimer=0;
 
 function padVel(d){
