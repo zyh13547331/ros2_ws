@@ -220,13 +220,19 @@ install(TARGETS ${PROJECT_NAME}
   )
 
 
-install(FILES openni2_redist/${HOST_PLATFORM}/libOpenNI2.so
-  DESTINATION lib/
-  )
-
-install(DIRECTORY openni2_redist/${HOST_PLATFORM}/OpenNI2
-  DESTINATION lib/
-  )
+# openni2_redist 里只有 arm64 的预编译 OpenNI2（真机库）。x86 主机上没有
+# x64 目录，install 会直接报 "cannot find"。加存在性判断：没有就跳过，
+# 主机编译（只查语法）不需要这个运行时库；交叉编译 arm64 时它存在，照常安装。
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/openni2_redist/${HOST_PLATFORM}/libOpenNI2.so")
+  install(FILES openni2_redist/${HOST_PLATFORM}/libOpenNI2.so
+    DESTINATION lib/
+    )
+  install(DIRECTORY openni2_redist/${HOST_PLATFORM}/OpenNI2
+    DESTINATION lib/
+    )
+else()
+  message(STATUS "跳过 openni2_redist/${HOST_PLATFORM}（该架构没有预编译 OpenNI2）")
+endif()
 
 install(TARGETS list_devices_node
   clean_shm_node

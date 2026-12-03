@@ -28,10 +28,15 @@ find_path(HB_DNN_INCLUDE_DIR dnn/hb_dnn.h
   HINTS /usr/include /opt/hobot/include ENV HOBOT_SDK)
 find_library(HB_DNN_LIBRARY dnn
   HINTS /usr/lib /opt/hobot/lib ENV HOBOT_SDK)
+# hbDNN 只有 aarch64 版（BPU 专有）。在 x86 主机上做语法检查时编不了，
+# 这里降级成 WARNING 并跳过这个包，不要 FATAL_ERROR —— 否则主机上
+# `cerberus build` 全量跑不完，得一个个手动排除。
+# 真正出板上产物用 `cerberus cross`（sysroot 里有 hbDNN），照常编译。
 if(NOT HB_DNN_INCLUDE_DIR OR NOT HB_DNN_LIBRARY)
-  message(FATAL_ERROR
-    "Missing hbDNN (dnn/hb_dnn.h and libdnn). Install the RDK X5 "
-    "hobot-dnn package, or set HOBOT_SDK to its root.")
+  message(WARNING
+    "跳过 cerberus_vision_cpp：本机没有 hbDNN（RDK X5 专有，仅 aarch64）。"
+    "板上产物请用 cerberus cross cerberus_vision_cpp。")
+  return()
 endif()
 
 add_executable(vision_node
