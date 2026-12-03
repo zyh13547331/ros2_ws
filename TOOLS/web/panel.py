@@ -2474,18 +2474,18 @@ MOBILE_PAGE = """<!doctype html>
   justify-content:center;min-width:0;padding:8px 6px 16px 14px}
  #stickzone{position:relative;display:flex;flex-direction:column;
   align-items:center;gap:7px;min-width:0}
- #stickbase{width:var(--stick);height:var(--stick);border-radius:50%;position:relative;
-  touch-action:none;background:radial-gradient(circle at 50% 42%,#1b2230,#10141c 72%);
-  border:1px solid #2b3346;box-shadow:inset 0 0 26px rgba(76,141,255,.10)}
- #stickbase::before{content:"";position:absolute;inset:17%;border-radius:50%;
-  border:1px dashed #2b3346}
- #stickbase::after{content:"前";position:absolute;top:7%;left:50%;transform:translateX(-50%);
-  font-size:10px;color:#5f6b80;letter-spacing:.1em}
- #stickbase.off{opacity:.32}
- .knob{position:absolute;left:50%;top:50%;width:38%;height:38%;border-radius:50%;
-  transform:translate(-50%,-50%);
-  background:radial-gradient(circle at 40% 34%,#7babff,#2f5fc4);
-  box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none}
+ /* ---------- 八方向键 ---------- */
+ .dpad{display:grid;grid-template-columns:repeat(3,1fr);
+  grid-template-rows:repeat(3,1fr);gap:3px;touch-action:none}
+ .dpad i{display:flex;align-items:center;justify-content:center;
+  border-radius:11px;border:1px solid #2b3346;font-style:normal;
+  font-size:clamp(13px,3.8vw,19px);color:#7f8899;
+  background:radial-gradient(circle at 50% 38%,#1b2230,#10141c 74%);
+  box-shadow:inset 0 0 10px rgba(76,141,255,.06)}
+ .dpad i.hub{border:1px dashed #232a38;background:transparent;box-shadow:none}
+ .dpad i.on{background:#173a5c;border-color:var(--accent);color:#cfe2ff}
+ .dpad.off{opacity:.32}
+ #dpad{width:var(--stick);height:var(--stick)}
  #stickhint{font-size:11px;color:var(--dim)}
  #spd{font:11px/1 ui-monospace,monospace;color:var(--dim)}
  #side{grid-area:side;display:flex;flex-direction:column;gap:9px;
@@ -2595,16 +2595,11 @@ MOBILE_PAGE = """<!doctype html>
  #mapbar #mbStop{border-color:#7d2027;background:rgba(61,21,25,.93);color:#ffc9c2}
  #mapbar #mbFit{font-size:15px;padding:13px 0}
  /* 手动建图时的浮层：左摇杆、右急停，半透明盖在地图上 */
- #mstick{position:absolute;left:12px;bottom:76px;width:min(40vw,150px);
-  height:min(40vw,150px);border-radius:50%;touch-action:none;z-index:4;
-  background:radial-gradient(circle at 50% 42%,rgba(27,34,48,.74),rgba(16,20,28,.62) 72%);
-  border:1px solid rgba(43,51,70,.9);box-shadow:inset 0 0 22px rgba(76,141,255,.10)}
- #mstick[hidden]{display:none}
- #mstick.off{opacity:.32}
- #mstick::before{content:"";position:absolute;inset:17%;border-radius:50%;
-  border:1px dashed rgba(43,51,70,.9)}
- #mstick::after{content:"前";position:absolute;top:7%;left:50%;transform:translateX(-50%);
-  font-size:10px;color:#5f6b80;letter-spacing:.1em}
+ #mdpad{position:absolute;left:12px;bottom:76px;z-index:4;
+  width:min(40vw,150px);height:min(40vw,150px)}
+ #mdpad[hidden]{display:none}
+ #mdpad.off{opacity:.32}
+ #mdpad i{background:radial-gradient(circle at 50% 38%,rgba(27,34,48,.86),rgba(16,20,28,.72) 74%)}
  #mestop{position:absolute;right:12px;bottom:76px;width:min(27vw,96px);
   height:min(27vw,96px);z-index:4}
  #mestop[hidden]{display:none}
@@ -2649,8 +2644,12 @@ MOBILE_PAGE = """<!doctype html>
 
  <div id="deck">
   <div id="stickzone">
-   <div id="stickbase"><div id="knob" class="knob"></div></div>
-   <div id="stickhint">拖动行驶 · 松手即停</div>
+   <div id="dpad" class="dpad">
+    <i data-dir="fl">↖</i><i data-dir="f">▲</i><i data-dir="fr">↗</i>
+    <i data-dir="l">◀</i><i class="hub"></i><i data-dir="r">▶</i>
+    <i data-dir="bl">↙</i><i data-dir="b">▼</i><i data-dir="br">↘</i>
+   </div>
+   <div id="stickhint">按住方向 · 松手即停</div>
    <div id="spd">0.00 m/s · 0.00 rad/s</div>
    <div id="bootmask" hidden>
     <b>整机未启动</b>
@@ -2682,7 +2681,11 @@ MOBILE_PAGE = """<!doctype html>
    <span class="chip" id="cmScan">已知 —</span>
    <span class="chip" id="cmSys">—</span>
   </div>
-  <div id="mstick" hidden><div id="mknob" class="knob"></div></div>
+  <div id="mdpad" class="dpad" hidden>
+   <i data-dir="fl">↖</i><i data-dir="f">▲</i><i data-dir="fr">↗</i>
+   <i data-dir="l">◀</i><i class="hub"></i><i data-dir="r">▶</i>
+   <i data-dir="bl">↙</i><i data-dir="b">▼</i><i data-dir="br">↘</i>
+  </div>
   <button id="mestop" class="estop" hidden>
    <span class="big">急停</span><span class="sub">点一下就停</span>
   </button>
@@ -2807,7 +2810,7 @@ function paintGate(){
   /* 建图中 cerberus-stack 是停的，但 mapping.launch 自带任务层，
      遥控链路仍然可用，所以这里要放行。 */
   const drive=(stackUp()||S.mapping)&&S.mqtt&&!estopLocked();
-  $('stickbase').classList.toggle('off',!drive);
+  $('dpad').classList.toggle('off',!drive);
   $('gears').classList.toggle('off',!drive);
   document.querySelectorAll('.gear').forEach(g=>{
     g.disabled=!drive;
@@ -2815,9 +2818,9 @@ function paintGate(){
   });
   /* 只有手动建图才浮出摇杆和急停；自主扫时人不用插手 */
   const manualNow=!!(S.mapping&&mapManual);
-  $('mstick').hidden=!manualNow;
+  $('mdpad').hidden=!manualNow;
   $('mestop').hidden=!manualNow;
-  $('mstick').classList.toggle('off',!drive);
+  $('mdpad').classList.toggle('off',!drive);
   /* 只有确实知道"栈没起"时才盖住摇杆；建图中栈是故意停的，别盖 */
   $('bootmask').hidden=!(S.stackKnown&&!S.stack&&!S.mapping);
   $('boottip').textContent=S.probe
@@ -2888,78 +2891,97 @@ async function teleStop(){
   post('/api/command',{command_type:'teleop.disable'});
 }
 
-let stickId=null,cx=0,cy=0,rad=1,vec={x:0,y:0},stickTimer=0,stickMoved=false;
-function knobPaint(){
-  /* 驾驶页和建图页各有一个摇杆头，共用同一个向量，所以两边一起归位 */
-  const mag=Math.min(1,Math.hypot(vec.x,vec.y));
-  const px=vec.x*rad*0.62,py=vec.y*rad*0.62;
-  const tf='translate(-50%,-50%) translate('+px.toFixed(1)+'px,'+py.toFixed(1)+'px)';
-  const op=(0.6+0.4*mag).toFixed(2);
-  document.querySelectorAll('.knob').forEach(k=>{
-    k.style.transform=tf;k.style.opacity=op;
+/* ---------------- 八方向键 ---------------- */
+/* 摇杆要推到位才有速度，手指稍微偏一点就是另一组速度，现场很难稳住；
+   实际用得最多的还是「往前走一段 / 原地转个弯」，八方向一按即全速、松手即停。
+   仍然支持按住后滑到相邻方向，不用抬手指重按。 */
+const DVEC={f:[1,0],b:[-1,0],l:[0,1],r:[0,-1],
+            fl:[1,1],fr:[1,-1],bl:[-1,1],br:[-1,-1]};
+let padId=null,padDir=null,padTimer=0;
+
+function padVel(d){
+  const sp=SPEEDS[gear],m=DVEC[d];
+  if(!m)return [0,0];
+  /* 斜向乘 0.707：否则线速度和角速度同时给满，实际速度是直线的 1.41 倍 */
+  const k=(m[0]&&m[1])?Math.SQRT1_2:1;
+  return [m[0]*sp[0]*k,m[1]*sp[1]*k];
+}
+/* 按指针相对中心的方位取 8 个扇区之一；中心 22% 内视为没按 */
+function padPick(el,x,y){
+  const r=el.getBoundingClientRect();
+  const dx=(x-(r.left+r.width/2))/(r.width/2);
+  const dy=(y-(r.top+r.height/2))/(r.height/2);
+  if(Math.hypot(dx,dy)<0.22)return null;
+  /* 扇区下标 -4..4（0=右，正为上），加 4 转成数组下标。
+     不能写成 {0:'r',-4:'l'} —— 负数字面量当对象键是语法错误。 */
+  const idx=Math.round(Math.atan2(-dy,dx)*180/Math.PI/45);
+  const T=['l','bl','b','br','r','fr','f','fl','l'];
+  return T[idx+4]||null;
+}
+function padPaint(d){
+  document.querySelectorAll('.dpad').forEach(p=>{
+    p.querySelectorAll('[data-dir]').forEach(b=>{
+      b.classList.toggle('on',b.dataset.dir===d);
+    });
   });
 }
-function stickMove(e){
-  let x=(e.clientX-cx)/rad,y=(e.clientY-cy)/rad;
-  const m=Math.hypot(x,y);
-  if(m>1){x/=m;y/=m;}
-  /* 12% 死区以内视为没推，避免手指一抖车就动 */
-  const dz=0.12,mag=Math.hypot(x,y);
-  if(mag<dz){x=0;y=0;}
-  else{const k=(mag-dz)/(1-dz)/mag;x*=k;y*=k;}
-  vec.x=x;vec.y=y;
-  if(x||y)stickMoved=true;
-  knobPaint();
+function padSet(d){
+  if(d===padDir)return;
+  padDir=d;
+  padPaint(d);
+  if(d){
+    const [v,w]=padVel(d);
+    $('spd').textContent=v.toFixed(2)+' m/s · '+w.toFixed(2)+' rad/s';
+    tele(v,w);
+  }else{
+    /* 手指滑回中心：立即发 0，但手指还按着，所以不发 disable */
+    $('spd').textContent='0.00 m/s · 0.00 rad/s';
+    tele(0,0);
+  }
 }
-function stickSend(){
-  const sp=SPEEDS[gear];
-  const vx=-vec.y*sp[0],wz=-vec.x*sp[1];
-  $('spd').textContent=vx.toFixed(2)+' m/s · '+wz.toFixed(2)+' rad/s';
-  tele(vx,wz);
-}
-function stickStart(){
-  if(stickTimer)return;
-  stickTimer=setInterval(stickSend,100);
-  stickSend();
-}
-async function stickEnd(){
-  if(stickTimer){clearInterval(stickTimer);stickTimer=0;}
-  const was=stickMoved;
-  stickMoved=false;vec={x:0,y:0};knobPaint();
+function padClear(){
+  padDir=null;
+  padPaint(null);
+  if(padTimer){clearInterval(padTimer);padTimer=0;}
   $('spd').textContent='0.00 m/s · 0.00 rad/s';
-  if(was)await teleStop();
 }
-function endStick(e){
-  if(stickId===null)return;
-  if(e&&e.pointerId!==undefined&&e.pointerId!==stickId)return;
-  stickId=null;
-  stickEnd();
+/* 切后台 / 失焦 / 切页签时统一收手势：iOS 和 Android 都可能不再补发 pointerup */
+function endPads(){
+  if(padId===null)return;
+  padId=null;padClear();
+  teleStop();
 }
-/* 驾驶页的摇杆和建图页的浮层摇杆共用同一套状态：
-   同一时刻只有一个 pointerId 能握住，松手就归零。 */
-function bindStick(el){
+function bindPad(el){
   el.addEventListener('pointerdown',e=>{
     /* 建图会停掉 cerberus-stack，但 mapping.launch 自带任务层，
-       MQTT 链路仍在——所以建图中也要允许开，否则手动建图没摇杆用。 */
+       MQTT 链路仍在——所以建图中也要允许开，否则手动建图没法走。 */
     if(!(stackUp()||S.mapping)||!S.mqtt||estopLocked()){
       toast(estopLocked()?'急停锁存中':(!S.mqtt?'链路未就绪':'整机未启动'));
       return;
     }
     e.preventDefault();
     keepAwake();
-    const r=el.getBoundingClientRect();
-    cx=r.left+r.width/2;cy=r.top+r.height/2;rad=Math.max(1,r.width/2);
-    stickId=e.pointerId;
+    padId=e.pointerId;
     try{el.setPointerCapture(e.pointerId);}catch(x){}
     if(navigator.vibrate)navigator.vibrate(8);
-    stickMove(e);stickStart();
+    padSet(padPick(el,e.clientX,e.clientY));
+    if(!padTimer)padTimer=setInterval(()=>{
+      /* 车端 0.5s 看门狗：按住不动也要持续喂速度 */
+      if(padDir){const [v,w]=padVel(padDir);tele(v,w);}
+    },100);
   });
-  el.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e);});
-  ['pointerup','pointercancel'].forEach(ev=>el.addEventListener(ev,endStick));
-  el.addEventListener('lostpointercapture',()=>{if(stickId!==null)endStick();});
+  el.addEventListener('pointermove',e=>{
+    if(e.pointerId!==padId)return;
+    padSet(padPick(el,e.clientX,e.clientY));
+  });
+  ['pointerup','pointercancel'].forEach(ev=>el.addEventListener(ev,e=>{
+    if(e.pointerId!==padId)return;
+    endPads();
+  }));
+  el.addEventListener('lostpointercapture',()=>{if(padId!==null)endPads();});
 }
-bindStick($('stickbase'));
-bindStick($('mstick'));
+bindPad($('dpad'));
+bindPad($('mdpad'));
 
 document.querySelectorAll('.gear').forEach(g=>{
   g.classList.toggle('on',g.dataset.gear===gear);
@@ -3124,7 +3146,7 @@ function layoutVideo(){
   const hdr=document.querySelector('header').getBoundingClientRect().height||46;
   const availH=Math.max(80,v.getBoundingClientRect().height||(innerHeight-hdr));
   const ar=(cv.width&&cv.height)?(cv.width/cv.height):(4/3);
-  const stickW=$('stickbase').getBoundingClientRect().width||110;
+  const stickW=$('dpad').getBoundingClientRect().width||110;
   const sideW=Math.min(innerWidth*0.22,116);
   const maxW=Math.max(80,innerWidth-(stickW+20)-sideW-2);
   const w=Math.max(80,Math.min(availH*ar,maxW));
@@ -3251,7 +3273,7 @@ function setTab(t){
   });
   keepAwake();
   if(t==='map'){
-    stopCam();endStick();
+    stopCam();endPads();
     mapEnter();
   }else{
     mapLeave();
@@ -3570,14 +3592,14 @@ async function keepAwake(){
 }
 document.addEventListener('visibilitychange',()=>{
   /* 切后台必须松手：iOS/Android 都可能不再补发 pointerup */
-  if(document.hidden){endStick();}
+  if(document.hidden){endPads();}
   else{
     keepAwake();poll();pollModules();
     /* 回前台补一帧地图：后台时定时器会被节流，回来别让图停在旧状态 */
     if(TAB==='map')mapPoll();
   }
 });
-window.addEventListener('blur',()=>{endStick();});
+window.addEventListener('blur',()=>{endPads();});
 window.addEventListener('pagehide',()=>{tele(0,0);});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('gesturestart',e=>e.preventDefault());
