@@ -1,0 +1,21 @@
+# clangd 补充配置
+#
+# 为什么需要：colcon/CMake 生成的 compile_commands.json 里没有 -std=c++17
+# （CMakeLists 用的是 target_compile_features，不落到编译命令行），
+# clangd 默认按 C++11 解析，会误报 `no member named 'filesystem' in std`。
+CompileFlags:
+  Add:
+    - -std=c++17
+    - -Wall
+  # 交叉工具链的 -isystem 会带一堆绝对路径 warning，压掉
+  Remove:
+    - -Werror
+    - -Wpedantic
+Diagnostics:
+  Suppress:
+    - unused-includes
+    - unknown-warning-option
+InlayHints:
+  Enabled: true
+  ParameterNames: true
+  DeducedTypes: true

@@ -1,0 +1,529 @@
+#!/bin/bash
+# cerberus 统一工具（在 WSL 里跑）
+#
+# 用法：
+#   cerberus.sh sync              从板子拉全部源码
+#   cerberus.sh push [pkg...]     把源码推回板子
+#   cerberus.sh build [pkg...]    x86 原生编译（3 秒级，查语法）
+#   cerberus.sh cross [pkg...]    交叉编译 aarch64（出板上产物）
+#   cerberus.sh deploy [pkg...]   交叉编译 + 推板上 + 校验依赖
+#   cerberus.sh install [pkg...]  交叉编译 + 停栈替换 + 重启 + 验证
+#   cerberus.sh status            看板子状态
+#   cerberus.sh sysroot-add <路径...>  往 sysroot 补文件
+#   cerberus.sh size              看各目录占用
+#   cerberus.sh clean [--all]     清构建产物（--all 连 install 一起清）
+#   cerberus.sh doctor            环境自检（依赖/配置/连通性）
+#   cerberus.sh board [set <host>] 查看/设置板子地址（每人不同）
+#   cerberus.sh bootstrap         新机器一条命令配好环境（幂等）
+set -eo pipefail
+
+# 工程根目录由脚本自身位置反推：本脚本在 <root>/tools/ 下。
+# 这样整套工具可以放在任意路径、任意用户名下运行，无需改脚本。
+SELF_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+ROOT="$(cd "$(dirname "$SELF_PATH")/.." && pwd)"
+
+SRC=$ROOT/src                  # 你的源码（唯一需要打开的地方）
+SYSROOT=$ROOT/sysroot          # 板子文件系统副本
+BUILD=$ROOT/build              # 全部编译产物（可随时删）
+NATIVE=$BUILD/native           # x86 编译工作区
+CROSS=$BUILD/cross             # aarch64 编译工作区
+TOOLCHAIN=$ROOT/tools/aarch64-toolchain.cmake
+SHERPA_X86=/usr/local/lib/python3.10/dist-packages/sherpa_onnx
+SHERPA_ARM=$SYSROOT/root/.local/lib/python3.10/site-packages/sherpa_onnx
+export ROS_DOMAIN_ID=99
+
+# ---- 板子配置（每人不同，不进仓库）----
+# 优先级：环境变量 BOARD_HOST > tools/board.env > ~/.config/cerberus/board.env
+BOARD_CONF_LOCAL="$ROOT/tools/board.env"
+BOARD_CONF_USER="${XDG_CONFIG_HOME:-$HOME/.config}/cerberus/board.env"
+if [ -z "${BOARD_HOST:-}" ]; then
+  for _c in "$BOARD_CONF_LOCAL" "$BOARD_CONF_USER"; do
+    if [ -f "$_c" ]; then
+      # shellcheck disable=SC1090
+      . "$_c"
+      [ -n "${BOARD_HOST:-}" ] && break
+    fi
+  done
+fi
+# 板子在 ~/.ssh/config 里的别名（有就优先用，便于各人自定义密钥/端口）
+BOARD_ALIAS="${BOARD_ALIAS:-board}"
+# 判定别名是否真的在 ~/.ssh/config 里定义过：
+# 未定义时 `ssh -G <名>` 会把 hostname 原样返回成这个名字；定义过则返回真实主机。
+_ssh_alias_defined() {
+  ssh -G "$1" 2>/dev/null \
+    | awk -v n="$1" '$1=="hostname"{print ($2!=n)?"yes":"no"; found=1; exit}
+                     END{if(!found) print "no"}'
+}
+if [ "$(_ssh_alias_defined "$BOARD_ALIAS")" = "yes" ]; then
+  BOARD="$BOARD_ALIAS"
+else
+  BOARD="${BOARD_HOST:-$BOARD_ALIAS}"
+fi
+# $CROSS/install/* 很关键：astra_camera_msgs 这类"只在本地编"的包，
+# 产物落在 build/cross/install/<pkg>/share/<pkg>/cmake，是每包一个子目录，
+# 不能只给 build/cross/install 一个总前缀。
+#
+# 必须在「编译前」实时重算，不能在脚本启动时算一次：
+# toolchain 里 CMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY 会把 find_package
+# 限制在 CMAKE_FIND_ROOT_PATH 内，colcon 自己往 CMAKE_PREFIX_PATH 里加的
+# install 路径因此无效，只能靠 CERBERUS_LOCAL_PREFIX 显式列出。
+# 若在启动时算，clean 之后 install 为空 → 前缀丢失 → astra_camera 找不到
+# 同一次构建里刚编出来的 astra_camera_msgs。
+compute_prefix_path() {
+  LOCAL_PREFIXES=""
+  for d in "$CROSS"/install/*/; do
+    [ -d "$d" ] && LOCAL_PREFIXES="$LOCAL_PREFIXES${d};"
+  done
+  PREFIX_PATH="$SYSROOT/opt/ros/humble;$SYSROOT/root/ros2_ws/install/cerberus_msgs;$SYSROOT/usr;$SYSROOT/usr/share;${LOCAL_PREFIXES}"
+}
+
+# 构建树懒创建：colcon 需要 <build树>/src 指向源码目录。
+# 本脚本在 <root>/tools/ 下，<root>/build/<树>/src 到 <root>/src 正好是 ../../src，
+# 与工程路径无关。
+ensure_build_trees() {
+  for t in native cross; do
+    mkdir -p "$BUILD/$t"
+    if [ ! -e "$BUILD/$t/src" ]; then
+      ln -s ../../src "$BUILD/$t/src"
+    fi
+  done
+}
+
+# 包列表直接取源码目录（不依赖构建树，首次运行也能用）
+# 注意：这里列的是"目录名"，用于 sync/push 的整目录传输。
+# ros2_astra_camera 目录本身不是包（包在其子目录 astra_camera/、
+# astra_camera_msgs/ 里），所以不能按 package.xml 过滤，否则会漏掉它、
+# 导致 astra_camera 找不到依赖。colcon build 不加选择时会自己递归找包。
+ALL_PKGS=""
+for d in "$SRC"/*/; do
+  [ -d "$d" ] || continue
+  case "$(basename "$d")" in
+    __pycache__) continue ;;
+  esac
+  ALL_PKGS="$ALL_PKGS$(basename "$d") "
+done
+
+case "${1:-help}" in
+
+sync)
+  ensure_build_trees
+  echo "==> 从板子拉源码"
+  for p in $ALL_PKGS; do
+    rm -rf "$SRC/$p"
+    ssh $BOARD "cd /root/ros2_ws/src && tar czf - --exclude=__pycache__ $p" \
+      | tar xzf - -C "$SRC"
+    printf "    %s\n" "$p"
+  done
+  ;;
+
+push)
+  shift; PKGS=${*:-$ALL_PKGS}
+  echo "==> 推源码到板子"
+  for p in $PKGS; do
+    [ -d "$SRC/$p" ] || continue
+    tar czf - --owner=0 --group=0 --numeric-owner -C "$SRC" "$p" \
+      | ssh $BOARD "tar xzf - --no-same-owner -C /root/ros2_ws/src/"
+    printf "    %s\n" "$p"
+  done
+  ;;
+
+build)
+  shift; PKGS=${*:-$ALL_PKGS}
+  ensure_build_trees
+  cd "$NATIVE"
+  source /opt/ros/humble/setup.bash
+  echo "==> x86 原生编译"
+  # 全量时不加 --packages-select，让 colcon 按 package.xml 依赖顺序自己排
+  # （vision 依赖 astra_camera_msgs / astra_camera，手写顺序会失败）
+  if [ $# -eq 0 ]; then SEL=""; else SEL="--packages-up-to $PKGS"; fi
+  colcon build $SEL \
+    --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+                 -DSHERPA_ROOT=$SHERPA_X86 \
+    --event-handlers console_direct- 2>&1 \
+    | grep -E "Finished|Failed|error:|Summary" | head -40
+  ;;
+
+cross)
+  shift; PKGS=${*:-$ALL_PKGS}
+  ensure_build_trees
+  compute_prefix_path
+  cd "$CROSS"
+  source /opt/ros/humble/setup.bash
+  echo "==> 交叉编译 aarch64"
+  export CERBERUS_LOCAL_PREFIX="$LOCAL_PREFIXES"
+  # 全量：不加选择，让 colcon 自己排依赖序
+  # 指定包：用 --packages-up-to，把它的依赖一起编（astra_camera 依赖
+  # astra_camera_msgs，vision 依赖 astra_camera，只 select 一个必然失败）
+  if [ $# -eq 0 ]; then SEL=""; else SEL="--packages-up-to $PKGS"; fi
+  time colcon build $SEL \
+    --cmake-args \
+      -DCMAKE_TOOLCHAIN_FILE=$TOOLCHAIN \
+      -DCMAKE_PREFIX_PATH="$PREFIX_PATH" \
+      -DSHERPA_ROOT=$SHERPA_ARM \
+      -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF 2>&1 \
+    | grep -E "Finished|Failed|error:|Summary" | head -40
+  # 汇总 compile_commands.json 到 build/ 根：clangd 的 --compile-commands-dir
+  # 只接受单一路径，而 colcon 会按包分散写。合并后编辑器才能全仓跳转。
+  python3 - "$CROSS" <<'PYEOF'
+import json, glob, os, sys
+root = sys.argv[1]
+out = []
+for f in glob.glob(os.path.join(root, "build", "*", "compile_commands.json")):
+    try:
+        out.extend(json.load(open(f, encoding="utf-8")))
+    except Exception:
+        pass
+if out:
+    dst = os.path.join(root, "build", "compile_commands.json")
+    json.dump(out, open(dst, "w", encoding="utf-8"), ensure_ascii=False)
+    print(f"    合并 compile_commands.json: {len(out)} 个编译单元")
+PYEOF
+
+  # 剥掉 RUNPATH 里的 sysroot 前缀
+  while IFS= read -r f; do
+    rp=$(patchelf --print-rpath "$f" 2>/dev/null || true)
+    case "$rp" in
+      *$SYSROOT*)
+        patchelf --set-rpath "${rp//$SYSROOT/}" "$f"
+        echo "    修正 rpath: $(basename $f)"
+        ;;
+    esac
+  done < <(find "$CROSS/install" -path "*/lib/*" -type f -executable 2>/dev/null)
+  ;;
+
+deploy)
+  shift; PKGS=${*:-$ALL_PKGS}
+  "$0" cross $PKGS
+  echo ""
+  echo "==> 推到板子 /tmp/xbuild"
+  cd "$CROSS/install"
+  for p in $PKGS; do
+    d="$p/lib/$p"
+    [ -d "$d" ] || continue
+    tar czf - --owner=0 --group=0 --numeric-owner -C "$d" . \
+      | ssh $BOARD "mkdir -p /tmp/xbuild && tar xzf - --no-same-owner -C /tmp/xbuild"
+  done
+  ssh $BOARD 'cd /tmp/xbuild && ls -l | tail -12'
+  ;;
+
+install)
+  shift; PKGS=${*:-$ALL_PKGS}
+  "$0" cross $PKGS
+  echo ""
+  echo "==> 停栈替换"
+  cd "$CROSS/install"
+  BINS=""
+  for p in $PKGS; do
+    d="$p/lib/$p"
+    [ -d "$d" ] || continue
+    for f in "$d"/*; do
+      [ -f "$f" ] && BINS="$BINS $p:$(basename $f)"
+    done
+  done
+  echo "$BINS" | tr ' ' '\n' | grep -v '^$' | while IFS=: read -r pkg bin; do
+    tar czf - --owner=0 --group=0 --numeric-owner -C "$pkg/lib/$pkg" "$bin" \
+      | ssh $BOARD "tar xzf - --no-same-owner -C /tmp"
+    echo "    $bin"
+  done
+  ssh $BOARD '
+    set -e
+    systemctl stop cerberus-stack || true
+    mkdir -p /root/ros2_ws/.xbuild-backup
+    for f in /tmp/*; do
+      b=$(basename "$f")
+      dst=$(ls -d /root/ros2_ws/install/*/lib/*/"$b" 2>/dev/null | head -1)
+      [ -z "$dst" ] && continue
+      cp -f "$(readlink -f "$dst")" /root/ros2_ws/.xbuild-backup/"$b" 2>/dev/null || true
+      cp -f "$f" "$(readlink -f "$dst")"
+      chmod +x "$(readlink -f "$dst")"
+      printf "    替换 %s\n" "$b"
+      rm -f "$f"
+    done
+    systemctl start cerberus-stack
+    sleep 10
+    echo "    栈: $(systemctl is-active cerberus-stack)"
+  '
+  ;;
+
+status)
+  ssh $BOARD '
+    echo "栈:   $(systemctl is-active cerberus-stack)"
+    echo "节点: $(source /opt/ros/humble/setup.bash; timeout 15 ros2 node list 2>/dev/null | wc -l)"
+    curl -s -o /dev/null -w "probe: %{http_code} %{time_total}s\n" http://127.0.0.1:8095/status
+    curl -s -o /dev/null -w "video: %{http_code} %{time_total}s\n" http://127.0.0.1:8090/health
+    curl -s -o /dev/null -w "panel: %{http_code} %{time_total}s\n" http://127.0.0.1:8080/
+  '
+  ;;
+
+size)
+  echo "==> 目录占用"
+  du -sh "$ROOT" | sed 's/^/ 总计 /'
+  du -sh "$ROOT"/* 2>/dev/null | sort -hr | sed 's/^/   /'
+  echo ""
+  echo "==> 构建树细分"
+  for t in native cross; do
+    echo "  build/$t:"
+    du -sh "$ROOT/$t"/* 2>/dev/null | sort -hr | sed 's/^/      /'
+  done
+  ;;
+
+clean)
+  shift
+  ALL=0
+  VOL=""
+  for a in "$@"; do
+    case "$a" in
+      --all) ALL=1 ;;
+      --volatile) VOL="--volatile" ;;
+    esac
+  done
+  echo "==> 清理构建日志"
+  rm -rf "$NATIVE/log" "$CROSS/log"
+  if [ "$ALL" = "1" ]; then
+    echo "==> 全清（build + install + log），下次编译要重新构建"
+    rm -rf "$NATIVE/build" "$NATIVE/install" "$NATIVE/log" \
+           "$CROSS/build" "$CROSS/install" "$CROSS/log"
+  else
+    # --volatile 只删「改了源文件就会失效」的部分，保留 CMake 缓存和已编译的第三方
+    echo "==> 清 build 里的中间产物（保留 CMake 缓存，增量编译仍然快）"
+    find "$NATIVE/build" "$CROSS/build" -name "*.o" -delete 2>/dev/null || true
+    find "$NATIVE/build" "$CROSS/build" -name "*.o.d" -delete 2>/dev/null || true
+    rm -rf "$CROSS/install" "$NATIVE/install" 2>/dev/null || true
+  fi
+  df -h /home | tail -1 | sed 's/^/  磁盘剩余: /'
+  ;;
+
+doctor)
+  echo "===== cerberus 环境自检 ====="
+  ok(){ printf "  ✓ %s\n" "$1"; }
+  bad(){ printf "  ✗ %s\n" "$1"; }
+
+  echo ""
+  echo "[目录]"
+  for d in src build sysroot tools; do
+    [ -d "$ROOT/$d" ] && ok "$d ($(du -sh "$ROOT/$d" 2>/dev/null | cut -f1))" || bad "$d 缺失"
+  done
+  [ -L "$NATIVE/src" ] && ok "build/native/src -> $(readlink "$NATIVE/src")" || bad "build/native/src 不是软链"
+  [ -L "$CROSS/src" ]  && ok "build/cross/src  -> $(readlink "$CROSS/src")"  || bad "build/cross/src 不是软链"
+
+  echo ""
+  echo "[工具链]"
+  command -v aarch64-linux-gnu-g++ >/dev/null && ok "aarch64-linux-gnu-g++ $(aarch64-linux-gnu-g++ -dumpversion)" || bad "交叉编译器缺失"
+  command -v patchelf >/dev/null && ok "patchelf" || bad "patchelf 缺失"
+  command -v clangd-14 >/dev/null && ok "clangd-14" || bad "clangd 缺失"
+  [ -f /opt/ros/humble/setup.bash ] && ok "ROS 2 Humble" || bad "ROS Humble 缺失"
+
+  echo ""
+  echo "[板子]"
+  if ssh -o BatchMode=yes -o ConnectTimeout=8 $BOARD true 2>/dev/null; then
+    ok "ssh $BOARD 通"
+    # systemctl is-active 在 inactive/failed 时退出码非 0（inactive=3），
+    # 会透传给 ssh，被顶部 set -e 捕获导致整个自检在此处中断。
+    # 栈没起只是状态不是错误，必须吞掉退出码。
+    st=$(ssh -o BatchMode=yes $BOARD 'systemctl is-active cerberus-stack' 2>/dev/null || true)
+    [ "$st" = "active" ] && ok "整机栈 $st" || bad "整机栈 $st"
+  else
+    bad "ssh $BOARD 不通（检查 tailscaled / 网络）"
+  fi
+
+  echo ""
+  echo "[编辑器]"
+  [ -f "$SRC/.vscode/settings.json" ] && ok ".vscode/settings.json" || bad "缺 settings.json"
+  [ -f "$SRC/.clangd" ] && ok ".clangd" || bad "缺 .clangd"
+  [ -f "$CROSS/build/compile_commands.json" ] && \
+    ok "compile_commands.json ($(python3 -c 'import json;print(len(json.load(open("'"$CROSS/build/compile_commands.json"'"))))' 2>/dev/null) 个单元)" || \
+    bad "缺 compile_commands.json（先跑 cerberus cross）"
+  ;;
+
+sysroot-add)
+  shift
+  echo "==> 从板子取 $* 进 sysroot"
+  ssh $BOARD "tar czhf - $*" | tar xzf - -C "$SYSROOT"
+  du -sh "$SYSROOT"
+  ;;
+
+board)
+  # 查看 / 修改板子连接配置
+  shift
+  case "${1:-show}" in
+    show|"")
+      echo "==> 板子配置"
+      echo "  配置文件(优先): $BOARD_CONF_LOCAL"
+      echo "  配置文件(兜底): $BOARD_CONF_USER"
+      src="(未配置)"
+      [ -f "$BOARD_CONF_LOCAL" ] && src="$BOARD_CONF_LOCAL"
+      [ ! -f "$BOARD_CONF_LOCAL" ] && [ -f "$BOARD_CONF_USER" ] && src="$BOARD_CONF_USER"
+      echo "  读取自: $src"
+      echo "  BOARD_HOST: ${BOARD_HOST:-(未设置)}"
+      echo "  实际使用: $BOARD"
+      echo ""
+      printf "  连通性: "
+      if ssh -o BatchMode=yes -o ConnectTimeout=8 "$BOARD" true 2>/dev/null; then
+        echo "通 ($(ssh -o BatchMode=yes "$BOARD" 'hostname' 2>/dev/null))"
+      else
+        echo "不通（检查 IP / tailscale / 免密登录）"
+      fi
+      ;;
+    set)
+      shift
+      TARGET="${1:-}"
+      if [ -z "$TARGET" ]; then
+        echo "用法: cerberus board set <user@host>   例如 cerberus board set root@100.64.1.23"
+        exit 1
+      fi
+      mkdir -p "$(dirname "$BOARD_CONF_LOCAL")"
+      {
+        echo "# cerberus 板子配置（本机私有，不进版本库）"
+        echo "BOARD_HOST=$TARGET"
+      } > "$BOARD_CONF_LOCAL"
+      echo "==> 已写入 $BOARD_CONF_LOCAL"
+      echo "    BOARD_HOST=$TARGET"
+      printf "    连通性: "
+      if ssh -o BatchMode=yes -o ConnectTimeout=8 "$TARGET" true 2>/dev/null; then
+        echo "通"
+      else
+        echo "不通（可先 ssh-copy-id $TARGET 配免密）"
+      fi
+      ;;
+    *)
+      echo "用法:"
+      echo "  cerberus board            显示当前配置与连通性"
+      echo "  cerberus board set <host> 设置板子地址（写 tools/board.env）"
+      exit 1
+      ;;
+  esac
+  ;;
+
+bootstrap)
+  # 一条命令完成新机器环境搭建（幂等，可重复跑）
+  shift
+  echo "========== cerberus bootstrap =========="
+  echo "工程根: $ROOT"
+  echo ""
+
+  # --- 1/6 系统检查 ---
+  echo "[1/6] 系统检查"
+  if [ -r /etc/os-release ]; then
+    . /etc/os-release
+    case "${VERSION_ID:-}" in
+      22.04) echo "  ✓ Ubuntu $VERSION_ID" ;;
+      *)     echo "  ! 当前 $PRETTY_NAME；本工程在 Ubuntu 22.04 上验证，其他版本可能不兼容" ;;
+    esac
+  fi
+  if grep -qi microsoft /proc/version 2>/dev/null; then
+    echo "  ✓ WSL2 环境"
+  else
+    echo "  · 非 WSL 环境（原生 Linux 同样可用）"
+  fi
+
+  # --- 2/6 依赖 ---
+  echo ""
+  echo "[2/6] 依赖检查"
+  MISSING=()
+  command -v aarch64-linux-gnu-g++ >/dev/null || MISSING+=("g++-aarch64-linux-gnu")
+  command -v cmake                 >/dev/null || MISSING+=("cmake")
+  command -v rsync                 >/dev/null || MISSING+=("rsync")
+  command -v patchelf              >/dev/null || MISSING+=("patchelf")
+  command -v clangd-14             >/dev/null || MISSING+=("clangd-14")
+  command -v python3               >/dev/null || MISSING+=("python3")
+  [ -f /opt/ros/humble/setup.bash ] || MISSING+=("ROS-Humble")
+  if [ ${#MISSING[@]} -eq 0 ]; then
+    echo "  ✓ 全部就绪"
+  else
+    echo "  ! 缺少: ${MISSING[*]}"
+    echo "    安装方式:"
+    echo "      sudo apt update"
+    echo "      sudo apt install -y g++-aarch64-linux-gnu cmake rsync patchelf clangd-14 python3"
+    echo "    ROS 2 Humble 若缺，按官方文档添加源后:"
+    echo "      sudo apt install -y ros-humble-desktop"
+    echo "    装完重跑: ./tools/cerberus.sh bootstrap"
+    SKIP_DEPS=1
+  fi
+
+  # --- 3/6 板子配置 ---
+  echo ""
+  echo "[3/6] 板子配置"
+  if [ -n "${BOARD_HOST:-}" ] && [ -f "$BOARD_CONF_LOCAL" -o -f "$BOARD_CONF_USER" ]; then
+    echo "  ✓ 已配置 BOARD_HOST=$BOARD_HOST"
+  else
+    echo "  尚未配置板子地址（每人 tailscale IP 不同，需要你填一次）"
+    printf "  请输入板子地址 (user@ip，回车跳过): "
+    read -r _ans || _ans=""
+    if [ -n "$_ans" ]; then
+      mkdir -p "$(dirname "$BOARD_CONF_LOCAL")"
+      printf "# cerberus 板子配置（本机私有，不进版本库）\nBOARD_HOST=%s\n" "$_ans" > "$BOARD_CONF_LOCAL"
+      BOARD_HOST="$_ans"
+      BOARD="$BOARD_HOST"
+      echo "  ✓ 已写入 $BOARD_CONF_LOCAL"
+    else
+      echo "  · 跳过（稍后可 cerberus board set <host>）"
+    fi
+  fi
+  if [ -n "${BOARD_HOST:-}" ]; then
+    printf "  连通性: "
+    if ssh -o BatchMode=yes -o ConnectTimeout=8 "$BOARD" true 2>/dev/null; then
+      echo "通"
+    else
+      echo "不通"
+      echo "    若没配免密: ssh-copy-id $BOARD"
+      echo "    若用 tailscale: 确认 tailscale status 里能看到该设备"
+    fi
+  fi
+
+  # --- 4/6 sysroot ---
+  echo ""
+  echo "[4/6] sysroot"
+  if [ -d "$SYSROOT/opt/ros/humble" ] && [ -d "$SYSROOT/usr/include" ]; then
+    echo "  ✓ 已存在 ($(du -sh "$SYSROOT" 2>/dev/null | cut -f1))，跳过"
+    echo "    需要更新时: ./tools/sync-sysroot.sh"
+  elif [ -n "${BOARD_HOST:-}" ] && ssh -o BatchMode=yes -o ConnectTimeout=8 "$BOARD" true 2>/dev/null; then
+    echo "  从板子拉取（约 5~10 分钟，可断点续跑）..."
+    BOARD="$BOARD" bash "$ROOT/tools/sync-sysroot.sh" "$BOARD" || \
+      echo "  ✗ 拉取失败，重跑 bootstrap 会接着拉"
+  else
+    echo "  ! 跳过（板子未配置或不通）"
+  fi
+
+  # --- 5/6 构建树与软链 ---
+  echo ""
+  echo "[5/6] 构建树"
+  mkdir -p "$NATIVE" "$CROSS"
+  for t in native cross; do
+    d="$BUILD/$t"
+    if [ ! -e "$d/src" ]; then
+      ln -s ../../src "$d/src" && echo "  ✓ $t/src -> ../../src"
+    else
+      echo "  ✓ $t/src 已存在"
+    fi
+  done
+  # 全局命令软链
+  if [ -L /usr/local/bin/cerberus ] || [ -e /usr/local/bin/cerberus ]; then
+    echo "  ✓ /usr/local/bin/cerberus 已存在"
+  else
+    echo "  · 建议创建全局命令（需要 sudo）:"
+    echo "      sudo ln -sf $SELF_PATH /usr/local/bin/cerberus"
+  fi
+
+  # --- 6/6 自检 ---
+  echo ""
+  echo "[6/6] 自检"
+  if [ -d "$SYSROOT/opt/ros/humble" ] && command -v aarch64-linux-gnu-g++ >/dev/null; then
+    echo "  试编一个轻量包 (cerberus_msgs) ..."
+    "$SELF_PATH" cross cerberus_msgs 2>&1 | tail -5 || echo "  ✗ 编译失败，看上面的错误"
+  else
+    echo "  · 跳过（sysroot 或工具链未就绪）"
+  fi
+
+  echo ""
+  echo "========== 完成 =========="
+  echo "下一步:"
+  echo "  cerberus cross            交叉编译全部包"
+  echo "  cerberus push             源码推到板子"
+  echo "  cerberus doctor           再次自检"
+  echo "  VSCode 打开 $SRC 获得代码补全"
+  ;;
+
+*)
+  awk 'NR>1 && /^#/ {print; next} NR>1 {exit}' "$0"
+  ;;
+esac

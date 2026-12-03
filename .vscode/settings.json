@@ -1,0 +1,49 @@
+{
+  // ============================================================
+  // clangd：按 aarch64 目标解析，等同于在板子上开发
+  // 关掉微软 C/C++ 插件的 IntelliSense，避免两套索引打架
+  // ============================================================
+  "C_Cpp.intelliSenseEngine": "disabled",
+  "C_Cpp.autocomplete": "disabled",
+  "C_Cpp.errorSquiggles": "disabled",
+
+  "clangd.path": "/usr/bin/clangd-14",
+  "clangd.arguments": [
+    // 合并后的编译索引在 <工程根>/build/cross/build 下（src 的上一级）
+    "--compile-commands-dir=${workspaceFolder}/../build/cross/build",
+    // 让 clangd 认识交叉编译器，否则它会用 x86 的默认 include 去解析
+    "--query-driver=/usr/bin/aarch64-linux-gnu-*",
+    "--background-index",
+    "--background-index-priority=normal",
+    "--clang-tidy=false",
+    "--completion-style=detailed",
+    "--header-insertion=never",
+    "--pch-storage=memory",
+    "-j=4",
+    "--log=error"
+  ],
+  // clangd 只索引这些目录，避免扫 sysroot（53k 文件会把内存吃光）
+  "clangd.onConfigChanged": "restart",
+
+  "files.associations": {
+    "*.hpp": "cpp",
+    "*.h": "cpp"
+  },
+
+  // 保存时不跑 x86 C++ 插件的解析
+  "cmake.configureOnOpen": false,
+  "cmake.sourceDirectory": "${workspaceFolder}",
+
+  // 排除构建产物和大目录，VSCode 浏览/搜索都更快
+  "files.watcherExclude": {
+    "**/build/**": true,
+    "**/install/**": true,
+    "**/log/**": true,
+    "**/sysroot/**": true
+  },
+  "search.exclude": {
+    "**/build": true,
+    "**/install": true,
+    "**/log": true
+  }
+}

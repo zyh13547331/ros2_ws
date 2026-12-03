@@ -5,9 +5,25 @@
 *.py[cod]
 *.tmp
 /.rdk_x5_seq
-/.vscode
 /.ruff_cache
 /__pycache__
+
+# ---- 编辑器配置 ----
+# .vscode 默认忽略，但白名单里的文件要随仓库分发，
+# 否则接手人打开工程没有 clangd 补全和编译任务。
+# 必须用 /.vscode/* 而不是 /.vscode：目录本身被忽略后，
+# 子文件的 ! 否定规则不生效（git 不会进入被忽略的目录）。
+/.vscode/*
+!/.vscode/settings.json
+!/.vscode/tasks.json
+.vscode/ipch/
+
+# ---- 每人本机的私有配置，绝不入库 ----
+/tools/board.env
+/tools/board.env.local
+
+# ---- 交叉编译目标根文件系统（726M，由 tools/sync-sysroot.sh 从自己板子拉取）----
+/sysroot/
 
 runs/
 

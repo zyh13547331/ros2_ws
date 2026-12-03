@@ -135,6 +135,57 @@ git submodule update --init --recursive
 
 ## 安装依赖和构建
 
+### 方式一：交叉编译（推荐，在开发机上开发）
+
+不依赖板子的板载 CPU，编译在开发机（WSL2 / x86 Linux）上完成，只把二进制推到板子。
+适合日常改 C++ 代码：增量编译几秒，编辑器补全也走同一套头文件。
+
+```bash
+git clone https://github.com/zyh13547331/ros2_ws.git ~/cerberus
+cd ~/cerberus
+./tools/cerberus.sh bootstrap      # 装依赖 → 问一次自己板子的 IP → 拉 sysroot → 建构建树
+```
+
+`bootstrap` 只需跑一次，之后日常三条命令：
+
+```bash
+./tools/cerberus.sh build [包名]    # x86 原生编译，1~3 秒，快速查语法
+./tools/cerberus.sh cross [包名]    # 交叉编译 aarch64，出板上产物
+./tools/cerberus.sh install [包名]  # cross + 停栈替换 + 重启
+```
+
+不带包名 = 全部 18 个包，colcon 自动按依赖排序。
+
+**板子地址每人不同**（Tailscale IP 不一样），只需配一次：
+
+```bash
+./tools/cerberus.sh board set root@<你的板子IP>   # 写入 tools/board.env（不进版本库）
+./tools/cerberus.sh board                        # 查看配置 + 连通性
+```
+
+其它常用子命令：`doctor`（环境自检）、`status`（板子栈/节点/端口）、
+`deploy`（推到板子不重启）、`push`（源码推回板子）、`sync`（从板子拉源码，⚠️覆盖本地）、
+`sysroot-add`（从板子补文件进 sysroot）、`size`、`clean`。
+完整说明见 [`tools/README-quick.md`](tools/README-quick.md) 与
+[`tools/README-dev.md`](tools/README-dev.md)。
+
+工程目录结构：
+
+```
+cerberus/
+├── src/          17 个 ROS 包（VSCode 打开这个）
+├── tools/        cerberus.sh 及交叉编译工具链
+├── sysroot/      aarch64 目标根文件系统（从自己板子拉，不进版本库）
+└── build/        编译产物（native = x86, cross = aarch64，不进版本库）
+```
+
+> 所有脚本都从自身位置反推工程根，**不含硬编码绝对路径**——工程可放在任意路径、
+> 任意用户名下，换机器不需要修改任何文件。
+
+### 方式二：板子上原生编译
+
+在本机（板子）上直接构建，需要 RDK X5 的 TROS/hobot-dnn 已安装。
+
 首次在一台已配置 ROS 2 Humble 的系统上使用时，初始化 rosdep（若尚未初始化）
 并安装包清单可解析的依赖：
 
