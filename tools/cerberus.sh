@@ -122,14 +122,64 @@ list_build_pkgs() {
 }
 BUILD_PKGS="$(list_build_pkgs)"
 
+# ---- 板端工作区路径（可在 tools/board.env 里覆盖）----
+BOARD_WS="${BOARD_WS:-/root/ros2_ws}"
+
+# colcon 的退出码必须原样返回。
+# 不能写 `colcon ... | grep ...`：① 管道里 colcon 的退出码会被 grep 掩盖；
+# ② head 提前关闭管道会给 grep/colcon 发 SIGPIPE，配合 set -o pipefail
+#    让整条链返回非 0，于是"编译成功"也报失败；反过来 colcon 真失败时，
+#    只要输出里能 grep 到 Summary 也可能看起来正常。两种误判都会发生。
+# 因此：colcon 全量输出重定向到日志文件，只把关键行筛出来显示，
+#       最后显式返回 colcon 自己的退出码。
+run_colcon() {
+  local log="$1"; shift
+  local rc=0
+  # colcon 自己会建 log/，但首次运行（或 log 已被 clean）时父目录可能不存在，
+  # 重定向会先于 colcon 执行而失败。这里先确保目录存在。
+  mkdir -p "$(dirname "$log")"
+  colcon "$@" >"$log" 2>&1 || rc=$?
+  grep -E "Finished|Failed|error:|Error|Summary|not found" "$log" | head -60 || true
+  # 没筛到任何关键行时，把日志末尾打出来，避免"静默无输出"
+  if ! grep -qE "Summary|Failed|error:|Error|not found" "$log" 2>/dev/null; then
+    echo "    （未匹配到关键行，日志末尾）"
+    tail -20 "$log" 2>/dev/null | sed 's/^/    /' || echo "    （日志为空）"
+  fi
+  return $rc
+}
+
 case "${1:-help}" in
 
 sync)
   ensure_build_trees
-  echo "==> 从板子拉源码"
+  # 危险操作：逐包 rm -rf 本地源码，再整体覆盖。必须显式确认。
+  # 非交互环境（脚本/CI）用 -y / --yes 或 CERBERUS_YES=1 跳过。
+  CONFIRM="${1:-}"
+  if [ "$CONFIRM" != "-y" ] && [ "$CONFIRM" != "--yes" ] \
+     && [ "${CERBERUS_YES:-0}" != "1" ]; then
+    echo "⚠️  这会用板子上的源码【覆盖】本地 $SRC 下的全部包："
+    echo "     $(echo $ALL_PKGS | tr ' ' '\n' | head -5 | tr '\n' ' ') ... 共 $(echo $ALL_PKGS | wc -w) 个"
+    echo "    本地未提交/未推送的改动会丢失。"
+    if [ -t 0 ]; then
+      printf "  继续？(yes/no) "
+      read -r _ok || _ok=""
+      case "$_ok" in
+        yes|y|Y|YES) ;;
+        *) echo "  已取消"; exit 1 ;;
+      esac
+    else
+      echo "  非交互环境，已中止。确认无误后加 -y：cerberus sync -y" >&2
+      exit 1
+    fi
+  fi
+  if ! ssh -o BatchMode=yes -o ConnectTimeout=8 "$BOARD" "test -d $BOARD_WS/src" 2>/dev/null; then
+    echo "✗ 板端 $BOARD_WS/src 不存在或 ssh 不通，已中止（未改动本地）" >&2
+    exit 1
+  fi
+  echo "==> 从板子拉源码（$BOARD:$BOARD_WS/src）"
   for p in $ALL_PKGS; do
     rm -rf "$SRC/$p"
-    ssh $BOARD "cd /root/ros2_ws/src && tar czf - --exclude=__pycache__ $p" \
+    ssh $BOARD "cd $BOARD_WS/src && tar czf - --exclude=__pycache__ $p" \
       | tar xzf - -C "$SRC"
     printf "    %s\n" "$p"
   done
@@ -137,11 +187,15 @@ sync)
 
 push)
   shift; PKGS=${*:-$ALL_PKGS}
-  echo "==> 推源码到板子"
+  if ! ssh -o BatchMode=yes -o ConnectTimeout=8 "$BOARD" "test -d $BOARD_WS/src" 2>/dev/null; then
+    echo "✗ 板端 $BOARD_WS/src 不存在或 ssh 不通" >&2
+    exit 1
+  fi
+  echo "==> 推源码到板子（$BOARD:$BOARD_WS/src）"
   for p in $PKGS; do
     [ -d "$SRC/$p" ] || continue
     tar czf - --owner=0 --group=0 --numeric-owner -C "$SRC" "$p" \
-      | ssh $BOARD "tar xzf - --no-same-owner -C /root/ros2_ws/src/"
+      | ssh $BOARD "tar xzf - --no-same-owner -C $BOARD_WS/src/"
     printf "    %s\n" "$p"
   done
   ;;
@@ -155,11 +209,10 @@ build)
   # 全量时不加 --packages-select，让 colcon 按 package.xml 依赖顺序自己排
   # （vision 依赖 astra_camera_msgs / astra_camera，手写顺序会失败）
   if [ $# -eq 0 ]; then SEL=""; else SEL="--packages-up-to $PKGS"; fi
-  colcon build $SEL \
+  run_colcon "$NATIVE/log/latest_build.log" build $SEL \
     --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
                  -DSHERPA_ROOT=$SHERPA_X86 \
-    --event-handlers console_direct- 2>&1 \
-    | grep -E "Finished|Failed|error:|Summary" | head -40
+    --event-handlers console_direct-
   ;;
 
 cross)
@@ -174,13 +227,12 @@ cross)
   # 指定包：用 --packages-up-to，把它的依赖一起编（astra_camera 依赖
   # astra_camera_msgs，vision 依赖 astra_camera，只 select 一个必然失败）
   if [ $# -eq 0 ]; then SEL=""; else SEL="--packages-up-to $PKGS"; fi
-  time colcon build $SEL \
+  time run_colcon "$CROSS/log/latest_build.log" build $SEL \
     --cmake-args \
       -DCMAKE_TOOLCHAIN_FILE=$TOOLCHAIN \
       -DCMAKE_PREFIX_PATH="$PREFIX_PATH" \
       -DSHERPA_ROOT=$SHERPA_ARM \
-      -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF 2>&1 \
-    | grep -E "Finished|Failed|error:|Summary" | head -40
+      -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
   # 汇总 compile_commands.json 到 build/ 根：clangd 的 --compile-commands-dir
   # 只接受单一路径，而 colcon 会按包分散写。合并后编辑器才能全仓跳转。
   python3 - "$CROSS" <<'PYEOF'
@@ -218,12 +270,13 @@ deploy)
   PKGS=${*:-$ALL_PKGS}
   echo ""
   echo "==> 推到板子 /tmp/xbuild"
+  ssh $BOARD "rm -rf /tmp/xbuild && mkdir -p /tmp/xbuild"
   cd "$CROSS/install"
   for p in $PKGS; do
     d="$p/lib/$p"
     [ -d "$d" ] || continue
     tar czf - --owner=0 --group=0 --numeric-owner -C "$d" . \
-      | ssh $BOARD "mkdir -p /tmp/xbuild && tar xzf - --no-same-owner -C /tmp/xbuild"
+      | ssh $BOARD "tar xzf - --no-same-owner -C /tmp/xbuild"
   done
   ssh $BOARD 'cd /tmp/xbuild && ls -l | tail -12'
   ;;
@@ -244,38 +297,53 @@ install)
       [ -f "$f" ] && BINS="$BINS $p:$(basename $f)"
     done
   done
+  # 用专用暂存目录，不要往板子 /tmp 根上撒文件：
+  # 板端替换脚本若遍历 /tmp/*，会把无关文件（上次 deploy 的 /tmp/xbuild
+  # 残留、其他进程的临时文件）也拿来做同名匹配，有误覆盖风险。
+  STAGE_DIR="/tmp/.cerberus-stage"
+  ssh $BOARD "rm -rf $STAGE_DIR && mkdir -p $STAGE_DIR"
   echo "$BINS" | tr ' ' '\n' | grep -v '^$' | while IFS=: read -r pkg bin; do
     tar czf - --owner=0 --group=0 --numeric-owner -C "$pkg/lib/$pkg" "$bin" \
-      | ssh $BOARD "tar xzf - --no-same-owner -C /tmp"
+      | ssh $BOARD "tar xzf - --no-same-owner -C $STAGE_DIR"
     echo "    $bin"
   done
-  ssh $BOARD '
+  ssh $BOARD "
     set -e
     systemctl stop cerberus-stack || true
-    mkdir -p /root/ros2_ws/.xbuild-backup
-    for f in /tmp/*; do
-      b=$(basename "$f")
-      dst=$(ls -d /root/ros2_ws/install/*/lib/*/"$b" 2>/dev/null | head -1)
-      [ -z "$dst" ] && continue
-      cp -f "$(readlink -f "$dst")" /root/ros2_ws/.xbuild-backup/"$b" 2>/dev/null || true
-      cp -f "$f" "$(readlink -f "$dst")"
-      chmod +x "$(readlink -f "$dst")"
-      printf "    替换 %s\n" "$b"
-      rm -f "$f"
+    mkdir -p $BOARD_WS/.xbuild-backup
+    find $STAGE_DIR -maxdepth 1 -type f | while read -r f; do
+      b=\$(basename \"\$f\")
+      dst=\$(ls -d $BOARD_WS/install/*/lib/*/\"\$b\" 2>/dev/null | head -1)
+      [ -z \"\$dst\" ] && continue
+      cp -f \"\$(readlink -f \"\$dst\")\" $BOARD_WS/.xbuild-backup/\"\$b\" 2>/dev/null || true
+      cp -f \"\$f\" \"\$(readlink -f \"\$dst\")\"
+      chmod +x \"\$(readlink -f \"\$dst\")\"
+      printf '    替换 %s\n' \"\$b\"
     done
+    rm -rf $STAGE_DIR
     systemctl start cerberus-stack
     sleep 10
-    echo "    栈: $(systemctl is-active cerberus-stack)"
-  '
+    echo \"    栈: \$(systemctl is-active cerberus-stack)\"
+  "
   ;;
 
 status)
+  # 检查板端服务。注意 web_video_server(8090) 由 web_video:=true 决定，
+  # 默认可能没起；此时 curl 返回 000，要区分"端口没监听"和"服务出错"。
   ssh $BOARD '
     echo "栈:   $(systemctl is-active cerberus-stack)"
-    echo "节点: $(source /opt/ros/humble/setup.bash; timeout 15 ros2 node list 2>/dev/null | wc -l)"
-    curl -s -o /dev/null -w "probe: %{http_code} %{time_total}s\n" http://127.0.0.1:8095/status
-    curl -s -o /dev/null -w "video: %{http_code} %{time_total}s\n" http://127.0.0.1:8090/health
-    curl -s -o /dev/null -w "panel: %{http_code} %{time_total}s\n" http://127.0.0.1:8080/
+    echo "节点: $(source /opt/ros/humble/setup.bash 2>/dev/null; timeout 15 ros2 node list 2>/dev/null | wc -l)"
+    probe_http=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://127.0.0.1:8095/status)
+    printf "probe: %s\n" "$probe_http"
+    # 8090：先看端口有没有监听，再区分未启用 / 已启用但异常
+    if ss -tln 2>/dev/null | grep -q ":8090 "; then
+      video_http=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://127.0.0.1:8090/health)
+      printf "video: %s\n" "$video_http"
+    else
+      printf "video: 未监听（web_video_server 未启动，launch 加 web_video:=true 可开）\n"
+    fi
+    panel_http=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://127.0.0.1:8080/)
+    printf "panel: %s\n" "$panel_http"
   '
   ;;
 
@@ -459,8 +527,10 @@ bootstrap)
     echo "      sudo apt install -y g++-aarch64-linux-gnu cmake rsync patchelf clangd-14 python3"
     echo "    ROS 2 Humble 若缺，按官方文档添加源后:"
     echo "      sudo apt install -y ros-humble-desktop"
-    echo "    装完重跑: ./tools/cerberus.sh bootstrap"
-    SKIP_DEPS=1
+    echo ""
+    echo "  ⚠️  依赖不全，后续编译必然失败，bootstrap 提前结束。"
+    echo "     装完后重跑: ./tools/cerberus.sh bootstrap"
+    exit 1
   fi
 
   # --- 3/6 板子配置 ---
