@@ -2480,7 +2480,7 @@ MOBILE_PAGE = """<!doctype html>
  #stickbase::after{content:"前";position:absolute;top:7%;left:50%;transform:translateX(-50%);
   font-size:10px;color:#5f6b80;letter-spacing:.1em}
  #stickbase.off{opacity:.32}
- #knob{position:absolute;left:50%;top:50%;width:38%;height:38%;border-radius:50%;
+ .knob{position:absolute;left:50%;top:50%;width:38%;height:38%;border-radius:50%;
   transform:translate(-50%,-50%);
   background:radial-gradient(circle at 40% 34%,#7babff,#2f5fc4);
   box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none}
@@ -2582,7 +2582,7 @@ MOBILE_PAGE = """<!doctype html>
  #mapchips{position:absolute;left:8px;top:8px;right:8px;display:flex;gap:6px;
   flex-wrap:wrap;pointer-events:none}
  #mapbar{position:absolute;left:8px;right:8px;bottom:8px;display:grid;
-  grid-template-columns:1fr 1fr 1fr 46px;gap:6px}
+  grid-template-columns:1fr 1fr 1fr 1fr 46px;gap:6px}
  #mapbar button{padding:13px 4px;border-radius:11px;border:1px solid #2d3446;
   background:rgba(22,27,36,.93);color:var(--fg);font-size:13.5px;
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -2590,6 +2590,21 @@ MOBILE_PAGE = """<!doctype html>
  #mapbar #mbStart{border-color:#2b6a3a;background:rgba(20,50,28,.93);color:#cdeccd}
  #mapbar #mbStop{border-color:#7d2027;background:rgba(61,21,25,.93);color:#ffc9c2}
  #mapbar #mbFit{font-size:15px;padding:13px 0}
+ /* 手动建图时的浮层：左摇杆、右急停，半透明盖在地图上 */
+ #mstick{position:absolute;left:12px;bottom:76px;width:min(40vw,150px);
+  height:min(40vw,150px);border-radius:50%;touch-action:none;z-index:4;
+  background:radial-gradient(circle at 50% 42%,rgba(27,34,48,.74),rgba(16,20,28,.62) 72%);
+  border:1px solid rgba(43,51,70,.9);box-shadow:inset 0 0 22px rgba(76,141,255,.10)}
+ #mstick[hidden]{display:none}
+ #mstick.off{opacity:.32}
+ #mstick::before{content:"";position:absolute;inset:17%;border-radius:50%;
+  border:1px dashed rgba(43,51,70,.9)}
+ #mstick::after{content:"前";position:absolute;top:7%;left:50%;transform:translateX(-50%);
+  font-size:10px;color:#5f6b80;letter-spacing:.1em}
+ #mestop{position:absolute;right:12px;bottom:76px;width:min(27vw,96px);
+  height:min(27vw,96px);z-index:4}
+ #mestop[hidden]{display:none}
+ #mestop .big{font-size:clamp(14px,4vw,18px);letter-spacing:.04em}
  /* ---------- 横屏：视频与驾驶区并排 ---------- */
  @media (orientation:landscape){
   #app{grid-template-areas:"bar bar" "view deck";
@@ -2623,7 +2638,7 @@ MOBILE_PAGE = """<!doctype html>
 
  <div id="deck">
   <div id="stickzone">
-   <div id="stickbase"><div id="knob"></div></div>
+   <div id="stickbase"><div id="knob" class="knob"></div></div>
    <div id="stickhint">拖动行驶 · 松手即停</div>
    <div id="spd">0.00 m/s · 0.00 rad/s</div>
    <div id="bootmask" hidden>
@@ -2656,8 +2671,13 @@ MOBILE_PAGE = """<!doctype html>
    <span class="chip" id="cmScan">已知 —</span>
    <span class="chip" id="cmSys">—</span>
   </div>
+  <div id="mstick" hidden><div id="mknob" class="knob"></div></div>
+  <button id="mestop" class="estop" hidden>
+   <span class="big">急停</span><span class="sub">点一下就停</span>
+  </button>
   <div id="mapbar">
-   <button id="mbStart">开始建图</button>
+   <button id="mbManual">手动扫</button>
+   <button id="mbAuto">自主扫</button>
    <button id="mbStop" disabled>停止</button>
    <button id="mbSave" disabled>保存</button>
    <button id="mbFit" aria-label="复位视图">⤢</button>
@@ -2719,6 +2739,8 @@ const S={mqtt:false,stack:false,stackKnown:false,probe:true,mapping:false,
          estopRemote:false,estopLocal:false,mode:'',rtt:0,radar:null,batt:null,
          sys:null};
 let TAB='drive';
+/* 建图是手动还是自主：探针不回报这个，记在本地，刷新后仍能浮出摇杆 */
+let mapManual=localStorage.getItem('cerb.mm')==='1';
 let gear=localStorage.getItem('cerb.gear')||'mid';
 if(!SPEEDS[gear])gear='mid';
 
@@ -2761,23 +2783,32 @@ function paintChips(){
   $('chBatt').textContent=S.batt==null?'电量 —':('电压 '+S.batt.toFixed(1)+' V');
 }
 function paintEstop(){
-  const locked=estopLocked(),b=$('estopBtn');
-  b.classList.toggle('unlock',locked);
-  b.querySelector('.big').textContent=locked?'解除急停':'急停';
-  b.querySelector('.sub').textContent=locked?'长按 1 秒':'点一下就停';
+  const locked=estopLocked();
+  document.querySelectorAll('.estop').forEach(b=>{
+    b.classList.toggle('unlock',locked);
+    b.querySelector('.big').textContent=locked?'解除急停':'急停';
+    b.querySelector('.sub').textContent=locked?'长按 1 秒':'点一下就停';
+  });
   $('lockbar').hidden=!locked;
   document.body.classList.toggle('locked',locked);
 }
 function paintGate(){
-  const drive=stackUp()&&S.mqtt&&!estopLocked();
+  /* 建图中 cerberus-stack 是停的，但 mapping.launch 自带任务层，
+     遥控链路仍然可用，所以这里要放行。 */
+  const drive=(stackUp()||S.mapping)&&S.mqtt&&!estopLocked();
   $('stickbase').classList.toggle('off',!drive);
   $('gears').classList.toggle('off',!drive);
   document.querySelectorAll('.gear').forEach(g=>{
     g.disabled=!drive;
     g.classList.toggle('on',g.dataset.gear===gear);
   });
-  /* 只有确实知道"栈没起"时才盖住摇杆；探针断了就交给顶栏离线提示 */
-  $('bootmask').hidden=!(S.stackKnown&&!S.stack);
+  /* 只有手动建图才浮出摇杆和急停；自主扫时人不用插手 */
+  const manualNow=!!(S.mapping&&mapManual);
+  $('mstick').hidden=!manualNow;
+  $('mestop').hidden=!manualNow;
+  $('mstick').classList.toggle('off',!drive);
+  /* 只有确实知道"栈没起"时才盖住摇杆；建图中栈是故意停的，别盖 */
+  $('bootmask').hidden=!(S.stackKnown&&!S.stack&&!S.mapping);
   $('boottip').textContent=S.probe
     ?'语音和遥控都在整机栈里，栈没起就都不响应。'
     :'控制探针没连上，无法从这里起栈。';
@@ -2846,13 +2877,16 @@ async function teleStop(){
   post('/api/command',{command_type:'teleop.disable'});
 }
 
-const base=$('stickbase'),knob=$('knob');
 let stickId=null,cx=0,cy=0,rad=1,vec={x:0,y:0},stickTimer=0,stickMoved=false;
 function knobPaint(){
+  /* 驾驶页和建图页各有一个摇杆头，共用同一个向量，所以两边一起归位 */
   const mag=Math.min(1,Math.hypot(vec.x,vec.y));
   const px=vec.x*rad*0.62,py=vec.y*rad*0.62;
-  knob.style.transform='translate(-50%,-50%) translate('+px.toFixed(1)+'px,'+py.toFixed(1)+'px)';
-  knob.style.opacity=(0.6+0.4*mag).toFixed(2);
+  const tf='translate(-50%,-50%) translate('+px.toFixed(1)+'px,'+py.toFixed(1)+'px)';
+  const op=(0.6+0.4*mag).toFixed(2);
+  document.querySelectorAll('.knob').forEach(k=>{
+    k.style.transform=tf;k.style.opacity=op;
+  });
 }
 function stickMove(e){
   let x=(e.clientX-cx)/rad,y=(e.clientY-cy)/rad;
@@ -2890,23 +2924,31 @@ function endStick(e){
   stickId=null;
   stickEnd();
 }
-base.addEventListener('pointerdown',e=>{
-  if(!stackUp()||!S.mqtt||estopLocked()){
-    toast(estopLocked()?'急停锁存中':(stackUp()?'链路未就绪':'整机未启动'));
-    return;
-  }
-  e.preventDefault();
-  keepAwake();
-  const r=base.getBoundingClientRect();
-  cx=r.left+r.width/2;cy=r.top+r.height/2;rad=Math.max(1,r.width/2);
-  stickId=e.pointerId;
-  try{base.setPointerCapture(e.pointerId);}catch(x){}
-  if(navigator.vibrate)navigator.vibrate(8);
-  stickMove(e);stickStart();
-});
-base.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e);});
-['pointerup','pointercancel'].forEach(ev=>base.addEventListener(ev,endStick));
-base.addEventListener('lostpointercapture',()=>{if(stickId!==null)endStick();});
+/* 驾驶页的摇杆和建图页的浮层摇杆共用同一套状态：
+   同一时刻只有一个 pointerId 能握住，松手就归零。 */
+function bindStick(el){
+  el.addEventListener('pointerdown',e=>{
+    /* 建图会停掉 cerberus-stack，但 mapping.launch 自带任务层，
+       MQTT 链路仍在——所以建图中也要允许开，否则手动建图没摇杆用。 */
+    if(!(stackUp()||S.mapping)||!S.mqtt||estopLocked()){
+      toast(estopLocked()?'急停锁存中':(!S.mqtt?'链路未就绪':'整机未启动'));
+      return;
+    }
+    e.preventDefault();
+    keepAwake();
+    const r=el.getBoundingClientRect();
+    cx=r.left+r.width/2;cy=r.top+r.height/2;rad=Math.max(1,r.width/2);
+    stickId=e.pointerId;
+    try{el.setPointerCapture(e.pointerId);}catch(x){}
+    if(navigator.vibrate)navigator.vibrate(8);
+    stickMove(e);stickStart();
+  });
+  el.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e);});
+  ['pointerup','pointercancel'].forEach(ev=>el.addEventListener(ev,endStick));
+  el.addEventListener('lostpointercapture',()=>{if(stickId!==null)endStick();});
+}
+bindStick($('stickbase'));
+bindStick($('mstick'));
 
 document.querySelectorAll('.gear').forEach(g=>{
   g.classList.toggle('on',g.dataset.gear===gear);
@@ -2920,7 +2962,6 @@ document.querySelectorAll('.gear').forEach(g=>{
 
 /* ---------------- 急停 ---------------- */
 let holdTimer=0;
-const estopBtn=$('estopBtn');
 async function doEstop(){
   await teleStop();
   S.estopLocal=true;paintEstop();paintGate();
@@ -2935,29 +2976,37 @@ async function clearEstop(){
   if(j.ok)toast(S.estopRemote?'已发送解除；若仍显示急停，请检查车上物理急停按钮':'已解除急停',5000);
   paintEstop();paintGate();
 }
-estopBtn.addEventListener('pointerdown',e=>{
-  e.preventDefault();
-  /* 按住解除的 1 秒里手指很容易滑出圆形边缘；捕获指针后
-     pointerleave 不再触发，否则稍微一动就被判成松手。 */
-  try{estopBtn.setPointerCapture(e.pointerId);}catch(x){}
-  if(!estopLocked()){
-    if(navigator.vibrate)navigator.vibrate(18);
-    doEstop();
-    return;
-  }
-  estopBtn.classList.add('holding');
-  if(navigator.vibrate)navigator.vibrate(10);
-  holdTimer=setTimeout(()=>{
-    holdTimer=0;estopBtn.classList.remove('holding');clearEstop();
-  },1000);
-});
-['pointerup','pointercancel','pointerleave'].forEach(ev=>estopBtn.addEventListener(ev,()=>{
-  if(holdTimer){
-    clearTimeout(holdTimer);holdTimer=0;
-    estopBtn.classList.remove('holding');
-    toast('松手太快，未解除急停',1600);
-  }
-}));
+/* 驾驶页和建图页各有一个急停（手动建图时右手边不能没有急停） */
+function bindEstop(el){
+  el.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    /* 按住解除的 1 秒里手指很容易滑出圆形边缘；捕获指针后
+       pointerleave 不再触发，否则稍微一动就被判成松手。 */
+    try{el.setPointerCapture(e.pointerId);}catch(x){}
+    if(!estopLocked()){
+      if(navigator.vibrate)navigator.vibrate(18);
+      doEstop();
+      return;
+    }
+    el.classList.add('holding');
+    if(navigator.vibrate)navigator.vibrate(10);
+    if(holdTimer)clearTimeout(holdTimer);
+    holdTimer=setTimeout(()=>{
+      holdTimer=0;
+      document.querySelectorAll('.estop').forEach(b=>b.classList.remove('holding'));
+      clearEstop();
+    },1000);
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,()=>{
+    if(holdTimer){
+      clearTimeout(holdTimer);holdTimer=0;
+      document.querySelectorAll('.estop').forEach(b=>b.classList.remove('holding'));
+      toast('松手太快，未解除急停',1600);
+    }
+  }));
+}
+bindEstop($('estopBtn'));
+bindEstop($('mestop'));
 
 /* ---------------- 起栈 ---------------- */
 $('bootBtn').addEventListener('click',bootStack);
@@ -3303,7 +3352,8 @@ function mapStatus(){
     }
     scan.className='chip';
   }
-  $('mbStart').disabled=!S.probe||S.mapping;
+  $('mbManual').disabled=!S.probe||S.mapping;
+  $('mbAuto').disabled=!S.probe||S.mapping;
   $('mbStop').disabled=!S.probe||!S.mapping;
   $('mbSave').disabled=!S.probe||!m||!m.has_map;
 }
@@ -3433,14 +3483,24 @@ window.addEventListener('resize',()=>{
 });
 
 /* ---- 建图控制 ---- */
-$('mbStart').addEventListener('click',async()=>{
-  if(!confirm('开始建图会先停掉整机栈，再拉起 slam_toolbox 自主探索（车会自己开动）。确认场地无障碍、急停在手？'))return;
+async function startMapping(explore){
+  const tip=explore
+    ?'自主扫：先停整机栈，再拉起 slam_toolbox 按未探索边界自己开。确认场地无障碍、急停在手？'
+    :'手动扫：先停整机栈，再拉起 slam_toolbox。之后用左下角摇杆开，右下角是急停。确认？';
+  if(!confirm(tip))return;
   const j=await post('/probe/mapping/start',{
-    backend:'slam_toolbox',use_task:true,task_mode:'waypoint',
-    explore:true,restore_stack:true});
-  toast(j.message||(j.ok?'已开始建图':'启动失败'),6000);
+    backend:'slam_toolbox',use_task:true,
+    task_mode:explore?'waypoint':'teleop',
+    explore:explore,restore_stack:true});
+  if(j.ok){
+    mapManual=!explore;
+    localStorage.setItem('cerb.mm',mapManual?'1':'0');
+  }
+  toast(j.message||(j.ok?(explore?'已开始自主建图':'已开始手动建图'):'启动失败'),6000);
   pollModules();mapPoll();
-});
+}
+$('mbManual').addEventListener('click',()=>startMapping(false));
+$('mbAuto').addEventListener('click',()=>startMapping(true));
 $('mbStop').addEventListener('click',async()=>{
   if(!confirm('停止建图？会按设置恢复整机栈。'))return;
   const j=await post('/probe/mapping/stop',{restore_stack:true});
