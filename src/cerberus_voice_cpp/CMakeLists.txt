@@ -15,7 +15,10 @@ find_package(cerberus_msgs REQUIRED)
 # ALSA 采集（libasound2-dev）：语音节点直接读麦克风，不走 usb_camera 那套
 find_package(ALSA REQUIRED)
 
-set(SHERPA_ROOT "/root/.local/lib/python3.10/site-packages/sherpa_onnx")
+# 允许交叉编译时用 -DSHERPA_ROOT=... 指向 sysroot 里的副本；
+# 不传则沿用板子上的安装位置，板端构建行为不变。
+set(SHERPA_ROOT "/root/.local/lib/python3.10/site-packages/sherpa_onnx"
+  CACHE PATH "sherpa-onnx 安装根目录（含 include/ 与 lib/）")
 
 add_executable(voice_control_node
   src/voice_control_node.cpp

@@ -50,8 +50,8 @@ public:
   // VAD 因此永远切不出句子 —— 表现就是"叫不醒"。
   // 自己做转换后同样素材动态范围回到 31dB。
   //
-  // 传 "auto" 时按 S32_LE/2ch -> S32_LE/1ch -> S16_LE/2ch -> S16_LE/1ch
-  // 依次尝试，第一个能配通的就用。
+  // 对传入的 ALSA 设备名依次尝试 S32_LE/2ch -> S32_LE/1ch ->
+  // S16_LE/2ch -> S16_LE/1ch，第一个能配置成功的组合生效。
   bool open(
     const std::string & device, uint32_t sample_rate, uint32_t frames_per_period,
     std::string & error);
@@ -95,9 +95,10 @@ private:
   std::vector<int16_t> fifo_;
   std::vector<uint8_t> raw_;
 
-  // 重采样相位（0~1，表示下一个输出点在两个输入点之间的位置）
+  // 下一输出采样位置相对当前输入批次开头的偏移（输入帧单位）。
+  // 跨批次时减去本批长度；降采样时该值可能大于 1。
   double phase_{0.0};
-  // 上一批的最后一个下混样本，跨块插值用
+  // 上一批滤波后的最后一个单声道样本，作为跨块插值的左邻点。
   float prev_{0.0f};
   bool has_prev_{false};
 
