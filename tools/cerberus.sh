@@ -1,20 +1,23 @@
 #!/bin/bash
 # cerberus 统一工具（在 WSL 里跑）
 #
-# 用法：
-#   cerberus.sh sync              从板子拉全部源码
-#   cerberus.sh push [pkg...]     把源码推回板子
-#   cerberus.sh build [pkg...]    x86 原生编译（3 秒级，查语法）
-#   cerberus.sh cross [pkg...]    交叉编译 aarch64（出板上产物）
-#   cerberus.sh deploy [pkg...]   交叉编译 + 推板上 + 校验依赖
-#   cerberus.sh install [pkg...]  交叉编译 + 停栈替换 + 重启 + 验证
-#   cerberus.sh status            看板子状态
-#   cerberus.sh sysroot-add <路径...>  往 sysroot 补文件
-#   cerberus.sh size              看各目录占用
-#   cerberus.sh clean [--all]     清构建产物（--all 连 install 一起清）
-#   cerberus.sh doctor            环境自检（依赖/配置/连通性）
-#   cerberus.sh board [set <host>] 查看/设置板子地址（每人不同）
-#   cerberus.sh bootstrap         新机器一条命令配好环境（幂等）
+# 本文件是 tools/cerberus.sh，全局命令名是 `cerberus`（软链到 /usr/local/bin）。
+# 没有建软链时用相对路径调用：./tools/cerberus.sh <子命令>
+#
+# 用法（下面统一写 `cerberus`，即 ~/cerberus/tools/cerberus.sh）：
+#   cerberus sync              从板子拉全部源码
+#   cerberus push [pkg...]     把源码推回板子
+#   cerberus build [pkg...]    x86 原生编译（3 秒级，查语法）
+#   cerberus cross [pkg...]    交叉编译 aarch64（出板上产物）
+#   cerberus deploy [pkg...]   交叉编译 + 推板上 + 校验依赖
+#   cerberus install [pkg...]  交叉编译 + 停栈替换 + 重启 + 验证
+#   cerberus status            看板子状态
+#   cerberus sysroot-add <路径...>  往 sysroot 补文件
+#   cerberus size              看各目录占用
+#   cerberus clean [--all]     清构建产物（--all 连 install 一起清）
+#   cerberus doctor            环境自检（依赖/配置/连通性）
+#   cerberus board [set <host>] 查看/设置板子地址（每人不同）
+#   cerberus bootstrap         新机器一条命令配好环境（幂等）
 set -eo pipefail
 
 # 工程根目录由脚本自身位置反推：本脚本在 <root>/tools/ 下。
