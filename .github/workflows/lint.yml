@@ -29,22 +29,32 @@ jobs:
 
       - name: bash 语法检查
         run: |
+          # 只检查被 git 跟踪的脚本：
+          # build/ 下有大量 colcon/ament 自动生成的 .sh，不该参与检查。
           rc=0
           while IFS= read -r f; do
+            [ -f "$f" ] || continue
             echo "→ $f"
             bash -n "$f" || rc=1
-          done < <(find . -name '*.sh' -not -path './.git/*' | sort)
+          done < <(git ls-files '*.sh')
           exit $rc
 
       - name: shellcheck
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y shellcheck
-          # 只报 error 级别，warning 不阻断。
-          # 现存脚本大量使用 `[ x ] && action` 这类写法，
-          # 已有意为之（都加了 if 或 || true 兜底），不必在 CI 里改风格。
-          shellcheck --severity=error \
-            $(find . -name '*.sh' -not -path './.git/*' | sort)
+          # 只检查项目自己维护的脚本（tools/、根目录），
+          # 跳过：
+          #   _archive/   已验收的一次性脚本，需要时才取回，不要求规范
+          #   src/        上游第三方驱动（astra/ydlidar）与包内脚本
+          # 只报 error 级别；warning 不阻断。
+          mapfile -t files < <(git ls-files '*.sh' \
+            | grep -vE '^(_archive|TOOLS/_archive|src)/')
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "没有需要检查的脚本"; exit 0
+          fi
+          printf '检查: %s\n' "${files[@]}"
+          shellcheck --severity=error "${files[@]}"
 
   python:
     name: Python 语法检查
