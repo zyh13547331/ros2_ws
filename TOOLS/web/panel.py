@@ -2433,7 +2433,10 @@ MOBILE_PAGE = """<!doctype html>
   background:var(--bg);color:var(--fg);
   font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;
   user-select:none;-webkit-user-select:none}
- #app{display:grid;height:100%;grid-template-areas:"bar" "view" "deck";
+ #app{display:grid;height:100%;
+  /* 竖屏两列：摇杆在左下、急停在右下。横屏改成三列（见文末 media） */
+  grid-template-areas:"bar bar" "view view" "deck side";
+  grid-template-columns:minmax(0,1fr) auto;
   grid-template-rows:auto minmax(0,1fr) auto;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
  /* ---------- 顶栏 ---------- */
@@ -2467,9 +2470,8 @@ MOBILE_PAGE = """<!doctype html>
  #fsBtn{position:absolute;top:8px;right:8px;width:36px;height:32px;border-radius:9px;
   border:1px solid var(--line);background:rgba(10,12,17,.75);color:var(--fg);font-size:13px;padding:0}
  /* ---------- 驾驶区 ---------- */
- #deck{grid-area:deck;position:relative;display:grid;
-  grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;
-  padding:8px 14px 16px}
+ #deck{grid-area:deck;position:relative;display:flex;align-items:center;
+  justify-content:center;min-width:0;padding:8px 6px 16px 14px}
  #stickzone{position:relative;display:flex;flex-direction:column;
   align-items:center;gap:7px;min-width:0}
  #stickbase{width:var(--stick);height:var(--stick);border-radius:50%;position:relative;
@@ -2486,7 +2488,8 @@ MOBILE_PAGE = """<!doctype html>
   box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none}
  #stickhint{font-size:11px;color:var(--dim)}
  #spd{font:11px/1 ui-monospace,monospace;color:var(--dim)}
- #side{display:flex;flex-direction:column;gap:9px;width:min(30vw,118px)}
+ #side{grid-area:side;display:flex;flex-direction:column;gap:9px;
+  justify-content:center;width:min(30vw,118px);padding:8px 14px 16px 6px}
  .estop{width:100%;aspect-ratio:1;border-radius:50%;padding:0;
   border:2px solid #b91c1c;color:#fff;font-weight:800;
   background:radial-gradient(circle at 50% 34%,#ef4444,#8f1414 80%);
@@ -2568,10 +2571,11 @@ MOBILE_PAGE = """<!doctype html>
  @media (max-width:470px){#rtt{display:none}
   #tabs button{padding:5px 8px;font-size:12px}}
  /* ---------- 建图页 ---------- */
- #mapview{display:none;grid-area:2/1/4/2;position:relative;min-height:0;
+ #mapview{display:none;grid-area:2/1/4/3;position:relative;min-height:0;
   overflow:hidden;background:#0a0c11;touch-action:none}
  body[data-tab="map"] #mapview{display:block}
- body[data-tab="map"] #view,body[data-tab="map"] #deck{display:none}
+ body[data-tab="map"] #view,body[data-tab="map"] #deck,
+  body[data-tab="map"] #side{display:none}
  #mapstage{position:absolute;left:0;top:0;transform-origin:0 0}
  #mapstage canvas{position:absolute;left:0;top:0;display:block;
   image-rendering:pixelated}
@@ -2605,15 +2609,17 @@ MOBILE_PAGE = """<!doctype html>
   height:min(27vw,96px);z-index:4}
  #mestop[hidden]{display:none}
  #mestop .big{font-size:clamp(14px,4vw,18px);letter-spacing:.04em}
- /* ---------- 横屏：视频与驾驶区并排 ---------- */
+ /* ---------- 横屏：左摇杆 / 中画面 / 右急停 ---------- */
+ /* 手机横握时拇指在左右两端，摇杆必须落在左手边；
+    以前是「左视频 + 右控制」，摇杆跑到右半屏，左手根本够不到。 */
  @media (orientation:landscape){
-  #app{grid-template-areas:"bar bar" "view deck";
-   grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);
+  #app{grid-template-areas:"bar bar bar" "deck view side";
+   grid-template-columns:auto minmax(0,1fr) auto;
    grid-template-rows:auto minmax(0,1fr)}
   :root{--stick:min(34vh,30vw,190px)}
-  #deck{padding:10px 14px}
-  #side{width:min(22vw,116px)}
-  #mapview{grid-area:2/1/3/3}
+  #deck{padding:10px 6px 10px 14px}
+  #side{width:min(22vw,116px);padding:10px 14px 10px 6px}
+  #mapview{grid-area:2/1/3/4}
  }
 </style></head><body data-tab="drive">
 <div id="app">
@@ -2648,15 +2654,15 @@ MOBILE_PAGE = """<!doctype html>
     <p id="bootmsg"></p>
    </div>
   </div>
-  <div id="side">
-   <button id="estopBtn" class="estop">
-    <span class="big">急停</span><span class="sub">点一下就停</span>
-   </button>
-   <div id="gears">
-    <button class="gear" data-gear="slow">慢</button>
-    <button class="gear on" data-gear="mid">中</button>
-    <button class="gear" data-gear="fast">快</button>
-   </div>
+ </div>
+ <div id="side">
+  <button id="estopBtn" class="estop">
+   <span class="big">急停</span><span class="sub">点一下就停</span>
+  </button>
+  <div id="gears">
+   <button class="gear" data-gear="slow">慢</button>
+   <button class="gear on" data-gear="mid">中</button>
+   <button class="gear" data-gear="fast">快</button>
   </div>
  </div>
 
