@@ -6,7 +6,7 @@
 ----------------------------
 车上已经有 remote_bridge 把 MQTT 命令翻译成 ROS 服务/动作，所以网页只需要
 一个 MQTT 客户端 + 一个静态页。多引一个 Web 框架、多开一个 rosbridge 端口，
-在 3 核板子上都是纯负担；标准库 http.server 足够支撑一个人点按钮。
+在只有 8 个小核的板子上都是纯负担；标准库 http.server 足够支撑一个人点按钮。
 
 链路
 ----
@@ -21,6 +21,13 @@
 
   # 浏览器打开 http://<车IP>:8080
   # 没配 broker 时页面仍能打开，只是显示"未连接"——便于先验证 UI
+
+手机端
+------
+  同一端口另开单屏遥控页：http://<车IP>:8080/m
+  只有四件事：视频、摇杆（拖动走、松手停）、急停、整机没起时的一键起栈。
+  安装成 PWA（全屏、常亮）需要 HTTPS，推荐：
+      tailscale serve https / http://127.0.0.1:8080
 
 安全
 ----
@@ -114,6 +121,38 @@ def probe_pose(probe_base, ttl=0.4):
         POSE_CACHE['at'] = now
         POSE_CACHE['data'] = data
     return data
+
+
+def sys_snapshot():
+    """板子自身的负载/内存/温度。
+
+    panel 就跑在车上，这几个数直接读 /proc 和 thermal，不必为了它们去改
+    探针再重编部署一遍 C++。手机建图页要看的是「建图会不会把内存吃爆」
+    和「有没有卡住」，这两个都只依赖本机数据。
+    """
+    out = {'cores': os.cpu_count()}
+    try:
+        info = {}
+        with open('/proc/meminfo', encoding='ascii') as fh:
+            for line in fh:
+                key, _, rest = line.partition(':')
+                info[key] = int(rest.split()[0])
+        out['mem_total_mb'] = info.get('MemTotal', 0) // 1024
+        # MemAvailable 才是「真正还能用」，MemFree 几乎总是很小
+        out['mem_avail_mb'] = info.get('MemAvailable', 0) // 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        with open('/proc/loadavg', encoding='ascii') as fh:
+            out['load1'] = float(fh.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        with open('/sys/class/thermal/thermal_zone0/temp', encoding='ascii') as fh:
+            out['temp_c'] = round(int(fh.read().strip()) / 1000.0, 1)
+    except (OSError, ValueError):
+        pass
+    return out
 
 
 # --------------------------------------------------------------- MQTT 侧
@@ -467,7 +506,8 @@ PAGE = """<!doctype html>
 
 </style></head><body>
 <header><div id="dot" class="bad"></div><b>Cerberus</b><span id="conn" class="badge">连接中…</span>
-<span style="flex:1"></span><span id="mode" class="badge">模式 —</span></header>
+<span style="flex:1"></span><a class="badge" href="/m"
+ style="text-decoration:none;color:var(--dim)">手机版</a><span id="mode" class="badge">模式 —</span></header>
 <div id="voicebar"><span class="mic">🎤</span><span class="said"></span>
 <span class="arrow">→</span><span class="act"></span></div>
 <main>
@@ -1505,11 +1545,12 @@ async function saveMap(){
   const j=await probePost('/map/save',{name:n});if(!j.ok)perr(j);document.getElementById('mapstat').textContent=j.message;
 }
 async function delMap(n){if(!confirm('删除地图 '+n+' 的全部文件？'))return;const j=await probePost('/map/delete',{name:n});if(!j.ok)perr(j);refreshMap();}
-// 地图渲染在 ros_probe 里是纯 Python+numpy：一次 /map.png 实测吃 26% CPU
-// （scale=2 更贵，因为要多做一遍 np.repeat 放大）。所以这里三处节制：
+// 实测（C++ 探针，358x237 地图）：scale=1 渲染+PNG 编码 12ms / 3.8KB，
+// scale=2 是 35ms / 7KB。早期 Python 版这里是 26% CPU，那个数字已经作废，
+// 不要照着它做节流。下面三条保留，但理由换成省流量和耗电：
 //   1) 卡片用 scale=1，浏览器自己拉伸，反正卡片就巴掌大；
-//   2) 只有「建图运行中」才定时刷新——没在建图时地图不会变，刷了纯烧 CPU；
-//   3) 刷新周期从 4s 放到 6s。
+//   2) 只有「建图运行中」才定时刷新——没在建图时地图不会变，刷了纯耗电；
+//   3) 刷新周期 6s（走 4G 时每张 3.8KB，比视频流便宜得多）。
 let mapImgKey=null;
 function loadMapImg(force,mappingRunning){
   const key=mappingRunning?Date.now():'static';
@@ -2363,6 +2404,1155 @@ setInterval(()=>loadModules(false),4000); loadModules(false);
 """
 
 
+# --------------------------------------------------------------- 手机端
+# 设计目标只有一个：站在车边、一手拿手机时，拇指能够到全部必要操作。
+#   * 一屏不滚动：视频在上，驾驶区在下，急停永远在右下角。
+#   * 摇杆拖动 = 连续速度，松手 = 立刻 0 速度 + 退出接管（车端还有 0.5s 看门狗）。
+#   * 整机栈没起时，摇杆位置直接变成"启动整机"——现场的第一个动作就是起栈。
+#   * 急停点一下就停；解除要长按 1 秒，防误触。
+# 这里刻意不复用桌面页的十几张卡片：小屏上信息密度就是负担。
+MOBILE_PAGE = """<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0c11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cerberus">
+<link rel="manifest" href="/m.webmanifest">
+<link rel="icon" href="/m/icon.svg">
+<link rel="apple-touch-icon" href="/m/icon.svg">
+<title>Cerberus 遥控</title>
+<style>
+ :root{--bg:#0a0c11;--card:#161b24;--fg:#e6e9ef;--dim:#8b93a7;--line:#252c3d;
+  --ok:#3fb950;--bad:#f85149;--warn:#d29922;--accent:#4c8dff;
+  --stick:min(44vw,30vh,200px)}
+ *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+ html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;
+  background:var(--bg);color:var(--fg);
+  font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;
+  user-select:none;-webkit-user-select:none}
+ #app{display:grid;height:100%;grid-template-areas:"bar" "view" "deck";
+  grid-template-rows:auto minmax(0,1fr) auto;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+ /* ---------- 顶栏 ---------- */
+ header{grid-area:bar;display:flex;align-items:center;gap:8px;padding:8px 12px 4px;min-height:34px}
+ #dot{width:10px;height:10px;border-radius:50%;background:var(--bad);
+  box-shadow:0 0 8px currentColor;flex:none;transition:background .2s}
+ #dot.ok{background:var(--ok)}
+ #conn{font-size:13px;color:var(--dim)}
+ .pill{font:12px/1 ui-monospace,monospace;color:var(--dim);padding:4px 9px;
+  border:1px solid var(--line);border-radius:20px;background:var(--card);white-space:nowrap}
+ #moreBtn{margin-left:auto;width:38px;height:34px;border-radius:10px;border:1px solid var(--line);
+  background:var(--card);color:var(--fg);font-size:18px;line-height:1;padding:0}
+ #lockbar{position:fixed;top:calc(46px + env(safe-area-inset-top));left:50%;
+  transform:translateX(-50%);z-index:6;padding:5px 14px;border-radius:20px;
+  background:#3b0d0d;border:1px solid #b91c1c;
+  color:#fecaca;font-size:12px;font-weight:600;white-space:nowrap}
+ #lockbar[hidden]{display:none}
+ body.locked #view{box-shadow:inset 0 0 0 3px #b91c1c}
+ /* ---------- 视频 ---------- */
+ #view{grid-area:view;position:relative;min-height:0;background:#000;
+  display:flex;align-items:center;justify-content:center;overflow:hidden}
+ #cam{max-width:100%;max-height:100%;display:block}
+ #camtip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-size:13px;color:var(--dim);text-align:center;padding:0 20px}
+ #chips{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:6px;
+  pointer-events:none;flex-wrap:wrap}
+ .chip{background:rgba(10,12,17,.75);border:1px solid var(--line);border-radius:20px;
+  padding:4px 10px;font:12px/1 ui-monospace,monospace;color:var(--dim)}
+ .chip.warn{color:#fbbf24;border-color:#b45309}
+ .chip.danger{color:#f87171;border-color:#b91c1c}
+ #fsBtn{position:absolute;top:8px;right:8px;width:36px;height:32px;border-radius:9px;
+  border:1px solid var(--line);background:rgba(10,12,17,.75);color:var(--fg);font-size:13px;padding:0}
+ /* ---------- 驾驶区 ---------- */
+ #deck{grid-area:deck;position:relative;display:grid;
+  grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;
+  padding:8px 14px 16px}
+ #stickzone{position:relative;display:flex;flex-direction:column;
+  align-items:center;gap:7px;min-width:0}
+ #stickbase{width:var(--stick);height:var(--stick);border-radius:50%;position:relative;
+  touch-action:none;background:radial-gradient(circle at 50% 42%,#1b2230,#10141c 72%);
+  border:1px solid #2b3346;box-shadow:inset 0 0 26px rgba(76,141,255,.10)}
+ #stickbase::before{content:"";position:absolute;inset:17%;border-radius:50%;
+  border:1px dashed #2b3346}
+ #stickbase::after{content:"前";position:absolute;top:7%;left:50%;transform:translateX(-50%);
+  font-size:10px;color:#5f6b80;letter-spacing:.1em}
+ #stickbase.off{opacity:.32}
+ #knob{position:absolute;left:50%;top:50%;width:38%;height:38%;border-radius:50%;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(circle at 40% 34%,#7babff,#2f5fc4);
+  box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none}
+ #stickhint{font-size:11px;color:var(--dim)}
+ #spd{font:11px/1 ui-monospace,monospace;color:var(--dim)}
+ #side{display:flex;flex-direction:column;gap:9px;width:min(30vw,118px)}
+ .estop{width:100%;aspect-ratio:1;border-radius:50%;padding:0;
+  border:2px solid #b91c1c;color:#fff;font-weight:800;
+  background:radial-gradient(circle at 50% 34%,#ef4444,#8f1414 80%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  box-shadow:0 8px 22px rgba(239,68,68,.3);touch-action:none}
+ .estop .big{font-size:clamp(19px,5.6vw,25px);letter-spacing:.1em}
+ .estop .sub{font-size:9.5px;font-weight:500;opacity:.85;letter-spacing:.02em}
+ .estop:active{transform:translateY(2px)}
+ .estop.unlock{border-color:#2563eb;
+  background:radial-gradient(circle at 50% 34%,#3b82f6,#1d4ed8 80%);
+  box-shadow:0 8px 22px rgba(59,130,246,.3)}
+ .estop.holding{animation:hold 1s linear forwards}
+ @keyframes hold{
+  from{box-shadow:0 0 0 0 rgba(76,141,255,.75)}
+  to{box-shadow:0 0 0 16px rgba(76,141,255,0)}}
+ #gears{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+ #gears.off{opacity:.4}
+ .gear{padding:11px 0;border-radius:10px;border:1px solid #2d3446;background:#1a2130;
+  color:var(--fg);font-size:13px}
+ .gear.on{background:#173a5c;border-color:var(--accent);color:#cfe2ff}
+ .gear:disabled{cursor:not-allowed}
+ /* 整机没起时盖住摇杆，但不挡急停 */
+ #bootmask{position:absolute;inset:0;z-index:3;border-radius:16px;
+  background:rgba(10,12,17,.94);border:1px solid var(--line);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:7px;padding:12px;text-align:center}
+ #bootmask[hidden]{display:none}
+ #bootmask b{font-size:15px}
+ #bootmask p{margin:0;font-size:12px;color:var(--dim);line-height:1.45;max-width:26em}
+ #bootmask button{padding:12px 28px;border-radius:12px;
+  border:1px solid #2b6a3a;background:#14321c;color:#cdeccd;font-size:15px;font-weight:600}
+ #bootmask button:disabled{opacity:.55}
+ #bootmsg{font:11px/1.4 ui-monospace,monospace;color:var(--warn);min-height:1em}
+ /* ---------- 提示 ---------- */
+ #toast{position:fixed;top:46px;left:50%;transform:translate(-50%,-10px);z-index:60;
+  max-width:88vw;padding:9px 14px;border-radius:12px;
+  background:#1d1215;border:1px solid #4a2229;color:#ffc9c2;font-size:13px;
+  opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+ #toast.show{opacity:1;transform:translate(-50%,0)}
+ /* ---------- 抽屉 ---------- */
+ #sheet{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;
+  background:rgba(4,6,10,.62);backdrop-filter:blur(2px)}
+ #sheet[hidden]{display:none}
+ .sheetbox{width:100%;max-height:88vh;overflow:auto;background:var(--card);
+  border-top:1px solid var(--line);border-radius:18px 18px 0 0;
+  padding:14px 16px calc(18px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:9px}
+ .shd{display:flex;align-items:center;margin-bottom:2px}
+ .shd b{flex:1;font-size:15px}
+ .shd button{width:34px;height:30px;border-radius:9px;border:1px solid var(--line);
+  background:#1a2130;color:var(--fg);font-size:15px;padding:0}
+ .srow{display:flex;align-items:baseline;gap:8px;margin-top:4px}
+ .srow b{font-size:12px;letter-spacing:.08em;color:var(--dim);font-weight:600}
+ .srow span{font-size:11px;color:#5f6b80}
+ .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+ .mgrid button{padding:11px 0;border-radius:10px;border:1px solid #2d3446;
+  background:#1a2130;color:var(--fg);font-size:13px}
+ .mgrid button.on{background:#173a5c;border-color:var(--accent);color:#cfe2ff}
+ .grow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}
+ .grow input{width:100%;padding:10px 8px;border-radius:10px;border:1px solid #2d3446;
+  background:#11161f;color:var(--fg);font:13px ui-monospace,monospace;text-align:center}
+ .brow{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+ .brow button{padding:11px 4px;border-radius:10px;border:1px solid #2d3446;
+  background:#1a2130;color:var(--fg);font-size:13px}
+ .brow button.on{background:#173a5c;border-color:var(--accent);color:#cfe2ff}
+ .brow .danger{background:#3d1519;border-color:#7d2027;color:#ffc9c2}
+ .brow a{display:flex;align-items:center;justify-content:center;text-decoration:none;
+  padding:11px 4px;border-radius:10px;border:1px solid #2d3446;background:#1a2130;
+  color:var(--fg);font-size:13px}
+ #say{width:100%;padding:10px;border-radius:10px;border:1px solid #2d3446;
+  background:#11161f;color:var(--fg);font:14px/1.5 inherit;resize:none}
+ #info{font:11px/1.6 ui-monospace,monospace;color:#5f6b80}
+ /* ---------- 页签 ---------- */
+ #tabs{display:flex;gap:2px;background:var(--card);border:1px solid var(--line);
+  border-radius:9px;padding:2px;flex:none}
+ #tabs button{border:0;background:transparent;color:var(--dim);font-size:12.5px;
+  padding:5px 11px;border-radius:7px;line-height:1.2}
+ #tabs button.on{background:#173a5c;color:#cfe2ff}
+ @media (max-width:470px){#rtt{display:none}
+  #tabs button{padding:5px 8px;font-size:12px}}
+ /* ---------- 建图页 ---------- */
+ #mapview{display:none;grid-area:2/1/4/2;position:relative;min-height:0;
+  overflow:hidden;background:#0a0c11;touch-action:none}
+ body[data-tab="map"] #mapview{display:block}
+ body[data-tab="map"] #view,body[data-tab="map"] #deck{display:none}
+ #mapstage{position:absolute;left:0;top:0;transform-origin:0 0}
+ #mapstage canvas{position:absolute;left:0;top:0;display:block;
+  image-rendering:pixelated}
+ #mapov{pointer-events:none}
+ #maptip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-size:13px;color:var(--dim);text-align:center;padding:0 24px}
+ #maptip[hidden]{display:none}
+ #mapchips{position:absolute;left:8px;top:8px;right:8px;display:flex;gap:6px;
+  flex-wrap:wrap;pointer-events:none}
+ #mapbar{position:absolute;left:8px;right:8px;bottom:8px;display:grid;
+  grid-template-columns:1fr 1fr 1fr 46px;gap:6px}
+ #mapbar button{padding:13px 4px;border-radius:11px;border:1px solid #2d3446;
+  background:rgba(22,27,36,.93);color:var(--fg);font-size:13.5px;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+ #mapbar button:disabled{opacity:.42}
+ #mapbar #mbStart{border-color:#2b6a3a;background:rgba(20,50,28,.93);color:#cdeccd}
+ #mapbar #mbStop{border-color:#7d2027;background:rgba(61,21,25,.93);color:#ffc9c2}
+ #mapbar #mbFit{font-size:15px;padding:13px 0}
+ /* ---------- 横屏：视频与驾驶区并排 ---------- */
+ @media (orientation:landscape){
+  #app{grid-template-areas:"bar bar" "view deck";
+   grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);
+   grid-template-rows:auto minmax(0,1fr)}
+  :root{--stick:min(34vh,30vw,190px)}
+  #deck{padding:10px 14px}
+  #side{width:min(22vw,116px)}
+  #mapview{grid-area:2/1/3/3}
+ }
+</style></head><body data-tab="drive">
+<div id="app">
+ <header>
+  <div id="dot"></div><span id="conn">连接中</span>
+  <div id="tabs">
+   <button data-tab="drive" class="on">驾驶</button>
+   <button data-tab="map">建图</button>
+  </div>
+  <span id="mode" class="pill">—</span><span id="rtt" class="pill">—</span>
+  <button id="moreBtn" aria-label="更多">⋯</button>
+ </header>
+ <div id="lockbar" hidden>急停锁存 · 车辆不会移动</div>
+
+ <div id="view">
+  <canvas id="cam" width="320" height="240"></canvas>
+  <div id="camtip">画面连接中…</div>
+  <div id="chips"><span class="chip" id="chRadar">雷达 —</span>
+   <span class="chip" id="chBatt">电量 —</span></div>
+  <button id="fsBtn" aria-label="全屏">⛶</button>
+ </div>
+
+ <div id="deck">
+  <div id="stickzone">
+   <div id="stickbase"><div id="knob"></div></div>
+   <div id="stickhint">拖动行驶 · 松手即停</div>
+   <div id="spd">0.00 m/s · 0.00 rad/s</div>
+   <div id="bootmask" hidden>
+    <b>整机未启动</b>
+    <p id="boottip">语音和遥控都在整机栈里，栈没起就都不响应。</p>
+    <button id="bootBtn">启动整机</button>
+    <p id="bootmsg"></p>
+   </div>
+  </div>
+  <div id="side">
+   <button id="estopBtn" class="estop">
+    <span class="big">急停</span><span class="sub">点一下就停</span>
+   </button>
+   <div id="gears">
+    <button class="gear" data-gear="slow">慢</button>
+    <button class="gear on" data-gear="mid">中</button>
+    <button class="gear" data-gear="fast">快</button>
+   </div>
+  </div>
+ </div>
+
+ <div id="mapview">
+  <div id="mapstage">
+   <canvas id="mapimg"></canvas>
+   <canvas id="mapov"></canvas>
+  </div>
+  <div id="maptip">暂无地图</div>
+  <div id="mapchips">
+   <span class="chip" id="cmSize">地图 —</span>
+   <span class="chip" id="cmScan">已知 —</span>
+   <span class="chip" id="cmSys">—</span>
+  </div>
+  <div id="mapbar">
+   <button id="mbStart">开始建图</button>
+   <button id="mbStop" disabled>停止</button>
+   <button id="mbSave" disabled>保存</button>
+   <button id="mbFit" aria-label="复位视图">⤢</button>
+  </div>
+ </div>
+</div>
+
+<div id="toast"></div>
+
+<div id="sheet" hidden>
+ <div class="sheetbox">
+  <div class="shd"><b>更多</b><button id="sheetX" aria-label="关闭">×</button></div>
+
+  <div class="srow"><b>任务模式</b><span>跟随需相机+视觉+雷达</span></div>
+  <div class="mgrid" id="modes">
+   <button data-m="follow">跟随</button>
+   <button data-m="waypoint">目标点</button>
+   <button data-m="teleop">人工</button>
+   <button data-m="idle">空闲</button>
+   <button data-m="estop">软急停</button>
+  </div>
+
+  <div class="srow"><b>导航目标</b><span>map 坐标（米 / 度）</span></div>
+  <div class="grow">
+   <input id="gx" inputmode="decimal" value="1.0" aria-label="x">
+   <input id="gy" inputmode="decimal" value="0.0" aria-label="y">
+   <input id="gyaw" inputmode="decimal" value="0" aria-label="朝向">
+  </div>
+  <div class="brow">
+   <button id="goBtn">下发目标</button>
+   <button id="cancelBtn">取消导航</button>
+  </div>
+
+  <div class="srow"><b>视频画质</b><span>4G 优先用流畅</span></div>
+  <div class="brow">
+   <button data-q="low">流畅 240p</button>
+   <button data-q="mid">标准 360p</button>
+  </div>
+
+  <div class="srow"><b>人工播报</b><span>车上喇叭念出来</span></div>
+  <textarea id="say" rows="2" placeholder="例如：请让一让，车要过去"></textarea>
+  <div class="brow"><button id="sayBtn">播报</button><button id="sayClear">清空</button></div>
+
+  <div class="srow"><b>运维</b><span>先急停再停栈</span></div>
+  <div class="brow">
+   <button id="stopStackBtn" class="danger">停止整机</button>
+   <a href="/">桌面版</a>
+  </div>
+  <div id="info"></div>
+ </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const LABEL={idle:'空闲',follow:'跟随',waypoint:'目标点',teleop:'人工',estop:'软急停'};
+const SPEEDS={slow:[0.10,0.45],mid:[0.18,0.70],fast:[0.26,0.85]};
+const GEAR_NAME={slow:'慢',mid:'中',fast:'快'};
+const S={mqtt:false,stack:false,stackKnown:false,probe:true,mapping:false,
+         estopRemote:false,estopLocal:false,mode:'',rtt:0,radar:null,batt:null,
+         sys:null};
+let TAB='drive';
+let gear=localStorage.getItem('cerb.gear')||'mid';
+if(!SPEEDS[gear])gear='mid';
+
+/* ---------------- 小工具 ---------------- */
+function estopLocked(){return S.estopRemote||S.estopLocal;}
+function stackUp(){return S.stackKnown?S.stack:S.mqtt;}
+let toastT=0;
+function toast(msg,ms){
+  const el=$('toast');
+  el.textContent=msg;el.classList.add('show');
+  if(toastT)clearTimeout(toastT);
+  toastT=setTimeout(()=>el.classList.remove('show'),ms||3500);
+}
+async function post(path,body){
+  let j={};
+  try{
+    const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify(body||{})});
+    try{j=await r.json();}catch(e){j={};}
+    if(j.ok===undefined)j.ok=r.ok;
+  }catch(e){j={ok:false,message:'网络不通：'+e.message};}
+  if(!j.ok&&j.message)toast(j.message,5000);
+  return j;
+}
+
+/* ---------------- 顶栏 / 状态 ---------------- */
+function paintBar(){
+  $('dot').className=S.mqtt?'ok':'';
+  $('conn').textContent=S.mqtt?'在线':'离线';
+  $('mode').textContent=LABEL[S.mode]||S.mode||'—';
+  $('rtt').textContent=S.rtt>0?(S.rtt+' ms'):'—';
+}
+function paintChips(){
+  const r=$('chRadar');
+  if(S.radar==null){r.textContent='雷达 —';r.className='chip';}
+  else{
+    r.textContent='最近 '+S.radar.toFixed(2)+' m';
+    r.className='chip'+(S.radar<0.30?' danger':(S.radar<0.60?' warn':''));
+  }
+  $('chBatt').textContent=S.batt==null?'电量 —':('电压 '+S.batt.toFixed(1)+' V');
+}
+function paintEstop(){
+  const locked=estopLocked(),b=$('estopBtn');
+  b.classList.toggle('unlock',locked);
+  b.querySelector('.big').textContent=locked?'解除急停':'急停';
+  b.querySelector('.sub').textContent=locked?'长按 1 秒':'点一下就停';
+  $('lockbar').hidden=!locked;
+  document.body.classList.toggle('locked',locked);
+}
+function paintGate(){
+  const drive=stackUp()&&S.mqtt&&!estopLocked();
+  $('stickbase').classList.toggle('off',!drive);
+  $('gears').classList.toggle('off',!drive);
+  document.querySelectorAll('.gear').forEach(g=>{
+    g.disabled=!drive;
+    g.classList.toggle('on',g.dataset.gear===gear);
+  });
+  /* 只有确实知道"栈没起"时才盖住摇杆；探针断了就交给顶栏离线提示 */
+  $('bootmask').hidden=!(S.stackKnown&&!S.stack);
+  $('boottip').textContent=S.probe
+    ?'语音和遥控都在整机栈里，栈没起就都不响应。'
+    :'控制探针没连上，无法从这里起栈。';
+  const b=$('bootBtn');
+  b.disabled=!S.probe||b.dataset.busy==='1';
+}
+
+/* ---------------- 轮询 ---------------- */
+async function poll(){
+  const t0=performance.now();
+  try{
+    const r=await fetch('/api/state',{cache:'no-store'});
+    const s=await r.json();
+    S.rtt=Math.round(performance.now()-t0);
+    S.mqtt=!!s.connected;
+    const t=s.telemetry||{};
+    S.mode=(t.mode||'').trim();
+    const sen=t.sensors||{};
+    S.radar=(sen.scan_min_m!=null)?Number(sen.scan_min_m):null;
+    const pw=t.power||{};
+    S.batt=(pw.batt_v!=null)?Number(pw.batt_v):null;
+    const ch=t.chassis||{};
+    const flags=String(ch.flags||'').toUpperCase().split(',');
+    S.estopRemote=!!t.estop||String(ch.state||'').toUpperCase()==='ESTOP'||
+      flags.indexOf('ESTOP')>=0;
+  }catch(e){S.mqtt=false;S.rtt=0;}
+  paintBar();paintChips();paintEstop();paintGate();
+}
+async function pollModules(){
+  try{
+    const r=await fetch('/probe/modules',{cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    S.probe=true;S.stackKnown=true;
+    S.stack=!!j.stack_active;S.mapping=!!j.mapping_running;
+  }catch(e){
+    if(S.probe)toast('控制探针未连接：起栈 / 系统状态不可用',4000);
+    S.probe=false;S.stackKnown=false;
+  }
+  $('info').textContent='探针 '+(S.probe?'正常':'未连接')+
+    ' · 整机 '+(S.stackKnown?(S.stack?'运行中':'已停止'):'—')+
+    ' · 建图 '+(S.stackKnown?(S.mapping?'运行中':'未运行'):'—');
+  paintGate();
+}
+
+/* ---------------- 遥控 ---------------- */
+let teleSending=false,telePending=null;
+async function tele(vx,wz){
+  /* 面板会在同一条 MQTT 连接里先发 enable 再发这一帧，避免两次 HTTP
+     之间隔一个往返、被车端 0.5s 看门狗判成 NEED_ENABLE。 */
+  telePending={vx:vx,wz:wz,ensure:true};
+  if(teleSending)return;
+  teleSending=true;
+  try{
+    while(telePending){
+      const p=telePending;telePending=null;
+      try{
+        await fetch('/api/teleop',{method:'POST',
+          headers:{'content-type':'application/json'},body:JSON.stringify(p)});
+      }catch(e){}
+    }
+  }finally{teleSending=false;}
+}
+async function teleStop(){
+  await tele(0,0);
+  post('/api/command',{command_type:'teleop.disable'});
+}
+
+const base=$('stickbase'),knob=$('knob');
+let stickId=null,cx=0,cy=0,rad=1,vec={x:0,y:0},stickTimer=0,stickMoved=false;
+function knobPaint(){
+  const mag=Math.min(1,Math.hypot(vec.x,vec.y));
+  const px=vec.x*rad*0.62,py=vec.y*rad*0.62;
+  knob.style.transform='translate(-50%,-50%) translate('+px.toFixed(1)+'px,'+py.toFixed(1)+'px)';
+  knob.style.opacity=(0.6+0.4*mag).toFixed(2);
+}
+function stickMove(e){
+  let x=(e.clientX-cx)/rad,y=(e.clientY-cy)/rad;
+  const m=Math.hypot(x,y);
+  if(m>1){x/=m;y/=m;}
+  /* 12% 死区以内视为没推，避免手指一抖车就动 */
+  const dz=0.12,mag=Math.hypot(x,y);
+  if(mag<dz){x=0;y=0;}
+  else{const k=(mag-dz)/(1-dz)/mag;x*=k;y*=k;}
+  vec.x=x;vec.y=y;
+  if(x||y)stickMoved=true;
+  knobPaint();
+}
+function stickSend(){
+  const sp=SPEEDS[gear];
+  const vx=-vec.y*sp[0],wz=-vec.x*sp[1];
+  $('spd').textContent=vx.toFixed(2)+' m/s · '+wz.toFixed(2)+' rad/s';
+  tele(vx,wz);
+}
+function stickStart(){
+  if(stickTimer)return;
+  stickTimer=setInterval(stickSend,100);
+  stickSend();
+}
+async function stickEnd(){
+  if(stickTimer){clearInterval(stickTimer);stickTimer=0;}
+  const was=stickMoved;
+  stickMoved=false;vec={x:0,y:0};knobPaint();
+  $('spd').textContent='0.00 m/s · 0.00 rad/s';
+  if(was)await teleStop();
+}
+function endStick(e){
+  if(stickId===null)return;
+  if(e&&e.pointerId!==undefined&&e.pointerId!==stickId)return;
+  stickId=null;
+  stickEnd();
+}
+base.addEventListener('pointerdown',e=>{
+  if(!stackUp()||!S.mqtt||estopLocked()){
+    toast(estopLocked()?'急停锁存中':(stackUp()?'链路未就绪':'整机未启动'));
+    return;
+  }
+  e.preventDefault();
+  keepAwake();
+  const r=base.getBoundingClientRect();
+  cx=r.left+r.width/2;cy=r.top+r.height/2;rad=Math.max(1,r.width/2);
+  stickId=e.pointerId;
+  try{base.setPointerCapture(e.pointerId);}catch(x){}
+  if(navigator.vibrate)navigator.vibrate(8);
+  stickMove(e);stickStart();
+});
+base.addEventListener('pointermove',e=>{if(e.pointerId===stickId)stickMove(e);});
+['pointerup','pointercancel'].forEach(ev=>base.addEventListener(ev,endStick));
+base.addEventListener('lostpointercapture',()=>{if(stickId!==null)endStick();});
+
+document.querySelectorAll('.gear').forEach(g=>{
+  g.classList.toggle('on',g.dataset.gear===gear);
+  g.addEventListener('click',()=>{
+    gear=g.dataset.gear;
+    localStorage.setItem('cerb.gear',gear);
+    paintGate();
+    toast('速度：'+GEAR_NAME[gear],1400);
+  });
+});
+
+/* ---------------- 急停 ---------------- */
+let holdTimer=0;
+const estopBtn=$('estopBtn');
+async function doEstop(){
+  await teleStop();
+  S.estopLocal=true;paintEstop();paintGate();
+  const j=await post('/api/command',{command_type:'safety.estop'});
+  if(!j.ok)S.estopLocal=false;
+  paintEstop();paintGate();
+  if(navigator.vibrate)navigator.vibrate([40,50,40]);
+}
+async function clearEstop(){
+  S.estopLocal=false;
+  const j=await post('/api/command',{command_type:'safety.clear_estop'});
+  if(j.ok)toast(S.estopRemote?'已发送解除；若仍显示急停，请检查车上物理急停按钮':'已解除急停',5000);
+  paintEstop();paintGate();
+}
+estopBtn.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  /* 按住解除的 1 秒里手指很容易滑出圆形边缘；捕获指针后
+     pointerleave 不再触发，否则稍微一动就被判成松手。 */
+  try{estopBtn.setPointerCapture(e.pointerId);}catch(x){}
+  if(!estopLocked()){
+    if(navigator.vibrate)navigator.vibrate(18);
+    doEstop();
+    return;
+  }
+  estopBtn.classList.add('holding');
+  if(navigator.vibrate)navigator.vibrate(10);
+  holdTimer=setTimeout(()=>{
+    holdTimer=0;estopBtn.classList.remove('holding');clearEstop();
+  },1000);
+});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>estopBtn.addEventListener(ev,()=>{
+  if(holdTimer){
+    clearTimeout(holdTimer);holdTimer=0;
+    estopBtn.classList.remove('holding');
+    toast('松手太快，未解除急停',1600);
+  }
+}));
+
+/* ---------------- 起栈 ---------------- */
+$('bootBtn').addEventListener('click',bootStack);
+async function bootStack(){
+  const b=$('bootBtn');
+  b.dataset.busy='1';b.disabled=true;b.textContent='启动中…';
+  $('bootmsg').textContent='';
+  const j=await post('/probe/stack/start',{});
+  if(!j.ok){
+    b.dataset.busy='';b.disabled=false;b.textContent='重新尝试';
+    paintGate();return;
+  }
+  $('bootmsg').textContent=j.message||'已下发，等待节点就绪…';
+  let n=0;
+  const timer=setInterval(async()=>{
+    n++;
+    await pollModules();
+    if(S.stack){
+      clearInterval(timer);
+      b.dataset.busy='';b.disabled=false;b.textContent='启动整机';
+      toast('整机已启动',3000);
+      return;
+    }
+    if(n>=30){
+      clearInterval(timer);
+      b.dataset.busy='';b.disabled=false;b.textContent='重新尝试';
+      $('bootmsg').textContent='60 秒仍未就绪，用桌面版看日志';
+      return;
+    }
+    $('bootmsg').textContent='等待节点就绪… '+(n*2)+' s';
+  },2000);
+}
+
+/* ---------------- 抽屉 ---------------- */
+function openSheet(){$('sheet').hidden=false;}
+function closeSheet(){$('sheet').hidden=true;}
+$('moreBtn').addEventListener('click',openSheet);
+$('sheetX').addEventListener('click',closeSheet);
+$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeSheet();});
+
+document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',async()=>{
+  const m=b.dataset.m;
+  if(!stackUp()){toast('整机未启动');return;}
+  if(estopLocked()&&m!=='estop'){toast('先解除急停');return;}
+  const j=(m==='follow')
+    ?await post('/api/command',{command_type:'follow.start'})
+    :await post('/api/command',{command_type:'mode.set',payload:{mode:m}});
+  if(j.ok){
+    S.mode=m;paintBar();closeSheet();
+    toast('已切换：'+(LABEL[m]||m),2000);
+  }
+}));
+$('goBtn').addEventListener('click',async()=>{
+  const x=parseFloat($('gx').value),y=parseFloat($('gy').value);
+  const yaw=parseFloat($('gyaw').value||'0');
+  if(!isFinite(x)||!isFinite(y)){toast('x / y 要填数字');return;}
+  const j=await post('/api/command',{command_type:'nav.goto_indoor',
+    payload:{x:x,y:y,yaw_deg:yaw,frame_id:'map'}});
+  if(j.ok){toast('目标已下发',2500);closeSheet();}
+});
+$('cancelBtn').addEventListener('click',()=>{post('/api/command',{command_type:'nav.cancel'});});
+$('sayBtn').addEventListener('click',async()=>{
+  const ta=$('say'),t=(ta.value||'').trim();
+  if(!t)return;
+  const j=await post('/api/command',{command_type:'voice.say',payload:{text:t}});
+  if(j.ok){ta.value='';toast('已播报',2000);}
+});
+$('sayClear').addEventListener('click',()=>{$('say').value='';});
+$('stopStackBtn').addEventListener('click',async()=>{
+  if(!confirm('先急停，再停止整机栈。停止后遥控不可用，继续？'))return;
+  await post('/api/command',{command_type:'safety.estop'});
+  await new Promise(r=>setTimeout(r,600));
+  const j=await post('/probe/stack/stop',{});
+  if(j.ok){toast(j.message||'已停止整机',4000);closeSheet();}
+  pollModules();
+});
+
+/* ---------------- 视频：只解最新一帧的 MJPEG ---------------- */
+let camQuality=localStorage.getItem('cerb.cam')||'low';
+if(camQuality!=='mid')camQuality='low';
+let camGen=0,camAbort=null,camLast=performance.now();
+let camDecoding=false,camPending=null,camTimer=0;
+function camTip(t){
+  const el=$('camtip');
+  if(!t){el.hidden=true;return;}
+  el.hidden=false;el.textContent=t;
+}
+function camUrl(){
+  const q=camQuality==='mid'
+    ?{w:480,h:360,qq:55,f:12}
+    :{w:320,h:240,qq:45,f:8};
+  /* 走面板同源 /cam 反代：否则 PWA 用 https 打开时，
+     http://:8090 的取流会被浏览器当混合内容拦掉。 */
+  return '/cam?type=mjpeg&topic=/camera/color/image_raw&quality='+q.qq+
+    '&width='+q.w+'&height='+q.h+'&fps='+q.f;
+}
+function camDraw(b){
+  camPending=b;
+  if(camDecoding)return;
+  camDecoding=true;
+  (async()=>{
+    while(camPending){
+      const x=camPending;camPending=null;
+      try{
+        const bmp=await createImageBitmap(new Blob([x],{type:'image/jpeg'}));
+        const cv=$('cam');
+        if(cv.width!==bmp.width||cv.height!==bmp.height){
+          cv.width=bmp.width;cv.height=bmp.height;
+        }
+        cv.getContext('2d').drawImage(bmp,0,0);
+        camLast=performance.now();camTip('');
+        if(bmp.close)bmp.close();
+      }catch(e){}
+    }
+    camDecoding=false;
+  })();
+}
+async function camRun(){
+  const gen=++camGen;
+  if(camAbort){try{camAbort.abort();}catch(e){}}
+  const ac=new AbortController();camAbort=ac;
+  camTip('画面连接中…');
+  try{
+    const res=await fetch(camUrl(),{signal:ac.signal,cache:'no-store'});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    if(!res.body)throw new Error('no stream');
+    const reader=res.body.getReader();
+    let buf=new Uint8Array(0);
+    while(true){
+      const rd=await reader.read();
+      if(rd.done)break;
+      if(rd.value&&rd.value.length){
+        const nb=new Uint8Array(buf.length+rd.value.length);
+        nb.set(buf);nb.set(rd.value,buf.length);buf=nb;
+      }
+      /* 从尾部找最后一张完整 JPEG：积压的旧帧直接丢掉，延迟有上界 */
+      let eoi=-1;
+      for(let i=buf.length-2;i>=0;i--){
+        if(buf[i]===0xFF&&buf[i+1]===0xD9){eoi=i+2;break;}
+      }
+      if(eoi<0){
+        if(buf.length>4000000)buf=new Uint8Array(0);
+        continue;
+      }
+      let soi=-1;
+      for(let i=eoi-2;i>=1;i--){
+        if(buf[i-1]===0xFF&&buf[i]===0xD8){soi=i-1;break;}
+      }
+      if(soi<0){buf=buf.slice(eoi);continue;}
+      const jpg=buf.slice(soi,eoi);
+      buf=buf.slice(eoi);
+      if(buf.length>4000000)buf=new Uint8Array(0);
+      camDraw(jpg);
+    }
+  }catch(e){
+    if(e.name!=='AbortError')camTip('视频断开，重连中…');
+  }finally{
+    /* 切到建图页时 stopCam 会递增 camGen，这里就不该再拉起重连，
+       否则 MJPEG 会在后台一直偷流量。 */
+    if(gen===camGen&&TAB==='drive')camTimer=setTimeout(camRun,1500);
+  }
+}
+function stopCam(){
+  camGen++;                       // 让正在跑的循环失效，finally 不再重连
+  if(camAbort){try{camAbort.abort();}catch(e){}camAbort=null;}
+  if(camTimer){clearTimeout(camTimer);camTimer=0;}
+  const cv=$('cam'),ctx=cv.getContext('2d');
+  ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
+}
+setInterval(()=>{
+  if(TAB!=='drive')return;
+  if(performance.now()-camLast>6000){
+    camLast=performance.now();camTip('画面无更新，重连中…');camRun();
+  }
+},3000);
+document.querySelectorAll('[data-q]').forEach(b=>{
+  b.classList.toggle('on',b.dataset.q===camQuality);
+  b.addEventListener('click',()=>{
+    camQuality=b.dataset.q;
+    localStorage.setItem('cerb.cam',camQuality);
+    document.querySelectorAll('[data-q]').forEach(x=>{
+      x.classList.toggle('on',x.dataset.q===camQuality);
+    });
+    camRun();
+    toast('画质：'+(camQuality==='low'?'流畅':'标准'),1500);
+  });
+});
+
+/* ---------------- 建图页 ---------------- */
+/* 页签互斥：驾驶页拉视频、建图页拉地图，绝不同时。
+   视频是 MJPEG 持续推流（每帧几十 KB），走 4G 时是流量和电量的大头；
+   地图一张 3.8KB、渲染 12ms（实测），便宜得多。 */
+let mapMeta=null,mapBmp=null,mapRatio=null;
+let mapScale=2,mapZoom=1,mapPanX=0,mapPanY=0,mapFit=1;
+let mapTimer=0,mapSysTimer=0,mapBusy=false;
+let lastPose=null,lastPoseAt=0,stuckFlag=false;
+
+/* 地图原生只有 358x237（0.05m/px），细节就那么多。放大到 1.6x / 3x 以上时
+   换更高 scale 重渲，否则 Retina 屏上放大后就是一团马赛克。
+   实测成本：scale=2 是 35ms/7KB，scale=4 约 110ms/20KB——就算 2fps 也才
+   0.2 核，比视频流便宜得多。 */
+function mapScaleFor(z){return z>=3?4:(z>=1.6?3:2);}
+
+function setTab(t){
+  if(TAB===t)return;
+  TAB=t;
+  document.body.dataset.tab=t;
+  document.querySelectorAll('#tabs button').forEach(b=>{
+    b.classList.toggle('on',b.dataset.tab===t);
+  });
+  keepAwake();
+  if(t==='map'){
+    stopCam();endStick();
+    mapEnter();
+  }else{
+    mapLeave();
+    camLast=performance.now();
+    camRun();
+  }
+}
+document.querySelectorAll('#tabs button').forEach(b=>{
+  b.addEventListener('click',()=>setTab(b.dataset.tab));
+});
+
+function mapApply(){
+  const cv=$('mapimg');
+  if(!cv.width)return;
+  const box=$('mapview').getBoundingClientRect();
+  const s=mapFit*mapZoom;
+  const w=cv.width*s,h=cv.height*s;
+  const ox=(box.width-w)/2+mapPanX;
+  const oy=(box.height-h)/2+mapPanY;
+  const st=$('mapstage');
+  st.style.width=cv.width+'px';
+  st.style.height=cv.height+'px';
+  st.style.transform='translate('+ox.toFixed(1)+'px,'+oy.toFixed(1)+'px) scale('+s.toFixed(4)+')';
+}
+function mapFitCalc(){
+  const cv=$('mapimg');
+  if(!cv.width)return;
+  const box=$('mapview').getBoundingClientRect();
+  /* 上面留 34px 给状态条、下面留 72px 给按钮，别让字压在图上 */
+  const fw=Math.max(60,box.width-16),fh=Math.max(60,box.height-106);
+  const f=Math.min(fw/cv.width,fh/cv.height);
+  mapFit=(isFinite(f)&&f>0)?f:1;
+}
+function mapReset(){mapZoom=1;mapPanX=0;mapPanY=0;mapFitCalc();mapApply();}
+
+function mapCoverage(){
+  const cv=$('mapimg');
+  if(!cv.width||!mapMeta)return;
+  let known=0,total=0;
+  try{
+    /* willReadFrequently：每 2s 要回读一次像素，不加的话 canvas 会走
+       GPU 后端，手机上每读一次都要同步一次显存，反而自掉帧。 */
+    const d=cv.getContext('2d',{willReadFrequently:true})
+      .getImageData(0,0,cv.width,cv.height).data;
+    for(let i=0;i<d.length;i+=4){
+      total++;
+      /* 服务端三态：unknown=(205,205,205)、free=(250)、occupied=(30,34,44)。
+         中间的 26..64 也画成灰，所以「不是 205 灰」就等于已知栅格。 */
+      if(!(d[i]===205&&d[i+1]===205&&d[i+2]===205))known++;
+    }
+  }catch(e){return;}
+  mapRatio=total?known/total:null;
+}
+
+function mapDrawRobot(){
+  const ov=$('mapov');
+  if(!ov.width)return;
+  const ctx=ov.getContext('2d');
+  ctx.clearRect(0,0,ov.width,ov.height);
+  const p=mapMeta&&mapMeta.robot;
+  if(!mapMeta||!mapMeta.has_map||!p)return;
+  /* PNG 可能被服务端按 scale 放大过，这里按 canvas/地图 的比例换算；
+     否则 scale=2 时车标会跑到左上角 1/4 处。 */
+  const k=(ov.width/(mapMeta.width||ov.width))||1;
+  const res=mapMeta.resolution||0.05;
+  const ox=mapMeta.origin_x||0,oy=mapMeta.origin_y||0;
+  const h=mapMeta.height||ov.height;
+  /* 与 map_render.cpp 的 world_to_px 一致：PNG 第 0 行在顶部，y 要翻转 */
+  const px=((p.x-ox)/res)*k;
+  const py=((h-1)-(p.y-oy)/res)*k;
+  const r=Math.max(6,0.22/res*k);
+  ctx.save();
+  ctx.translate(px,py);
+  ctx.rotate(-p.yaw_deg*Math.PI/180);
+  ctx.fillStyle='rgba(239,68,68,.95)';
+  ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#ffc83c';
+  ctx.beginPath();
+  ctx.moveTo(r*1.9,0);
+  ctx.lineTo(-r*0.5,r*0.95);
+  ctx.lineTo(-r*0.5,-r*0.95);
+  ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+
+function mapPaint(bmp){
+  const cv=$('mapimg'),ov=$('mapov');
+  const resized=(cv.width!==bmp.width||cv.height!==bmp.height);
+  if(resized){
+    cv.width=ov.width=bmp.width;
+    cv.height=ov.height=bmp.height;
+  }
+  cv.getContext('2d',{willReadFrequently:true}).drawImage(bmp,0,0);
+  if(resized)mapFitCalc();
+  mapApply();
+  mapCoverage();
+}
+
+function mapStatus(){
+  const m=mapMeta;
+  if(!m||!m.has_map){
+    $('cmSize').textContent='地图 —';
+  }else{
+    const res=m.resolution||0.05;
+    $('cmSize').textContent=(m.width*res).toFixed(1)+' × '+(m.height*res).toFixed(1)+' m';
+  }
+  /* 卡住检测：建图中位姿 8 秒没动就提示，人不带屏也能知道车停住了 */
+  const p=m&&m.robot;
+  if(S.mapping&&p){
+    const now=Date.now();
+    if(!lastPose||Math.hypot(p.x-lastPose.x,p.y-lastPose.y)>0.08){
+      lastPose={x:p.x,y:p.y};lastPoseAt=now;stuckFlag=false;
+    }else if(now-lastPoseAt>8000){
+      stuckFlag=true;
+    }
+  }else{
+    lastPose=null;stuckFlag=false;
+  }
+  const scan=$('cmScan');
+  if(stuckFlag){
+    scan.textContent='原地未动 · 可能卡住';
+    scan.className='chip warn';
+  }else{
+    if(!m||!m.has_map||mapRatio==null){
+      scan.textContent='已知 —';
+    }else{
+      const res=m.resolution||0.05;
+      const area=mapRatio*m.width*m.height*res*res;
+      scan.textContent='已知 '+area.toFixed(1)+' m² · '+Math.round(mapRatio*100)+'%';
+    }
+    scan.className='chip';
+  }
+  $('mbStart').disabled=!S.probe||S.mapping;
+  $('mbStop').disabled=!S.probe||!S.mapping;
+  $('mbSave').disabled=!S.probe||!m||!m.has_map;
+}
+
+async function sysPoll(){
+  if(TAB!=='map')return;
+  try{
+    const r=await fetch('/api/sys',{cache:'no-store'});
+    S.sys=await r.json();
+  }catch(e){S.sys=null;}
+  const y=S.sys,parts=[];
+  if(y&&y.mem_avail_mb!=null)parts.push('内存 '+y.mem_avail_mb+'/'+y.mem_total_mb+'M');
+  if(y&&y.load1!=null)parts.push('负载 '+y.load1.toFixed(1)+(y.cores?'/'+y.cores:''));
+  if(y&&y.temp_c!=null)parts.push(y.temp_c+'℃');
+  const el=$('cmSys');
+  el.textContent=parts.join(' · ')||'—';
+  let cls='chip';
+  if(y&&y.mem_avail_mb!=null&&y.mem_avail_mb<300)cls+=' danger';
+  else if(y&&y.load1!=null&&y.cores&&y.load1>y.cores*0.9)cls+=' warn';
+  el.className=cls;
+}
+
+async function mapPoll(){
+  if(TAB!=='map'||mapBusy)return;
+  mapBusy=true;
+  try{
+    const mr=await fetch('/probe/map/meta',{cache:'no-store'});
+    if(mr.ok)mapMeta=await mr.json();
+    if(mapMeta&&mapMeta.has_map&&mapMeta.width>0){
+      /* scale 跟着缩放级别走（见 mapScaleFor）：看全景时 2 就够，
+         双指放大看细节时再拉 3/4，不放大就不多花 CPU。 */
+      mapScale=mapScaleFor(mapZoom);
+      const resp=await fetch('/probe/map.png?scale='+mapScale+'&robot=0&t='+Date.now(),
+        {cache:'no-store'});
+      if(!resp.ok)throw new Error('HTTP '+resp.status);
+      const bmp=await createImageBitmap(await resp.blob());
+      const old=mapBmp;mapBmp=bmp;
+      mapPaint(bmp);
+      if(old&&old.close)old.close();
+      $('maptip').hidden=true;
+    }else{
+      $('maptip').hidden=false;
+      $('maptip').textContent='暂无地图';
+    }
+    mapDrawRobot();
+    mapStatus();
+  }catch(e){
+    $('maptip').hidden=false;
+    $('maptip').textContent='探针未连接';
+    mapStatus();
+  }finally{mapBusy=false;}
+}
+
+function mapEnter(){
+  mapReset();
+  mapPoll();sysPoll();
+  if(!mapTimer)mapTimer=setInterval(mapPoll,2000);
+  if(!mapSysTimer)mapSysTimer=setInterval(sysPoll,5000);
+}
+function mapLeave(){
+  if(mapTimer){clearInterval(mapTimer);mapTimer=0;}
+  if(mapSysTimer){clearInterval(mapSysTimer);mapSysTimer=0;}
+}
+
+/* ---- 手势：单指平移、双指缩放、双击复位 ---- */
+const mv=$('mapview');
+let mptrs=new Map(),mBase=null,lastTapAt=0;
+mv.addEventListener('pointerdown',e=>{
+  if(e.target.closest('#mapbar'))return;
+  e.preventDefault();
+  mptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  try{mv.setPointerCapture(e.pointerId);}catch(x){}
+  if(mptrs.size===1){
+    mBase={mode:'pan',x:e.clientX,y:e.clientY,px:mapPanX,py:mapPanY};
+  }else if(mptrs.size===2){
+    const a=[...mptrs.values()];
+    mBase={mode:'zoom',d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),
+      z:mapZoom,cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2,
+      px:mapPanX,py:mapPanY};
+  }
+});
+mv.addEventListener('pointermove',e=>{
+  if(!mptrs.has(e.pointerId)||!mBase)return;
+  mptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const box=mv.getBoundingClientRect();
+  if(mptrs.size===1&&mBase.mode==='pan'){
+    mapPanX=mBase.px+(e.clientX-mBase.x);
+    mapPanY=mBase.py+(e.clientY-mBase.y);
+    mapApply();
+  }else if(mptrs.size===2&&mBase.mode==='zoom'){
+    const a=[...mptrs.values()];
+    const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+    if(!mBase.d||!d)return;
+    const nz=Math.max(0.6,Math.min(8,mBase.z*(d/mBase.d)));
+    const k=nz/mBase.z;
+    /* 以捏合中心为锚点：缩放前后手指下的那个地图点保持不动 */
+    const mx=mBase.cx-box.left-box.width/2;
+    const my=mBase.cy-box.top-box.height/2;
+    mapZoom=nz;
+    mapPanX=mx-(mx-mBase.px)*k;
+    mapPanY=my-(my-mBase.py)*k;
+    mapApply();
+  }
+});
+['pointerup','pointercancel'].forEach(ev=>mv.addEventListener(ev,e=>{
+  const st=mBase;
+  mptrs.delete(e.pointerId);
+  if(mptrs.size===0){
+    mBase=null;
+    /* 只有几乎没动的单击才算双击复位的一半；拖动或缩放后抬手不算 */
+    const moved=!(st&&st.mode==='pan'&&e.clientX!==undefined)
+      ||Math.hypot((e.clientX||0)-st.x,(e.clientY||0)-st.y)>10;
+    const now=Date.now();
+    if(!moved&&now-lastTapAt<320){mapReset();lastTapAt=0;}
+    else lastTapAt=moved?0:now;
+    /* 缩放级别跨阈值就重拉一张更清晰的，不等下一次 2s 轮询 */
+    const want=mapScaleFor(mapZoom);
+    if(want!==mapScale){mapScale=want;mapPoll();}
+  }else if(mptrs.size===1){
+    const a=[...mptrs.values()][0];
+    mBase={mode:'pan',x:a.x,y:a.y,px:mapPanX,py:mapPanY};
+  }
+}));
+$('mbFit').addEventListener('click',mapReset);
+window.addEventListener('resize',()=>{
+  if(TAB==='map'){mapFitCalc();mapApply();}
+});
+
+/* ---- 建图控制 ---- */
+$('mbStart').addEventListener('click',async()=>{
+  if(!confirm('开始建图会先停掉整机栈，再拉起 slam_toolbox 自主探索（车会自己开动）。确认场地无障碍、急停在手？'))return;
+  const j=await post('/probe/mapping/start',{
+    backend:'slam_toolbox',use_task:true,task_mode:'waypoint',
+    explore:true,restore_stack:true});
+  toast(j.message||(j.ok?'已开始建图':'启动失败'),6000);
+  pollModules();mapPoll();
+});
+$('mbStop').addEventListener('click',async()=>{
+  if(!confirm('停止建图？会按设置恢复整机栈。'))return;
+  const j=await post('/probe/mapping/stop',{restore_stack:true});
+  toast(j.message||(j.ok?'已停止':'停止失败'),6000);
+  pollModules();mapPoll();
+});
+$('mbSave').addEventListener('click',async()=>{
+  const d=new Date(),p2=n=>String(n).padStart(2,'0');
+  const def='room_'+p2(d.getMonth()+1)+p2(d.getDate())+'_'+p2(d.getHours())+p2(d.getMinutes());
+  const n=(prompt('地图名字',def)||'').trim();
+  if(!n)return;
+  const j=await post('/probe/map/save',{name:n});
+  toast(j.message||(j.ok?'已保存':'保存失败'),6000);
+});
+
+/* ---------------- 全屏 / 常亮 / 失焦保护 ---------------- */
+$('fsBtn').addEventListener('click',()=>{
+  const el=document.documentElement;
+  if(document.fullscreenElement){
+    if(document.exitFullscreen)document.exitFullscreen();
+  }else if(el.requestFullscreen){
+    el.requestFullscreen().catch(()=>{});
+  }
+});
+if(!document.documentElement.requestFullscreen)$('fsBtn').hidden=true;
+
+let wake=null;
+async function keepAwake(){
+  try{
+    if(!('wakeLock' in navigator)||document.hidden||wake)return;
+    wake=await navigator.wakeLock.request('screen');
+    wake.addEventListener('release',()=>{wake=null;});
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{
+  /* 切后台必须松手：iOS/Android 都可能不再补发 pointerup */
+  if(document.hidden){endStick();}
+  else{
+    keepAwake();poll();pollModules();
+    /* 回前台补一帧地图：后台时定时器会被节流，回来别让图停在旧状态 */
+    if(TAB==='map')mapPoll();
+  }
+});
+window.addEventListener('blur',()=>{endStick();});
+window.addEventListener('pagehide',()=>{tele(0,0);});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>e.preventDefault());
+
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  navigator.serviceWorker.register('/m/sw.js',{scope:'/m'}).catch(()=>{});
+}
+
+/* ---------------- 启动 ---------------- */
+paintBar();paintChips();paintEstop();paintGate();
+poll();pollModules();camRun();
+setInterval(poll,500);
+setInterval(pollModules,3000);
+</script></body></html>
+"""
+
+
+MANIFEST = """{
+ "id": "/m",
+ "name": "Cerberus 遥控",
+ "short_name": "Cerberus",
+ "description": "单屏遥控：视频、摇杆、急停、起栈",
+ "start_url": "/m",
+ "scope": "/",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#0a0c11",
+ "theme_color": "#0a0c11",
+ "icons": [
+  {"src": "/m/icon.svg", "sizes": "any", "type": "image/svg+xml",
+   "purpose": "any maskable"}
+ ]
+}
+"""
+
+# Service Worker 只缓存页面外壳，接口一律走网络；离线打开时至少能看到
+# "离线"而不是浏览器错误页。HTTPS 下才注册（见页面里的判断）。
+SW_JS = """const CACHE = 'cerberus-m-1';
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET') return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/probe')) return;
+  const shell = ['/m', '/m.webmanifest', '/m/icon.svg'];
+  if (shell.indexOf(url.pathname) < 0) return;
+  e.respondWith(
+    fetch(e.request)
+      .then((r) => {
+        const copy = r.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        return r;
+      })
+      .catch(() => caches.match(e.request))
+  );
+});
+"""
+
+ICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+<rect width="192" height="192" rx="42" fill="#0a0c11"/>
+<circle cx="96" cy="100" r="54" fill="none" stroke="#4c8dff" stroke-width="7"/>
+<path d="M121 82a26 26 0 1 0 0 36" fill="none" stroke="#e6e9ef"
+ stroke-width="12" stroke-linecap="round"/>
+<circle cx="147" cy="50" r="13" fill="#3fb950"/>
+</svg>
+"""
+
+
 class Handler(BaseHTTPRequestHandler):
     bridge = None
     probe_base = 'http://127.0.0.1:8095'
@@ -2429,6 +3619,47 @@ class Handler(BaseHTTPRequestHandler):
             self._send(502, json.dumps(
                 {'ok': False, 'message': '建图探针未连接：%s' % exc}))
 
+    def _proxy_video(self):
+        """同源反代 MJPEG：面板 /cam -> 本机 cam_server:8090/stream。
+
+        手机用 `tailscale serve` 走 HTTPS 装 PWA 时，https 页面直接 fetch
+        http://…:8090 会被浏览器当混合内容拦掉（表现就是永远黑屏）。
+        经面板反代后 http / https、局域网 / 4G 都只有一个端口。
+        """
+        parts = self.path.split('?', 1)
+        url = 'http://127.0.0.1:8090/stream' + (
+            '?' + parts[1] if len(parts) > 1 else '')
+        try:
+            upstream = urllib.request.urlopen(url, timeout=10)
+        except Exception as exc:        # noqa: BLE001
+            self._send(502, json.dumps(
+                {'ok': False, 'message': '视频服务未连接：%s' % exc}))
+            return
+        self.send_response(200)
+        self.send_header('Content-Type', upstream.headers.get(
+            'Content-Type', 'multipart/x-mixed-replace; boundary=ffmpeg'))
+        self.send_header('Cache-Control', 'no-store')
+        # 不定长流：靠关闭连接表示结束，不能让 HTTP/1.1 复用
+        self.send_header('Connection', 'close')
+        self.end_headers()
+        self.close_connection = True
+        try:
+            while True:
+                # 必须用 read1：read(n) 会一直等到凑满 n 字节或连接关闭，
+                # 小帧流（一帧 20KB）会被压到十几秒才吐出去，前端就是黑屏。
+                chunk = upstream.read1(65536)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        finally:
+            try:
+                upstream.close()
+            except Exception:           # noqa: BLE001
+                pass
+
     def _send(self, code, body, ctype='application/json'):
         data = body.encode('utf-8') if isinstance(body, str) else body
         self.send_response(code)
@@ -2443,12 +3674,24 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path in ('/', '/index.html'):
             self._send(200, PAGE, 'text/html')
+        elif self.path in ('/m', '/m/', '/m/index.html'):
+            self._send(200, MOBILE_PAGE, 'text/html')
+        elif self.path in ('/m.webmanifest', '/m/manifest.webmanifest'):
+            self._send(200, MANIFEST, 'application/manifest+json')
+        elif self.path == '/m/sw.js':
+            self._send(200, SW_JS, 'application/javascript')
+        elif self.path == '/m/icon.svg':
+            self._send(200, ICON_SVG, 'image/svg+xml')
+        elif self.path.startswith('/cam'):
+            self._proxy_video()
         elif self.path.startswith('/api/state'):
             with STATE_LOCK:
                 snapshot = json.loads(json.dumps(STATE, default=str))
             # 位姿由面板侧代取（见 probe_pose 注释），取不到就是 None
             snapshot['pose'] = probe_pose(self.probe_base)
             self._send(200, json.dumps(snapshot))
+        elif self.path.startswith('/api/sys'):
+            self._send(200, json.dumps(sys_snapshot()))
         elif self.path.startswith('/probe'):
             self._proxy('GET')
         else:
