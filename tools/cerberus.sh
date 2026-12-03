@@ -31,8 +31,36 @@ BUILD=$ROOT/build              # 全部编译产物（可随时删）
 NATIVE=$BUILD/native           # x86 编译工作区
 CROSS=$BUILD/cross             # aarch64 编译工作区
 TOOLCHAIN=$ROOT/tools/aarch64-toolchain.cmake
-SHERPA_X86=/usr/local/lib/python3.10/dist-packages/sherpa_onnx
-SHERPA_ARM=$SYSROOT/root/.local/lib/python3.10/site-packages/sherpa_onnx
+
+# ---- sherpa_onnx 路径（语音包依赖）----
+# 不要写死 python3.10：换 Python 版本 / 用 venv / conda 都会失效。
+# 优先级：环境变量 SHERPA_ROOT_X86 > sherpa_onnx 自带查找 > 常见 dist-packages 扫描
+# 找不到时不报错（只影响 cerberus_voice_cpp），交给 CMake 决定。
+detect_sherpa_x86() {
+  if [ -n "${SHERPA_ROOT_X86:-}" ]; then
+    echo "$SHERPA_ROOT_X86"; return
+  fi
+  local p
+  for p in $(python3 -c 'import sherpa_onnx,os;print(os.path.dirname(sherpa_onnx.__file__))' 2>/dev/null) \
+           /usr/local/lib/python3.*/dist-packages/sherpa_onnx \
+           /usr/lib/python3/dist-packages/sherpa_onnx \
+           "$HOME"/.local/lib/python3.*/site-packages/sherpa_onnx; do
+    [ -d "$p" ] || continue
+    echo "$p"; return
+  done
+  echo ""
+}
+SHERPA_X86="$(detect_sherpa_x86)"
+# 板端 sysroot 内的路径同样按 python3.* 通配，不锁定小版本
+SHERPA_ARM=""
+if [ -n "${SHERPA_ROOT_ARM:-}" ]; then
+  SHERPA_ARM="$SHERPA_ROOT_ARM"
+else
+  for p in "$SYSROOT"/root/.local/lib/python3.*/site-packages/sherpa_onnx \
+           "$SYSROOT"/usr/lib/python3/dist-packages/sherpa_onnx; do
+    [ -d "$p" ] && { SHERPA_ARM="$p"; break; }
+  done
+fi
 export ROS_DOMAIN_ID=99
 
 # ---- 板子配置（每人不同，不进仓库）----
@@ -75,9 +103,20 @@ fi
 compute_prefix_path() {
   LOCAL_PREFIXES=""
   for d in "$CROSS"/install/*/; do
-    [ -d "$d" ] && LOCAL_PREFIXES="$LOCAL_PREFIXES${d};"
+    [ -d "$d" ] || continue
+    # 去掉每个条目末尾的 /，拼接时才不会出现 //；末项后面不留 ;，
+    # 避免 PREFIX_PATH 以分隔符结尾（CMake 能容忍，但空条目会出现在
+    # 列表里，export 到环境变量后也容易误导排查）。
+    d="${d%/}"
+    LOCAL_PREFIXES="${LOCAL_PREFIXES:+$LOCAL_PREFIXES;}$d"
   done
-  PREFIX_PATH="$SYSROOT/opt/ros/humble;$SYSROOT/root/ros2_ws/install/cerberus_msgs;$SYSROOT/usr;$SYSROOT/usr/share;${LOCAL_PREFIXES}"
+  PREFIX_PATH="$SYSROOT/opt/ros/humble;$SYSROOT/root/ros2_ws/install/cerberus_msgs;$SYSROOT/usr;$SYSROOT/usr/share"
+  # 注意：不能写成 `[ -n "$LOCAL_PREFIXES" ] && PREFIX_PATH=...`。
+  # 在 set -e 下，条件为假时整条语句返回 1，脚本会当作错误直接退出
+  # （表现为 cerberus cross 从零构建时静默 exit 1、无任何输出）。
+  if [ -n "$LOCAL_PREFIXES" ]; then
+    PREFIX_PATH="$PREFIX_PATH;$LOCAL_PREFIXES"
+  fi
 }
 
 # 构建树懒创建：colcon 需要 <build树>/src 指向源码目录。
@@ -209,9 +248,13 @@ build)
   # 全量时不加 --packages-select，让 colcon 按 package.xml 依赖顺序自己排
   # （vision 依赖 astra_camera_msgs / astra_camera，手写顺序会失败）
   if [ $# -eq 0 ]; then SEL=""; else SEL="--packages-up-to $PKGS"; fi
+  SHERPA_ARGS=()
+  # 不能写 `[ -n "$SHERPA_X86" ] && SHERPA_ARGS=...`：set -e 下条件为假
+  # 会让整句返回 1 而直接退出脚本。
+  if [ -n "$SHERPA_X86" ]; then SHERPA_ARGS=(-DSHERPA_ROOT="$SHERPA_X86"); fi
   run_colcon "$NATIVE/log/latest_build.log" build $SEL \
     --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
-                 -DSHERPA_ROOT=$SHERPA_X86 \
+                 "${SHERPA_ARGS[@]}" \
     --event-handlers console_direct-
   ;;
 
@@ -227,11 +270,13 @@ cross)
   # 指定包：用 --packages-up-to，把它的依赖一起编（astra_camera 依赖
   # astra_camera_msgs，vision 依赖 astra_camera，只 select 一个必然失败）
   if [ $# -eq 0 ]; then SEL=""; else SEL="--packages-up-to $PKGS"; fi
+  SHERPA_ARGS=()
+  if [ -n "$SHERPA_ARM" ]; then SHERPA_ARGS=(-DSHERPA_ROOT="$SHERPA_ARM"); fi
   time run_colcon "$CROSS/log/latest_build.log" build $SEL \
     --cmake-args \
       -DCMAKE_TOOLCHAIN_FILE=$TOOLCHAIN \
       -DCMAKE_PREFIX_PATH="$PREFIX_PATH" \
-      -DSHERPA_ROOT=$SHERPA_ARM \
+      "${SHERPA_ARGS[@]}" \
       -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
   # 汇总 compile_commands.json 到 build/ 根：clangd 的 --compile-commands-dir
   # 只接受单一路径，而 colcon 会按包分散写。合并后编辑器才能全仓跳转。
@@ -250,16 +295,25 @@ if out:
     print(f"    合并 compile_commands.json: {len(out)} 个编译单元")
 PYEOF
 
-  # 剥掉 RUNPATH 里的 sysroot 前缀
+  # 剥掉 RUNPATH 里的 sysroot 前缀。
+  # 每次编译都会跑，所以只在真的改了才打印，避免刷屏噪音。
+  # 用一次 find 收集候选文件（-executable 已经排除普通文件），
+  # patchelf 对每个文件各 fork 一次是必要的（没有批量接口），
+  # 但候选集合通常只有几十个，代价可忽略。
+  fixed_n=0
   while IFS= read -r f; do
     rp=$(patchelf --print-rpath "$f" 2>/dev/null || true)
     case "$rp" in
-      *$SYSROOT*)
-        patchelf --set-rpath "${rp//$SYSROOT/}" "$f"
-        echo "    修正 rpath: $(basename $f)"
+      *"$SYSROOT"*)
+        patchelf --set-rpath "${rp//"$SYSROOT"/}" "$f" 2>/dev/null || continue
+        fixed_n=$((fixed_n + 1))
+        echo "    修正 rpath: $(basename "$f")"
         ;;
     esac
   done < <(find "$CROSS/install" -path "*/lib/*" -type f -executable 2>/dev/null)
+  if [ "$fixed_n" -gt 0 ]; then
+    echo "    共修正 $fixed_n 个可执行文件的 rpath"
+  fi
   ;;
 
 deploy)
@@ -294,7 +348,9 @@ install)
     d="$p/lib/$p"
     [ -d "$d" ] || continue
     for f in "$d"/*; do
-      [ -f "$f" ] && BINS="$BINS $p:$(basename $f)"
+      if [ -f "$f" ]; then
+        BINS="$BINS $p:$(basename $f)"
+      fi
     done
   done
   # 用专用暂存目录，不要往板子 /tmp 根上撒文件：
@@ -401,6 +457,19 @@ doctor)
   command -v patchelf >/dev/null && ok "patchelf" || bad "patchelf 缺失"
   command -v clangd-14 >/dev/null && ok "clangd-14" || bad "clangd 缺失"
   [ -f /opt/ros/humble/setup.bash ] && ok "ROS 2 Humble" || bad "ROS Humble 缺失"
+  # sherpa_onnx 只被 cerberus_voice_cpp 用到，缺了不影响其它包
+  if [ -n "$SHERPA_X86" ]; then
+    ok "sherpa_onnx(x86) $SHERPA_X86"
+  else
+    echo "  · sherpa_onnx(x86) 未找到，cerberus_voice_cpp 的 x86 编译会失败"
+    echo "    可用 SHERPA_ROOT_X86=/path 指定"
+  fi
+  if [ -n "$SHERPA_ARM" ]; then
+    ok "sherpa_onnx(arm) $SHERPA_ARM"
+  else
+    echo "  · sherpa_onnx(arm) 未找到，交叉编译 cerberus_voice_cpp 会失败"
+    echo "    可用 SHERPA_ROOT_ARM=/path 指定"
+  fi
 
   echo ""
   echo "[板子]"
@@ -442,8 +511,11 @@ board)
       echo "  配置文件(优先): $BOARD_CONF_LOCAL"
       echo "  配置文件(兜底): $BOARD_CONF_USER"
       src="(未配置)"
-      [ -f "$BOARD_CONF_LOCAL" ] && src="$BOARD_CONF_LOCAL"
-      [ ! -f "$BOARD_CONF_LOCAL" ] && [ -f "$BOARD_CONF_USER" ] && src="$BOARD_CONF_USER"
+      if [ -f "$BOARD_CONF_LOCAL" ]; then
+        src="$BOARD_CONF_LOCAL"
+      elif [ -f "$BOARD_CONF_USER" ]; then
+        src="$BOARD_CONF_USER"
+      fi
       echo "  读取自: $src"
       echo "  BOARD_HOST: ${BOARD_HOST:-(未设置)}"
       echo "  实际使用: $BOARD"
