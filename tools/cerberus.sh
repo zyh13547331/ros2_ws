@@ -177,12 +177,19 @@ run_colcon() {
   # colcon 自己会建 log/，但首次运行（或 log 已被 clean）时父目录可能不存在，
   # 重定向会先于 colcon 执行而失败。这里先确保目录存在。
   mkdir -p "$(dirname "$log")"
+  # 只保留最近 10 份构建日志，避免长期使用后 build/*/log 膨胀。
+  # 必须 || true：没有旧日志时 ls 返回非 0，配合 set -e/pipefail 会终止脚本。
+  { ls -1t "$(dirname "$log")"/build-*.log 2>/dev/null \
+      | tail -n +11 | xargs -r rm -f ; } || true
   colcon "$@" >"$log" 2>&1 || rc=$?
   grep -E "Finished|Failed|error:|Error|Summary|not found" "$log" | head -60 || true
   # 没筛到任何关键行时，把日志末尾打出来，避免"静默无输出"
   if ! grep -qE "Summary|Failed|error:|Error|not found" "$log" 2>/dev/null; then
     echo "    （未匹配到关键行，日志末尾）"
     tail -20 "$log" 2>/dev/null | sed 's/^/    /' || echo "    （日志为空）"
+  fi
+  if [ "$rc" -ne 0 ]; then
+    echo "    完整日志: $log"
   fi
   return $rc
 }
@@ -252,7 +259,7 @@ build)
   # 不能写 `[ -n "$SHERPA_X86" ] && SHERPA_ARGS=...`：set -e 下条件为假
   # 会让整句返回 1 而直接退出脚本。
   if [ -n "$SHERPA_X86" ]; then SHERPA_ARGS=(-DSHERPA_ROOT="$SHERPA_X86"); fi
-  run_colcon "$NATIVE/log/latest_build.log" build $SEL \
+  run_colcon "$NATIVE/log/build-$(date +%Y%m%d-%H%M%S)-$$.log" build $SEL \
     --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
                  "${SHERPA_ARGS[@]}" \
     --event-handlers console_direct-
@@ -272,7 +279,7 @@ cross)
   if [ $# -eq 0 ]; then SEL=""; else SEL="--packages-up-to $PKGS"; fi
   SHERPA_ARGS=()
   if [ -n "$SHERPA_ARM" ]; then SHERPA_ARGS=(-DSHERPA_ROOT="$SHERPA_ARM"); fi
-  time run_colcon "$CROSS/log/latest_build.log" build $SEL \
+  time run_colcon "$CROSS/log/build-$(date +%Y%m%d-%H%M%S)-$$.log" build $SEL \
     --cmake-args \
       -DCMAKE_TOOLCHAIN_FILE=$TOOLCHAIN \
       -DCMAKE_PREFIX_PATH="$PREFIX_PATH" \
@@ -363,44 +370,51 @@ install)
       | ssh $BOARD "tar xzf - --no-same-owner -C $STAGE_DIR"
     echo "    $bin"
   done
-  ssh $BOARD "
-    set -e
-    systemctl stop cerberus-stack || true
-    mkdir -p $BOARD_WS/.xbuild-backup
-    find $STAGE_DIR -maxdepth 1 -type f | while read -r f; do
-      b=\$(basename \"\$f\")
-      dst=\$(ls -d $BOARD_WS/install/*/lib/*/\"\$b\" 2>/dev/null | head -1)
-      [ -z \"\$dst\" ] && continue
-      cp -f \"\$(readlink -f \"\$dst\")\" $BOARD_WS/.xbuild-backup/\"\$b\" 2>/dev/null || true
-      cp -f \"\$f\" \"\$(readlink -f \"\$dst\")\"
-      chmod +x \"\$(readlink -f \"\$dst\")\"
-      printf '    替换 %s\n' \"\$b\"
-    done
-    rm -rf $STAGE_DIR
-    systemctl start cerberus-stack
-    sleep 10
-    echo \"    栈: \$(systemctl is-active cerberus-stack)\"
-  "
+  # 板端替换脚本改用 heredoc 传输，避免把整段脚本塞进双引号里做多层转义
+  # （原来 \$ 与 \" 混排，几乎无法阅读和修改）。
+  # heredoc 用 'EOF' 引号包住 → 内容原样发送，本地不做任何变量展开；
+  # 需要本地展开的 BOARD_WS / STAGE_DIR 通过参数传给板端。
+  ssh $BOARD 'bash -s' -- "$BOARD_WS" "$STAGE_DIR" <<'REMOTE_EOF'
+set -e
+BOARD_WS="$1"
+STAGE_DIR="$2"
+systemctl stop cerberus-stack || true
+mkdir -p "$BOARD_WS/.xbuild-backup"
+find "$STAGE_DIR" -maxdepth 1 -type f | while read -r f; do
+  b=$(basename "$f")
+  dst=$(ls -d "$BOARD_WS"/install/*/lib/*/"$b" 2>/dev/null | head -1)
+  [ -z "$dst" ] && continue
+  real=$(readlink -f "$dst")
+  cp -f "$real" "$BOARD_WS/.xbuild-backup/$b" 2>/dev/null || true
+  cp -f "$f" "$real"
+  chmod +x "$real"
+  printf '    替换 %s\n' "$b"
+done
+rm -rf "$STAGE_DIR"
+systemctl start cerberus-stack
+sleep 10
+echo "    栈: $(systemctl is-active cerberus-stack)"
+REMOTE_EOF
   ;;
 
 status)
   # 检查板端服务。注意 web_video_server(8090) 由 web_video:=true 决定，
   # 默认可能没起；此时 curl 返回 000，要区分"端口没监听"和"服务出错"。
-  ssh $BOARD '
-    echo "栈:   $(systemctl is-active cerberus-stack)"
-    echo "节点: $(source /opt/ros/humble/setup.bash 2>/dev/null; timeout 15 ros2 node list 2>/dev/null | wc -l)"
-    probe_http=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://127.0.0.1:8095/status)
-    printf "probe: %s\n" "$probe_http"
-    # 8090：先看端口有没有监听，再区分未启用 / 已启用但异常
-    if ss -tln 2>/dev/null | grep -q ":8090 "; then
-      video_http=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://127.0.0.1:8090/health)
-      printf "video: %s\n" "$video_http"
-    else
-      printf "video: 未监听（web_video_server 未启动，launch 加 web_video:=true 可开）\n"
-    fi
-    panel_http=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://127.0.0.1:8080/)
-    printf "panel: %s\n" "$panel_http"
-  '
+  ssh $BOARD 'bash -s' <<'REMOTE_EOF'
+echo "栈:   $(systemctl is-active cerberus-stack)"
+echo "节点: $(source /opt/ros/humble/setup.bash 2>/dev/null; timeout 15 ros2 node list 2>/dev/null | wc -l)"
+probe_http=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://127.0.0.1:8095/status)
+printf "probe: %s\n" "$probe_http"
+# 8090：先看端口有没有监听，再区分未启用 / 已启用但异常
+if ss -tln 2>/dev/null | grep -q ":8090 "; then
+  video_http=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://127.0.0.1:8090/health)
+  printf "video: %s\n" "$video_http"
+else
+  printf "video: 未监听（web_video_server 未启动，launch 加 web_video:=true 可开）\n"
+fi
+panel_http=$(curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://127.0.0.1:8080/)
+printf "panel: %s\n" "$panel_http"
+REMOTE_EOF
   ;;
 
 size)
@@ -628,6 +642,16 @@ bootstrap)
     printf "  连通性: "
     if ssh -o BatchMode=yes -o ConnectTimeout=8 "$BOARD" true 2>/dev/null; then
       echo "通"
+      # 板端工作区路径必须存在，否则 sync/push/install 都会失败
+      if ssh -o BatchMode=yes "$BOARD" "test -d $BOARD_WS/src" 2>/dev/null; then
+        echo "  ✓ 板端工作区 $BOARD_WS/src"
+      elif ssh -o BatchMode=yes "$BOARD" "test -d $BOARD_WS" 2>/dev/null; then
+        echo "  ! 板端 $BOARD_WS 存在但没有 src/（ROS 工作区还没建？）"
+      else
+        echo "  ! 板端 $BOARD_WS 不存在"
+        echo "    若板端工作区在别处，在 tools/board.env 里设置："
+        echo "      BOARD_WS=/your/ws"
+      fi
     else
       echo "不通"
       echo "    若没配免密: ssh-copy-id $BOARD"
