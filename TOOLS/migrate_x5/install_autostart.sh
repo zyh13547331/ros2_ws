@@ -77,9 +77,12 @@ ExecStart=/bin/bash -lc "source /opt/ros/humble/setup.bash && source /opt/tros/h
 # 下游节点自己会 respawn，这里只在 launch 整体退出时兜底重启
 Restart=on-failure
 RestartSec=15
-TimeoutStopSec=25
-# 停机时先 TERM 整组，超时再 KILL，避免串口被残留进程占住
-KillMode=mixed
+# 10s 足够 ros2 launch 优雅关节点；拖到 25s 时用户在网页上等得以为没反应
+TimeoutStopSec=10
+# 必须是 control-group：mixed 只把 SIGTERM 发给主进程（bash -> ros2 launch），
+# 雷达/相机要等 launch 转发或超时被 SIGKILL，所以「停止整机」后雷达还在转。
+# control-group 让整组立刻收到 SIGTERM，停得快也干净。
+KillMode=control-group
 StandardOutput=append:$LOG_DIR/stack.log
 StandardError=append:$LOG_DIR/stack.log
 

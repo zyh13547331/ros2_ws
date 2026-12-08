@@ -2447,6 +2447,8 @@ MOBILE_PAGE = """<!doctype html>
  #dot{width:10px;height:10px;border-radius:50%;background:var(--bad);
   box-shadow:0 0 8px currentColor;flex:none;transition:background .2s}
  #dot.ok{background:var(--ok)}
+ /* MQTT 通但整机没起：命令发得出去没人收，紫黄而不是绿 */
+ #dot.warn{background:var(--warn)}
  #conn{font-size:13px;color:var(--dim)}
  .pill{font:12px/1 ui-monospace,monospace;color:var(--dim);padding:4px 9px;
   border:1px solid var(--line);border-radius:20px;background:var(--card);white-space:nowrap}
@@ -2754,7 +2756,7 @@ const SPEEDS={slow:[0.10,0.45],mid:[0.18,0.70],fast:[0.26,0.85]};
 const GEAR_NAME={slow:'慢',mid:'中',fast:'快'};
 const S={mqtt:false,stack:false,stackKnown:false,probe:true,mapping:false,
          estopRemote:false,estopLocal:false,mode:'',rtt:0,radar:null,batt:null,
-         sys:null};
+         sys:null,acks:[]};
 let TAB='drive';
 /* 建图是手动还是自主：探针不回报这个，记在本地，刷新后仍能浮出摇杆 */
 let mapManual=localStorage.getItem('cerb.mm')==='1';
@@ -2782,11 +2784,42 @@ async function post(path,body){
   if(!j.ok&&j.message)toast(j.message,5000);
   return j;
 }
+/* MQTT publish 成功只代表“发出去了”。栈没起、被急停拦住、参数不合法时
+   它照样返回 ok，所以关键命令必须等车端回执才算数。 */
+function waitAck(msgId,ms){
+  return new Promise(res=>{
+    if(!msgId)return res(null);
+    const t0=Date.now();
+    const iv=setInterval(()=>{
+      const hit=(S.acks||[]).find(a=>a.msg_id===msgId);
+      if(hit){clearInterval(iv);res(hit);return;}
+      if(Date.now()-t0>(ms||2600)){clearInterval(iv);res(null);}
+    },250);
+  });
+}
+async function cmd(ctype,payload,opts){
+  const j=await post('/api/command',{command_type:ctype,payload:payload||{}});
+  if(!j.ok)return j;
+  if(opts&&opts.noAck)return j;
+  const a=await waitAck(j.msg_id,2600);
+  if(!a){
+    toast('未收到车端确认：'+ctype+
+      (S.stackKnown&&!S.stack?'（整机未启动）':''),6000);
+  }else if(a.ok===false){
+    toast((a.message||'车端拒绝')+(a.code?(' ['+a.code+']'):''),7000);
+  }else if(opts&&opts.okMsg){
+    toast(opts.okMsg,3000);
+  }
+  return j;
+}
 
 /* ---------------- 顶栏 / 状态 ---------------- */
 function paintBar(){
-  $('dot').className=S.mqtt?'ok':'';
-  $('conn').textContent=S.mqtt?'在线':'离线';
+  /* 只连上 broker 不算「在线」：整机栈停了以后命令仍然发得出去，但没有
+     任何节点消费它，绿点会把“按了没反应”变成完全无声的欺骗。 */
+  const stackDown=S.stackKnown&&!S.stack;
+  $('dot').className=!S.mqtt?'':(stackDown?'warn':'ok');
+  $('conn').textContent=!S.mqtt?'离线':(stackDown?'整机已停':'在线');
   $('mode').textContent=LABEL[S.mode]||S.mode||'—';
   $('rtt').textContent=S.rtt>0?(S.rtt+' ms'):'—';
 }
@@ -2841,6 +2874,7 @@ async function poll(){
     const s=await r.json();
     S.rtt=Math.round(performance.now()-t0);
     S.mqtt=!!s.connected;
+    S.acks=s.acks||[];
     const t=s.telemetry||{};
     S.mode=(t.mode||'').trim();
     const sen=t.sensors||{};
@@ -3004,15 +3038,26 @@ let holdTimer=0;
 async function doEstop(){
   await teleStop();
   S.estopLocal=true;paintEstop();paintGate();
-  const j=await post('/api/command',{command_type:'safety.estop'});
-  if(!j.ok)S.estopLocal=false;
-  paintEstop();paintGate();
+  /* 不等回执就先把 UI 切到"已急停"（安全优先，不能卡），但车端没确认
+     必须回滚——否则按钮写着"急停锁存"而车根本没收到，是最坏的一种谎。 */
+  post('/api/command',{command_type:'safety.estop'}).then(async j=>{
+    if(!j.ok){S.estopLocal=false;paintEstop();paintGate();return;}
+    const a=await waitAck(j.msg_id,2600);
+    if(!a||a.ok===false){
+      S.estopLocal=false;paintEstop();paintGate();
+      toast(a?(a.message||'车端拒绝急停'):
+        ('急停未得到车端确认'+
+         (S.stackKnown&&!S.stack?'（整机未启动，请用车上物理急停）':'')),8000);
+    }
+  });
   if(navigator.vibrate)navigator.vibrate([40,50,40]);
 }
 async function clearEstop(){
   S.estopLocal=false;
-  const j=await post('/api/command',{command_type:'safety.clear_estop'});
-  if(j.ok)toast(S.estopRemote?'已发送解除；若仍显示急停，请检查车上物理急停按钮':'已解除急停',5000);
+  const j=await cmd('safety.clear_estop',{},{okMsg:'已解除急停'});
+  if(j.ok&&S.estopRemote){
+    toast('解除命令已下发；若仍显示急停，请检查车上物理急停按钮',5000);
+  }
   paintEstop();paintGate();
 }
 /* 驾驶页和建图页各有一个急停（手动建图时右手边不能没有急停） */
@@ -3091,36 +3136,41 @@ document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',asyn
   if(!stackUp()){toast('整机未启动');return;}
   if(estopLocked()&&m!=='estop'){toast('先解除急停');return;}
   const j=(m==='follow')
-    ?await post('/api/command',{command_type:'follow.start'})
-    :await post('/api/command',{command_type:'mode.set',payload:{mode:m}});
+    ?await cmd('follow.start',{},{okMsg:'已切换：跟随'})
+    :await cmd('mode.set',{mode:m},{okMsg:'已切换：'+(LABEL[m]||m)});
   if(j.ok){
     S.mode=m;paintBar();closeSheet();
-    toast('已切换：'+(LABEL[m]||m),2000);
   }
 }));
 $('goBtn').addEventListener('click',async()=>{
   const x=parseFloat($('gx').value),y=parseFloat($('gy').value);
   const yaw=parseFloat($('gyaw').value||'0');
   if(!isFinite(x)||!isFinite(y)){toast('x / y 要填数字');return;}
-  const j=await post('/api/command',{command_type:'nav.goto_indoor',
-    payload:{x:x,y:y,yaw_deg:yaw,frame_id:'map'}});
-  if(j.ok){toast('目标已下发',2500);closeSheet();}
+  const j=await cmd('nav.goto_indoor',
+    {x:x,y:y,yaw_deg:yaw,frame_id:'map'},{okMsg:'目标已下发'});
+  if(j.ok)closeSheet();
 });
-$('cancelBtn').addEventListener('click',()=>{post('/api/command',{command_type:'nav.cancel'});});
+$('cancelBtn').addEventListener('click',()=>{cmd('nav.cancel',{},{okMsg:'已取消导航'});});
 $('sayBtn').addEventListener('click',async()=>{
   const ta=$('say'),t=(ta.value||'').trim();
   if(!t)return;
-  const j=await post('/api/command',{command_type:'voice.say',payload:{text:t}});
+  const j=await cmd('voice.say',{text:t},{noAck:true});
   if(j.ok){ta.value='';toast('已播报',2000);}
 });
 $('sayClear').addEventListener('click',()=>{$('say').value='';});
 $('stopStackBtn').addEventListener('click',async()=>{
   if(!confirm('先急停，再停止整机栈。停止后遥控不可用，继续？'))return;
-  await post('/api/command',{command_type:'safety.estop'});
-  await new Promise(r=>setTimeout(r,600));
+  const b=$('stopStackBtn'),old=b.textContent;
+  b.disabled=true;b.textContent='正在停止…';
+  /* 停止要等 systemctl 把整组停完，以前什么都不显示，用户以为没反应
+     就反复点，最后栈停了反而不知道。 */
+  toast('正在停止整机，等雷达/相机退出…',9000);
+  cmd('safety.estop',{},{noAck:true}).catch(()=>{});
+  await new Promise(r=>setTimeout(r,400));
   const j=await post('/probe/stack/stop',{});
-  if(j.ok){toast(j.message||'已停止整机',4000);closeSheet();}
-  pollModules();
+  b.disabled=false;b.textContent=old;
+  if(j.ok){toast(j.message||'整机已停止',5000);closeSheet();}
+  pollModules();paintBar();
 });
 
 /* ---------------- 视频：只解最新一帧的 MJPEG ---------------- */
