@@ -260,6 +260,41 @@ def generate_launch_description():
         actions=[chassis],
     )
 
+    # 超声波 -> PointCloud2（2026-12-09）。
+    #
+    # 存在理由：深度相机是结构光，近距 <0.45m 有中心盲区（实测放 0.3m
+    # 的杯子深度图完全看不到），雷达平面又在 19cm 高。这一段近距盲区
+    # 只有超声波能覆盖 —— 实测底盘读到 0.240m，而深度图最近只有 0.94m。
+    #
+    # 为什么转点云：Nav2 的 ObstacleLayer 不直接吃 sensor_msgs/Range，
+    # 而 local_costmap 的 PointCloud2 通路（scan/semantic/low_obs）已验证可用。
+    #
+    # 依赖底盘发布的 ultrasonic/{left,center,right} 与 description 的
+    # ultrasonic_*_link TF，所以排在底盘之后启动。
+    ultrasonic_cloud = Node(
+        package='cerberus_chassis_cpp',
+        executable='ultrasonic_cloud_node',
+        name='ultrasonic_cloud',
+        output='screen',
+        emulate_tty=True,
+        parameters=[{
+            'base_frame': 'base_footprint',
+            'output_topic': '/ultrasonic_points',
+            'arc_points': 5,
+            'max_range': 1.5,
+            'stale_timeout': 0.5,
+            'point_z': 0.12,
+        }],
+        condition=IfCondition(LaunchConfiguration('use_lidar')),
+    )
+    ultrasonic_delayed = TimerAction(
+        period=delay('chassis_delay'),
+        # 嵌套 +2s：delay() 返回 PythonExpression，不能直接和 float 相加
+        # （会抛 unsupported operand type(s) for +: 'PythonExpression' and 'float'）。
+        # 延时本身已经在 PythonExpression 里算好，这里再叠一层固定延时。
+        actions=[TimerAction(period=2.0, actions=[ultrasonic_cloud])],
+    )
+
     # EKF：轮速提供平移、IMU 提供航向，发布 odom->base_footprint。
     # 必须早于 SLAM 起来，否则 slam_toolbox 拿不到 odom 变换。
     # 依赖 description 的 base_footprint->imu_link 静态 TF，缺了会静默丢 IMU。
@@ -1111,6 +1146,7 @@ def generate_launch_description():
 
         description,
         chassis_delayed,
+        ultrasonic_delayed,
         lidar_delayed,
 
         camera_delayed,

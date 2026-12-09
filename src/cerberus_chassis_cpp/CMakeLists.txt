@@ -41,6 +41,30 @@ ament_target_dependencies(chassis_driver
 
 install(TARGETS chassis_driver DESTINATION lib/${PROJECT_NAME})
 
+# 超声波 -> PointCloud2 桥接（2026-12-09）。
+#
+# 为什么单独一个节点：Nav2 的 ObstacleLayer 不直接吃 sensor_msgs/Range。
+# local_costmap 已经有 scan / semantic / low_obs 三个 PointCloud2 源
+# 在正常工作（实测 127/127 点进代价地图），把超声波也转成点云就能复用
+# 这条已验证的通路，不用另开 RangeSensorLayer 那套扇形模型参数。
+#
+# 放在底盘包里而不是 vision 包：数据源是底盘固件的上行帧，
+# 与相机无关；vision 包在没有 hbDNN 的机器上会被整个跳过。
+add_executable(ultrasonic_cloud_node
+  src/ultrasonic_cloud_node.cpp
+)
+target_include_directories(ultrasonic_cloud_node PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/include"
+)
+# Eigen 只用到了 Isometry3d/Quaternion，走系统头即可（无 find_package 依赖）
+ament_target_dependencies(ultrasonic_cloud_node
+  rclcpp
+  sensor_msgs
+  tf2_ros
+)
+
+install(TARGETS ultrasonic_cloud_node DESTINATION lib/${PROJECT_NAME})
+
 # launch 与参数文件随本包安装。
 # 原 cerberus_chassis（ament_python）已整个撤出 src —— 它只剩下 launch 和
 # yaml，没有任何 Python 节点代码，留着只会让「底盘是不是还有 Python 实现」

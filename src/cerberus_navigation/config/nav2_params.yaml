@@ -344,7 +344,7 @@ local_costmap:
         # clearing 用 updateWithTrueOverwrite），于是
         #   - 有目标时：语义圆盘覆盖激光的“这里是空的”；
         #   - 目标离开后：语义不再发点，下一周期激光的清除就把它擦掉，不留鬼影。
-        observation_sources: scan semantic low_obs
+        observation_sources: scan semantic low_obs ultrasound
         scan:
           topic: /scan
           max_obstacle_height: 2.0
@@ -424,6 +424,35 @@ local_costmap:
           min_obstacle_height: 0.0
           max_obstacle_height: 0.25
           # 相机没开/深度失效时只是没数据，不要报警刷屏
+          expected_update_rate: 0.0
+          obstacle_max_range: 1.5
+          obstacle_min_range: 0.0
+          raytrace_max_range: 0.0
+          raytrace_min_range: 0.0
+        # 【2026-12-09 新增】超声波近距层。
+        #
+        # 为什么需要：深度相机是结构光，近距 <0.45m 有中心盲区。
+        # 实测把水杯放在 0.3m 处，深度图整幅最浅读到 939mm —— 完全看不到；
+        # 而底盘超声波 center 读到 240mm。这一段近距盲区只有超声波能覆盖。
+        # 雷达平面在 19cm 高，也看不见贴地的低矮物。
+        #
+        # 数据来源：ultrasonic_cloud_node 把 ultrasonic/{left,center,right}
+        # 三个 Range 按各自 FOV(0.26rad) 展开成 5 点弧，转到 base_footprint。
+        # 展开成弧而不是单点：三个探头 FOV 只有 15°，单点会让 costmap 上
+        # 出现 3 个孤立格子，车会从格子之间「擦」过去。
+        #
+        # max_range 1.5m 写在节点侧（超出的不发布），这里再限一次，
+        # 避免把 4m 量程的读数当障碍铺满整个窗口。
+        # 只标不清：超声波不测高度也不需要它清图，清图交给 scan。
+        ultrasound:
+          topic: /ultrasonic_points
+          data_type: "PointCloud2"
+          marking: True
+          clearing: False
+          min_obstacle_height: 0.0
+          max_obstacle_height: 0.30
+          # 底盘停车后就不再发布超声波读数；这里不报警，靠节点自己的
+          # stale_timeout 停止发点来避免幽灵障碍。
           expected_update_rate: 0.0
           obstacle_max_range: 1.5
           obstacle_min_range: 0.0
