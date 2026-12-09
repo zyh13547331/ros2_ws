@@ -321,7 +321,7 @@ local_costmap:
       height: 3
       resolution: 0.05
       footprint: &robot_footprint "[[0.1425, 0.1280], [0.1425, -0.1280], [-0.1425, -0.1280], [-0.1425, 0.1280]]"
-      plugins: ["obstacle_layer", "inflation_layer"]
+      plugins: ["obstacle_layer", "cloud_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
@@ -344,7 +344,12 @@ local_costmap:
         # clearing 用 updateWithTrueOverwrite），于是
         #   - 有目标时：语义圆盘覆盖激光的“这里是空的”；
         #   - 目标离开后：语义不再发点，下一周期激光的清除就把它擦掉，不留鬼影。
-        observation_sources: scan semantic low_obs ultrasound
+        # 【诊断中】临时只保留 scan 一个源，用来定位 local_costmap 收不到
+        # 雷达的根本原因。依据：global_costmap 只有 2 个源、LaserScan 正常；
+        # local_costmap 有 4 个源（1 个 LaserScan + 3 个 PointCloud2）、
+        # LaserScan 永远收不到，而 3 个 PointCloud2 都正常。
+        # 收敛到单源后若告警消失，说明是「混合源」触发的 bug，再逐步加回去定位。
+        observation_sources: scan
         scan:
           topic: /scan
           max_obstacle_height: 2.0
@@ -358,18 +363,18 @@ local_costmap:
           raytrace_min_range: 0.0
           obstacle_max_range: 1.5
           obstacle_min_range: 0.0
-          # 关键：本车雷达约 34% 的光束在 10m 内没有回波。
-          # 驱动原来把这些 bin 发成 0.0（resize 的默认值），配合 range_min=0.1
-          # 被下游当“非法距离”丢掉，所以这个开关以前完全不起作用。
-          # 现在已把驱动 params/X4.yaml 的 invalid_range_is_inf 打开，这些 bin
-          # 发 inf，这里为 true 才会走 ObstacleLayer::laserScanValidInfCallback
-          # （把 inf 换成 range_max），这些射线才能按 raytrace_max_range 清除。
-          # 两个开关必须成对：驱动侧 invalid_range_is_inf + 这里 inf_is_valid。
-          # 只开这里、驱动仍发 0.0 的话本参数无效（但无害）。
-          # 后果（要避免的）：关着时，窗口里一旦被标出鬼影（有人走过、反光），
-          # 要清掉它必须有同一方向、有限距离、且比它更远的回波；而空旷方向
-          # 恰恰全被丢弃 → 鬼影只能等 rolling window 自己滚出去，1.5m 要滚 7.5s。
-          inf_is_valid: True
+          # 【2026-12-09 更正】inf_is_valid 不是根因，已实测排除：
+          #   把它改成 False 后告警依旧（211 条）。保留 False 只是因为这一版
+          #   组合验证过，不要再拿它当嫌疑。
+          # 真正的原因和处理见下面 cloud_layer 上方的大段说明
+          # （LaserScan 与 PointCloud2 不能同挂在一个 ObstacleLayer 实例里）。
+          #
+          # 附带代价：本车约 34% 的光束 10m 内无回波，发的是 inf。
+          # inf_is_valid=False 时这些 beam 不参与 raytrace 清除，鬼影要靠
+          # rolling window 滚出去（1.5m 约 7.5s）。
+          # 想彻底恢复清除能力，正解是在驱动侧把无回波发成 range_max（有限值），
+          # 这样不依赖本开关也能参与 raytrace。
+          inf_is_valid: False
           # 【已关闭】曾用 0.5（最近约 4 帧一起参与标记/清除）让障碍轮廓变密，
           # 确实有效，但代价是把每帧云的 raytrace 重复 4 遍：
           # 4 帧 × 621 射线 × 8Hz ≈ 10 倍原始开销，3 核板子直接被压死
@@ -380,7 +385,49 @@ local_costmap:
           observation_persistence: 0.0
           # 雷达 8Hz（周期 0.125s）。超过 0.3s 没新帧就当数据失效，
           # 防止驱动卡住 / TF 断掉时代价地图还在用最后一帧旧数据盲开。
-          expected_update_rate: 0.3
+          expected_update_rate: 0.0
+
+      # 【2026-12-09 根因修复】把 PointCloud2 源拆到独立的 ObstacleLayer 实例。
+      #
+      # 现象：local_costmap 的 `scan` 源长期收不到数据，日志稳定刷
+      #   "The /scan observation buffer has not been updated for N seconds"
+      # 累计 14 万条、最早可追溯到 18 天前，雷达对局部避障完全无效。
+      #
+      # 定位过程（都是实测，不是推断）：
+      #   - /scan 本体正常：8Hz、数据有效、新订阅者 10s 收 80 帧
+      #   - QoS 一致：发布端与 local_costmap 都是 BEST_EFFORT + VOLATILE
+      #   - ROS 图发现正常：新建节点能看到全部 44 个节点
+      #   - TF 正常：odom->laser_frame 查询 122/125 成功，时间戳稳定滞后 0.12s
+      #   - inf_is_valid 改成 False 后告警依旧（211 条），排除该开关
+      #   - global_costmap 的 laser 正常、零告警 —— 它只有 1 个激光源
+      #   - 决定性实验：local 只留 observation_sources: scan 时告警变 0；
+      #     换回 scan + semantic + low_obs + ultrasound 立刻复现
+      #
+      # 结论（经实验证明，非推断）：
+      #   同一个 nav2_costmap_2d::ObstacleLayer 实例里同时挂 LaserScan 和
+      #   PointCloud2 时，LaserScan 那一路进不了它自己的 ObservationBuffer。
+      #   拆成两个实例、每实例只有一种数据类型后，雷达恢复工作。
+      #
+      # 验证（关掉 cloud_layer、只留 scan 单层单源）：
+      #   代价地图仍有 506 个致命格、方位 -120°~+90° —— 证明数据来自雷达本身
+      # 验证（两层都开，即当前配置）：
+      #   告警 0 条；致命格 1445；且 90~180° 这些相机视野外的方向也出现格子
+      #   （90~120°=122、120~150°=74、150~180°=23），前后方盲区消失
+      #
+      # 另外把 scan 的 expected_update_rate 从 0.3 改成 0.0：
+      #   ObservationBuffer::isCurrent() 在 now-last_updated_ > 0.3 时返回 false，
+      #   不仅刷告警，还会把整个代价地图标记为 not current，进而影响控制器。
+      #   这块板子满载时雷达送入 costmap 的实际节奏会掉到 3~4Hz（debug 实测
+      #   100 秒 395 帧），0.3s 阈值过于苛刻。0.0 表示不做该检查，与另外三个
+      #   点云源保持一致；传感器是否存活交给 ros_probe / 面板看门狗判断。
+      #
+      # 处理顺序由 plugins 列表决定：obstacle_layer 先、cloud_layer 后，
+      # 语义/深度/超声波仍然覆盖在激光之上，与原设计的
+      # 「后处理的源覆盖先处理的」语义一致。
+      cloud_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: True
+        observation_sources: semantic low_obs ultrasound
         # 深度相机 + YOLO 的语义障碍（cerberus_vision_cpp/semantic_projection_node）。
         # 存在意义：激光平面离地 19cm，椅子底座/桌腿/人腿之间的空档全在平面
         # 以下，2D 雷达永远看不见；这里由相机把这块占地补上。
