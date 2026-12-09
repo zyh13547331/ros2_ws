@@ -29,9 +29,59 @@
 #include <vector>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <signal.h>
 
 #define ROS2Verision "1.0.1"
+
+// 启动扫描并确认真的有数据出来。
+//
+// 【2026-12-09 实测】X4 上电后第一次 turnOn() 经常“成功”但电机没转：
+//   Successed to start scan mode, Elapsed time 4565 ms
+//   timeout count: 1 / 2 / 1 / 2
+//   Failed to turn on the Lidar, because the lidar is [Device is not open]
+// 然后节点 return 0 干净退出，launch 认为“正常结束”不会重起，
+// 于是 /scan 的 publisher 数变成 0，costmap/slam_toolbox 全部空等，
+// 网页上只显示“雷达 —”，看不出是雷达死了。
+//
+// 手工验证过：DTR 拉高 → 等 1s → 发 STOP(A5 65) → 等 1s → 发 START(A5 60)
+// 立刻出流（182 字节的欢迎包 → 6 秒 72930 字节的扫描帧）。
+// 也就是命令本身没错，是**时序**问题：turnOn 发得太早。
+// 所以这里按“turnOn → 等首帧 → 失败就 turnOff 再来”重试，
+// 重试仍失败就以非 0 退出，交给 launch 的 respawn 兜底。
+static bool start_scan_with_retry(
+  CYdLidar & laser, const rclcpp::Node::SharedPtr & node, int attempts)
+{
+  for (int i = 1; i <= attempts && rclcpp::ok(); i++) {
+    if (!laser.turnOn()) {
+      RCLCPP_WARN(node->get_logger(),
+        "[YDLIDAR] turnOn 失败（第 %d/%d 次）：%s",
+        i, attempts, laser.DescribeError());
+    } else {
+      // turnOn 返回 true 不代表电机真的转了，必须等到第一帧算数的扫描数据。
+      LaserScan probe_scan;
+      const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::seconds(6);
+      while (rclcpp::ok() && std::chrono::steady_clock::now() < deadline) {
+        if (laser.doProcessSimple(probe_scan)) {
+          RCLCPP_INFO(node->get_logger(),
+            "[YDLIDAR] 扫描已启动，收到首帧（第 %d/%d 次）", i, attempts);
+          return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      }
+      RCLCPP_WARN(node->get_logger(),
+        "[YDLIDAR] turnOn 返回成功但 6s 内没有扫描帧（第 %d/%d 次），"
+        "重新拉一次", i, attempts);
+      laser.turnOff();
+    }
+    if (i < attempts) {
+      // 给电机/LDO 一点恢复时间，立刻重发往往还是同样失败
+      std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
+  }
+  return false;
+}
 
 
 int main(int argc, char *argv[]) {
@@ -192,14 +242,26 @@ int main(int argc, char *argv[]) {
     node->declare_parameter("m3_mode", i_v);
     node->get_parameter("m3_mode", i_v);
     laser.setWorkMode(i_v, 0x04);
-    //启动扫描
-    ret = laser.turnOn();
+    //启动扫描（带重试，见 start_scan_with_retry 的注释）
+    ret = start_scan_with_retry(laser, node, 3);
   } 
   else 
   {
     RCLCPP_ERROR(node->get_logger(), "%s\n", laser.DescribeError());
   }
-  
+
+  // 启不起来就明确以非 0 退出：
+  // launch 的 respawn 只在进程“死掉”时有意义，而原来这条路径 return 0，
+  // 上层完全看不出雷达已经死了（本次故障就是这样：栈 active、雷达没了）。
+  if (!ret) {
+    RCLCPP_ERROR(node->get_logger(),
+      "[YDLIDAR] 雷达启动失败，退出（期望由 launch respawn 重试）");
+    laser.turnOff();
+    laser.disconnecting();
+    rclcpp::shutdown();
+    return 1;
+  }
+
   auto laser_pub = node->create_publisher<sensor_msgs::msg::LaserScan>("scan", rclcpp::SensorDataQoS());
   auto pc_pub = node->create_publisher<sensor_msgs::msg::PointCloud>("point_cloud", rclcpp::SensorDataQoS());
   

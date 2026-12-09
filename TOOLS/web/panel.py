@@ -51,6 +51,7 @@ Basic Auth 使用。
 import argparse
 import base64
 import hmac
+import http.client
 import json
 import os
 import threading
@@ -2756,7 +2757,7 @@ const SPEEDS={slow:[0.10,0.45],mid:[0.18,0.70],fast:[0.26,0.85]};
 const GEAR_NAME={slow:'慢',mid:'中',fast:'快'};
 const S={mqtt:false,stack:false,stackKnown:false,probe:true,mapping:false,
          estopRemote:false,estopLocal:false,mode:'',rtt:0,radar:null,batt:null,
-         sys:null,acks:[]};
+         scanAge:null,sys:null,acks:[]};
 let TAB='drive';
 /* 建图是手动还是自主：探针不回报这个，记在本地，刷新后仍能浮出摇杆 */
 let mapManual=localStorage.getItem('cerb.mm')==='1';
@@ -2824,9 +2825,22 @@ function paintBar(){
   $('rtt').textContent=S.rtt>0?(S.rtt+' ms'):'—';
 }
 function paintChips(){
+  /* 雷达不能只看 scan_min_m：雷达节点死掉以后，remote_bridge 里缓存的
+     最小值会一直停在旧值上，界面就“看着挺正常”。真手段是看 scan_age_s。
+     另外栈停着时整条 telemetry 都冻在最后一条旧消息上，字段会假装正常，
+     所以要先把“栈没起”这个更强的事实摆在前面。 */
   const r=$('chRadar');
-  if(S.radar==null){r.textContent='雷达 —';r.className='chip';}
-  else{
+  const age=S.scanAge;
+  const stackDown=S.stackKnown&&!S.stack&&!S.mapping;
+  if(stackDown){
+    r.textContent='雷达 已停';r.className='chip';
+  }else if(age!=null&&age>5){
+    r.textContent='雷达 离线 '+(age>=100?'':'('+Math.round(age)+'s)');
+    r.className='chip danger';
+  }else if(S.radar==null){
+    r.textContent=age==null?'雷达 未连接':'雷达 无回波';
+    r.className='chip'+(age==null?'':' warn');
+  }else{
     r.textContent='最近 '+S.radar.toFixed(2)+' m';
     r.className='chip'+(S.radar<0.30?' danger':(S.radar<0.60?' warn':''));
   }
@@ -2879,6 +2893,7 @@ async function poll(){
     S.mode=(t.mode||'').trim();
     const sen=t.sensors||{};
     S.radar=(sen.scan_min_m!=null)?Number(sen.scan_min_m):null;
+    S.scanAge=(sen.scan_age_s!=null)?Number(sen.scan_age_s):null;
     const pw=t.power||{};
     S.batt=(pw.batt_v!=null)?Number(pw.batt_v):null;
     const ch=t.chassis||{};
@@ -2887,6 +2902,30 @@ async function poll(){
       flags.indexOf('ESTOP')>=0;
   }catch(e){S.mqtt=false;S.rtt=0;}
   paintBar();paintChips();paintEstop();paintGate();
+  syncCam();
+}
+/* 画面只会整机栈里才有（相机/relay 都在栈里）。栈停着时每个 1.5s 重连一次
+   完全是白花流量，而且“画面连接中…/视频断开，重连中…”来回闪，看着很烦。
+   栈没起就不拉，等栈起来再自动接上。 */
+function camWanted(){
+  if(S.mapping)return true;
+  return S.stackKnown?S.stack:S.mqtt;
+}
+function syncCam(){
+  if(TAB!=='drive')return;
+  if(!camWanted()){
+    if(!camIdle){
+      camIdle=true;
+      stopCam();
+      camTip(S.stackKnown?'整机未启动，无画面':'链路未就绪');
+    }
+    return;
+  }
+  if(camIdle){
+    camIdle=false;camLast=performance.now();
+    camBootAt=performance.now();
+    camRun();
+  }
 }
 async function pollModules(){
   try{
@@ -3177,7 +3216,10 @@ $('stopStackBtn').addEventListener('click',async()=>{
 let camQuality=localStorage.getItem('cerb.cam')||'low';
 if(camQuality!=='mid')camQuality='low';
 let camGen=0,camAbort=null,camLast=performance.now();
-let camDecoding=false,camPending=null,camTimer=0;
+let camDecoding=false,camPending=null,camTimer=0,camIdle=false;
+/* 栈从“停”变“跑”的时刻。栈刚起时 mjpeg_relay 比相机/雷达慢十几秒，
+   这段里反代一直是 502，提示要说“启动中”而不是“断了”。 */
+let camBootAt=0;
 function camTip(t){
   const el=$('camtip');
   if(!t){el.hidden=true;return;}
@@ -3272,11 +3314,19 @@ async function camRun(){
       camDraw(jpg);
     }
   }catch(e){
-    if(e.name!=='AbortError')camTip('视频断开，重连中…');
+    if(e.name!=='AbortError'){
+      /* 栈刚起来的 45s 内 502 是正常的（视频节点最后就绪），
+         过了这段还失败才算异常，用词要区分开。 */
+      const booting=performance.now()-camBootAt<45000;
+      camTip(booting?'视频服务启动中…':'视频未就绪，重试中…');
+    }
   }finally{
     /* 切到建图页时 stopCam 会递增 camGen，这里就不该再拉起重连，
-       否则 MJPEG 会在后台一直偷流量。 */
-    if(gen===camGen&&TAB==='drive')camTimer=setTimeout(camRun,1500);
+       否则 MJPEG 会在后台一直偷流量。
+       整机栈停着时同理：相机和 relay 都在栈里，重连只会白花流量。 */
+    if(gen===camGen&&TAB==='drive'&&camWanted()){
+      camTimer=setTimeout(camRun,1500);
+    }
   }
 }
 function stopCam(){
@@ -3288,6 +3338,7 @@ function stopCam(){
 }
 setInterval(()=>{
   if(TAB!=='drive')return;
+  if(!camWanted())return;
   if(performance.now()-camLast>6000){
     camLast=performance.now();camTip('画面无更新，重连中…');camRun();
   }
@@ -3334,7 +3385,9 @@ function setTab(t){
   }else{
     mapLeave();
     camLast=performance.now();
-    camRun();layoutVideo();
+    camIdle=false;
+    if(camWanted())camRun();
+    layoutVideo();
   }
 }
 document.querySelectorAll('#tabs button').forEach(b=>{
@@ -3667,7 +3720,10 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
 /* ---------------- 启动 ---------------- */
 paintBar();paintChips();paintEstop();paintGate();
 layoutVideo();
-poll();pollModules();camRun();
+poll();pollModules();
+/* 先探一次模块状态再决定要不要拉视频：栈停着时 camRun 只会白花流量，
+   还会把“画面连接中…”闪个不停。poll() 里的 syncCam() 会在栈起来后自动接上。 */
+setTimeout(()=>{if(camWanted())camRun();},400);
 setInterval(poll,500);
 setInterval(pollModules,3000);
 </script></body></html>
@@ -3824,7 +3880,15 @@ class Handler(BaseHTTPRequestHandler):
                     break
                 self.wfile.write(chunk)
                 self.wfile.flush()
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError,
+                http.client.IncompleteRead, http.client.HTTPException,
+                TimeoutError, OSError, ValueError):
+            # MJPEG 上游是「一条连接一直流」，任何一方先走都会在 chunk 中间断开：
+            #   IncompleteRead  —— 上游关连接时正好卡在 chunk 头，read1 内部抛
+            #   ConnectionReset —— 手机切后台/切网
+            #   BrokenPipe      —— 浏览器已经关掉，还在往里写
+            # 这些都是正常断流，不是错误。原来只抓前两个，IncompleteRead 会带着
+            # traceback 打到 panel.log，日志里刷了 18 次，且线程是直接崩掉的。
             pass
         finally:
             try:

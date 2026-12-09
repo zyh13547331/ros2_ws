@@ -44,6 +44,12 @@ def _launch_setup(context):
     if overrides:
         params.append(overrides)
 
+    # respawn 必须有：雷达驱动在 turnOn 失败时会自己退出（见驱动里
+    # start_scan_with_retry 的注释），而这个包里没有任何 lifecycle 管理器
+    # 会去重新 configure/activate 它。没有 respawn 的话，雷达死一次就永久
+    # 缺 /scan：栈仍然 active、相机底盘都正常，只有建图/导航静默失效，
+    # 网页上只能看到一个不起眼的“雷达 —”。
+    # respawn_delay=5 避免硬件真坏时把 CPU 打满（每 5s 重试一次）。
     return [LifecycleNode(package='ydlidar_ros2_driver',
                           executable='ydlidar_ros2_driver_node',
                           name='ydlidar_ros2_driver_node',
@@ -51,6 +57,8 @@ def _launch_setup(context):
                           emulate_tty=True,
                           parameters=params,
                           namespace='/',
+                          respawn=True,
+                          respawn_delay=5.0,
                           )]
 
 
