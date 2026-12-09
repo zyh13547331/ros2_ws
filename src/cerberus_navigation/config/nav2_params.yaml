@@ -480,20 +480,33 @@ local_costmap:
         # 降采样是必须的：全分辨率一帧 11600 点，30Hz 就是 35 万点/秒，
         # ObstacleLayer 的射线追踪会被压垮；体素后典型 200~500 点。
         #
-        # 只标不清（clearing: False），理由与 semantic 相同：这层是
-        # 「补漏」的，不该拿它去擦掉雷达已经确认的空闲区。
+        # 【2026-12-09】clearing: False -> True，raytrace_max_range 0 -> 1.5
+        #
+        # 原来只标不清，结果是：车不动时这些点会在 3m 窗口里无限累积，
+        # 而且本层排在 obstacle_layer 之后、用 updateWithMax 叠加，
+        # 会把雷达刚射线清除出来的空闲区又盖回去 → 鬼影永久残留。
+        # 这正是反复重启时致命格数 1445/727/591 乱跳的原因（累积状态不同），
+        # 而不是雷达时好时坏。
+        #
+        # 现在是真实几何点云（不是合成圆盘），做射线清除是合理的：
+        # 射线从 base_footprint 原点射向每个点，把沿途格子标成空闲。
+        # raytrace_max_range 必须 > 0，否则 cellDistance(0)=0、射线长度为 0，
+        # clearing 等于没开。取 1.5 与 obstacle_max_range 一致（窗口半径）。
+        #
+        # 仍然保留 semantic 的 clearing: False：那一层混了补洞用的合成圆盘，
+        # 让它做清除会把圆盘和相机之间真实障碍的格子一起擦掉。
         low_obs:
           topic: /low_obstacles
           data_type: "PointCloud2"
           marking: True
-          clearing: False
+          clearing: True
           min_obstacle_height: 0.0
           max_obstacle_height: 0.25
           # 相机没开/深度失效时只是没数据，不要报警刷屏
           expected_update_rate: 0.0
           obstacle_max_range: 1.5
           obstacle_min_range: 0.0
-          raytrace_max_range: 0.0
+          raytrace_max_range: 1.5
           raytrace_min_range: 0.0
         # 【2026-12-09 新增】超声波近距层。
         #
@@ -507,14 +520,19 @@ local_costmap:
         # 展开成弧而不是单点：三个探头 FOV 只有 15°，单点会让 costmap 上
         # 出现 3 个孤立格子，车会从格子之间「擦」过去。
         #
-        # max_range 1.5m 写在节点侧（超出的不发布），这里再限一次，
+        # max_range 1.5m 写在节点侧（超出不发布），这里再限一次，
         # 避免把 4m 量程的读数当障碍铺满整个窗口。
-        # 只标不清：超声波不测高度也不需要它清图，清图交给 scan。
+        #
+        # 【2026-12-09】clearing: False -> True，raytrace_max_range 0 -> 1.5。
+        # 超声波只有 15 个点、10Hz，只标不清的话车停着不动就会一直累积，
+        # 在窗口里留下永不消失的 15 个格子。参与清除后，没回波的探头
+        # 也会把对应方向标成空闲（节点侧无回波不发点，但另外两个探头的
+        # 射线仍能扫过这些方向）。
         ultrasound:
           topic: /ultrasonic_points
           data_type: "PointCloud2"
           marking: True
-          clearing: False
+          clearing: True
           min_obstacle_height: 0.0
           max_obstacle_height: 0.30
           # 底盘停车后就不再发布超声波读数；这里不报警，靠节点自己的
@@ -522,7 +540,7 @@ local_costmap:
           expected_update_rate: 0.0
           obstacle_max_range: 1.5
           obstacle_min_range: 0.0
-          raytrace_max_range: 0.0
+          raytrace_max_range: 1.5
           raytrace_min_range: 0.0
       always_send_full_costmap: True
 
