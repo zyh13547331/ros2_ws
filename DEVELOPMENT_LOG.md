@@ -75,6 +75,32 @@
 - 性能数据和实机验证范围以 [工作区 README](README.md) 及各包 README 的记录为准；
   不要将历史硬件平台的数据与当前 RDK X5 结果混用。
 
+## 分支收敛（2026-12-09）
+
+仓库现在只有一个长期分支 `shopguide`（也是 GitHub 默认分支）。
+历史上还有 `master` 和 `Ai`，两者已删除，原因如下：
+
+| 分支 | 最终状态 | 去向 |
+|---|---|---|
+| `master` | 2026-11-06 停更，是 `shopguide` 的**严格祖先** | tag `v0.1-baseline` |
+| `Ai` | 2026-11-12 停更，想室内/室外跟随三合一，卡在设备条件 | tag `archive/outdoor-ai` |
+
+两点需要说清楚：
+
+1. **删除没有丢任何代码。** `master` 的 0 个独有提交、`Ai` 的 0 个独有提交，
+   全部内容都已在 `shopguide` 里；`src/cerberus_follow_cpp` 等跟随相关包也在。
+2. **室外功能不是「合并时丢的」，是当时就没做出来。** `Ai` 上的 4 个提交
+   （MQTT 接口、测试脚本、Nav2 时间戳修复、忽略 `runs/`）都是室内链路的修补，
+   室外 GPS/RTK 部分从未落到代码里。所以下面「已知边界」里的那条仍然成立。
+
+以后要查历史状态用 tag，不要用分支：
+
+```bash
+git show v0.1-baseline                      # master 最后的样子
+git show archive/outdoor-ai                 # 室外尝试停在哪里
+git log --oneline v0.1-baseline..shopguide  # 之后做过的 76 个提交
+```
+
 ## 参考
 
 - [工作区总览](README.md)

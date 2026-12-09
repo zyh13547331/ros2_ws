@@ -12,12 +12,15 @@ name: Lint
 #   - Python 语法
 #   - JSON 配置可解析
 #   - .gitignore 没有把小文件意外忽略掉（提示性，不阻断）
-
+#
+# 分支：只剩 shopguide 了。历史上还有 master 和 Ai，两者都已完全并入
+# shopguide（master 是其严格祖先，Ai 的 4 个提交也全在），分别用
+# tag v0.1-baseline / archive/outdoor-ai 归档后删除。
 on:
   push:
-    branches: [shopguide, master]
+    branches: [shopguide]
   pull_request:
-    branches: [shopguide, master]
+    branches: [shopguide]
   workflow_dispatch:
 
 jobs:
