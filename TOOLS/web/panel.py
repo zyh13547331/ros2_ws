@@ -1271,7 +1271,7 @@ async function blindTick(){
 function blindStart(){
   if(blindTimer)return;
   blindTick();
-  blindTimer=setInterval(blindTick,150);   // 6~7Hz，跟雷达 8.5Hz 基本同步
+  blindTimer=setInterval(blindTick,300);   // 3.3Hz：雷达本身 8.5Hz，但盲区环是给人看的，3Hz 已经连续；原来 150ms(6.7Hz) 让 ros_probe 多跑一倍 /scan.json 压缩
 }
 
 function camStop(){

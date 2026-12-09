@@ -501,24 +501,49 @@ std::string ProbeNode::system_json() const
 std::string ProbeNode::map_png(int scale, bool draw_robot) const
 {
   const auto snap = snapshot();
-  if (!snap.map) {
-    RenderMeta meta;
-    return render_map_png(nav_msgs::msg::OccupancyGrid(), std::nullopt, scale, &meta);
-  }
-  // 车姿一律走 map 系。之前这里自带一套取姿逻辑，且 /odom 兜底时
-  // 直接把 odom 坐标当 map 坐标画，SLAM 修正后标记会漂到地图外。
-  std::optional<Pose2D> robot;
-  if (draw_robot) {
-    const bool fresh_odom = snap.odom && (wall_now() - snap.odom_at) < 3.0;
-    const auto mp = lookup_map_base(
-      tf_buffer_, fresh_odom ? &snap.odom->pose.pose : nullptr,
-      proc_->mapping_running() && fresh_odom);
-    if (mp) {
-      robot = mp->pose;
+  const void * map_id =
+    snap.map ? static_cast<const void *>(snap.map.get()) : nullptr;
+
+  // 命中缓存就直接返回，省掉整张图的 RGB 转换 + PNG 编码。
+  {
+    std::lock_guard<std::mutex> lk(png_mutex_);
+    if (png_cache_.valid && png_cache_.map_id == map_id &&
+      png_cache_.scale == scale && png_cache_.draw_robot == draw_robot)
+    {
+      return png_cache_.png;
     }
   }
-  RenderMeta meta;
-  return render_map_png(*snap.map, robot, scale, &meta);
+
+  std::string png;
+  if (!snap.map) {
+    RenderMeta meta;
+    png = render_map_png(nav_msgs::msg::OccupancyGrid(), std::nullopt, scale, &meta);
+  } else {
+    // 车姿一律走 map 系。之前这里自带一套取姿逻辑，且 /odom 兜底时
+    // 直接把 odom 坐标当 map 坐标画，SLAM 修正后标记会漂到地图外。
+    std::optional<Pose2D> robot;
+    if (draw_robot) {
+      const bool fresh_odom = snap.odom && (wall_now() - snap.odom_at) < 3.0;
+      const auto mp = lookup_map_base(
+        tf_buffer_, fresh_odom ? &snap.odom->pose.pose : nullptr,
+        proc_->mapping_running() && fresh_odom);
+      if (mp) {
+        robot = mp->pose;
+      }
+    }
+    RenderMeta meta;
+    png = render_map_png(*snap.map, robot, scale, &meta);
+  }
+
+  {
+    std::lock_guard<std::mutex> lk(png_mutex_);
+    png_cache_.map_id = map_id;
+    png_cache_.scale = scale;
+    png_cache_.draw_robot = draw_robot;
+    png_cache_.png = png;
+    png_cache_.valid = true;
+  }
+  return png;
 }
 
 std::string ProbeNode::map_meta_json() const

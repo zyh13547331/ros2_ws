@@ -97,6 +97,32 @@ private:
   mutable std::mutex mutex_;
   nav_msgs::msg::OccupancyGrid::ConstSharedPtr map_;
   double map_at_ = 0.0;
+
+  // /map.png 渲染结果缓存。
+  //
+  // 为什么需要：面板每 2~3 秒就请求一次 /map.png（桌面浮层 scale=3，
+  // 移动端 scale=2~4），而每次请求都要重新把整张地图转成 RGB 再压 PNG
+  // ——scale=3 时是 1074x711，光编码就要处理 2.3MB。实测 ros_probe_cpp
+  // 因此常年吃 14% 单核，比 planner_server 还高。地图只在建图时才变，
+  // 复用上一次的结果即可。
+  //
+  // 键用「地图对象地址 + scale + 是否画车」：
+  //   - 每来一帧 /map，on_map() 会把 map_ 换成新的 shared_ptr，地址必变，
+  //     缓存自然失效；
+  //   - 我们持有旧 map_ 期间该地址不可能被复用，所以地址当身份是安全的；
+  //   - 不拿 header.stamp 当键：有些发布端每帧都刷新 stamp 但内容没变，
+  //     那会让缓存永远命中不了。
+  struct PngCache
+  {
+    const void * map_id = nullptr;
+    int scale = 0;
+    bool draw_robot = false;
+    bool valid = false;
+    std::string png;
+  };
+  mutable std::mutex png_mutex_;
+  mutable PngCache png_cache_;
+
   nav_msgs::msg::Odometry::ConstSharedPtr odom_;
   double odom_at_ = 0.0;
   // EKF 融合里程计（/odometry/filtered）。和 TF odom->base_footprint 同源、
