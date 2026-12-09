@@ -35,6 +35,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <unordered_set>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -228,6 +229,36 @@ public:
     margin_default_ = declare_parameter<double>("margin_default", 0.5);
     margin_static_ = declare_parameter<double>("margin_static", 0.18);
 
+    // ===== 低处障碍层（2026-12-09）=====
+    // 雷达扫描平面在 19cm 高，下面的东西（纸箱、地锁、门槛、鞋、
+    // 椅子横档）全都看不见；语义层又只有 YOLO 认得的类别才有障碍点。
+    // 所以这里补一层「不做识别、只按高度裁剪」的深度点云：
+    // 深度图 -> 反投影 -> 变换到 base_frame -> 只留 low_min_z~low_max_z
+    // -> 体素降采样 -> 发布 PointCloud2，交给 costmap 当普通观测源。
+    //
+    // 为什么必须降采样：全分辨率一帧有 11600 个高度带内点（实测），
+    // 30Hz 就是 35 万点/秒，ObstacleLayer 的射线追踪会被压垮。
+    // 0.05m 体素降到几百点后，costmap 开销与现有语义层同量级。
+    low_obstacle_enabled_ = declare_parameter<bool>("low_obstacle_enabled", true);
+    low_obstacle_topic_ = declare_parameter<std::string>(
+      "low_obstacle_topic", "/low_obstacles");
+    // 高度带：02 是防止地面噪声，0.20 略高于雷达平面(0.19)好让两层衔接上
+    low_min_z_ = declare_parameter<double>("low_min_z", 0.02);
+    low_max_z_ = declare_parameter<double>("low_max_z", 0.20);
+    low_min_range_ = declare_parameter<double>("low_min_range", 0.20);
+    low_max_range_ = declare_parameter<double>("low_max_range", 3.0);
+    // 体素边长；0.05 与 costmap 分辨率一致，再小就是给 costmap 找麻烦
+    low_voxel_ = declare_parameter<double>("low_voxel", 0.05);
+    // 像素抽样步长。2 = 每 4 个像素取 1；实测 stride=2 反投影 1ms
+    low_stride_ = std::max(1, static_cast<int>(
+      declare_parameter<int64_t>("low_stride", 2)));
+    // 单帧最多发多少点（兜底，防止极端场景爆量）
+    low_max_points_ = std::max(1, static_cast<int>(
+      declare_parameter<int64_t>("low_max_points", 800)));
+    if (low_obstacle_enabled_ && low_max_z_ <= low_min_z_) {
+      throw std::runtime_error("low_max_z 必须大于 low_min_z");
+    }
+
     auto to_class_set = [this](const std::string & name, const std::vector<std::string> & dflt) {
         std::set<std::string> out;
         for (const auto & raw : declare_parameter(name, dflt)) {
@@ -291,6 +322,9 @@ public:
     publisher_ = create_publisher<PointCloud2Msg>(output_topic_, 10);
     if (!static_output_topic_.empty()) {
       static_publisher_ = create_publisher<PointCloud2Msg>(static_output_topic_, 10);
+    }
+    if (low_obstacle_enabled_) {
+      low_publisher_ = create_publisher<PointCloud2Msg>(low_obstacle_topic_, 10);
     }
     timer_ = create_wall_timer(
       std::chrono::duration<double>(1.0 / process_rate_),
@@ -573,6 +607,14 @@ private:
     const std::string frame = depth_frame_;
     const double stamp_s = stamp_seconds(stamp);
     prune_tracks(stamp_s);
+
+    /* 低处障碍层先算，而且**不依赖检测结果** —— 这正是它存在的理由：
+       semantic 只覆盖 YOLO 认得出且置信度够的类别，
+       而会撞上的往往是没认出来的纸箱/地锁/门槛。
+       放在 detections.empty() 的提前返回之前，才能做到「每帧都发」。 */
+    if (low_obstacle_enabled_) {
+      publish_low_obstacles(frame, stamp);
+    }
 
     std::vector<DetectionMsg> detections = fresh_detections();
     if (detections.empty()) {
@@ -1072,6 +1114,128 @@ private:
     }
   }
 
+  // ------------------------------------------------------------------ 低处障碍层
+
+  // 深度图 -> base_frame 下 0.02~0.20m 高度带内的点，体素降采样后发布。
+  //
+  // 与 semantic 层的分工：
+  //   semantic —— 靠 YOLO 类别 + 地面圆盘，只覆盖认得出的东西
+  //   low_obs  —— 纯几何，任何形状的低矮障碍都能看见（纸箱/地锁/门槛/鞋）
+  // 两层都进 local_costmap 的 obstacle_layer，互补而不是替代。
+  //
+  // 体素降采样是必须的：实测全分辨率下一帧 11600 个带内点，
+  // 30Hz = 35 万点/秒，ObstacleLayer 的射线追踪会被压垮。
+  // 0.05m 体素后典型 200~500 点，与现有语义层同量级。
+  void publish_low_obstacles(
+    const std::string & camera_frame,
+    const builtin_interfaces::msg::Time & stamp)
+  {
+    if (!low_publisher_ || !depth_view_ || !camera_info_) {
+      return;
+    }
+    const double fx = camera_info_->k[0];
+    const double fy = camera_info_->k[4];
+    const double cx = camera_info_->k[2];
+    const double cy = camera_info_->k[5];
+    if (fx <= 0.0 || fy <= 0.0) {
+      return;
+    }
+
+    // TF：深度相机光学系 -> base_footprint。查不到就这一帧跳过，
+    // 不能拿上一次的变换顶替（车在动，坐标会错）。
+    Eigen::Isometry3d transform;
+    if (!lookup_transform(camera_frame, stamp, transform)) {
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), 5000,
+        "低处障碍层：拿不到 %s -> %s 的 TF，跳过这一帧",
+        camera_frame.c_str(), base_frame_.c_str());
+      return;
+    }
+
+    const cv::Mat & img = depth_view_->image;   // 16UC1，可能带行尾 padding
+    const int width = img.cols;
+    const int height = img.rows;
+    const auto lo = static_cast<uint16_t>(
+      std::max(0.0, std::floor(low_min_range_ / depth_units_)));
+    const auto hi = static_cast<uint16_t>(
+      std::min(65535.0, std::floor(low_max_range_ / depth_units_)));
+
+    // 体素用「格索引去重」：同一格只留第一次见到的点，
+    // 顺便把输出量卡在上限内，避免极端场景爆量。
+    struct Key
+    {
+      int32_t ix, iy, iz;
+      bool operator==(const Key & o) const
+      {return ix == o.ix && iy == o.iy && iz == o.iz;}
+    };
+    struct KeyHash
+    {
+      size_t operator()(const Key & k) const
+      {
+        return static_cast<size_t>(
+          (static_cast<uint64_t>(static_cast<uint32_t>(k.ix)) << 42) ^
+          (static_cast<uint64_t>(static_cast<uint32_t>(k.iy)) << 21) ^
+          static_cast<uint64_t>(static_cast<uint32_t>(k.iz)));
+      }
+    };
+    std::unordered_set<Key, KeyHash> seen;
+    std::vector<Eigen::Vector3f> out;
+    out.reserve(1024);
+    const double inv_voxel = 1.0 / low_voxel_;
+
+    const Eigen::Matrix3f rot = transform.rotation().cast<float>();
+    const Eigen::Vector3f trans = transform.translation().cast<float>();
+    const int cap = low_max_points_;
+
+    for (int v = 0; v < height && static_cast<int>(out.size()) < cap;
+      v += low_stride_)
+    {
+      const auto * row = img.ptr<uint16_t>(v);
+      for (int u = 0; u < width; u += low_stride_) {
+        const uint16_t raw = row[u];
+        if (raw < lo || raw > hi) {
+          continue;
+        }
+        const float z =
+          static_cast<float>(raw) * static_cast<float>(depth_units_);
+        const Eigen::Vector3f p(
+          (static_cast<float>(u) - static_cast<float>(cx)) * z /
+          static_cast<float>(fx),
+          (static_cast<float>(v) - static_cast<float>(cy)) * z /
+          static_cast<float>(fy),
+          z);
+        const Eigen::Vector3f b = rot * p + trans;
+        if (b.z() < low_min_z_ || b.z() > low_max_z_) {
+          continue;
+        }
+        const Key key{
+          static_cast<int32_t>(std::lround(b.x() * inv_voxel)),
+          static_cast<int32_t>(std::lround(b.y() * inv_voxel)),
+          static_cast<int32_t>(std::lround(b.z() * inv_voxel))};
+        if (!seen.insert(key).second) {
+          continue;
+        }
+        out.push_back(b);
+        if (static_cast<int>(out.size()) >= cap) {
+          break;
+        }
+      }
+    }
+
+    // 空帧也要发：costmap 靠它清掉上一次的标记，
+    // 不然障碍物搬走了地图上还留着鬼影。
+    rclcpp::Time stamp_time(stamp);
+    const rclcpp::Time delayed =
+      (stamp.sec || stamp.nanosec ? stamp_time : get_clock()->now()) -
+      rclcpp::Duration::from_seconds(stamp_delay_);
+    low_publisher_->publish(make_cloud(base_frame_, delayed, out));
+
+    RCLCPP_DEBUG(
+      get_logger(), "低处障碍层：体素 %.2fm，输出 %zu 点",
+      low_voxel_, out.size());
+    low_last_count_ = out.size();
+  }
+
   static PointCloud2Msg make_cloud(
     const std::string & frame_id, const rclcpp::Time & stamp,
     const std::vector<Eigen::Vector3f> & points)
@@ -1252,6 +1416,19 @@ private:
   rclcpp::Subscription<ImageMsg>::SharedPtr depth_sub_;
   rclcpp::Subscription<PointCloud2Msg>::SharedPtr cloud_sub_;
   rclcpp::Publisher<PointCloud2Msg>::SharedPtr publisher_, static_publisher_;
+
+  // ---- 低处障碍层 ----
+  rclcpp::Publisher<PointCloud2Msg>::SharedPtr low_publisher_;
+  bool low_obstacle_enabled_ = true;
+  std::string low_obstacle_topic_ = "/low_obstacles";
+  double low_min_z_ = 0.02;
+  double low_max_z_ = 0.20;
+  double low_min_range_ = 0.20;
+  double low_max_range_ = 3.0;
+  double low_voxel_ = 0.05;
+  int low_stride_ = 2;
+  int low_max_points_ = 800;
+  size_t low_last_count_ = 0;
   rclcpp::TimerBase::SharedPtr timer_;
 };
 

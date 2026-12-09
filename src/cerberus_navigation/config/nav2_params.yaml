@@ -339,12 +339,12 @@ local_costmap:
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        # 顺序有讲究：semantic 必须写在 scan 后面。
+        # 顺序有讲究：semantic/low_obs 必须写在 scan 后面。
         # 同一周期里后处理的源覆盖先处理的（marking 用 updateWithMax，
         # clearing 用 updateWithTrueOverwrite），于是
         #   - 有目标时：语义圆盘覆盖激光的“这里是空的”；
         #   - 目标离开后：语义不再发点，下一周期激光的清除就把它擦掉，不留鬼影。
-        observation_sources: scan semantic
+        observation_sources: scan semantic low_obs
         scan:
           topic: /scan
           max_obstacle_height: 2.0
@@ -398,6 +398,33 @@ local_costmap:
           # 0.0 = 不做“数据超时”检查：相机没开时本源只是没数据，不应报警。
           expected_update_rate: 0.0
           # 与窗口半径一致，窗口外的东西本来也看不见。
+          obstacle_max_range: 1.5
+          obstacle_min_range: 0.0
+          raytrace_max_range: 0.0
+          raytrace_min_range: 0.0
+        # 【2026-12-09 新增】低处障碍层：不看类别、纯按高度裁剪的深度点云。
+        #
+        # 为什么需要它：雷达扫描平面在 19cm 高，纸箱/地锁/门槛/鞋子全在
+        # 平面以下，2D 激光永远看不见；而上面的 semantic 层只有 YOLO
+        # 认得出且置信度够的类别才有点，没认出来的东西等于不存在。
+        # 实测症状：撞上了低矮障碍，摄像头开着但没有任何障碍点。
+        #
+        # 数据来源：semantic_projection_node 的 /low_obstacles，
+        # 深度图 -> base_footprint -> 只留 0.02~0.20m -> 0.05m 体素降采样。
+        # 降采样是必须的：全分辨率一帧 11600 点，30Hz 就是 35 万点/秒，
+        # ObstacleLayer 的射线追踪会被压垮；体素后典型 200~500 点。
+        #
+        # 只标不清（clearing: False），理由与 semantic 相同：这层是
+        # 「补漏」的，不该拿它去擦掉雷达已经确认的空闲区。
+        low_obs:
+          topic: /low_obstacles
+          data_type: "PointCloud2"
+          marking: True
+          clearing: False
+          min_obstacle_height: 0.0
+          max_obstacle_height: 0.25
+          # 相机没开/深度失效时只是没数据，不要报警刷屏
+          expected_update_rate: 0.0
           obstacle_max_range: 1.5
           obstacle_min_range: 0.0
           raytrace_max_range: 0.0

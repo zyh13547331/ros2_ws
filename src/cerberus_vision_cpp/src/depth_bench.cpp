@@ -36,6 +36,8 @@
 #include <cv_bridge/cv_bridge.h>
 #include <geometry_msgs/msg/transform_stamped.hpp>
 #include <opencv2/core.hpp>
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/image_encodings.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
@@ -113,6 +115,8 @@ public:
     depth_topic_ = declare_parameter<std::string>(
       "depth_topic", "/camera/depth/image_raw");
     publish_ = declare_parameter<bool>("publish", false);
+    // 非空时把第一帧的两种方案结果渲染成 PNG 写到这个目录（需已存在）
+    dump_dir_ = declare_parameter<std::string>("dump_dir", "");
 
     tf_buffer_ = std::make_shared<tf2_ros::Buffer>(get_clock());
     tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
@@ -239,6 +243,13 @@ private:
       publish_band_cloud(msg->header.stamp, band_pts);
     }
 
+    // 把这一帧的两种方案结果都存成 PNG，用于直观对比。
+    // 只在 dump_dir 非空时做（默认关，不干扰计时）。
+    if (!dump_dir_.empty() && !dumped_) {
+      dump_visual(base_pts, band_pts, gw);
+      dumped_ = true;
+    }
+
     if (count_ % 20 == 0 && count_ < frames_) {
       RCLCPP_INFO(
         get_logger(), "  已跑 %d 帧，最近一帧 %.1f ms（A %.1f / B %.1f，点 %zu）",
@@ -315,6 +326,85 @@ private:
     } catch (const std::exception &) {
       return false;
     }
+  }
+
+  // 把这一帧的两种方案结果渲染成俯视 PNG，直观对比。
+  // 输出三张同尺寸的俯视图（车在画面中心，x 朝上、y 朝右）：
+  //   A_band_cloud.png —— 灰=所有反投影点，橙=高度带内的点（方案A 的原料）
+  //   B_grid.png       —— 2.5D 栅格（方案B 的输出，被占据的格子就是障碍）
+  //   C_compare.png    —— 两者叠加：橙点 + 红框
+  void dump_visual(const std::vector<Eigen::Vector3f> & all_base,
+    const std::vector<Eigen::Vector3f> & band, int gw)
+  {
+    const int px_per_cell = 20;
+    const int side = gw * px_per_cell;
+    const double scale = px_per_cell / grid_res_;
+
+    auto to_px = [&](float x, float y, int & px, int & py) {
+        px = static_cast<int>((grid_half_ - y) * scale);
+        py = static_cast<int>((grid_half_ - x) * scale);
+        return px >= 0 && py >= 0 && px < side && py < side;
+      };
+
+    cv::Mat a_img(side, side, CV_8UC3, cv::Scalar(18, 20, 26));
+    for (const auto & p : all_base) {
+      int px = 0, py = 0;
+      if (!to_px(p.x(), p.y(), px, py)) {continue;}
+      a_img.at<cv::Vec3b>(py, px) = cv::Vec3b(70, 70, 70);
+    }
+    for (const auto & p : band) {
+      int px = 0, py = 0;
+      if (!to_px(p.x(), p.y(), px, py)) {continue;}
+      a_img.at<cv::Vec3b>(py, px) = cv::Vec3b(0, 165, 255);
+    }
+    cv::drawMarker(a_img, cv::Point(side / 2, side / 2),
+      cv::Scalar(0, 255, 0), cv::MARKER_TRIANGLE_UP, 14, 2);
+    cv::putText(a_img, "A: band cloud  grey=all  orange=in band",
+      cv::Point(8, 22), cv::FONT_HERSHEY_SIMPLEX, 0.45,
+      cv::Scalar(200, 200, 200), 1);
+
+    cv::Mat b_img(side, side, CV_8UC3, cv::Scalar(18, 20, 26));
+    cv::Mat c_img = a_img.clone();
+    int drawn = 0;
+    for (int gy = 0; gy < gw; ++gy) {
+      for (int gx = 0; gx < gw; ++gx) {
+        if (!grid_[static_cast<size_t>(gy) * gw + gx]) {continue;}
+        const float wx = static_cast<float>(gx * grid_res_ - grid_half_);
+        const float wy = static_cast<float>(gy * grid_res_ - grid_half_);
+        // 栅格索引是 (x+half)/res，这里按格子中心画方块
+        int px = 0, py = 0;
+        const float cx = static_cast<float>(gx * grid_res_ - grid_half_);
+        const float cy = static_cast<float>(gy * grid_res_ - grid_half_);
+        if (!to_px(cx, cy, px, py)) {continue;}
+        cv::rectangle(b_img,
+          cv::Point(px - px_per_cell / 2, py - px_per_cell / 2),
+          cv::Point(px + px_per_cell / 2, py + px_per_cell / 2),
+          cv::Scalar(255, 120, 0), -1);
+        cv::rectangle(c_img,
+          cv::Point(px - px_per_cell / 2, py - px_per_cell / 2),
+          cv::Point(px + px_per_cell / 2, py + px_per_cell / 2),
+          cv::Scalar(80, 80, 255), 1);
+        (void)wx; (void)wy;
+        ++drawn;
+      }
+    }
+    cv::drawMarker(b_img, cv::Point(side / 2, side / 2),
+      cv::Scalar(0, 255, 0), cv::MARKER_TRIANGLE_UP, 14, 2);
+    cv::putText(b_img, "B: 2.5D grid  0.05m cells",
+      cv::Point(8, 22), cv::FONT_HERSHEY_SIMPLEX, 0.45,
+      cv::Scalar(200, 200, 200), 1);
+    cv::putText(c_img, "C: overlay  orange=points  red=grid",
+      cv::Point(8, 22), cv::FONT_HERSHEY_SIMPLEX, 0.45,
+      cv::Scalar(200, 200, 200), 1);
+
+    cv::imwrite(dump_dir_ + "/A_band_cloud.png", a_img);
+    cv::imwrite(dump_dir_ + "/B_grid.png", b_img);
+    cv::imwrite(dump_dir_ + "/C_compare.png", c_img);
+    RCLCPP_INFO(
+      get_logger(),
+      "可视化已写入 %s/ (A_band_cloud, B_grid, C_compare)，"
+      "俯视 %.1f×%.1f m，绿三角=车，栅格 %d 个",
+      dump_dir_.c_str(), 2.0 * grid_half_, 2.0 * grid_half_, drawn);
   }
 
   void publish_band_cloud(const rclcpp::Time & stamp,
@@ -395,6 +485,8 @@ private:
   std::string target_frame_ = "base_footprint";
   std::string depth_topic_ = "/camera/depth/image_raw";
   bool publish_ = false;
+  std::string dump_dir_;
+  bool dumped_ = false;
 
   // 状态
   bool done_ = false;
