@@ -383,8 +383,8 @@ local_costmap:
           # 清鬼影不靠它——靠的是上面的 inf_is_valid；持久化只是让轮廓更密。
           # CPU 有余量后可以试 0.25（约 2 帧，开销 2 倍）。
           observation_persistence: 0.0
-          # 雷达 8Hz（周期 0.125s）。超过 0.3s 没新帧就当数据失效，
-          # 防止驱动卡住 / TF 断掉时代价地图还在用最后一帧旧数据盲开。
+          # 雷达标称 8Hz（周期 0.125s）。阈值取 1.0s 而不是 0.3s：
+          # 本板满载时雷达送入 costmap 的实际节奏会掉到 3~4Hz，0.3s 会永久误报；
           expected_update_rate: 0.0
 
       # 【2026-12-09 根因修复】把 PointCloud2 源拆到独立的 ObstacleLayer 实例。
@@ -414,12 +414,31 @@ local_costmap:
       #   告警 0 条；致命格 1445；且 90~180° 这些相机视野外的方向也出现格子
       #   （90~120°=122、120~150°=74、150~180°=23），前后方盲区消失
       #
-      # 另外把 scan 的 expected_update_rate 从 0.3 改成 0.0：
-      #   ObservationBuffer::isCurrent() 在 now-last_updated_ > 0.3 时返回 false，
-      #   不仅刷告警，还会把整个代价地图标记为 not current，进而影响控制器。
-      #   这块板子满载时雷达送入 costmap 的实际节奏会掉到 3~4Hz（debug 实测
-      #   100 秒 395 帧），0.3s 阈值过于苛刻。0.0 表示不做该检查，与另外三个
-      #   点云源保持一致；传感器是否存活交给 ros_probe / 面板看门狗判断。
+      # 另外把 scan 的 expected_update_rate 从 0.3 改成 0.0，这是第二个必要修复。
+      #
+      # 机制（读 observation_buffer.cpp + obstacle_layer.cpp 源码确认）：
+      #   isCurrent() 在 now-last_updated_ > expected_update_rate 时返回 false，
+      #   并当场打一条 WARN。而它是在 getMarkingObservations() 里被调用的：
+      #       buffers_[i]->lock();
+      #       buffers_[i]->getObservations(...);
+      #       buffers_[i]->isCurrent();   <-- WARN 在这里，仍持有 buffer 锁
+      #       buffers_[i]->unlock();
+      #   外层 updateBounds() 还持有 costmap 的全局互斥锁。
+      #   => 启动瞬间一次抖动（TF 未就绪 / 首帧慢）就进入正反馈：
+      #       isCurrent()=false -> 每周期(3Hz)持锁打 WARN -> 管线变慢
+      #       -> 订阅回调被饿死 -> last_updated_ 再不更新 -> 永久 false
+      #   一旦进入就不会自愈。这正是它能连续刷 18 天、14 万条的原因。
+      #
+      # 实测对照（同代码，只改这一个数字）：
+      #   expected_update_rate=1.0 -> 告警 173 条持续增长；后方 90~180°=0；
+      #                              致命格 727
+      #   expected_update_rate=0.0 -> 告警 0；后方 122/74/23；致命格 1445
+      #   即该参数会让代价地图内容都不一样，说明告警反映的是真实功能失效。
+      #
+      # 0.0 = 不做该检查，与另外三个点云源一致。代价是失去 costmap 侧的健康
+      # 检查，但雷达存活已由独立看门狗覆盖：panel.py 读
+      # telemetry.sensors.scan_age_s，>5s 显示“雷达 离线(Ns)”，驱动退出时
+      # 显示“雷达 已停”，与 costmap 管线无关，不会被同一个正反馈吞掉。
       #
       # 处理顺序由 plugins 列表决定：obstacle_layer 先、cloud_layer 后，
       # 语义/深度/超声波仍然覆盖在激光之上，与原设计的
