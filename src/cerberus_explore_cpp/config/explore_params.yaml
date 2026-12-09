@@ -37,3 +37,16 @@ explore_node:
 
     # 连续多少轮没有可用边界才算探索结束（防地图刷新抖动误判）
     finish_confirm_cycles: 5
+
+    # 地图"建立起来"的门槛。刚启动时 /map 会先给一帧几乎全是 unknown 的空白图，
+    # 那种图上没有任何 frontier，若照样计入 finish_confirm_cycles，
+    # 探索会在 8 秒内自己宣告完成（2026-12-09 实测就是这么废掉的）。
+    # 已知（free+occupied）面积达到 ready_min_known_m2 才开始算"探索中"；
+    # 之后还要再等 ready_min_cycles 秒才允许收工，避免第一帧完整地图恰好没边界。
+    ready_min_known_m2: 1.0
+    ready_min_cycles: 15.0
+
+    # 宣布「探索完成」要求的最小已知面积。车静止时 SLAM 不扩展地图，
+    # 几平米就报完成是假阳性（2026-12-09 实测：free 只有 3.1 m² 就报完成，
+    # 而雷达右侧能看到 4.3 m 开阔区）。小于这个面积时宁可继续等，也不谎报完成。
+    finish_min_known_m2: 12.0

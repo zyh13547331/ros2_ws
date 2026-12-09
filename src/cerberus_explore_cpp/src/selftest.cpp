@@ -237,21 +237,41 @@ int runSelftest()
     expect(nowhere < 0, "off_map: 图外找不到就返回 -1");
   }
 
-  // 10) 起步兜底：已建区域只有几十厘米，最近的边界比 min_goal_distance 还近。
-  //     不能因此判"探索结束"，否则刚开始建图就永远起不来。
+  // 10) 目标距离的下限不变式 —— 这是 2026-12-09 实测踩坑后加的最重要一条：
+  //     无论地图多小，都绝不能发出「Nav2 必然 ABORT」的目标。
+  //
+  //     背景：原来兜底放宽到 0.1 m，选出 0.3 m 的目标，Nav2 报
+  //       "No valid trajectories out of 156!" -> "Controller patience exceeded"
+  //       -> bt_navigator "Goal failed" (code=6)
+  //     原因是 DWB 的 min_vel_x(0.10) × sim_time(1.6) = 至少前进 0.16 m，
+  //     加上 GoalChecker 的 xy_goal_tolerance(0.15)，目标比 0.31 m 还近时
+  //     每条候选轨迹的终点都越过目标 → 全部判无效。
+  //
+  //     所以这里不断言"小地图一定能出目标"，而是断言"出的目标必须走得完"。
+  //     0.45 m 见方的自由区，边界离中心最多 0.32 m，落在危险区，
+  //     正确行为是**不出目标**，交给上层 finish_min_known_m2 继续等。
   {
-    Grid g = makeBlank(4.0, 4.0);           // 全 unknown
-    fillRect(g, 2.0, 2.0, 2.4, 2.4, 0);     // 一小块 0.4 m 见方的自由区
-    const Outcome r = analyse(g, params, 2.2, 2.2);
-    expect(r.clusters >= 1, "bootstrap: 找到边界簇",
+    Grid g = makeBlank(6.0, 6.0);           // 全 unknown
+    fillRect(g, 2.5, 2.5, 2.95, 2.95, 0);   // 0.45 m 见方
+    const Outcome r = analyse(g, params, 2.72, 2.72);
+    expect(r.clusters >= 1, "tiny_map: 找到边界簇",
       "clusters=" + std::to_string(r.clusters));
-    expect(r.goal.valid, "bootstrap: 边界比 0.5 m 近也要出目标");
-    expect(r.goal.valid && r.goal.distance < 1.0, "bootstrap: 目标就在附近",
-      "dist=" + num(r.goal.distance));
+    const bool safe = !r.goal.valid || r.goal.distance >= 0.35;
+    expect(safe, "tiny_map: 不发出 Nav2 必然失败的近距离目标",
+      r.goal.valid ? ("dist=" + num(r.goal.distance)) : "无目标");
+  }
+
+  // 11) 反例：自由区比兜底距离还小时宁可不发目标，交给调用方继续等待，
+  //     而不是谎报探索完成。
+  {
+    Grid g = makeBlank(4.0, 4.0);
+    fillRect(g, 2.0, 2.0, 2.3, 2.3, 0);     // 只有 0.3 m
+    const Outcome r = analyse(g, params, 2.15, 2.15);
+    expect(!r.goal.valid, "too_small: 自由区小于兜底距离时不出目标");
   }
 
   if (g_failures == 0) {
-    std::printf("\n全部通过（10 组用例）\n");
+    std::printf("\n全部通过（11 组用例）\n");
     return 0;
   }
   std::printf("\n%d 项失败\n", g_failures);

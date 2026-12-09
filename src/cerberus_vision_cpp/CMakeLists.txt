@@ -111,7 +111,36 @@ ament_target_dependencies(byte_tracker_node
   cerberus_msgs
 )
 
+# 深度相机低处障碍方案的性能基准节点（2026-12-09）。
+# 只在板上手动跑，不装进 launch。测两种方案在真实深度图上的开销：
+#   方案A 高度裁剪点云 / 方案B 2.5D 栅格
+# 测完用真实数字决定上哪一个，不靠估算。
+# 用 ROS2 run cerberus_vision_cpp depth_bench_node 调用。
+add_executable(depth_bench_node
+  src/depth_bench.cpp
+)
+target_include_directories(depth_bench_node PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/include"
+  ${EIGEN3_INCLUDE_DIRS}
+)
+target_link_libraries(depth_bench_node
+  ${OpenCV_LIBS}
+  ${EIGEN3_LIBRARIES}
+  ${OpenCV_LIBS}
+)
+ament_target_dependencies(depth_bench_node
+  cv_bridge
+  rclcpp
+  sensor_msgs
+  geometry_msgs
+  tf2
+  tf2_ros
+)
+
 install(TARGETS vision_node semantic_projection_node byte_tracker_node
+  DESTINATION lib/${PROJECT_NAME})
+# 基准节点只在需要时手动装/跑，但装上无妨（不占 CPU，不订阅就没开销）
+install(TARGETS depth_bench_node
   DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY launch/
   DESTINATION share/${PROJECT_NAME}/launch

@@ -2072,7 +2072,8 @@ async function refreshMap(){
     if(run&&ex&&ex.state){
       const label={wait_map:'等 /map',stale_map:'地图超时',no_tf:'等 TF',wait_nav:'等 Nav2',
         robot_off_map:'车不在地图上',paused_mode:'已暂停（模式非 waypoint）',
-        exploring:'探索中',goal_sent:'已下目标',no_frontier:'暂无边界',finished:'探索完成'}[ex.state]||ex.state;
+        exploring:'探索中',goal_sent:'已下目标',retry_wait:'等导航就绪',
+        no_frontier:'暂无边界',finished:'探索完成'}[ex.state]||ex.state;
       let t=' · 探索：'+label;
       if(ex.clusters!=null)t+=' 边界 '+ex.clusters;
       if(ex.goal&&ex.goal_x!=null)t+=' 目标('+Number(ex.goal_x).toFixed(1)+','+Number(ex.goal_y).toFixed(1)+')';
@@ -2685,6 +2686,7 @@ MOBILE_PAGE = """<!doctype html>
   <div id="mapchips">
    <span class="chip" id="cmSize">地图 —</span>
    <span class="chip" id="cmScan">已知 —</span>
+   <span class="chip" id="cmExp" hidden>—</span>
    <span class="chip" id="cmSys">—</span>
   </div>
   <div id="mdpad" class="dpad" hidden>
@@ -2757,7 +2759,7 @@ const SPEEDS={slow:[0.10,0.45],mid:[0.18,0.70],fast:[0.26,0.85]};
 const GEAR_NAME={slow:'慢',mid:'中',fast:'快'};
 const S={mqtt:false,stack:false,stackKnown:false,probe:true,mapping:false,
          estopRemote:false,estopLocal:false,mode:'',rtt:0,radar:null,batt:null,
-         scanAge:null,sys:null,acks:[]};
+         scanAge:null,explore:null,sys:null,acks:[]};
 let TAB='drive';
 /* 建图是手动还是自主：探针不回报这个，记在本地，刷新后仍能浮出摇杆 */
 let mapManual=localStorage.getItem('cerb.mm')==='1';
@@ -3519,6 +3521,32 @@ function mapStatus(){
   $('mbAuto').disabled=!S.probe||S.mapping;
   $('mbStop').disabled=!S.probe||!S.mapping;
   $('mbSave').disabled=!S.probe||!m||!m.has_map;
+  paintExplore();
+}
+
+/* 自主探索的状态。手机屏幕上没有日志，而探索最常见的结局是
+   「自己判定完成/自己放弃」，不给提示的话人只会以为车坏了或者建图卡了。
+   数据来源：/probe/status 的 explore 字段（探索节点 1Hz 发布）。 */
+const EXP_LABEL={
+  wait_map:'等地图',stale_map:'地图超时',no_tf:'等定位',
+  wait_nav:'等导航',wait_map_ready:'等地图成形',robot_off_map:'车不在地图上',
+  paused_mode:'已暂停（非 waypoint）',exploring:'探索中',goal_sent:'去目标点',
+  retry_wait:'等导航就绪',no_frontier:'暂无边界',finished:'探索完成'};
+function paintExplore(){
+  const el=$('cmExp');
+  /* 建图停了就不要显示最后一帧状态，那是残留的旧值 */
+  if(!S.mapping||!S.explore||!S.explore.state){el.hidden=true;return;}
+  const ex=S.explore;
+  el.hidden=false;
+  let txt='探索：'+(EXP_LABEL[ex.state]||ex.state);
+  if(ex.state==='finished')txt='探索完成 · 请保存';
+  else if(ex.clusters!=null)txt+=' '+(ex.clusters|0);
+  el.textContent=txt;
+  /* 只有出问题时才染色，正常探索不要一直闪红；
+     finished 用 warn（黄）而不是加一个不存在的 .chip.ok */
+  const bad=['stale_map','no_tf','wait_nav','robot_off_map','paused_mode'];
+  el.className='chip'+(ex.state==='finished'?' warn':
+    (bad.indexOf(ex.state)>=0?' danger':''));
 }
 
 async function sysPoll(){
@@ -3543,6 +3571,14 @@ async function mapPoll(){
   if(TAB!=='map'||mapBusy)return;
   mapBusy=true;
   try{
+    /* 顺便取一次 /probe/status：自主探索的状态只在那个接口里，
+       而 mapStatus 需要它。单独一次请求比把探针接口大改便宜。 */
+    const sr=await fetch('/probe/status',{cache:'no-store'});
+    if(sr.ok){
+      const st=await sr.json();
+      S.explore=(st&&st.explore)||null;
+      S.mapping=!!(st&&st.mapping_running);
+    }
     const mr=await fetch('/probe/map/meta',{cache:'no-store'});
     if(mr.ok)mapMeta=await mr.json();
     if(mapMeta&&mapMeta.has_map&&mapMeta.width>0){

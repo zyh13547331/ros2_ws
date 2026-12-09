@@ -29,6 +29,17 @@ ExploreNode::ExploreNode()
   goal_abort_radius_ = declare_parameter<double>("goal_abort_radius", 0.45);
   finish_confirm_cycles_ = std::max(
     1, static_cast<int>(declare_parameter<int>("finish_confirm_cycles", 5)));
+  // 地图"建立起来"的门槛：已知（非 unknown）格子总面积至少这么大（m²）。
+  // 1.0 m² 在 0.05 m/px 下是 400 个已知格，远大于噪声，但对一个刚转开
+  // 一圈的小房间又不会太高。低于这个面积就认为 slam 还没真正出图，
+  // 不参与"探索完成"判定。
+  ready_min_free_m2_ = declare_parameter<double>("ready_min_known_m2", 1.0);
+  // 另外给一个硬下限：地图刚建立之后至少再观察这么多秒才允许收工。
+  // 否则 slam 吐出第一帧完整地图的那一瞬间如果恰好没边界，仍会误判。
+  ready_min_cycles_ = declare_parameter<double>("ready_min_cycles", 15.0);
+  // 宣布「探索完成」要求的最小已知面积（m²）。房间/走廊通常 >20 m²；
+  // 12 m² 是个保守下限：小到几平米就报完成几乎一定是车没动导致的假阳性。
+  finish_min_known_m2_ = declare_parameter<double>("finish_min_known_m2", 12.0);
   params_.min_frontier_cells = std::max(
     1, static_cast<int>(declare_parameter<int>("min_frontier_cells", 10)));
   params_.min_goal_distance = declare_parameter<double>("min_goal_distance", 0.5);
@@ -74,6 +85,24 @@ double ExploreNode::monoSeconds()
 {
   return std::chrono::duration<double>(
     std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+/* 已知（free + occupied）格子的总面积，单位 m²。
+   用来判断 slam 是否已经真的建出了东西：刚启动时 /map 往往是一张
+   尺寸很小或全是 unknown 的图，这种图上一个 frontier 都不会有。 */
+static double knownAreaM2(const Grid & g)
+{
+  if (!g.valid()) {
+    return 0.0;
+  }
+  std::size_t known = 0;
+  for (const auto v : g.cells) {
+    if (v >= 0) {
+      ++known;
+    }
+  }
+  const double cell_m2 = g.resolution * g.resolution;
+  return static_cast<double>(known) * cell_m2;
 }
 
 void ExploreNode::onMap(const nav_msgs::msg::OccupancyGrid::ConstSharedPtr & msg)
@@ -173,6 +202,36 @@ void ExploreNode::tick()
     return;
   }
 
+  /* slam 刚起来时 /map 已经"有"了（transient_local 会立刻给一帧），
+     但内容是几乎全 unknown 的空白图。这种图上当然一个 frontier 都没有，
+     若照样计入 no_candidate_cycles_，探索会在 8 秒内自己结束。
+     实测日志：
+       [explore_node] 等待 TF map -> base_footprint: extrapolation into the past
+       [explore_node] 探索完成：连续 5 轮没有可用边界（累计 8 s）
+     所以先确认地图真的长出了东西，再开始计"无边界"的轮次。 */
+  if (!map_ready_) {
+    const double known_m2 = knownAreaM2(grid_);
+    if (known_m2 < ready_min_free_m2_) {
+      publishState("wait_map_ready", 0);
+      return;
+    }
+    map_ready_ = true;
+    map_ready_mono_ = now;
+    no_candidate_cycles_ = 0;
+    RCLCPP_INFO(
+      get_logger(), "地图已建立（已知 %.2f m²），开始寻找边界", known_m2);
+  }
+  // 地图刚建立的一小段时间内也不许收工：第一帧完整地图可能恰好没边界。
+  const bool settle_done = (now - map_ready_mono_) >= ready_min_cycles_;
+
+  /* 另一个极易踩的坑：车静止时 SLAM 不会扩展地图（没有新观测就没有新
+     free 格），于是"已知面积"会一直停在几平米。这种状态下 frontier 全在
+     半米内、目标必然失败，失败又把周边拉黑，5 轮之后探索就宣告"完成"。
+     实测：free 只有 3.1 m² 就报完成，而雷达右侧明明能看到 4.3 m 开阔区。
+     所以除了"面积够大"的起步门槛，结束判定还要求地图确实探得开 ——
+     否则宁可继续尝试（配合下一次目标更远），也不要说"探索完成"骗人。 */
+  const double known_now = knownAreaM2(grid_);
+
   const auto mask = frontierMask(grid_);
   const int start = startCell(robot_x, robot_y);
   if (start < 0) {
@@ -206,13 +265,38 @@ void ExploreNode::tick()
   const GoalChoice goal = selectGoal(
     grid_, clusters, params_, robot_x, robot_y, blacklist_, now);
   if (goal.valid) {
+    /* 退避期内先不发：Nav2 刚被拒过，紧接着再问只会再拒一次，
+       而且会把「被拒次数」快速堆到阈值，反而把正常目标拉黑。 */
+    if (now < next_goal_mono_) {
+      publishState("retry_wait", clusters.size());
+      return;
+    }
     no_candidate_cycles_ = 0;
     sendGoal(goal);
     publishState("goal_sent", clusters.size());
     return;
   }
 
+  // 地图还在"热"的时候不要计数：这段时间没边界只说明图还没长开。
+  if (!settle_done) {
+    publishState("no_frontier", clusters.size());
+    return;
+  }
+
   if (++no_candidate_cycles_ >= finish_confirm_cycles_) {
+    /* 地图还很小的时候不许宣布"探索完成"：那几乎一定是车没动、
+       SLAM 没长图导致的假完成，而不是真的没边界了。 */
+    if (known_now < finish_min_known_m2_) {
+      if (no_candidate_cycles_ % 10 == 0) {
+        RCLCPP_WARN(
+          get_logger(),
+          "暂无可用边界，但地图只有 %.1f m²（< %.1f），继续等待而不是结束",
+          known_now, finish_min_known_m2_);
+      }
+      no_candidate_cycles_ = finish_confirm_cycles_ - 1;  // 卡在阈值下方
+      publishState("no_frontier", clusters.size());
+      return;
+    }
     finished_ = true;
     publishState("finished", clusters.size());
     RCLCPP_INFO(
@@ -242,13 +326,36 @@ void ExploreNode::sendGoal(const GoalChoice & goal)
   options.goal_response_callback =
     [this, gx, gy](const GoalHandle::SharedPtr & handle) {
       if (!handle) {
-        RCLCPP_WARN(get_logger(), "目标 (%.2f, %.2f) 被 Nav2 拒绝，拉黑", gx, gy);
-        blacklist_.add(
-          gx, gy, blacklist_radius_, blacklist_ttl_, monoSeconds());
+        /* 拒绝分两种，必须区分：
+           ① Nav2 的 lifecycle 还没 activate 完 —— 实测 bt_navigator 比
+              探索节点晚 2.5 s 才 connected with bond，这期间所有目标都
+              回 false。若把这种拒绝也拉黑，一次启动时序抖动就会把
+              所有可行边界拉黑，探索立刻"连续 5 轮无边界"自我结束。
+           ② 这个边界真的去不了（costmap 里是致命障碍/离墙太近）。
+           判据：连续几次被拒且次数少 → 当成①，退避重试不拉黑；
+           连续被拒超过阈值 → 当成②，才拉黑。 */
         goal_active_ = false;
         goal_handle_.reset();
+        ++reject_streak_;
+        if (reject_streak_ <= 6) {
+          // 1s,2s,3s... 递增退避，最多等 6s 再来
+          const double backoff = std::min(6.0, static_cast<double>(reject_streak_));
+          next_goal_mono_ = monoSeconds() + backoff;
+          RCLCPP_WARN(
+            get_logger(),
+            "目标 (%.2f, %.2f) 被 Nav2 拒绝（第 %d 次，可能还没激活完），"
+            "%.0f s 后重试", gx, gy, reject_streak_, backoff);
+          return;
+        }
+        RCLCPP_WARN(
+          get_logger(), "目标 (%.2f, %.2f) 连续 %d 次被拒，拉黑",
+          gx, gy, reject_streak_);
+        blacklist_.add(
+          gx, gy, blacklist_radius_, blacklist_ttl_, monoSeconds());
+        reject_streak_ = 0;
         return;
       }
+      reject_streak_ = 0;
       goal_handle_ = handle;
     };
   options.result_callback =

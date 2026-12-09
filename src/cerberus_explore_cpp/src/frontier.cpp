@@ -257,9 +257,32 @@ GoalChoice selectGoal(
     g, clusters, params, blacklist, now, min_cells, max_cells, clearance_cells);
   if (!best.valid) {
     // 起步兜底：刚建图头几秒已建区域可能只有一两平米，最近的边界就在
-    // 0.2~0.4 m 外。此时若因为"比 min_goal_distance 还近"直接判结束，
-    // 探索永远起不来。放宽到 2 格（0.1 m）再选一次。
-    best = selectOnce(g, clusters, params, blacklist, now, 2, max_cells, clearance_cells);
+    // 0.3~0.6 m 外。此时若因为"比 min_goal_distance 还近"直接判结束，
+    // 探索永远起不来。
+    //
+    // 【2026-12-09 实测踩坑】原来这里放宽到 2 格 = 0.1 m，结果 Nav2 直接
+    // ABORT：DWB 的 min_vel_x=0.10、sim_time=1.6 s，每条候选轨迹至少前进
+    // 0.16 m；当目标只有 0.3 m 时所有轨迹终点都越过 GoalChecker 的
+    // xy_goal_tolerance(0.15)，于是 156 条全是无效轨迹 ——
+    //   "No valid trajectories out of 156!" -> "Controller patience exceeded"
+    //   -> bt_navigator "Goal failed" (code=6)
+    // 兜底距离必须同时满足两个约束：
+    //   下界 —— 大于 DWB 一段轨迹能走的最短距离 + GoalChecker 容差，
+    //           否则 156 条候选轨迹全部越过目标，Nav2 直接 ABORT。
+    //           算一下：min_vel_x 0.10 × sim_time 1.6 = 0.16，
+    //           加 xy_goal_tolerance 0.15 → 需要 > 0.31 m，取 0.40 m 留余量。
+    //   上界 —— 必须小于 min_goal_distance(0.5)，否则"兜底"比主路径还严，
+    //           这段代码永远不会触发，等于白写。
+    // 0.40 m 落在 (0.31, 0.5) 区间里，两个条件都满足。
+    const int safe_cells = static_cast<int>(std::lround(0.40 / res));
+    const int fallback_cells = std::max(
+      1, std::min(min_cells - 1, std::max(safe_cells, 1)));
+    if (fallback_cells <= 1) {
+      return best;                   // 地图太小，连 1 格都没有，交由上层等待
+    }
+    best = selectOnce(
+      g, clusters, params, blacklist, now, fallback_cells, max_cells,
+      clearance_cells);
   }
   return best;
 }
