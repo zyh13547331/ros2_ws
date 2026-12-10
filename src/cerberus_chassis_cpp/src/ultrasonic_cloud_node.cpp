@@ -159,11 +159,22 @@ private:
       }
     }
     if (!have_stamp) {
-      // 三路全失效时用 now 兜底：此时 pts 为空，发空包只为触发清除，
-      // 时间戳先进与否都不参与坐标变换，不会引起等待。
+      // 三路全失效：本帧 pts 为空，发空包只为让 costmap 清掉上一次的标记。
+      // 但【时间戳仍然必须钳制】——原来这里写 stamp = now 是个致命 bug：
+      // MessageFilter 对空点云【同样会先做 TF 变换再回调】，
+      // 用 now() 打戳照样越界、照样触发那个 tf2 锁序反转死锁。
+      // 实测证据：改成只钳制非空帧之后，重启约 10 分钟内
+      // Transform time 又冻结不动，lag 从 2.5s 涨到 129s，车再次不动。
       stamp = now;
     } else {
+      // 有读数时用读数自己的时间戳，语义上更正确（点的坐标是用那一刻
+      // 的测距值算出来的，拿 now 打戳等于把旧测量冒充成新数据）。
+      // 已在上面的循环里取到最新一路。
+    }
+
+    {
       // ---- 关键：把戳钳制到「TF 已覆盖的最新时刻」 ----
+      // 注意：这条钳制对【空包和非空包都必须执行】，不能放在 else 里。
       //
       // 为什么必须钳制（踩过的坑，务必保留）：
       // ObstacleLayer 给每个 PointCloud2 源挂的 tf2_ros::MessageFilter
@@ -191,25 +202,43 @@ private:
       //
       // 所以这里不写死延迟常数，而是每次发布时查一次 TF，取
       // 「最新可用的 odom->base_footprint 时刻」作为上限：
-      //   stamp = min(读数时刻, 最新TF时刻)
-      // TF 新鲜时（比如 EKF 提速）等于不钳制，退化为如实打戳；
-      // TF 滞后时自动退到 buffer 覆盖范围内。自校准，不依赖手工调参。
+      //   stamp = min(读数时刻, 最新TF时刻 - margin)
+      // TF 新鲜时等于不钳制，退化为如实打戳；TF 滞后时自动退到
+      // buffer 覆盖范围内。自校准，不依赖手工调参。
       //
-      // 代价：车运动时点云会被认为“晚了一个 EKF 周期”（~40ms）。
-      // 0.1m/s 下相当于 4mm 位置误差，对 5cm 的栅格完全可忽略；
+      // 【margin 为什么必须是负的，不能只做到 min(...,tf_stamp)】
+      // 首次实现是 stamp = min(读数时刻, 最新TF时刻)，实测虽然把
+      // 中位数压到 0.0000，但仍有约 1/74 帧溢出到 +0.06s ——
+      // 因为 lookupTransform(TimePointZero) 拿到的“最新”时刻，
+      // 与 MessageFilter 自己 buffer 里推进的边界并不是同一次比较，
+      // 边界上总有窗口期。而这种死锁【只要有一帧越界就会永久卡住】，
+      // 概率再低也不行（实测重启后约 12 秒必然触发）。
+      // 因此这里主动留出一个完整的 EKF 周期作为余量，
+      // 让戳严格落在「TF 已经确定覆盖」的区间内部。
+      //
+      // 代价：车运动时点云会被认为“晚了一个 EKF 周期”（~150ms）。
+      // 0.3m/s 下相当于 4.5cm 位置误差，对 5cm 的栅格可接受；
       // 而一旦越过这条线，整条导航链路会直接死锁，孰轻孰重很清楚。
+      // 取值与 semantic_projection 的 stamp_delay(0.15) 对齐，
+      // 保证四个 costmap 源的“时间基准”一致，便于排查。
+      // 实测 0.05 时仍偶有 1/59 帧溢出到 +0.27s（三路读数同时失效、
+      // 走 stamp=now 兜底的那一帧），因此必须留足量。
+      const rclcpp::Duration kTfMargin = rclcpp::Duration::from_seconds(0.15);
       try {
         const auto latest = tf_buffer_->lookupTransform(
           odom_frame_, base_frame_, tf2::TimePointZero,
           tf2::durationFromSec(0.02));
-        const rclcpp::Time tf_stamp(latest.header.stamp);
-        if (tf_stamp.nanoseconds() > 0 && stamp > tf_stamp) {
-          stamp = tf_stamp;
+        const rclcpp::Time last_covered(latest.header.stamp);
+        if (last_covered.nanoseconds() > 0) {
+          const rclcpp::Time limit = last_covered - kTfMargin;
+          if (stamp > limit) {
+            stamp = limit;
+          }
         }
       } catch (const std::exception &) {
         // 查不到（EKF 还没起/odom 帧还没发布）：保守退一整个 EKF 周期，
         // 宁可让戳偏旧一点，也不能让它落在 TF 未来。
-        stamp = stamp - rclcpp::Duration::from_seconds(0.05);
+        stamp = stamp - kTfMargin;
       }
     }
 

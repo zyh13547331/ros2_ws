@@ -211,12 +211,56 @@ controller_server:
     # DWB parameters
     FollowPath:
       plugin: "dwb_core::DWBLocalPlanner"
-      # 逐帧打印大量候选轨迹评分，3 核板子上是纯浪费（还会洗掉有用的日志）
+      # 逐帧打印大量候选轨迹评分，3 核板子上是纯浪费（还会洗掉有用的日志）。
+      # 排查 "No valid trajectories" 时可临时改 True，它会打印每条轨迹被
+      # 哪个 critic、以什么原因拒绝；但注意：如果日志里一条 Illegal 都没有，
+      # 说明轨迹其实都合法，问题不在 DWB 的评分，而在下游没执行（见下面
+      # min_vel_x 注释与 mode_manager 的说明）。
       debug_trajectory_details: False
-      # 0.0 -> 0.10（2026-11-21）：底盘轮速 <90mm/s 时不转（固件 PWM 死区 +
-      # 履带静摩擦），DWB 允许 0 速度候选会让收尾/避障微调阶段只发指令不走。
-      # 底盘侧另有 wheel_deadband_mmps 补偿兜底，这里从规划层就给足速度。
-      min_vel_x: 0.10
+      # ---- min_vel_x：0.10 -> 0.0（2026-12-10，致命 bug 修复）----
+      #
+      # 原来是 0.10，依据是"底盘轮速 <90mm/s 不转"。但那个理由【已经在
+      # 底盘侧被 wheel_deadband_mmps=110 / floor=20 的补偿覆盖了】：
+      # 指令落在 (20,110)mm/s 会被抬到 110mm/s，<20 归零。所以规划层
+      # 不需要再靠"抬高下限"来保证轮子转得起来。
+      #
+      # 而 0.10 这个下限会造成【两条硬伤】，实测表现为目标被接受但车不动
+      # （controller_server 刷 "No valid trajectories out of 156!"）：
+      #
+      # 1) 起步速度物理不可达。dwb_plugins/one_d_velocity_iterator.hpp:88
+      #      if (current < min) { current = min; }
+      #    静止时 current=0 被强制抬到 0.10，采样区间变成
+      #      [projectVelocity(0.10, ...), projectVelocity(0.10, ...)]
+      #    而 acc_lim_x=0.5、controller_frequency=6Hz → sim_period=0.167s，
+      #    一个周期最大速度增量只有 0.5*0.167=0.083 < 0.10。
+      #    也就是说每条候选轨迹的初始速度都超出车能提供的加速度。
+      #
+      # 2) 失去 vx=0，DWB 永远无法原地旋转。每条轨迹至少前进
+      #    min_vel_x*sim_time = 0.10*1.6 = 0.16m。本车半长 0.1425，
+      #    而实测前方 0.24m 处就有致命格（车头余量仅 ~10cm），
+      #    于是 BaseObstacle 把【全部】轨迹判为碰撞 —— 156 条全废。
+      #    想转身却转不了，想前进又必撞，死锁。
+      #
+      # 改回 0.0 后：vx=0 变成合法采样。xy_theta_iterator 的
+      # isValidSpeed 规则是 hypot(x,y)>min_speed_xy 或 |theta|>min_speed_theta，
+      # 而 min_speed_theta=0.0，所以 (0, 0, wz) 这类纯旋转轨迹会被接受
+      # → 车可以先原地转到面对空档，再前进。
+      #
+      # 历史备注（2026-11-21 改成 0.10 的原始理由）已由底盘死区补偿解决，
+      # 不要因为那条注释再把这里调回 0.10。
+      #
+      # 【2026-12-10 补充】改回 0.0 后 "No valid trajectories" 确实消失了，
+      # DWB 开始正常输出 (vx=0.182, wz=0.90)。但车仍然不动，根因在别处：
+      # use_task:=true 时底盘订阅的是 cmd_vel_mux，由 mode_manager 仲裁；
+      # 而 /etc/default/cerberus 里 task_mode:=idle（这是有意的安全设计，
+      # 防止上电就自动跟随），idle 模式下 mode_manager 会把 nav2 的速度
+      # 【全部丢弃】，日志刷 "nav2 在非激活状态下输出速度（当前模式 idle）"。
+      # 所以：手动直接调 NavigateToPose action 时必须先把模式切到 waypoint:
+      #   ros2 service call /cerberus/mode/set_mode \
+      #     cerberus_msgs/srv/SetMode "{mode: waypoint}"
+      # 走面板 / 语音（nav.goto_indoor）则不需要，remote_bridge 会
+      # activate_mode(indoor_mode)，而 indoor_mode 默认就是 waypoint。
+      min_vel_x: 0.0
       min_vel_y: 0.0
       # 底盘固件单轮上限 CHASSIS_MAX_WHEEL_MMPS=500mm/s -> 整车 0.50m/s，
       # DWB 放到物理上限，留待上层（跟随限速斜坡/仲裁器）再限。

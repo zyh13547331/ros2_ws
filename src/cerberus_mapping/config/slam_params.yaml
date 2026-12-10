@@ -58,6 +58,13 @@ slam_toolbox:
     minimum_travel_distance: 0.10
     minimum_travel_heading: 0.10
     scan_buffer_size: 20
+    # scan_filter_ 的 MessageFilter 队列深度（代码默认 1）。
+    # 默认 1 时只要有一帧扫描在 TF 里查不到就立刻丢，日志刷
+    #   "discarding message because the queue is full"
+    # 加深到 10 后，短暂的 TF 抖动会排队等待而不是丢弃，
+    # 这样 transform_timeout（容忍窗口）不必为了不丢帧而放得很大 ——
+    # 而那个值又直接决定 map->odom 的戳超前多少，放大会引起 tf2 外推。
+    scan_queue_size: 10
     # ---- transform_timeout：既是 MessageFilter 容忍窗口，也是 map->odom 的戳偏移 ----
     # 【致命坑，务必读完再改】
     # 这个参数在 slam_toolbox 里被用在【两个完全不同的地方】：
@@ -82,13 +89,33 @@ slam_toolbox:
     # “Lookup would require extrapolation into the past”，
     # 含义是「此刻之前根本没有数据」，容差再大也不能向后外推。
     #
-    # 【取值】必须让 stamp 不落在未来 → transform_timeout < 雷达自身滞后(0.124s)。
-    # 取 0.10：stamp ≈ now - 0.02，既基本是“当前时刻”，又保留 0.10s 的
-    # MessageFilter 容忍量（EKF 20Hz、odom lead +0.003s，稳态下毫秒级就能查到，
-    # 过往的 lookup 时间点都早于 EKF 最新样本，走插值不等待）。
-    # 代价：EKF 刚起来那段（TF 滞后曾达 0.6s）会丢几帧扫描，定位晚一两秒收敛，
-    # 这是可接受的；相比之下 map->odom 落在未来会让导航【完全不可用】。
-    transform_timeout: 0.10
+    # 【取值】这个参数有【双重身份】，两个约束方向相反，必须同时满足：
+    #   约束 A（扫描采集）：它同时是 scan_filter_ 的 MessageFilter 容忍窗口。
+    #     太小 → 扫描帧被大量丢弃，日志刷
+    #       "Message Filter dropping message: frame 'laser_frame' ..."
+    #     扫不到帧 → map->odom 长时间（实测 2~84s）不更新 →
+    #       Nav2 侧新查的 TF 报 ExtrapolationException，导航彻底不可用。
+    #     实测取 0.10 时该日志持续刷屏。
+    #   约束 B（时间戳不越界）：它又直接加到 map->odom 的戳上（见上）。
+    #     太大 → 戳落在未来 → tf2 不允许向后外推 → controller_server 报
+    #       "Transform data too old"。
+    #
+    # 【实测基准，2026-12-10】/scan 自身滞后（now - scan.stamp）
+    #   min=+0.1211  med=+0.1220  max=+0.1665
+    # 而 map->odom 的戳 = scan.stamp + transform_timeout
+    #                 = now - 0.122 + transform_timeout
+    # 要让它不落在未来，必须 transform_timeout <= 0.122。
+    #
+    # 取 0.12：戳 ≈ now（既不超前，也不落后太多）。
+    # 而约束 A 的风险由 scan_queue_size(1 -> 10) 承担：
+    # 队列深了，短暂的 TF 抖动会排队等待而不是立即丢弃，
+    # 于是容忍窗口不需要很大也不会掉帧。
+    #
+    # 排查顺序（遇到问题时）：
+    #   - 若又看到 "Message Filter dropping ..." → 先加 scan_queue_size，
+    #     再考虑微调本值；【不要】为了不丢帧把它调大很多（会触发约束 B 死锁）。
+    #   - 若又看到 "Transform data too old" → 本值调小，或查 EKF 是否掉帧。
+    transform_timeout: 0.12
     scan_buffer_maximum_scan_distance: 10.0
 
     # ---- 闭环检测 ----

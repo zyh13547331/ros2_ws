@@ -39,10 +39,28 @@ semantic_projection:
     # 但那是光学系（z 朝前、y 朝下），所有“高度”参数都会失去意义。
     base_frame: base_footprint
     tf_timeout: 0.05
-    # 发布时把时间戳往前推 50ms。代价地图的 ObservationBuffer 要求
+    # 发布时把时间戳往前推一段。代价地图的 ObservationBuffer 要求
     # “点云时间戳对应的 TF 已存在”，而深度帧时间戳常比最近一帧
-    # odom->base_footprint 新 0~50ms，直接用会被 tf2 判成外插，整帧丢掉。
-    stamp_delay: 0.05
+    # odom->base_footprint 新，直接用会被 tf2 判成外插，整帧丢掉。
+    #
+    # 【0.05 -> 0.15，2026-12-10】0.05 不够。这不是“偶尔丢一帧”的小事：
+    # ObstacleLayer 给每个 PointCloud2 源挂的 tf2_ros::MessageFilter
+    # 在查不到 TF 时会走 Buffer::waitForTransform（建一次性 timer +
+    # 条件变量阻塞），而那个 timer 只能由 executor 执行，此时 executor
+    # 正卡在这个订阅回调里 → 永不唤醒 → 整个单线程 executor 死锁。
+    # 实测 gdb 栈：Thread A 卡在 addTransformableRequest，
+    #              Thread B 卡在 testTransformableRequests，互相等锁。
+    # 一旦撞上，该进程的 /tf 订阅再也不被处理，map->odom 冻结
+    # （实测 Transform time 落后 80~1300 秒），controller_server 报
+    #   "Transform data too old when converting from map to odom"
+    # 然后 “Reached the goal!” 假成功，车一动不动。
+    #
+    # 实测 cloud_stamp - newest_TF_stamp：0.05 时仍有少量为正，
+    # 而【只要有一帧越界就会永久卡住】，概率再低也不行。
+    # 取 0.15：EKF 20Hz（周期 50ms）+ 深度链路延迟 ~100ms 都覆盖得住。
+    # 代价是点云被认为晚 150ms —— 车运动 0.3m/s 时约 4.5cm 位置偏差，
+    # 相对于 1.5m 的局部窗口和 5cm 栅格是可接受的。
+    stamp_delay: 0.15
 
     # ===== 处理节奏 =====
     # 这个参数直接影响两件事：CPU 占用，和「速度估计的采样间隔」。
