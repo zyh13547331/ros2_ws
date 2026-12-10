@@ -52,6 +52,8 @@ public:
   : rclcpp::Node("ultrasonic_cloud")
   {
     base_frame_ = declare_parameter<std::string>("base_frame", "base_footprint");
+    // 用于把点云时间戳钳制到「TF 已覆盖的最新时刻」，见 publish() 里的长注释。
+    odom_frame_ = declare_parameter<std::string>("odom_frame", "odom");
     output_topic_ = declare_parameter<std::string>(
       "output_topic", "/ultrasonic_points");
     // 沿 FOV 展开成多少个点。3 够用，5 更连续（实测 3 个不足以连成一段）
@@ -115,6 +117,101 @@ private:
   {
     const rclcpp::Time now = get_clock()->now();
     std::vector<tf2::Vector3> pts;
+    // 本帧点云的时间戳 = 参与本次计算的最新一路读数的【测量时刻】。
+    //
+    // 【为什么不能直接用 now()，这是踩过的坑，务必保留】
+    // 原来这里写 cloud.header.stamp = now。后果是 local_costmap 整条
+    // 导航链路直接死锁，表现是 controller_server 报
+    //   [tf_help] Transform data too old when converting from map to odom
+    //   No valid trajectories out of 156!  然后机器人一动不动。
+    //
+    // 机理：ObstacleLayer 给每个 PointCloud2 源都挂了 tf2_ros::MessageFilter，
+    // 它在把点云变换到 global_frame 时会用【消息时间戳】查 TF。
+    // EKF 的 odom->base_footprint 只有 25Hz，最新一帧 TF 天然滞后约 50ms，
+    // 所以任何用 now() 打的戳都【必然领先最新的 TF】，tf2 于是判定
+    // “要往未来外推”，走 Buffer::waitForTransform 那条阻塞等待路径。
+    // 而 tf2 的 TransformListener 回调内部会持 transfromable_requests 锁后
+    // 再去拿 timer 锁，两者与等待方形成 ABA 型锁序反转 —— 一旦撞上，
+    // 单线程 executor 里那个线程就永久卡在 pthread_mutex_lock，
+    // 该进程的 /tf 订阅再也不被处理，map->odom 从此冻结。
+    //
+    // 实测证据（2026-xx，cloud_stamp - newest_TF_stamp）：
+    //   /semantic_obstacles  med=-0.110  → 比 TF 旧，不等待
+    //   /low_obstacles       med=-0.075  → 比 TF 旧，不等待
+    //   /ultrasonic_points   med=+0.050  → 71/71 帧全在 TF 未来  ← 元凶
+    // 也就是说：加了 cloud_layer 把超声波并进 costmap 之后导航才坏，
+    // 根因就是这一个 now()。
+    //
+    // 改成读数自带的时间戳后，戳比 TF 新一帧（~40ms），MessageFilter
+    // 只需在相邻两帧 TF 之间做插值，毫秒级返回，不会进入阻塞路径。
+    // 语义上也更正确：点的坐标是用【那个时刻】的测距值算出来的，
+    // 用 now 打戳相当于把旧测量冒充成新数据。
+    rclcpp::Time stamp = now;
+    bool have_stamp = false;
+    for (auto & kv : probes_) {
+      Probe & p = kv.second;
+      if (!p.valid || (now - p.stamp).seconds() > stale_timeout_) {
+        continue;
+      }
+      if (!have_stamp || p.stamp > stamp) {   // 取最新的一路，不让戳倒退
+        stamp = p.stamp;
+        have_stamp = true;
+      }
+    }
+    if (!have_stamp) {
+      // 三路全失效时用 now 兜底：此时 pts 为空，发空包只为触发清除，
+      // 时间戳先进与否都不参与坐标变换，不会引起等待。
+      stamp = now;
+    } else {
+      // ---- 关键：把戳钳制到「TF 已覆盖的最新时刻」 ----
+      //
+      // 为什么必须钳制（踩过的坑，务必保留）：
+      // ObstacleLayer 给每个 PointCloud2 源挂的 tf2_ros::MessageFilter
+      // 会用【消息时间戳】查 TF。查不到时（时间戳比 buffer 里最新样本还新）
+      // 它走 Buffer::waitForTransform —— 内部建一次性 timer + 条件变量阻塞。
+      // 而该 timer 的回调只能由 executor 执行，此时 executor 正卡在这个
+      // 订阅回调里 → timer 永远不会跑 → 条件变量永远不被唤醒 →
+      // 【整个单线程 executor 死锁】。之后该进程的 /tf 订阅再也不被处理，
+      // map->odom 冻结，controller_server 报
+      //   [tf_help] Transform data too old when converting from map to odom
+      //   No valid trajectories out of 156!   车一动不动。
+      // 实测 gdb 栈：Thread A 卡在
+      //   tf2::BufferCore::addTransformableRequest (waitForTransform 内)
+      // Thread B 卡在
+      //   tf2::BufferCore::testTransformableRequests (TransformListener 内)
+      // 两者互相等锁，永久卡死。
+      //
+      // 触发阈值（实测 cloud_stamp - newest_TF_stamp）：
+      //   /semantic_obstacles  med=-0.11  → 安全（视觉链路本身有 ~110ms 延迟）
+      //   /low_obstacles       med=-0.075 → 基本安全
+      //   /ultrasonic_points   med=+0.05  → 71/71 帧全在 TF 未来 → 必死
+      // 根子在 EKF：odom->base_footprint 只有 25Hz，最新一帧 TF 天然滞后
+      // 约 30~50ms；而超声波读数几乎零延迟（lead +0.002s），
+      // 于是任何“如实”打戳的超声波点云都必然领先 TF。
+      //
+      // 所以这里不写死延迟常数，而是每次发布时查一次 TF，取
+      // 「最新可用的 odom->base_footprint 时刻」作为上限：
+      //   stamp = min(读数时刻, 最新TF时刻)
+      // TF 新鲜时（比如 EKF 提速）等于不钳制，退化为如实打戳；
+      // TF 滞后时自动退到 buffer 覆盖范围内。自校准，不依赖手工调参。
+      //
+      // 代价：车运动时点云会被认为“晚了一个 EKF 周期”（~40ms）。
+      // 0.1m/s 下相当于 4mm 位置误差，对 5cm 的栅格完全可忽略；
+      // 而一旦越过这条线，整条导航链路会直接死锁，孰轻孰重很清楚。
+      try {
+        const auto latest = tf_buffer_->lookupTransform(
+          odom_frame_, base_frame_, tf2::TimePointZero,
+          tf2::durationFromSec(0.02));
+        const rclcpp::Time tf_stamp(latest.header.stamp);
+        if (tf_stamp.nanoseconds() > 0 && stamp > tf_stamp) {
+          stamp = tf_stamp;
+        }
+      } catch (const std::exception &) {
+        // 查不到（EKF 还没起/odom 帧还没发布）：保守退一整个 EKF 周期，
+        // 宁可让戳偏旧一点，也不能让它落在 TF 未来。
+        stamp = stamp - rclcpp::Duration::from_seconds(0.05);
+      }
+    }
 
     for (auto & kv : probes_) {
       Probe & p = kv.second;
@@ -182,7 +279,7 @@ private:
 
     // 空也要发：costmap 靠空包清掉上一次的标记。
     sensor_msgs::msg::PointCloud2 cloud;
-    cloud.header.stamp = now;
+    cloud.header.stamp = stamp;
     cloud.header.frame_id = base_frame_;
     sensor_msgs::PointCloud2Modifier mod(cloud);
     mod.setPointCloud2FieldsByString(1, "xyz");
@@ -202,6 +299,7 @@ private:
   }
 
   std::string base_frame_ = "base_footprint";
+  std::string odom_frame_ = "odom";
   std::string output_topic_ = "/ultrasonic_points";
   int arc_points_ = 5;
   int max_points_ = 64;

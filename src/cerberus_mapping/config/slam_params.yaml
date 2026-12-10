@@ -58,13 +58,37 @@ slam_toolbox:
     minimum_travel_distance: 0.10
     minimum_travel_heading: 0.10
     scan_buffer_size: 20
-    # 雷达单帧约 125ms，FPGA/回调排队后到 slam 手里还会再晚几十 ms。
-    # 查询 TF 时留出余量，否则 scan 时间戳偶尔落在 TF 最新时刻之后，
-    # lookupTransform 抛 Extrapolation，该帧被丢弃。
-    # 0.5 → 1.0：Nav2 刚启动那段 EKF 还没稳定，TF 滞后过 0.6s，
-    # 0.5 不够，会刷 “Message Filter dropping message ... queue is full”
-    # （MessageFilter 的队列只有 5 帧，8Hz 下 0.6s 就满）。
-    transform_timeout: 1.0
+    # ---- transform_timeout：既是 MessageFilter 容忍窗口，也是 map->odom 的戳偏移 ----
+    # 【致命坑，务必读完再改】
+    # 这个参数在 slam_toolbox 里被用在【两个完全不同的地方】：
+    #   1) scan_filter_ 的 MessageFilter 容忍窗口（建图/定位需要它）；
+    #   2) publishTransformLoop() 里 【直接加到 map->odom 的时间戳上】：
+    #        msg.header.stamp = scan_timestamp + transform_timeout_;
+    #      （2.6.10 的二进制里没有 restamp_tf 参数，走不到 now()+timeout 那条分支
+    #        —— `strings libtoolbox_common.so` 查不到 restamp_tf 符号）
+    # 所以这个值一大，map->odom 这条 TF 的时间戳就【落在未来】。
+    #
+    # 【实测 2026-xx】原来配 1.0 时，/tf 上 map->odom 的 lead = now - stamp
+    # 中位数 -0.81s（负号=未来），且 (map->odom stamp) - (最近 /scan stamp)
+    # 恒等于 +1.000s，饱和封顶，与源码完全吻合。
+    # 而 /scan 自身 lead = +0.124s（雷达按扫描起始时刻打戳，属正常），
+    # /odom lead = +0.003s。→ 凭空多出来的正是这个 1.0。
+    #
+    # 【后果】tf2 不允许向过去外推，Nav2 侧任何 “取 map->odom 最新值” 的查询
+    # 都会炸：controller_server 报
+    #   [tf_help] Transform data too old when converting from map to odom
+    #   No valid trajectories out of 156!
+    # 提高 DWB 的 transform_tolerance 【救不了】：报的是
+    # “Lookup would require extrapolation into the past”，
+    # 含义是「此刻之前根本没有数据」，容差再大也不能向后外推。
+    #
+    # 【取值】必须让 stamp 不落在未来 → transform_timeout < 雷达自身滞后(0.124s)。
+    # 取 0.10：stamp ≈ now - 0.02，既基本是“当前时刻”，又保留 0.10s 的
+    # MessageFilter 容忍量（EKF 20Hz、odom lead +0.003s，稳态下毫秒级就能查到，
+    # 过往的 lookup 时间点都早于 EKF 最新样本，走插值不等待）。
+    # 代价：EKF 刚起来那段（TF 滞后曾达 0.6s）会丢几帧扫描，定位晚一两秒收敛，
+    # 这是可接受的；相比之下 map->odom 落在未来会让导航【完全不可用】。
+    transform_timeout: 0.10
     scan_buffer_maximum_scan_distance: 10.0
 
     # ---- 闭环检测 ----
