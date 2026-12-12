@@ -505,6 +505,30 @@ PAGE = """<!doctype html>
 .poiempty{color:var(--dim);font-size:12px;padding:8px 2px;line-height:1.6}
 .poial{color:#5f6b80;font-size:11px;margin-left:4px}
 
+/* ---- 健康看板 ---- */
+.health{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+.hitem{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:8px;
+  background:var(--card2);border:1px solid var(--line);position:relative;overflow:hidden}
+.hitem::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--dim)}
+.hitem.ok::before{background:var(--ok)}
+.hitem.stale::before{background:var(--warn)}
+.hitem.down::before{background:var(--bad)}
+.hitem.idle::before{background:#3d4657}
+.hhd{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg)}
+.hdot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
+.hitem.ok .hdot{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.hitem.stale .hdot{background:var(--warn);box-shadow:0 0 6px var(--warn)}
+.hitem.down .hdot{background:var(--bad);box-shadow:0 0 6px var(--bad)}
+.hdet{font-size:10.5px;line-height:1.4;color:var(--dim);word-break:break-word}
+.hitem.down .hdet{color:#e0847c}
+.hitem.stale .hdet{color:#d7b26a}
+.hsum{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:12px}
+.hbadge{padding:3px 9px;border-radius:20px;font:11px/1 ui-monospace,monospace;
+  border:1px solid var(--line);color:var(--dim)}
+.hbadge.ok{color:var(--ok);border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.10)}
+.hbadge.stale{color:var(--warn);border-color:rgba(210,153,34,.45);background:rgba(210,153,34,.10)}
+.hbadge.down{color:var(--bad);border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.10)}
+
 </style></head><body>
 <header><div id="dot" class="bad"></div><b>Cerberus</b><span id="conn" class="badge">连接中…</span>
 <span style="flex:1"></span><a class="badge" href="/m"
@@ -711,6 +735,17 @@ PAGE = """<!doctype html>
  </section>
  <section class="group">
   <h2 class="grouphd">整机与负载</h2>
+  <div class="split">
+   <section class="card"><h2>功能健康</h2>
+    <div class="hsum" id="hsum">
+     <span class="hbadge" id="hbadge">检测中…</span>
+     <span style="color:var(--dim);font-size:11px" id="hhint"></span>
+    </div>
+    <div class="health" id="health"></div>
+    <pre class="note">绿灯=正在出数据；黄灯=曾经有但已经停了；红灯=没起来。
+“未启用”是灰灯，不算故障。语音只在喊唤醒词时才有数据，安静时它显示“节点在线”就是正常的。</pre>
+   </section>
+  </div>
   <div class="split">
    <section class="card"><h2>模块开关</h2>
     <div id="stackstat" class="kv" style="margin-bottom:10px"></div>
@@ -1467,6 +1502,59 @@ let sysCache=null;
 async function probeGet(p){const r=await fetch('/probe'+p);return r.json();}
 async function probePost(p,b){const r=await fetch('/probe'+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})});return r.json();}
 function perr(j){document.getElementById('err').textContent=(j&&j.message)||'操作失败';}
+
+// ---- 功能健康看板 ----
+// 数据来自 /probe/health（探针 8095），每 3 秒拉一次。
+// 为什么不塞进 /api/state 的 500ms 轮询：健康状态变化很慢（秒级），
+// 500ms 一趟纯属浪费，而且探针抖动时会把整个状态拖挂。
+const HSTATE={ok:'正常',stale:'已停止',down:'未启动',idle:'未启用'};
+const HCOLOR={ok:'var(--ok)',stale:'var(--warn)',down:'var(--bad)',idle:'#3d4657'};
+let healthTimer=null;
+async function refreshHealth(){
+  try{
+    const j=await probeGet('/health');
+    const badge=document.getElementById('hbadge');
+    const hint=document.getElementById('hhint');
+    if(!j.ok){
+      badge.className='hbadge down';badge.textContent='探针异常';
+      hint.textContent=(j&&j.message)||'';
+      return;
+    }
+    const c=j.counts||{};
+    badge.className='hbadge '+(j.overall||'down');
+    badge.textContent=HSTATE[j.overall]||j.overall||'未知';
+    // 只把「需要人处理」的说清楚，正常的不啰嗦
+    const bad=[];
+    if(c.down>0)bad.push(c.down+' 项未启动');
+    if(c.stale>0)bad.push(c.stale+' 项已停止');
+    hint.textContent=bad.length?bad.join(' · ')
+      :(j.stack_active?'各功能均在出数据':'整机栈未运行，功能全部待命');
+    const box=document.getElementById('health');
+    const list=(j.modules||[]).map(m=>{
+      const st=m.state||'idle';
+      const ageTxt=(m.age!=null)?(m.age<1?'刚刚':m.age.toFixed(1)+'s 前'):'';
+      // 有值（跟随状态/语音状态）时优先显示值，它比 age 有用得多
+      const valTxt=m.value?(' · '+m.value):'';
+      const det=m.detail||HSTATE[st]||'';
+      return `<div class="hitem ${st}" title="${(det||'')}">`
+        +`<div class="hhd"><span class="hdot"></span>${m.name||m.key}`
+        +`<span style="flex:1"></span><span style="font-size:10px;color:var(--dim)">`
+        +`${HSTATE[st]||st}</span></div>`
+        +`<div class="hdet">${det}${valTxt}</div>`
+        +`<div class="hdet" style="opacity:.65">${ageTxt}</div></div>`;
+    }).join('');
+    box.innerHTML=list||'<div class="hdet">暂无数据</div>';
+  }catch(e){
+    const badge=document.getElementById('hbadge');
+    if(badge){badge.className='hbadge down';badge.textContent='探针未连接';}
+  }
+}
+function startHealth(){
+  if(healthTimer)return;
+  refreshHealth();
+  healthTimer=setInterval(refreshHealth,3000);
+}
+
 function tsStr(s){if(!s)return '—';const d=new Date(s*1000);return d.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});}
 async function mapStart(){
   const explore=document.getElementById('mapExplore').checked;
@@ -2405,6 +2493,8 @@ setInterval(poll,500); poll();
 setInterval(refreshMap,6000); refreshMap();
 setInterval(()=>loadSystem(false),8000); loadSystem(false);
 setInterval(()=>loadModules(false),4000); loadModules(false);
+// 功能健康看板：3 秒一次（健康状态是秒级变化的，没必要跟 500ms 轮询）
+startHealth();
 </script></body></html>
 """
 

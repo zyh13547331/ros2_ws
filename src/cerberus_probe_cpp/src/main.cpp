@@ -161,6 +161,20 @@ int main(int argc, char ** argv)
       }
     });
 
+  // 健康看板：每个功能模块是不是真的在出数据。
+  // 与 /status 的区别：/status 只说「整机栈 / 建图」这种进程级状态，
+  // 而这里会告诉你「语音节点根本没启动」「相机 3 秒没出图」这种
+  // 以前只能翻日志才发现的事。
+  srv.Get("/health", [&](const httplib::Request &, httplib::Response & res) {
+      try {
+        res.status = 200;
+        res.set_content(node->health_json(), "application/json; charset=utf-8");
+        res.set_header("Cache-Control", "no-store");
+      } catch (const std::exception & e) {
+        reply_json(res, json{{"ok", false}, {"message", e.what()}}, 500);
+      }
+    });
+
   srv.Get("/map/meta", [&](const httplib::Request &, httplib::Response & res) {
       try {
         res.status = 200;

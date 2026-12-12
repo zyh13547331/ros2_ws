@@ -20,6 +20,9 @@ find_package(geometry_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(nlohmann_json REQUIRED)
+# 【2026-12-12】健康看板要订 /cerberus/detections 与 /cerberus/task/status，
+# 两者都是 cerberus_msgs 里的消息（DetectionArray / TaskStatus）。
+find_package(cerberus_msgs REQUIRED)
 
 # cpp-httplib 与 zlib 不是 ROS 包
 find_path(HTTPLIB_INCLUDE_DIR httplib.h HINTS /usr/include /usr/local/include)
@@ -64,7 +67,7 @@ endif()
 target_link_libraries(ros_probe_cpp ZLIB::ZLIB)
 ament_target_dependencies(ros_probe_cpp
   rclcpp nav_msgs sensor_msgs std_msgs geometry_msgs
-  tf2 tf2_ros nlohmann_json
+  tf2 tf2_ros nlohmann_json cerberus_msgs
 )
 
 install(TARGETS ros_probe_cpp DESTINATION lib/${PROJECT_NAME})

@@ -75,6 +75,10 @@ ProbeNode::ProbeNode(
         scan_ = m;
         scan_at_ = wall_now();
       }
+      {
+        std::lock_guard<std::mutex> lk(health_mutex_);
+        h_scan_ = wall_now();
+      }
       tick("/scan");
     });
 
@@ -92,9 +96,59 @@ ProbeNode::ProbeNode(
   sub_info_ = create_subscription<sensor_msgs::msg::CameraInfo>(
     "/camera/color/camera_info", be_qos,
     [this](sensor_msgs::msg::CameraInfo::ConstSharedPtr) {
+      {
+        std::lock_guard<std::mutex> lk(health_mutex_);
+        h_cam_ = wall_now();
+      }
       tick("/camera/color/image_raw");
     });
 
+  // ------------------------------------------------------------------
+  // 【2026-12-12】健康看板：给每个功能模块订一个「心跳」话题。
+  //
+  // 为什么不能只看进程/节点存在：节点活着但不出数据是完全可能的，
+  // 本车实际踩过：语音节点根本没启动（网页看不出来）；相机崩在
+  // liborbbec.so 里、launch 每 4s 拉起一次，栈仍报 active 但一帧图没有。
+  // 所以判据统一用「最后一次收到消息的时刻」。
+  //
+  // 全部用 best_effort：这些发布端多为 BEST_EFFORT，用 reliable 会
+  // QoS 不兼容而收不到任何东西（实测踩过，报 incompatible RELIABILITY）。
+  // ------------------------------------------------------------------
+  // 视觉检测：vision_node 输出
+  sub_det_ = create_subscription<cerberus_msgs::msg::DetectionArray>(
+    "/cerberus/detections", be_qos,
+    [this](cerberus_msgs::msg::DetectionArray::ConstSharedPtr) {
+      std::lock_guard<std::mutex> lk(health_mutex_);
+      h_det_ = wall_now();
+    });
+  // 跟踪：byte_tracker 输出
+  sub_track_ = create_subscription<cerberus_msgs::msg::DetectionArray>(
+    "/cerberus/tracks", be_qos,
+    [this](cerberus_msgs::msg::DetectionArray::ConstSharedPtr) {
+      std::lock_guard<std::mutex> lk(health_mutex_);
+      h_track_ = wall_now();
+    });
+  // 跟随状态机：4Hz 常发，很好用
+  sub_follow_ = create_subscription<cerberus_msgs::msg::TaskStatus>(
+    "/cerberus/task/status", be_qos,
+    [this](cerberus_msgs::msg::TaskStatus::ConstSharedPtr m) {on_follow_status(m);});
+  // 语音状态机：只在事件时发（awake/cmd/consult/idle），
+  // 注意它【不是心跳】—— 长时间 idle 不发是正常的，
+  // 所以不能用它判死活，只能拿来显示当前状态。
+  sub_voice_ = create_subscription<std_msgs::msg::String>(
+    "/cerberus/voice/status", be_qos,
+    [this](std_msgs::msg::String::ConstSharedPtr m) {on_voice_status(m);});
+  // 麦克风电平：只在说话时才发，纯粹用来显示「麦克风到底收到声音没」，
+  // 不参与死活判定（安静时长期没有是正常的）。
+  sub_voice_level_ = create_subscription<std_msgs::msg::String>(
+    "/cerberus/voice/level", be_qos,
+    [this](std_msgs::msg::String::ConstSharedPtr) {
+      std::lock_guard<std::mutex> lk(health_mutex_);
+      h_voice_ = wall_now();
+    });
+
+  // /odometry/filtered 已经在上面订了，这里只补时间戳。
+  // （on_odom_fused 里写 h_odom_）
   RCLCPP_INFO(get_logger(), "ros_probe (C++) started");
 }
 
@@ -230,6 +284,11 @@ void ProbeNode::on_mode(const std_msgs::msg::String::ConstSharedPtr & m)
   std::string s = m->data;
   std::transform(s.begin(), s.end(), s.begin(),
     [](unsigned char c) {return std::tolower(c);});
+  {
+    std::lock_guard<std::mutex> lk(health_mutex_);
+    h_mode_ = wall_now();
+    mode_state_ = s;
+  }
   std::lock_guard<std::mutex> lk(mutex_);
   mode_ = s;
 }
@@ -282,9 +341,39 @@ double ProbeNode::hz(const std::string & topic) const
 
 void ProbeNode::on_odom_fused(const nav_msgs::msg::Odometry::ConstSharedPtr & m)
 {
+  {
+    std::lock_guard<std::mutex> lk(health_mutex_);
+    h_odom_ = wall_now();
+  }
   std::lock_guard<std::mutex> lk(mutex_);
   odom_fused_ = m;
   odom_fused_at_ = wall_now();
+}
+
+void ProbeNode::on_follow_status(
+  const cerberus_msgs::msg::TaskStatus::ConstSharedPtr & m)
+{
+  std::lock_guard<std::mutex> lk(health_mutex_);
+  h_follow_ = wall_now();
+  follow_state_ = m->state;
+}
+
+void ProbeNode::on_voice_status(const std_msgs::msg::String::ConstSharedPtr & m)
+{
+  // 语音状态是 JSON 字符串（{"state":"awake",...}）。
+  // 解析失败不影响存活判定，只影响显示；异常一律当空串。
+  std::string state;
+  try {
+    const auto j = json::parse(m->data);
+    if (j.is_object() && j.contains("state") && j["state"].is_string()) {
+      state = j["state"].get<std::string>();
+    }
+  } catch (const std::exception &) {
+    state.clear();
+  }
+  std::lock_guard<std::mutex> lk(health_mutex_);
+  h_voice_state_ = wall_now();
+  voice_state_ = std::move(state);
 }
 
 Snapshot ProbeNode::snapshot() const
@@ -366,6 +455,248 @@ std::string ProbeNode::modules_json() const
     {"modules", json::parse(module_state_json(st))},
     {"stack_active", proc_->stack_active()},
     {"mapping_running", proc_->mapping_running()},
+  }.dump();
+}
+
+// ---------------------------------------------------------------------------
+// 健康看板
+//
+// 设计原则：**只看「最后一条数据什么时候到的」，不看进程在不在。**
+//
+// 为什么要这样：本车实际踩过三次「进程活着/节点存在，但功能全死」的坑，
+// 每次都只能靠翻日志才能定位：
+//   ① 语音节点压根没启动（/etc/default/cerberus 的 LAUNCH_ARGS 漏了
+//      use_voice:=true，而 system.launch.py 里它的默认值是 false）。
+//      网页上「整机栈 运行中」，现场「喊不醒」。 ← 本次要解决的首因
+//   ② 相机崩在板子自带的 liborbbec.so::checkOniStatuCode 里，
+//      launch 每 4s 拉起一次，systemctl 一直显示 active，但一帧图都没有。
+//   ③ 雷达 turnOn 失败后以 0 干净退出（已修，但同类问题还会有）。
+//
+// 状态分四档，前端据此上色：
+//   ok       数据新鲜（在 stale_after 内收到过）
+//   idle     功能没启用，或者本来就不该一直发（如语音只在说话时有数据）
+//   stale    曾经收到过，但已经超过 stale_after 秒没更新 → 多半是挂了
+//   down     本次启动以来从未收到过 → 根本没起来
+// ---------------------------------------------------------------------------
+std::string ProbeNode::health_json() const
+{
+  const ModuleState st = read_module_state(modules_file_);
+  const bool stack = proc_->stack_active();
+
+  double h_scan = -1.0, h_cam = -1.0, h_det = -1.0, h_track = -1.0;
+  double h_follow = -1.0, h_mode = -1.0, h_voice = -1.0, h_odom = -1.0;
+  double h_voice_state = -1.0;
+  std::string follow_state, voice_state;
+  {
+    std::lock_guard<std::mutex> lk(health_mutex_);
+    h_scan = h_scan_;
+    h_cam = h_cam_;
+    h_det = h_det_;
+    h_track = h_track_;
+    h_follow = h_follow_;
+    h_mode = h_mode_;
+    h_voice = h_voice_;
+    h_odom = h_odom_;
+    h_voice_state = h_voice_state_;
+    follow_state = follow_state_;
+    voice_state = voice_state_;
+  }
+
+  const double now = wall_now();
+  // 把「最后时刻」转成 age（秒）；从未收到给 null
+  auto age = [now](double t) -> json {
+      if (t < 0.0) {
+        return nullptr;
+      }
+      return std::round((now - t) * 10.0) / 10.0;
+    };
+  // 已收到的数据是否还在容忍范围内
+  auto fresh = [now](double t, double stale_after) -> bool {
+      return t >= 0.0 && (now - t) <= stale_after;
+    };
+
+  // 单个模块的结论。in_use=false 时直接给 idle（不参与报警）。
+  std::string stack_down_msg = "整机栈未运行";
+  std::string not_enabled_msg = "未启用";
+
+  // ---- 各个模块 ----
+  // 容忍窗口按各自真实发布周期放大 10 倍以上，避免偶发抖动误报：
+  //   /scan 8Hz → 3s；camera_info 27Hz → 3s；detections/tracks 12Hz → 3s；
+  //   task/status 4Hz → 3s；mode/state 1Hz → 5s；odometry 25Hz → 3s
+
+  json sensors = json::array();
+
+  // 激光雷达
+  {
+    std::string s = "ok", msg = "";
+    if (!st.use_lidar) {s = "idle"; msg = not_enabled_msg;}
+    else if (!stack) {s = "down"; msg = stack_down_msg;}
+    else if (!fresh(h_scan, 3.0)) {
+      s = (h_scan < 0.0) ? "down" : "stale";
+      msg = (h_scan < 0.0) ? "本次启动以来没收到过 /scan" : "超过 3 秒没有 /scan";
+    }
+    sensors.push_back(json{
+        {"key", "lidar"}, {"name", "激光雷达"}, {"state", s},
+        {"detail", msg}, {"age", age(h_scan)}, {"hz", hz("/scan")}});
+  }
+  // 相机
+  {
+    std::string s = "ok", msg = "";
+    if (!st.use_camera) {s = "idle"; msg = not_enabled_msg;}
+    else if (!stack) {s = "down"; msg = stack_down_msg;}
+    else if (!fresh(h_cam, 3.0)) {
+      s = (h_cam < 0.0) ? "down" : "stale";
+      msg = (h_cam < 0.0) ? "相机没起来，或崩在打开设备阶段（查 liborbbec/OpenNI2）"
+                          : "超过 3 秒没有 camera_info";
+    }
+    sensors.push_back(json{
+        {"key", "camera"}, {"name", "相机"}, {"state", s},
+        {"detail", msg}, {"age", age(h_cam)},
+        {"hz", hz("/camera/color/image_raw")}});
+  }
+  // 视觉检测
+  {
+    std::string s = "ok", msg = "";
+    if (!st.use_vision) {s = "idle"; msg = not_enabled_msg;}
+    else if (!stack) {s = "down"; msg = stack_down_msg;}
+    else if (!fresh(h_det, 3.0)) {
+      s = (h_det < 0.0) ? "down" : "stale";
+      msg = (h_det < 0.0) ? "vision_node 没输出检测框" : "超过 3 秒没有检测框";
+    }
+    sensors.push_back(json{
+        {"key", "detect"}, {"name", "视觉检测"}, {"state", s},
+        {"detail", msg}, {"age", age(h_det)}});
+  }
+  // 目标跟踪
+  {
+    std::string s = "ok", msg = "";
+    if (!st.use_vision) {s = "idle"; msg = not_enabled_msg;}
+    else if (!stack) {s = "down"; msg = stack_down_msg;}
+    else if (!fresh(h_track, 3.0)) {
+      s = (h_track < 0.0) ? "down" : "stale";
+      msg = (h_track < 0.0) ? "byte_tracker 没输出轨迹" : "超过 3 秒没有轨迹";
+    }
+    sensors.push_back(json{
+        {"key", "track"}, {"name", "目标跟踪"}, {"state", s},
+        {"detail", msg}, {"age", age(h_track)}});
+  }
+  // 里程计（EKF）
+  {
+    std::string s = "ok", msg = "";
+    if (!stack) {s = "down"; msg = stack_down_msg;}
+    else if (!fresh(h_odom, 3.0)) {
+      s = (h_odom < 0.0) ? "down" : "stale";
+      msg = (h_odom < 0.0) ? "EKF 没输出 /odometry/filtered"
+                           : "超过 3 秒没有融合里程计";
+    }
+    sensors.push_back(json{
+        {"key", "odom"}, {"name", "里程计"}, {"state", s},
+        {"detail", msg}, {"age", age(h_odom)}});
+  }
+  // 导航（Nav2）—— 没有专门的心跳话题，用 stack + 里程计推断；
+  // 真正的导航活性要看 /plan 与 /local_plan，但空闲时本来就不发，
+  // 所以这里只报「是否启用」，不报死活，避免 idle 时误报。
+  {
+    std::string s = "ok", msg = "";
+    if (!st.use_navigation) {s = "idle"; msg = not_enabled_msg;}
+    else if (!stack) {s = "down"; msg = stack_down_msg;}
+    else {msg = "已启用（空闲时无规划输出是正常的）";}
+    sensors.push_back(json{
+        {"key", "navigation"}, {"name", "导航"}, {"state", s},
+        {"detail", msg}, {"age", nullptr}});
+  }
+  // 任务/模式仲裁
+  {
+    std::string s = "ok", msg = "";
+    if (!stack) {s = "down"; msg = stack_down_msg;}
+    else if (!fresh(h_mode, 5.0)) {
+      s = (h_mode < 0.0) ? "down" : "stale";
+      msg = (h_mode < 0.0) ? "mode_manager 没发 /cerberus/mode/state"
+                           : "超过 5 秒没有模式状态";
+    }
+    sensors.push_back(json{
+        {"key", "mode"}, {"name", "模式仲裁"}, {"state", s},
+        {"detail", msg}, {"age", age(h_mode)}});
+  }
+  // 跟随状态机
+  {
+    std::string s = "ok", msg = follow_state;
+    if (!stack) {s = "down"; msg = stack_down_msg;}
+    else if (!fresh(h_follow, 3.0)) {
+      s = (h_follow < 0.0) ? "down" : "stale";
+      msg = (h_follow < 0.0) ? "follow_person 没发状态" : "超过 3 秒没有跟随状态";
+    }
+    sensors.push_back(json{
+        {"key", "follow"}, {"name", "跟随"}, {"state", s},
+        {"detail", msg}, {"age", age(h_follow)},
+        {"value", follow_state}});
+  }
+  // ------------------------------------------------------------------
+  // 语音：这一项最容易骗人，单独说明。
+  //
+  // 语音【没有周期性心跳】：
+  //   /cerberus/voice/level  只有说话时才有（麦克风电平，每秒最多 5 次）
+  //   /cerberus/voice/status 只在事件时发（awake/cmd/consult/idle）
+  // 所以【不能用「多久没收到」判死活】，否则安静坐着就全红。
+  //
+  // 正确的判据是「节点在不在图里」。但 probe 进程和语音节点在同一个
+  // domain，可以直接查 ROS 图：get_node_names() 能看到它。
+  // 这也恰好覆盖了最要紧的场景 —— 语音节点压根没启动。
+  // ------------------------------------------------------------------
+  bool voice_node_present = false;
+  {
+    for (const auto & n : get_node_names()) {
+      // 节点名形如 "/voice_control_node"
+      if (n.find("voice_control_node") != std::string::npos) {
+        voice_node_present = true;
+        break;
+      }
+    }
+  }
+  {
+    std::string s = "ok", msg;
+    if (!voice_node_present) {
+      // 关键提示：告诉人「为什么没有」以及「怎么弄」
+      s = stack ? "down" : "down";
+      msg = stack
+        ? "语音节点未启动（启动参数需加 use_voice:=true）"
+        : stack_down_msg;
+    } else {
+      msg = voice_state.empty()
+        ? "节点在线（安静时没有数据是正常的；喊唤醒词试）"
+        : ("状态：" + voice_state);
+    }
+    sensors.push_back(json{
+        {"key", "voice"}, {"name", "语音"}, {"state", s},
+        {"detail", msg},
+        {"age", age(h_voice_state)},
+        {"node_present", voice_node_present},
+        {"value", voice_state},
+        {"level_age", age(h_voice)}});
+  }
+
+  // 汇总：只要有一个 down/stale 就整体不健康，前端顶栏据此变色。
+  int n_down = 0, n_stale = 0, n_idle = 0;
+  for (const auto & m : sensors) {
+    const std::string s = m["state"].get<std::string>();
+    if (s == "down") {++n_down;} else
+    if (s == "stale") {++n_stale;} else
+    if (s == "idle") {++n_idle;}
+  }
+  const char * overall = (n_down > 0) ? "down"
+    : ((n_stale > 0) ? "stale" : "ok");
+
+  return json{
+    {"ok", true},
+    {"overall", overall},
+    {"stack_active", stack},
+    {"counts", json{
+        {"down", n_down}, {"stale", n_stale}, {"idle", n_idle},
+        {"total", static_cast<int>(sensors.size())},
+      }},
+    {"modules", sensors},
+    {"mode", mode_state_},
+    {"now", std::round(now * 10.0) / 10.0},
   }.dump();
 }
 

@@ -17,6 +17,7 @@
   <depend>tf2</depend>
   <depend>tf2_ros</depend>
   <depend>nlohmann_json</depend>
+  <depend>cerberus_msgs</depend>
   <depend>libcpp-httplib-dev</depend>
   <depend>zlib</depend>
 

@@ -24,6 +24,9 @@
 #include "sensor_msgs/msg/range.hpp"
 #include "std_msgs/msg/string.hpp"
 
+#include "cerberus_msgs/msg/task_status.hpp"
+#include "cerberus_msgs/msg/detection_array.hpp"
+
 #include "cerberus_probe_cpp/map_render.hpp"
 #include "cerberus_probe_cpp/map_store.hpp"
 #include "cerberus_probe_cpp/module_config.hpp"
@@ -56,6 +59,18 @@ public:
   double map_age() const;
   std::string system_json() const;
   std::string status_json() const;
+  // 【2026-12-12】健康看板：每个功能模块最后一次收到数据的时刻。
+  //
+  // 为什么需要：以前网页只看得到「整机栈 active/stopped」和「建图
+  // running/not」，这两个都是【进程级】状态。而节点进程活着却不干活
+  // 是完全可能的，本车实际踩过三种：
+  //   ① 语音节点根本没启动（LAUNCH_ARGS 里漏了 use_voice:=true），
+  //      网页上完全看不出来，现场「喊不醒」只能靠翻日志；
+  //   ② 相机崩在 liborbbec.so 里、launch 每 4s 拉起一次，
+  //      栈仍然报 active，但一帧图都没有；
+  //   ③ 雷达 turnOn 失败后以 0 退出（已修，但同类问题还会有）。
+  // 判据必须是「消息新鲜度」而不是「进程存在」—— 存在但不出数据等于死。
+  std::string health_json() const;
   std::string modules_json() const;
   bool set_modules_json(const std::string & updates_json, std::string & message);
 
@@ -93,6 +108,8 @@ private:
   void on_mode(const std_msgs::msg::String::ConstSharedPtr & m);
   void on_explore(const std_msgs::msg::String::ConstSharedPtr & m);
   void on_info(const sensor_msgs::msg::CameraInfo::ConstSharedPtr & m);
+  void on_follow_status(const cerberus_msgs::msg::TaskStatus::ConstSharedPtr & m);
+  void on_voice_status(const std_msgs::msg::String::ConstSharedPtr & m);
 
   mutable std::mutex mutex_;
   nav_msgs::msg::OccupancyGrid::ConstSharedPtr map_;
@@ -149,8 +166,12 @@ private:
   double explore_at_ = 0.0;
 
   // 话题频率窗口：topic -> 单调时刻队列
+  //
+  // 【2026-12-12】从 3 个扩到 8 个：健康看板要判断「各功能是不是真在出数据」，
+  // 而原来只有 /scan、/camera/color/image_raw、另一条在用的统计。
+  // 注意：往这里加话题都必须真的在构造函数里订阅，否则 hz() 永远返回 0。
   mutable std::mutex hz_mutex_;
-  std::array<std::pair<std::string, std::deque<double>>, 3> stamps_;
+  std::array<std::pair<std::string, std::deque<double>>, 8> stamps_;
 
   std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
@@ -168,6 +189,33 @@ private:
   rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr sub_scan_;
   std::array<rclcpp::Subscription<sensor_msgs::msg::Range>::SharedPtr, 3> sub_us_;
   rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr sub_info_;
+  rclcpp::Subscription<cerberus_msgs::msg::DetectionArray>::SharedPtr sub_det_;
+  rclcpp::Subscription<cerberus_msgs::msg::DetectionArray>::SharedPtr sub_track_;
+  rclcpp::Subscription<cerberus_msgs::msg::TaskStatus>::SharedPtr sub_follow_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_voice_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_voice_level_;
+
+  // ---- 健康看板用的话题新鲜度 ----
+  // 存「最后一次收到的墙钟时刻」，-1 表示本次启动以来从未收到。
+  // 用墙钟不用 ROS 时钟：这些时间只用来和 wall_now() 做差，
+  // 而 ROS 时钟在仿真/时间源异常时会跳变，反而不可靠。
+  //
+  // mutable 是必须的：health_json() 是 const 方法（HTTP 线程读快照），
+  // 但读它同样要加锁。同理 hz_mutex_ 也是 mutable。
+  mutable std::mutex health_mutex_;
+  double h_scan_ = -1.0;        // /scan（激光雷达）
+  double h_cam_ = -1.0;         // /camera/color/camera_info（相机）
+  double h_det_ = -1.0;         // /cerberus/detections（视觉检测）
+  double h_track_ = -1.0;       // /cerberus/tracks（跟踪）
+  double h_follow_ = -1.0;      // /cerberus/task/status（跟随状态机心跳，4Hz）
+  double h_mode_ = -1.0;        // /cerberus/mode/state（模式仲裁器，1Hz）
+  double h_voice_ = -1.0;       // /cerberus/voice/level（语音电平，仅说话时有）
+  double h_odom_ = -1.0;        // /odometry/filtered（EKF 融合里程计）
+  std::string voice_state_;     // 语音状态机的 state 字段（awake/idle/...）
+  double h_voice_state_ = -1.0;
+  std::string follow_state_;    // 跟随状态机的 state 字段
+  std::string mode_state_;
+  bool nav_active_ = false;     // 由 status 调用时读取；这里只存结果
 };
 
 }  // namespace cerberus_probe_cpp
