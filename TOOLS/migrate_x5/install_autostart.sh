@@ -61,6 +61,11 @@ cat > "$UNIT" <<EOF
 Description=Cerberus robot stack (chassis + lidar + camera + vision + Nav2)
 After=network-online.target systemd-udev-settle.service
 Wants=network-online.target
+# 【稳定性】无限重启：默认 StartLimitBurst=5/10s 会在连续失败时
+# 让服务彻底停车（systemd 报 start-limit-hit 后不再重试），
+# 现场只能人工介入。无人值守场景下宁可按 RestartSec 间隔一直重试。
+# 注意它属于 [Unit] 段，写到 [Service] 里 systemd 会静默忽略。
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -73,6 +78,13 @@ Environment=ROS_LOG_DIR=$LOG_DIR/ros
 # ROS/TROS 环境只能在 shell 里 source，所以用 bash -lc 起。
 # 注意必须用双引号包住整条命令：单引号会让 \$LAUNCH_ARGS 不被展开，
 # launch 会报 malformed launch argument。
+#
+# ExecStartPre：清扫 /dev/shm 里上一次进程崩溃/被 OOM 杀掉留下的
+# FastDDS 孤儿段。不清的话这些无主段会让 DDS 发现变慢、bond 唤醒
+# 频率虚高（实测 lifecycle_manager 多吃 3~7% CPU）。
+# + 前缀表示忽略退出码——清理失败绝不能阻止整机栈启动；
+# 脚本只删「没有任何进程 mmap/open」的段，不会动 panel/probe 正在用的段。
++ExecStartPre=$WORKSPACE/TOOLS/clean_shm.sh
 ExecStart=/bin/bash -lc "source /opt/ros/humble/setup.bash && source /opt/tros/humble/setup.bash && source $WORKSPACE/install/setup.bash && exec ros2 launch cerberus_bringup_cpp system.launch.py \$LAUNCH_ARGS \$MODULE_ARGS"
 # 下游节点自己会 respawn，这里只在 launch 整体退出时兜底重启
 Restart=on-failure
@@ -151,6 +163,42 @@ systemctl enable cerberus-panel.service cerberus-probe.service
 
 # mosquitto 是 apt 包，自启安装时顺手确保它是启用的
 systemctl enable mosquitto.service 2>/dev/null || true
+
+# ---- 稳定性配套 ----
+# ① 内核参数：swappiness 60->10。唯一 swap 是 eMMC 上的 /swapfile，
+#    60 会让内存压力直接变成 IO 风暴（整机假死，比 OOM kill 更难恢复）。
+SYSCTL_CONF=/etc/sysctl.d/99-cerberus-stability.conf
+if [[ -f "$(dirname "${BASH_SOURCE[0]}")/99-cerberus-stability.conf" ]]; then
+  install -m 0644 "$(dirname "${BASH_SOURCE[0]}")/99-cerberus-stability.conf" "$SYSCTL_CONF"
+  sysctl -p "$SYSCTL_CONF" >/dev/null 2>&1 || true
+  echo "已安装 $SYSCTL_CONF"
+fi
+
+# ② zramswap：RDK X5 的 6.1.83 定制内核没有 zram 模块，这个单元必然
+#    failed（且会一直挂在 systemctl --failed 里制造噪声）。直接 mask。
+if ! modprobe zram 2>/dev/null; then
+  systemctl mask zramswap.service >/dev/null 2>&1 || true
+  systemctl reset-failed zramswap.service >/dev/null 2>&1 || true
+  echo "已 mask zramswap.service（内核无 zram 模块）"
+fi
+
+# ③ 日志轮转：镜像没预装 logrotate，用自带脚本 + timer。
+#    stack.log 由 systemd append: 写，必须 copytruncate 语义（脚本已处理）。
+INSTALL_DIR="$(dirname "${BASH_SOURCE[0]}")"
+if [[ -x "$WORKSPACE/TOOLS/rotate_logs.sh" ]]; then
+  sed "s#/root/ros2_ws#${WORKSPACE}#" \
+    "$INSTALL_DIR/cerberus-logrotate.service" \
+    > /etc/systemd/system/cerberus-logrotate.service
+  install -m 0644 "$INSTALL_DIR/cerberus-logrotate.timer" \
+    /etc/systemd/system/cerberus-logrotate.timer
+  systemctl daemon-reload
+  systemctl enable --now cerberus-logrotate.timer >/dev/null 2>&1 || true
+  echo "已启用 cerberus-logrotate.timer"
+fi
+
+# ④ 启动前清理 /dev/shm 孤儿段：由 cerberus-stack.service 的 ExecStartPre 完成，
+#    这里只确保脚本可执行。
+[[ -f "$WORKSPACE/TOOLS/clean_shm.sh" ]] && chmod +x "$WORKSPACE/TOOLS/clean_shm.sh"
 
 echo "已启用 cerberus-panel.service / cerberus-probe.service；整机栈由网页按需启动"
 echo "  参数文件: $DEFAULTS"

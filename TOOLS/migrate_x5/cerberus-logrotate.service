@@ -1,0 +1,13 @@
+[Unit]
+Description=Cerberus log rotation (one shot)
+Documentation=file:///root/ros2_ws/TOOLS/rotate_logs.sh
+After=local-fs.target
+
+[Service]
+Type=oneshot
+# 不依赖 $WORKSPACE：安装时由 install_autostart.sh 替换成真实路径
+ExecStart=/root/ros2_ws/TOOLS/rotate_logs.sh
+# 失败不影响任何业务，只是日志会继续长
+SuccessExitStatus=0 1
+Nice=10
+IOSchedulingClass=idle

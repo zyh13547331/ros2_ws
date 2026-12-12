@@ -1,0 +1,17 @@
+[Unit]
+Description=Cerberus log rotation (stack.log / panel.log / ROS run dirs)
+Documentation=file:///root/ros2_ws/TOOLS/rotate_logs.sh
+# 与网络无关，纯本地 IO，尽早起来即可
+After=local-fs.target
+
+[Timer]
+# 开机 5 分钟后跑一次（避开栈启动尖峰）
+OnBootSec=5min
+# 之后每 30 分钟检查一次。脚本本身按大小判断，
+# 未超阈值时只做 stat，开销可忽略。
+OnUnitActiveSec=30min
+AccuracySec=1min
+Unit=cerberus-logrotate.service
+
+[Install]
+WantedBy=timers.target
