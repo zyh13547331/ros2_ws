@@ -65,6 +65,13 @@ def generate_launch_description():
         executable='chassis_driver',
         name='chassis_driver',
         output='screen',
+        # 【自愈】底盘驱动是单点：进程一死车就彻底不能动，必须自动拉起。
+        # 掉线窗口期不会有失控风险 —— 底盘固件侧的 cmd_vel 看门狗
+        # (cmd_timeout=0.5s) 会在指令断流后立刻停车，本节点重启后
+        # 重新打开串口即可恢复。respawn_delay 给 2s：太快会在
+        # 串口还没被内核释放时反复 open 失败。
+        respawn=True,
+        respawn_delay=2.0,
         # 驱动代码里用的是相对名 'cmd_vel'，这里把它重映射到可配置的话题：
         # 默认仍是 cmd_vel（行为不变），启用任务层时改为 cmd_vel_mux。
         # 注意 remap 的 from 必须写相对名 'cmd_vel'，写绝对名 '/cmd_vel'

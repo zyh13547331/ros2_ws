@@ -113,20 +113,29 @@ def generate_launch_description():
     navigation = TimerAction(
         period=navigation_delay,
         actions=[
+            # 【2026-12-11】不再直接用 nav2_bringup/navigation_launch.py。
+            # 它无条件起 7 个节点，其中 waypoint_follower 对本车是纯空转
+            # （面板没有多点导航入口），实测 10.5% CPU。本包内的
+            # navigation_servers.launch.py 逐行照抄上游的节点定义/remap/
+            # lifecycle 顺序，只去掉这一个，需要多点导航时用
+            # use_waypoint_follower:=true 起回来。
+            #
+            # 【2026-12-12】smoother_server 已起回来：行为树插入了 SmoothPath
+            # 节点，不再空转。目的是消除「导航走弧线」—— NavFn 的折线路径
+            # 直接喂给 DWB，每个拐角都要画弧切回切线。
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
                     os.path.join(
-                        nav2_bringup_dir, 'launch', 'navigation_launch.py')
+                        cerberus_dir, 'launch', 'navigation_servers.launch.py')
                 ),
                 launch_arguments={
+                    'namespace': '',
                     'use_sim_time': use_sim_time,
                     'autostart': autostart,
                     'params_file': params_file,
-                    # respawn：单个 Nav2 节点崩了能自己回来。这次是全链
-                    # 卡死（不是崩溃），respawn 救不了；但之前见过
-                    # planner_server 以 SIGABRT(exit -6) 死掉，那种情况
-                    # 没有 respawn 就只能整机重启。
                     'use_respawn': use_respawn,
+                    'use_waypoint_follower': LaunchConfiguration(
+                        'use_waypoint_follower'),
                 }.items()
             ),
         ],
@@ -179,6 +188,12 @@ def generate_launch_description():
             'bond_respawn_max_duration',
             default_value='30.0',
             description='节点 respawn 后等待重新建立 bond 的最长时间(s)'),
+        DeclareLaunchArgument(
+            'use_waypoint_follower', default_value='false',
+            description='是否启动 Nav2 的 waypoint_follower（多点导航）。'
+                        '默认 false：本车行为树不用它，面板也没有 nav.waypoints '
+                        '入口，实测常驻 10.5% CPU。需要 remote_bridge 的 '
+                        'nav.waypoints 命令时置 true'),
 
         # ---- lifecycle_manager 的掉线判定加固 ----
         # 必须放在**顶层**，不能塞进 GroupAction：GroupAction 收尾时会

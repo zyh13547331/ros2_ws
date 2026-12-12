@@ -1,8 +1,16 @@
 # 启动机器人模型相关节点；rviz 参数控制是否额外打开模型可视化。
 #   1. robot_state_publisher  读 URDF，发布 TF 坐标变换
-#   2. joint_state_publisher  发布关节状态（轮子角度）
+#   2. joint_state_publisher  发布关节状态（**默认关闭**，见下）
 #   3. rviz2                  可视化
 # 运行：ros2 launch cerberus_description description.launch.py
+#
+# 【2026-12-11】joint_state_publisher 默认不再启动。
+# 理由：cerberus.urdf.xacro 里 11 个关节【全部是 type="fixed"】
+# （无 revolute/continuous/prismatic），robot_state_publisher 会把 fixed
+# 关节直接发到 /tf_static（transient_local，只发一次），根本不需要
+# /joint_states 输入。而 joint_state_publisher 是 Python 进程，实测常驻
+# 3.2% CPU / 65MB 内存，每秒发一条空 JointState，纯冗余。
+# 以后加云台等可动关节时，把 use_joint_state_publisher:=true 打开即可。
 
 import os
 
@@ -32,15 +40,22 @@ def generate_launch_description():
         package='robot_state_publisher',
         executable='robot_state_publisher',
         parameters=[{'robot_description': robot_description}],
-        output='screen'
+        # 【自愈】rsp 是整棵静态 TF 树（base_footprint->laser/camera/imu/...）
+        # 的唯一发布者。它一死，所有传感器 TF 消失，感知和导航立刻全崩。
+        output='screen',
+        respawn=True,
+        respawn_delay=2.0,
     )
 
     # 发布 /joint_states。履带式底盘全部是 fixed 关节（无转动自由度），
-    # 本节点目前只发空消息；保留是为了以后加云台等可动关节时不用改 launch
+    # robot_state_publisher 已把 fixed 关节发到 /tf_static，本节点只发空消息。
+    # 默认关闭；加可动关节后再打开。
     joint_state_publisher = Node(
         package='joint_state_publisher',
         executable='joint_state_publisher',
-        output='screen'
+        output='screen',
+        condition=IfCondition(
+            LaunchConfiguration('use_joint_state_publisher')),
     )
 
     # 可视化机器人模型、TF 树与传感器数据；用包内自带的 rviz 配置启动。
@@ -59,9 +74,17 @@ def generate_launch_description():
         'rviz', default_value='false',
         description='是否启动 rviz2（建图时由上层 launch 置 false）')
 
+    declare_jsp = DeclareLaunchArgument(
+        'use_joint_state_publisher', default_value='false',
+        description='是否启动 joint_state_publisher。本车 URDF 全部是 fixed '
+                    '关节，robot_state_publisher 直接发 /tf_static，'
+                    '不需要 /joint_states，默认关闭以省一个常驻进程。'
+                    '以后加云台/机械臂等可动关节时置 true。')
+
     # 按顺序启动：先发 TF 与关节状态，rviz2 最后读
     return LaunchDescription([
         declare_rviz,
+        declare_jsp,
         robot_state_publisher,
         joint_state_publisher,
         rviz,

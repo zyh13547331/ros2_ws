@@ -68,8 +68,14 @@ mode_manager:
     # 这里放到等于物理上限，不再当瓶颈。
     max_linear: 0.50
     max_linear_reverse: 0.10
-    # 0.80 -> 0.90：转向是跟随最紧缺的自由度，不能用仲裁层削它
-    max_angular: 0.90
+    # 【2026-12-11】0.90 -> 1.05。
+    # 底盘纯转时轮速 = w × 105.5mm，而电机死区是 110mm/s，
+    # 所以任何 w < 1.0427 都会被死区补偿抬到 1.0427。
+    # 仲裁层原设 0.90（对应轮速 95mm/s，比死区还低）会把
+    # DWB/跟随发出的 1.0~1.05 削回 0.9，等于维持“配置上限不可达 + 实际超调”。
+    # 必须与 nav2 velocity_smoother 的 max_velocity[2]（1.05）保持一致，
+    # 否则它在中间被削掉，下游再抬，还是超调。
+    max_angular: 1.05
 
     # ---- 视觉联动 ----
     # 切模式顺手切视觉白名单，省 NPU。设 false 就完全不碰视觉节点
@@ -175,11 +181,15 @@ follow_person:
     use_nav2: true
     # 局部模式的速度出口，必须与 mode_manager.source_follow 一致
     cmd_vel_topic: cmd_vel_follow
-    # 本节点自己的限幅；mode_manager 还会再限一次（0.50 / 0.90）
+    # 本节点自己的限幅；mode_manager 还会再限一次（0.50 / 1.05）
     # 底盘物理上限 0.50m/s（单轮 500mm/s），这里放到同值；
     # 真正限制跟随时速的是下面的 speed_ramp_* 距离曲线。
     max_linear: 0.50
-    max_angular: 0.90
+    # 【2026-12-11】0.90 -> 1.05，与 mode_manager.max_angular 和
+    # nav2 velocity_smoother.max_velocity[2] 保持一致。
+    # < 1.0427 的角速度会被底盘死区补偿抬回 1.0427（超调），
+    # 所以上限必须 ≥ 1.05 才能让限幅生效而不是变成“反向超调”。
+    max_angular: 1.05
     # 【已由 speed_ramp_* 取代】仅保留以兼容旧参数文件，当前不参与控制
     linear_gain: 0.8
     # 1.5 -> 2.2：直控模式下这是唯一的转向增益，1.5 时偏 30° 只给 0.78rad/s

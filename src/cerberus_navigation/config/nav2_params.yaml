@@ -207,7 +207,24 @@ controller_server:
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
       xy_goal_tolerance: 0.15
-      yaw_goal_tolerance: 0.15
+      # 【2026-12-11】0.15 -> 0.20 rad。
+      #
+      # 这不是“放宽要求”，是修正一个【物理不可达】的容差：
+      #   底盘死区 wheel_deadband_mmps=110，track=211mm → 纯转时
+      #   轮速 = w × 105.5mm。要轮子真转起来必须 ≥110mm/s，
+      #   即最小可执行角速度 = 110/105.5 = 1.0427 rad/s (59.7°/s)。
+      #   controller_frequency=6Hz → 一个控制周期转 1.0427/6 = 0.174 rad = 9.96°。
+      # 而原目标容差 0.15 rad = 8.6° < 0.174 rad，
+      # 意味着【每一次对准目标，单步转动就必然越过容差】，
+      # 表现为终点附近左右摆、RotateToGoal 迟迟不结束、最后 ABORT。
+      #
+      # 更糟的是 DWB 的 RotateToGoal.slowing_factor 也没用：
+      # 它让 DWB 在接近目标时【要求更小的 w】，而更小的 w 全部落在
+      # 死区里被抬回 1.0427 —— 想慢反而还是那么快。
+      #
+      # 所以要让它可收敛，容差必须 ≥ 一个周期的转角：取 0.20 rad (11.5°)。
+      # 前提是轮速死区补偿打开（wheel_deadband_mmps > 0），否则无意义。
+      yaw_goal_tolerance: 0.20
     # DWB parameters
     FollowPath:
       plugin: "dwb_core::DWBLocalPlanner"
@@ -266,12 +283,22 @@ controller_server:
       # DWB 放到物理上限，留待上层（跟随限速斜坡/仲裁器）再限。
       max_vel_x: 0.50
       max_vel_y: 0.0
-      # 0.8 -> 0.9：跟随目标横向移动时角速度是瓶颈，放宽到 0.9rad/s(51°/s)
-      max_vel_theta: 0.9
+      # 【2026-12-11】0.9 -> 1.05。原因见 general_goal_checker 的长注释：
+      # 纯转时轮速 = w × 105.5mm，而底盘死区是 110mm/s，
+      # 所以 w 只要低于 1.0427 就【一律被抬成 1.0427】。
+      # 原值 0.9 对应轮速 95mm/s —— 比死区还低，等于向 DWB 声明了一个
+      # 它永远执行不到的上限，而实际执行总是 1.0427（超调 16%）。
+      # 改成 1.05 让配置文件对齐物理事实，DWB 也才会去采 1.0 附近的值。
+      # 硬上限仍是 500mm/s 单轮 / 105.5mm = 4.74rad/s，1.05 远在安全区。
+      max_vel_theta: 1.05
       min_speed_xy: 0.10
       max_speed_xy: 0.50
       # 纯转向时轮速 = wz*track/2，track=211mm 下 0.9rad/s 才 95mm/s，
       # 刚好压到死区边上；由底盘死区补偿保证能转起来，这里不设下限。
+      # 纯转向时轮速 = wz*track/2，track=211mm 下 1.05rad/s = 110.8mm/s，
+      # 刚好越过 110mm/s 死区 —— 这就是底盘在不做 dithering 的前提下
+      # 能给出的【最低连续纯转角速度】。低于它的值都会被死区补偿抬上来，
+      # 所以这里不设下限（没有意义）。
       min_speed_theta: 0.0
       # Add high threshold velocity for turtlebot 3 issue.
       # https://github.com/ROBOTIS-GIT/turtlebot3_simulations/issues/75
@@ -290,7 +317,14 @@ controller_server:
       # 轨迹精度略降，但 0.20m/s、0.8rad/s 的小车上 12 档速度采样已经够用。
       vx_samples: 12
       vy_samples: 5
-      vtheta_samples: 12
+      # 【2026-12-11】12 -> 6。
+      # 依据是实测：底盘纯转时 |w| < 0.19 归零、0.19 ≤ |w| ≤ 1.04
+      # 全部被抬成 1.0427（死区补偿）。也就是原 12 档里有 10 档
+      # 执行结果完全相同、另 2 档都是停，采样精度在后处理层面被抹平了。
+      # 6 档（步长 0.35rad/s）已足够覆盖 ±1.05 的实际可执行区间；
+      # 边走边转时轮速 = v ± w*105.5 都远高于死区，分辨率本来就不受影响。
+      # 代价查询 / 2：12×6×27 ≈ 1944 次/周期（原 3888）。
+      vtheta_samples: 6
       # 【2026-11-10 配合语义椭圆】1.2 -> 1.6。
       # 语义投影现在会把「目标未来 0.9s 的占位」也标进代价地图，
       # 但 BaseObstacle 只按轨迹【终点】打分，rollout 长度必须够长
@@ -383,16 +417,20 @@ local_costmap:
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        # 顺序有讲究：semantic/low_obs 必须写在 scan 后面。
-        # 同一周期里后处理的源覆盖先处理的（marking 用 updateWithMax，
-        # clearing 用 updateWithTrueOverwrite），于是
-        #   - 有目标时：语义圆盘覆盖激光的“这里是空的”；
-        #   - 目标离开后：语义不再发点，下一周期激光的清除就把它擦掉，不留鬼影。
-        # 【诊断中】临时只保留 scan 一个源，用来定位 local_costmap 收不到
-        # 雷达的根本原因。依据：global_costmap 只有 2 个源、LaserScan 正常；
-        # local_costmap 有 4 个源（1 个 LaserScan + 3 个 PointCloud2）、
-        # LaserScan 永远收不到，而 3 个 PointCloud2 都正常。
-        # 收敛到单源后若告警消失，说明是「混合源」触发的 bug，再逐步加回去定位。
+        # 【2026-12-12 核对 git 历史后的结论：这里保持单源是正确的】
+        #
+        # 曾经是 observation_sources: scan semantic low_obs ultrasound（全在
+        # 这一层）。提交 107a82c 把它改成只留 scan，并把三个点云源移到下面的
+        # cloud_layer —— 那是【根因修复】，不是临时诊断：
+        #   同一个 nav2_costmap_2d::ObstacleLayer 实例里混挂 LaserScan 与
+        #   PointCloud2 时，LaserScan 那一路进不了它自己的 ObservationBuffer，
+        #   局部图长期收不到雷达（实测刷了 14 万条 "not been updated"、
+        #   可追溯到 18 天前）。拆成两个实例、每实例只一种数据类型后恢复。
+        # 所以【不要】把点云源写回本层。真正的多源分布在两层里：
+        #   本层      = scan（LaserScan，3x3m 窗口）
+        #   cloud_layer = semantic / disc / low_obs / ultrasound（PointCloud2）
+        # 两层都在 plugins 列表里同时生效，功能上等价于"多源"，
+        # 只是受上述限制拆成两个容器。
         observation_sources: scan
         scan:
           topic: /scan
@@ -407,18 +445,28 @@ local_costmap:
           raytrace_min_range: 0.0
           obstacle_max_range: 1.5
           obstacle_min_range: 0.0
-          # 【2026-12-09 更正】inf_is_valid 不是根因，已实测排除：
-          #   把它改成 False 后告警依旧（211 条）。保留 False 只是因为这一版
-          #   组合验证过，不要再拿它当嫌疑。
-          # 真正的原因和处理见下面 cloud_layer 上方的大段说明
-          # （LaserScan 与 PointCloud2 不能同挂在一个 ObstacleLayer 实例里）。
+          # 【2026-12-12 False -> True，恢复成对配置】
           #
-          # 附带代价：本车约 34% 的光束 10m 内无回波，发的是 inf。
-          # inf_is_valid=False 时这些 beam 不参与 raytrace 清除，鬼影要靠
-          # rolling window 滚出去（1.5m 约 7.5s）。
-          # 想彻底恢复清除能力，正解是在驱动侧把无回波发成 range_max（有限值），
-          # 这样不依赖本开关也能参与 raytrace。
-          inf_is_valid: False
+          # 曾经写成 False 的理由是"2026-12-09 实测改 False 后告警依旧，
+          # 所以不是根因"。那个结论只说明【它不是 buffer 告警的根因】
+          # （根因是同层混挂 PointCloud2，见下方大段说明），
+          # 并不代表该开关应该关着 —— 两件事被混为一谈了。
+          #
+          # 事实链：
+          #   1) 本车雷达 X4.yaml 里 invalid_range_is_inf: true，
+          #      即驱动把无回波 bin 发成 inf（已核对板上安装的 yaml）；
+          #   2) 实测 /scan：600 束里 290 束是 inf/nan（48%）；
+          #   3) ObstacleLayer 只在 inf_is_valid=true 时才走
+          #      laserScanValidInfCallback，把 inf 换成 range_max 参与
+          #      raytrace 清除。设为 False 时这 48% 的光束【不参与清除】。
+          # 原始注释本身也写着"两个开关必须成对：驱动侧 invalid_range_is_inf
+          # + 这里 inf_is_valid"。驱动侧是 true，这里就该是 true。
+          #
+          # 影响：局部图的可清除方向从约 52% 提升到 100%，
+          # 鬼影不再只能靠 rolling window 滚出去（1.5m 需约 7.5s）。
+          # 射线长度仍受 raytrace_max_range=1.5 限制，不会因为
+          # range_max=10m 而多扫窗口外的格子。
+          inf_is_valid: True
           # 【已关闭】曾用 0.5（最近约 4 帧一起参与标记/清除）让障碍轮廓变密，
           # 确实有效，但代价是把每帧云的 raytrace 重复 4 遍：
           # 4 帧 × 621 射线 × 8Hz ≈ 10 倍原始开销，3 核板子直接被压死
@@ -490,24 +538,65 @@ local_costmap:
       cloud_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        observation_sources: semantic low_obs ultrasound
+        observation_sources: semantic disc low_obs ultrasound
         # 深度相机 + YOLO 的语义障碍（cerberus_vision_cpp/semantic_projection_node）。
         # 存在意义：激光平面离地 19cm，椅子底座/桌腿/人腿之间的空档全在平面
         # 以下，2D 雷达永远看不见；这里由相机把这块占地补上。
         # 相机没开时本源只是没有数据，不报错（expected_update_rate 不设 = 不检查）。
+        #
+        # 【2026-12-12 B 方案】本话题现在【只含真实深度表面点】，
+        # 合成的地面足迹（圆盘/椭圆）已分流到 /semantic_obstacles_disc。
+        # 因此这里可以且应该 clearing: True —— 真实回波做射线清除是安全的，
+        # 目标离开后能立刻擦掉，不会留鬼影。
         semantic:
           topic: /semantic_obstacles
           data_type: "PointCloud2"
           marking: True
-          # 只标不清。点云里有一部分是节点合成的地面圆盘，不是真实回波；
-          # 让这个源去做射线清除会把“圆盘和相机之间”真实障碍的格子一起擦掉。
-          # 清鬼影交给 scan 源（它排在前面，语义不发点时下一周期就清掉）。
-          clearing: False
+          clearing: True
           min_obstacle_height: 0.0
           max_obstacle_height: 1.8
           # 0.0 = 不做“数据超时”检查：相机没开时本源只是没数据，不应报警。
           expected_update_rate: 0.0
           # 与窗口半径一致，窗口外的东西本来也看不见。
+          obstacle_max_range: 1.5
+          obstacle_min_range: 0.0
+          # 清除范围必须 > 0，否则 cellDistance(0)=0、射线长度 0，
+          # clearing 等于没开。取 1.5 与 obstacle_max_range 一致。
+          raytrace_max_range: 1.5
+          raytrace_min_range: 0.0
+        # 【2026-12-12 B 方案】合成地面足迹，单独一个源。
+        #
+        # 这一层是【占位片】不是真实回波：半径 0.5~1.0m（margin_person=1.0）
+        # 的实心圆盘/椭圆，铺在识别到的目标脚下。它存在的意义是补
+        # 「雷达 19cm 平面看不见、YOLO 底下又有空档」的那块地。
+        #
+        # 为什么必须单独拆出来（而不是留在 semantic 里）：
+        #   它是合成点，不能拿来做射线清除 —— 否则「圆盘和相机之间」
+        #   真实障碍的格子会被一起擦掉。以前正是因为这一点，整个
+        #   semantic 源被迫 clearing: False，于是它 mark 过的格子【永不清】，
+        #   目标走了也留着。实测后果：local_costmap 累积 1623 格致命
+        #   (45.1%)，机器人脚下 cost=237，而激光最近回波在 0.62m 外；
+        #   关掉 cloud_layer 后直接归零。
+        #
+        # 现在的分工：
+        #   真实表面点（semantic 源）→ clearing: True，能自清；
+        #   合成足迹（本源）        → clearing: False，靠下面两条自清：
+        #     a) 节点侧：没有目标时发【空点云】（width=0），
+        #        marking 不会发生，但也不会清 —— 所以还需要 b；
+        #     b) max_obstacle_height 只取低处一层，且本层排在
+        #        obstacle_layer 之后，scan 源的射线清除（1.5m，
+        #        对 19cm 平面以下无效）管不到这里，
+        #        因此【最终清理由行为树的 ClearEntireCostmap 兜底】：
+        #        cerberus_navigate_to_pose.xml 里 FollowPath 失败与
+        #        每轮恢复都会清局部图，实测清空后 12~60s 不反弹。
+        disc:
+          topic: /semantic_obstacles_disc
+          data_type: "PointCloud2"
+          marking: True
+          clearing: False
+          min_obstacle_height: 0.0
+          max_obstacle_height: 1.8
+          expected_update_rate: 0.0
           obstacle_max_range: 1.5
           obstacle_min_range: 0.0
           raytrace_max_range: 0.0
@@ -572,6 +661,20 @@ local_costmap:
         # 在窗口里留下永不消失的 15 个格子。参与清除后，没回波的探头
         # 也会把对应方向标成空闲（节点侧无回波不发点，但另外两个探头的
         # 射线仍能扫过这些方向）。
+        # 【2026-12-11 降载】raytrace_max_range 1.5 -> 0.5。
+        #
+        # 超声波存在的唯一理由就是补【深度相机 0.45m 以内的中心盲区】
+        # （实测 0.3m 的杯子深度图读到 939mm，底盘超声读到 240mm），
+        # 而它的量程上限在节点侧就限成 1.5m、这里 obstacle_max_range 也是 1.5。
+        # 但“标记多远”和“清除多远”是两个问题：射线从车体原点射向读数点，
+        # raytrace_max_range=1.5 意味着每个点要扫 1.5/0.05=30 格，
+        # 而这 30 格里 0.5m 以外那 20 格是【雷达和 low_obs 已经在管的区域】。
+        #
+        # 改成 0.5m：10 格/点 × 15 点 = 150 格/周期，比原来 450 格省 2/3。
+        # 行为上唯一的差别：超声波不再帮 0.5m 以外“清空闲”。
+        # 这正好是想要的 —— 超声波只有 15°FOV、10Hz、读数噪声大，
+        # 让它去清远处反而容易把真实障碍误清掉（拉低代价）。
+        # 近距离（它唯一可信的区间）清除能力完整保留。
         ultrasound:
           topic: /ultrasonic_points
           data_type: "PointCloud2"
@@ -584,7 +687,7 @@ local_costmap:
           expected_update_rate: 0.0
           obstacle_max_range: 1.5
           obstacle_min_range: 0.0
-          raytrace_max_range: 1.5
+          raytrace_max_range: 0.5
           raytrace_min_range: 0.0
       always_send_full_costmap: True
 
@@ -694,6 +797,20 @@ planner_server:
 smoother_server:
   ros__parameters:
     use_sim_time: false
+    # 【2026-12-12 启用本节点】之前为了省 ~11.8% CPU 把它砍掉了，代价是
+    # NavFn 的折线路径（45°/90° 硬折）直接喂给 DWB，每个拐角都要用弧线
+    # 切回切线 —— 现象就是「导航走弧线」。现在行为树插了 SmoothPath，
+    # 本节点成为必要节点。
+    #
+    # 为什么用 global_costmap 而不是 local：
+    #   我们平滑的是【全局路径】（ComputePathToPose 的输出），
+    #   所以碰撞检查必须对着全局代价地图做；用 local 会误判
+    #   （local 窗口只有 3x3m，远处路径点全落在窗口外）。
+    #   默认值就是 global_costmap/costmap_raw，这里显式写出来防止
+    #   以后有人误改。
+    costmap_topic: global_costmap/costmap_raw
+    footprint_topic: global_costmap/published_footprint
+    # BT 里 SmoothPath 节点的 smoother_id 必须写这个名字
     smoother_plugins: ["simple_smoother"]
     simple_smoother:
       plugin: "nav2_smoother::SimpleSmoother"
@@ -702,6 +819,11 @@ smoother_server:
       # 200 次已足够把拐角磨平，代价降到 1/5。
       max_its: 200
       do_refinement: True
+      # 平滑项权重：越大越平滑，但越容易把路径拉离障碍间隙。
+      # 保持 nav2 默认 0.3 / 0.2（w_data 是不动性保真权重）。
+      # 如果发现路径被磨得太靠近障碍，先把 w_smooth 降到 0.2。
+      w_smooth: 0.3
+      w_data: 0.2
 
 behavior_server:
   ros__parameters:
@@ -724,8 +846,14 @@ behavior_server:
     transform_tolerance: 0.1
     use_sim_time: false
     simulate_ahead_time: 2.0
-    max_rotational_vel: 1.0
-    min_rotational_vel: 0.4
+    # 【2026-12-11】1.0 -> 1.05，与 DWB / velocity_smoother / mode_manager 对齐。
+    # 恢复动作（Spin）也是纯转，同样受底盘死区约束：
+    # min_rotational_vel 0.4 × 105.5mm = 42mm/s < 110mm/s，
+    # 意味着 Spin 的“慢转”其实也是 1.0427 硬转。
+    # 提高上限到 1.05 让 [min,max] 区间覆盖真实可执行值。
+    max_rotational_vel: 1.05
+    # 0.4 -> 0.60：起点也抬到死区之上附近，减少“指令 0.4 实际 1.04”的偏差。
+    min_rotational_vel: 0.60
     rotational_acc_lim: 3.2
 
 robot_state_publisher:
@@ -751,8 +879,17 @@ velocity_smoother:
     feedback: "OPEN_LOOP"
     # 【2026-11-05】这里的角加速度是整条链最紧的一环（原 1.5），
     # 它把 DWB 的 2.5 又削回 1.5，0->0.9rad/s 要 0.6s。同步放到 2.5。
-    max_velocity: [0.50, 0.0, 0.9]
-    min_velocity: [-0.10, 0.0, -0.9]
+    # 【2026-12-11】角速度 0.9 -> 1.05，与 DWB max_vel_theta 对齐。
+    #
+    # 这里是最容易踩的坑：velocity_smoother 是 DWB 之后的【最后一道】限幅，
+    # 写在一条线上的任何环都会把角速度削到它自己的上限。
+    # 原来 DWB=0.9、smoother=0.9、mode_manager=0.90 三处都是 0.9，
+    # 而 0.9 × 105.5mm = 95mm/s < 底盘死区 110mm/s，结果：
+    #   DWB 想 0.9 -> smoother 给 0.9 -> 底盘死区补偿抬到 1.0427（超调 16%）
+    # 即整条链向 DWB 承诺的上限【物理不可达】，实际执行总是更大。
+    # 三处必须同时改为 1.05，否则单改任何一处都会被下一级削回去。
+    max_velocity: [0.50, 0.0, 1.05]
+    min_velocity: [-0.10, 0.0, -1.05]
     max_accel: [0.6, 0.0, 2.5]
     max_decel: [-0.6, 0.0, -2.5]
     odom_topic: "odom"

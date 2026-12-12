@@ -105,6 +105,10 @@ def _launch(context):
         package='cerberus_task_cpp',
         executable='mode_manager',
         name='mode_manager',
+        # 【自愈】mode_manager 是 cmd_vel 的唯一出口，死了车就完全不能动。
+        # 它重启后默认回到 initial_mode（通常 idle = 不出力），不会意外乱动。
+        respawn=True,
+        respawn_delay=2.0,
         parameters=[params_file, {'initial_mode': mode}],
         output='screen',
     ))
@@ -126,6 +130,11 @@ def _launch(context):
             package=package,
             executable=executable,
             name=name,
+            # 【自愈】follow_person 给 cmd_vel_follow 供速，死了就原地停
+            # （mode_manager 的 source_timeout 会把速度源判超时）。
+            # 重启后回到 Idle 待命，需要重新激活。
+            respawn=True,
+            respawn_delay=3.0,
             parameters=node_params,
             output='screen',
         ))

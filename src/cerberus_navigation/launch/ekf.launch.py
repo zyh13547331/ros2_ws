@@ -37,6 +37,12 @@ def generate_launch_description():
             executable='ekf_node',
             name='ekf_filter_node',
             output='screen',
+            # 【自愈】EKF 负责发布 odom->base_footprint，它一死整条 TF 链断，
+            # Nav2 的 costmap / planner 全部因等不到变换而失效。
+            # respawn 后 EKF 从零开始积分，坐标会跳变一次；这是可接受的
+            # 代价 —— 不 respawn 的话只能人工重启整栈。
+            respawn=True,
+            respawn_delay=2.0,
             parameters=[
                 params_file,
                 {'use_sim_time': LaunchConfiguration('use_sim_time')},

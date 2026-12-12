@@ -67,6 +67,11 @@ def _value(context, name):
     return LaunchConfiguration(name).perform(context).strip()
 
 
+def _truthy(value):
+    """把 launch 传进来的字符串按布尔语义解释（与 ROS launch 的习惯一致）。"""
+    return str(value).strip().lower() in ('true', '1', 'yes', 'on')
+
+
 def _map_defaults():
     """按 bringup.launch.py 的同一套规则算默认值。
 
@@ -173,6 +178,10 @@ def _setup(context):
         'use_task': LaunchConfiguration('use_task'),
         'task_mode': LaunchConfiguration('task_mode'),
         'use_navigation': LaunchConfiguration('use_navigation'),
+        # 多点导航（Nav2 waypoint_follower）默认 false，靠 bringup 透传下去
+        'use_waypoint_follower': LaunchConfiguration('use_waypoint_follower'),
+        # MJPEG 直通：相机发原始 JPEG，视觉与网页视频改订压缩话题
+        'vision_jpeg_input': LaunchConfiguration('vision_jpeg_input'),
         'use_lidar': LaunchConfiguration('use_lidar'),
         'use_vision': LaunchConfiguration('use_vision'),
         'use_camera': LaunchConfiguration('use_camera'),
@@ -221,7 +230,15 @@ def _setup(context):
             output='screen',
             parameters=[{
                 'port': int(_value(context, 'web_video_port') or 8090),
-                'topic': '/camera/color/image_raw',
+                # 【2026-12-11】直通开启时改订原始 JPEG 话题。
+                # mjpeg_relay 的工作本来就是“把图转成 JPEG 发出去”；
+                # 输入如果是 rgb8，它要 rgb→bgr→resize→imencode；
+                # 而相机驱动已经把原始 JPEG 放在 compressed_jpeg 上了，
+                # 请求宽高与帧一致时直接转发字节，零解码零编码。
+                # 关直通时自动退回 rgb8 链路，行为与原来完全一致。
+                'topic': ('/camera/color/image_raw/compressed_jpeg'
+                          if _truthy(_value(context, 'vision_jpeg_input'))
+                          else '/camera/color/image_raw'),
                 # 10 -> 20：遥控手感的关键。mjpeg_relay 每连接只发最新帧、
                 # 旧帧直接丢（见上面注释），所以提高 fps 不会堆积延迟，
                 # 只是把「按方向键到看见车动」的等待从 100ms 降到 50ms。
@@ -307,6 +324,17 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'use_navigation', default_value='true',
             description='是否启动 Nav2。跟随的 use_nav2 模式依赖它'),
+        DeclareLaunchArgument(
+            'use_waypoint_follower', default_value='false',
+            description='是否启动 Nav2 的多点导航节点 waypoint_follower。'
+                        '默认 false（本车不用，省 ~10.5% CPU）；'
+                        '需要 remote_bridge 的 nav.waypoints 命令时置 true'),
+        DeclareLaunchArgument(
+            'vision_jpeg_input', default_value='true',
+            description='相机发原始 MJPEG 直通，视觉与网页视频改订 '
+                        'color/image_raw/compressed_jpeg。AI 推理和网页视频都只 '
+                        '需要压缩帧，直通后省掉解码/色彩转换/重编码与 '
+                        '48MB/s 的 DDS 带宽。需要 rgb8 原图时设 false 回退'),
         DeclareLaunchArgument(
             'follow_force_nav2', default_value='true',
             description='跟随模式：true=全局(Nav2 规划绕障，需定位+代价地图，'
@@ -395,8 +423,12 @@ def generate_launch_description():
 
         # ---- 语音 ----
         DeclareLaunchArgument(
-            'use_voice', default_value='true',
+            'use_voice', default_value='false',
             description='是否启动语音节点（唤醒「乐乐」+ 指令识别）。'
+                        '【2026-12-11 改默认 false】它是常驻进程：ALSA 16k '
+                        '采集 + Silero VAD 推理线程，实测常驻 12.4% CPU / '
+                        '345MB 内存，即使整晚没人说话也在跑。纯导航/建图/'
+                        '跟随场景不需要它；要语音控制时显式加 use_voice:=true。'
                         'false 时网页面板的语音卡片会一直显示空闲'),
         DeclareLaunchArgument(
             'voice_delay', default_value='40.0',
@@ -405,9 +437,11 @@ def generate_launch_description():
 
         # ---- 云端商品咨询 ----
         DeclareLaunchArgument(
-            'use_cloud', default_value='true',
-            description='是否启动云端商品咨询网关。关闭后唤醒仍可执行模式指令，'
-                        '但「有什么饮料推荐」这类提问不会有任何回应'),
+            'use_cloud', default_value='false',
+            description='是否启动云端商品咨询网关。【2026-12-11 改默认 false】'
+                        '它订的是 voice 节点的 /cerberus/voice/consult，'
+                        'use_voice:=false 时根本没有输入，只是个常驻进程。'
+                        '要用商品咨询时同时加 use_voice:=true use_cloud:=true'),
         DeclareLaunchArgument(
             'cloud_playback_device', default_value='plughw:0,0',
             description='云端 TTS 播报用的 ALSA 设备。必须与 voice 的 '

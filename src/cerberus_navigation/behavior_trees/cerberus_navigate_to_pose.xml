@@ -20,15 +20,55 @@
 
   注意：backup_speed 0.05 是 TurtleBot 模板值，本车 max_vel_x 是 0.20，
   0.05 太慢；0.10 仍在底盘限幅内。
+
+  【2026-12-12 插入 SmoothPath】
+  之前没有路径平滑：NavFn 输出贴栅格折线（45°/90° 硬折），DWB 追折线时
+  每个拐角都要画弧线切回切线，表现就是「导航走弧线」。
+  现在在 ComputePathToPose 之后插 SmoothPath，用 simple_smoother 把折线
+  磨成曲率连续的曲线。
+
+  两个必须遵守的设计约束：
+    1) 放在 RateController(1Hz) 内部 —— 跟重规划同频（每算一次路径才
+       平滑一次），不是每个控制周期都平滑，否则 6Hz×200 次迭代会压死板子。
+    2) 用 Fallback{SmoothPath, AlwaysSuccess} 包起来 —— 平滑失败（超时、
+       撞障、求解器不收敛）时回退到未平滑的原始路径继续跟随，
+       【绝不能让平滑失败变成导航失败】。
+       两个端口都绑同一个 key {path}：成功时被覆盖成平滑曲线，
+       失败时 {path} 保持原值，FollowPath 照常工作。
+    3) smoother_id 必须显式写成 simple_smoother（BT 端口默认值是
+       "SmoothPath"，与 nav2_params.yaml 里的插件名不一致）。
 -->
 
 <root main_tree_to_execute="MainTree">
   <BehaviorTree ID="MainTree">
     <RecoveryNode number_of_retries="3" name="NavigateRecovery">
       <PipelineSequence name="NavigateWithReplanning">
+        <!-- 【2026-12-12】每次接到新目标先清一次局部代价地图。
+             PipelineSequence 会跳过此前已返回 SUCCESS 的子节点，
+             所以这一句只在本次导航开始时执行一次，不会每 tick 都清。
+
+             为什么需要它：cloud_layer 里的 disc 源（合成地面足迹）
+             是 clearing: False（合成点不能做射线清除，否则会把
+             「圆盘和相机之间」的真实障碍一起擦掉），因此它 mark
+             过的格子只能靠外力清除。实测清空前 local_costmap 有
+             1623 格致命(45.1%)、机器人脚下 cost=237，而激光最近回波
+             在 0.62m 外；清一次后机器人脚下立刻归零且长时间不反弹。
+             把这个动作固化进行为树，就不用指望人工点 RViz 的清图按钮。 -->
+        <ClearEntireCostmap name="ClearLocalCostmap-OnGoal"
+                            service_name="local_costmap/clear_entirely_local_costmap"/>
         <RateController hz="1.0">
           <RecoveryNode number_of_retries="1" name="ComputePathToPose">
-            <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+            <Sequence name="PlanAndSmooth">
+              <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+              <!-- 平滑失败也不能阻断导航：回退到原始折线路径 -->
+              <Fallback name="Smoothing-Optional">
+                <SmoothPath unsmoothed_path="{path}" smoothed_path="{path}"
+                            smoother_id="simple_smoother"
+                            max_smoothing_duration="1.0"
+                            check_for_collisions="true"/>
+                <AlwaysSuccess/>
+              </Fallback>
+            </Sequence>
             <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
           </RecoveryNode>
         </RateController>

@@ -277,6 +277,10 @@ def generate_launch_description():
         name='ultrasonic_cloud',
         output='screen',
         emulate_tty=True,
+        # 【自愈】超声波点云是 cloud_layer 的输入源之一，节点死了只是少一路
+        # 近距障碍，不会失控；但它是无状态纯转换，restart 成本极低。
+        respawn=True,
+        respawn_delay=2.0,
         parameters=[{
             'base_frame': 'base_footprint',
             'output_topic': '/ultrasonic_points',
@@ -390,6 +394,15 @@ def generate_launch_description():
             ('enable_ir', 'false'),
             ('color_fps', LaunchConfiguration('color_fps')),
             ('depth_fps', LaunchConfiguration('depth_fps')),
+            # 【2026-12-11】开 MJPEG 直通支路。
+            # 驱动额外发一份【原始 JPEG】到 color/image_raw/compressed_jpeg，
+            # 不做 uvc_mjpeg2rgb 解码、不做色彩转换、不展开成 640x480x3。
+            # 网页视频（mjpeg_relay）与视觉推理（vision_node）优先订这条。
+            # 原来两路消费者各拿 900KB/帧的 rgb8：
+            #   合计 48MB/s DDS + 解码 1 次 + 全图色彩转换 3 次 + 重编码 1 次；
+            # 直通后约 20KB/帧，合计 1MB/s，上述四种开销全部消失。
+            # 关闭时（vision_jpeg_input:=false）回到原来的 rgb8 链路，功能不受影响。
+            ('publish_compressed', LaunchConfiguration('vision_jpeg_input')),
             # Launch configurations are shared across includes; the chassis
             # sets publish_tf=false because EKF owns odom->base_footprint.
             ('publish_tf', 'true'),
@@ -640,6 +653,13 @@ def generate_launch_description():
         executable='localization_slam_toolbox_node',
         name='slam_toolbox',
         output='screen',
+        # 【自愈】slam_toolbox 是 map->odom 的唯一发布者，进程一死定位就没了：
+        # Nav2 的 controller/planner 会全线刷 "Transform data too old" 且
+        # 永久不自恢复（只能人工重启整栈）。respawn 后它会重新序列化 posegraph
+        # 并回到上次位姿，几秒内恢复。delay 给 3s：它加载 posegraph
+        # 需要时间，太快会反复冲突。
+        respawn=True,
+        respawn_delay=3.0,
         parameters=[
             os.path.join(mapping_dir, 'config', 'slam_params.yaml'),
             {
@@ -686,6 +706,10 @@ def generate_launch_description():
         executable='map_server',
         name='map_server',
         output='screen',
+        # 【自愈】map_server 死了 global_costmap 就拿不到静态地图。
+        # 代价很小（只读一次 yaml），直接开 respawn。
+        respawn=True,
+        respawn_delay=2.0,
         parameters=[{
             'yaml_filename': global_map,
             'use_sim_time': False,
@@ -699,6 +723,10 @@ def generate_launch_description():
         executable='lifecycle_manager',
         name='lifecycle_manager_global_map',
         output='screen',
+        # lifecycle_manager 本身死了就没有人管 map_server 的激活状态，
+        # 而且它常驻吃 ~10% CPU（bond 唤醒），必须自动拉起。
+        respawn=True,
+        respawn_delay=2.0,
         parameters=[{
             'use_sim_time': False,
             'autostart': True,
@@ -752,6 +780,10 @@ def generate_launch_description():
             # 整整 63 秒），因为 Costmap2DROS::activate() 那个等待是无限
             # 循环，Humble 没暴露超时参数。详见 navigation.launch.py。
             ('navigation_delay', '8.0'),
+            # 多点导航（nav2 waypoint_follower）默认不起：本车行为树不用它，
+            # 面板也没有 nav.waypoints 入口，实测常驻 10.5% CPU。
+            ('use_waypoint_follower', LaunchConfiguration(
+                'use_waypoint_follower')),
         ],
     )
 
@@ -860,6 +892,17 @@ def generate_launch_description():
         launch_arguments=[
             ('params_file',
              os.path.join(vision_dir, 'config', 'vision_params.yaml')),
+            # 【2026-12-11】直通开启时改订原始 JPEG 话题。
+            # vision_node 的预处理对 encoding=="jpeg" 走直解分支
+            # （nv12_preprocessor.cpp），跳过 rgb8→bgr8 的全图转换；
+            # 原来 900KB/帧的 rgb8 在 DDS 上也要拷一遍，现在只 20KB。
+            # 关直通时退回 rgb8 链路，行为与原来完全一致。
+            ('input_topic', PythonExpression([
+                "'/camera/color/image_raw/compressed_jpeg'"
+                " if '", LaunchConfiguration('vision_jpeg_input'),
+                "'.lower() in ('true','1','yes') else "
+                "'/camera/color/image_raw'",
+            ])),
             # 降级方案：深度相机起不来时（X5 上 OpenNI2 枚举不到深度设备），
             # 让 vision_node 自己直接读 /dev/video0 的 MJPEG 彩色流。
             # 此时必须同时 use_camera:=false，否则两边抢同一路 UVC。
@@ -876,6 +919,10 @@ def generate_launch_description():
         package='cerberus_vision_cpp',
         executable='semantic_projection_node',
         name='semantic_projection',
+        # 【自愈】无状态纯转换（检测框+深度 -> 点云），重启代价低。
+        # 死了只会少一路语义障碍，但 follow/person 会失去目标饼图。
+        respawn=True,
+        respawn_delay=3.0,
         parameters=[
             os.path.join(vision_dir, 'config',
                          'semantic_projection_params.yaml'),
@@ -898,6 +945,11 @@ def generate_launch_description():
         package='cerberus_vision_cpp',
         executable='byte_tracker_node',
         name='byte_tracker',
+        # 【自愈】alive 时重启代价低（只重建跟踪器）。
+        # delay 给 5s：若 supervision 包缺失，节点会报错退出，
+        # 5s 间隔可以把日志刷屏速度压到可接受范围。
+        respawn=True,
+        respawn_delay=5.0,
         parameters=[
             os.path.join(vision_dir, 'config', 'tracker_params.yaml'),
         ],
@@ -1028,6 +1080,19 @@ def generate_launch_description():
             description='是否随整机启动 Nav2 导航 (cerberus_navigation)。'
                         '任务 follow 模式默认会强制启用；'
                         '配合 follow_force_nav2:=false 可跳过'),
+        DeclareLaunchArgument(
+            'use_waypoint_follower', default_value='false',
+            description='是否启动 Nav2 的 waypoint_follower（多点导航）。'
+                        '默认 false：本车行为树不用它，面板没有 nav.waypoints '
+                        '入口，实测常驻 10.5% CPU。需要 remote_bridge 的 '
+                        'nav.waypoints 命令时置 true'),
+        DeclareLaunchArgument(
+            'vision_jpeg_input', default_value='true',
+            description='相机发原始 MJPEG 直通，视觉与网页视频改订 '
+                        'color/image_raw/compressed_jpeg。开启后：同一帧不再被 '
+                        '解码两次、不再做三趟全图色彩转换、DDS 从 48MB/s '
+                        '降到约 1MB/s（astra 实测可省 ~35% CPU）。'
+                        '若需要 rgb8 原图（rqt/foxglove）可设 false 回退'),
         DeclareLaunchArgument(
             'follow_force_nav2', default_value='true',
             description='follow 模式下是否强制启用 Nav2/点云/语义投影。'
