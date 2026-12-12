@@ -1156,10 +1156,24 @@ window.addEventListener('focus',()=>{ poll(); });
 // 为什么不用 <img src="...mjpeg">：浏览器会持续缓冲，而且流断掉后还停在最后一帧，
 // 看起来就像「车都开过去了画面还没到」。这里每轮只保留最后一张完整 JPEG，
 // 积压的旧帧直接丢掉；断开或无新帧时自动重连，所以延迟始终有上界。
+//
+// 【2026-12-12 修黑屏】必须走同源反代 /cam，不能直连 :8090。
+//
+// 原来的写法是 `http://${location.hostname}:8090/stream?...`，
+// 黑屏有两个原因，任一成立就全黑：
+//   ① 面板在 8080、视频在 8090，跨端口 = 跨源。只要页面通过
+//      HTTPS（或任何反向代理/端口转发/隧道）访问，:8090 这个
+//      http 子资源就会被浏览器当混合内容或跨源拦掉，
+//      console 里只留一行“加载失败”，界面上就是一个纯黑的框；
+//   ② 手机版早就踩过同一个坑，第 3519 行注释写着
+//      「HTTPS/PWA 下直连 http://:8090 会被混合内容拦成黑屏」，
+//      当时只改了手机版，桌面版漏了。
+// 改成 /cam（面板同源反代到本机 8090）后，协议/端口/源全部一致，
+// 无论页面怎么访问都只有一条路径。
 const CAM_PRESETS={
-  low:`http://${location.hostname}:8090/stream?type=mjpeg&topic=/camera/color/image_raw&quality=45&width=320&height=240&fps=8`,
-  mid:`http://${location.hostname}:8090/stream?type=mjpeg&topic=/camera/color/image_raw&quality=55&width=480&height=360&fps=12`,
-  high:`http://${location.hostname}:8090/stream?type=mjpeg&topic=/camera/color/image_raw&quality=70&width=640&height=480&fps=20`};
+  low:'/cam?type=mjpeg&topic=/camera/color/image_raw&quality=45&width=320&height=240&fps=8',
+  mid:'/cam?type=mjpeg&topic=/camera/color/image_raw&quality=55&width=480&height=360&fps=12',
+  high:'/cam?type=mjpeg&topic=/camera/color/image_raw&quality=70&width=640&height=480&fps=20'};
 let camKey='mid';
 let camAbort=null, camRetry=null, camLastFrame=0, camDecoding=false, camPending=null;
 function camStatus(t){
