@@ -90,6 +90,26 @@ UVCCameraDriver::UVCCameraDriver(rclcpp::Node* node, std::shared_ptr<Parameters>
   image_publisher_ = node_->create_publisher<sensor_msgs::msg::Image>(
       "color/image_raw",
       rclcpp::QoS(rclcpp::QoSInitialization::from_rmw(color_qos_profile_), color_qos_profile_));
+  // 【2026-12-11】MJPEG 直通的话题。
+  //
+  // 为什么需要它：本车有两路消费者只关心【压缩帧】——
+  //   1) mjpeg_relay（网页视频）：它把 Image 转成 JPEG 发出去，
+  //      而输入本来就是 JPEG —— 解码再编码一遍纯属浪费；
+  //   2) vision_node：模型输入是 NV12，JPEG 可以【直接解成 YUV420】，
+  //      不需要先解成 RGB 再退回去。
+  // 而当前 color/image_raw 是解码后的 rgb8（640x480x3 = 900KB/帧 @27fps
+  // = 24MB/s DDS），两路消费者合计 48MB/s，且各自还要再做一次全图色彩转换。
+  // 原始 MJPEG 约 20KB/帧（0.5MB/s），差 50 倍。
+  //
+  // 发成 sensor_msgs/Image 而不是 CompressedImage，是为了不改消费侧的
+  // 消息类型与现有代码结构（只需看 encoding=="jpeg" 就走直通分支）。
+  // 默认关闭：publish_compressed=false，现有链路行为完全不变。
+  setAndGetNodeParameter(parameters_, publish_compressed_, "publish_compressed", false);
+  if (publish_compressed_) {
+    compressed_publisher_ = node_->create_publisher<sensor_msgs::msg::Image>(
+        "color/image_raw/compressed_jpeg",
+        rclcpp::QoS(rclcpp::QoSInitialization::from_rmw(color_qos_profile_), color_qos_profile_));
+  }
   camera_info_publisher_ = node_->create_publisher<sensor_msgs::msg::CameraInfo>(
       "color/camera_info", rclcpp::QoS(rclcpp::QoSInitialization::from_rmw(color_info_qos_profile_),
                                        color_info_qos_profile_));
@@ -333,6 +353,30 @@ void UVCCameraDriver::frameCallback(uvc_frame_t* frame) {
   CHECK_NOTNULL(frame);
   CHECK_NOTNULL(frame_buffer_);
   static constexpr int unit_step = 3;
+
+  // 【2026-12-11】MJPEG 直通支路：在解码之前先把原始 JPEG 发出去。
+  // 只 memcpy 一次原始字节（典型 20KB），不做 uvc_mjpeg2rgb、
+  // 不做 RGB 色彩转换、不展开成 640x480x3。
+  // frame->data 只有在回调期间有效，所以必须立刻拷进消息里。
+  if (publish_compressed_ && compressed_publisher_ &&
+      frame->frame_format == UVC_FRAME_FORMAT_MJPEG &&
+      frame->data != nullptr && frame->data_bytes > 0) {
+    sensor_msgs::msg::Image jpeg_msg;
+    jpeg_msg.header.frame_id = config_.optical_frame_id;
+    jpeg_msg.header.stamp = node_->now();
+    jpeg_msg.width = frame->width;
+    jpeg_msg.height = frame->height;
+    // jpeg 不存在“每像素多少字节”，但 step 必须 > 0 且与 data 自洽；
+    // 按“整帧连续”约定取 data_bytes。
+    jpeg_msg.step = static_cast<sensor_msgs::msg::Image::_step_type>(frame->data_bytes);
+    jpeg_msg.encoding = "jpeg";
+    jpeg_msg.is_bigendian = 0;
+    jpeg_msg.data.assign(
+        static_cast<const uint8_t*>(frame->data),
+        static_cast<const uint8_t*>(frame->data) + frame->data_bytes);
+    compressed_publisher_->publish(jpeg_msg);
+  }
+
   sensor_msgs::msg::Image image;
   image.width = frame->width;
   image.height = frame->height;
@@ -359,6 +403,41 @@ void UVCCameraDriver::frameCallback(uvc_frame_t* frame) {
     image.encoding = "bgr8";
     memcpy(&(image.data[0]), frame_buffer_->data, frame_buffer_->data_bytes);
   } else if (frame->frame_format == UVC_FRAME_FORMAT_MJPEG) {
+    // 【2026-12-11】如果已经走 MJPEG 直通，且 rgb8 图层【没有任何订阅者】，
+    // 就不要解码了：uvc_mjpeg2rgb 是本进程最大的 CPU 开销
+    // （640x480 MJPEG -> 900KB 的 RGB 展开 + 色彩转换，27Hz）。
+    // 本车开直通后，唯一两个消费者（mjpeg_relay / vision_node）都订
+    // compressed_jpeg，color/image_raw 订阅者为 0，这一步整段跳过。
+    //
+    // 安全阀：只要有人订 rgb8（rqt_image_view、foxglove、调试脚本），
+    // get_subscription_count() 立刻 > 0，立刻恢复解码，行为与原来一致。
+    const bool skip_decode =
+        publish_compressed_ && compressed_publisher_ &&
+        image_publisher_->get_subscription_count() == 0;
+    if (skip_decode) {
+      // camera_info 仍要发（probe 靠它统计相机帧率、vision 靠它拿内参），
+      // 但不发 image。帧内容已由上面的 compressed_jpeg 支路负责。
+      auto ci = getCameraInfo();
+      ci.header.stamp = node_->now();
+      // 【2026-12-12 关键修复】必须补 frame_id。
+      //
+      // getCameraInfo() 在未标定（camera_info_manager_ 没加载 yaml）时
+      // 返回成员 camera_info_，它的 header.frame_id 是空串。
+      // 下面正常路径末尾有 `camera_info.header.frame_id = image.header.frame_id`
+      // 补上，但这条 skip_decode 快路径当初漏了。
+      //
+      // 后果极隐蔽：follow_person 的判定是
+      //   if (!intr_.valid() || camera_frame_.empty()) -> FollowState::NoCamera
+      // 内参本身是有效的（fx=542.8），只有 frame_id 为空，
+      // 于是日志里同时出现两条互相矛盾的输出：
+      //   "相机内参已获取: fx=542.8 ... (640x480, frame=)"   ← frame 是空的
+      //   "跟随状态 -> no_camera（等 /camera/color/camera_info）"
+      // 表现为【跟随人完全不动】，而导航、避障都不受影响，
+      // 所以很容易误判成跟踪算法或阈值问题。
+      ci.header.frame_id = config_.optical_frame_id;
+      camera_info_publisher_->publish(ci);
+      return;
+    }
     // Enable mjpeg support despite uvs_any2bgr shortcoming
     //  https://github.com/ros-drivers/libuvc_ros/commit/7508a09f
     uvc_error_t conv_ret = uvc_mjpeg2rgb(frame, frame_buffer_);

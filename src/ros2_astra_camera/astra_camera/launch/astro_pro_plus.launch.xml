@@ -51,6 +51,12 @@
     <arg name="uvc_product_id" default="0x050f"/>
     <arg name="uvc_retry_count" default="100"/>
     <arg name="uvc_camera_format" default="mjpeg"/>
+    <!--【2026-12-11】MJPEG 直通：额外发一份原始 JPEG 到
+        color/image_raw/compressed_jpeg，不解码、不色彩转换。
+        网页视频与视觉推理优先订这条；订 rgb8 的人为 0 时驱动会直接
+        跳过一次 640x480 的 uvc_mjpeg2rgb 解码（本进程最大开销）。
+        设 false 回退到原来的 rgb8 链路，行为完全不变。 -->
+    <arg name="publish_compressed" default="false"/>
     <arg name="uvc_flip" default="false"/>
     <arg name="oni_log_level" default="verbose"/>
     <arg name="oni_log_to_console" default="false"/>
@@ -118,6 +124,7 @@
             <param name="uvc_product_id" value="$(var uvc_product_id)"/>
             <param name="uvc_retry_count" value="$(var uvc_retry_count)"/>
             <param name="uvc_camera_format" value="$(var uvc_camera_format)"/>
+            <param name="publish_compressed" value="$(var publish_compressed)"/>
             <param name="uvc_flip" value="$(var uvc_flip)"/>
             <param name="oni_log_level" value="$(var oni_log_level)"/>
             <param name="oni_log_to_console" value="$(var oni_log_to_console)"/>

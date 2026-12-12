@@ -152,6 +152,12 @@ class UVCCameraDriver {
   rclcpp::Service<SetBool>::SharedPtr toggle_uvc_camera_srv_;
 
   rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr image_publisher_;
+  // 【2026-12-11】MJPEG 直通支路。发原始 JPEG 字节（encoding="jpeg"），
+  // 不做 uvc_mjpeg2rgb 解码、不做 RGB 转换、不做 memcpy 成三维数组。
+  // 供 mjpeg_relay（网页视频）与 vision_node（JPEG 直解 NV12）直接消费。
+  // 默认关闭（publish_compressed=false），以免改变现有链路行为。
+  rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr compressed_publisher_;
+  bool publish_compressed_{false};
   rclcpp::Publisher<sensor_msgs::msg::CameraInfo>::SharedPtr camera_info_publisher_;
   sensor_msgs::msg::CameraInfo camera_info_;
   std::unique_ptr<camera_info_manager::CameraInfoManager> camera_info_manager_ = nullptr;
