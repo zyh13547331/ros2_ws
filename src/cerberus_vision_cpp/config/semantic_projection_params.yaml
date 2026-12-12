@@ -31,6 +31,19 @@ semantic_projection:
     pointcloud_topic: /camera/depth/points
     camera_info_topic: /camera/color/camera_info
     output_topic: /semantic_obstacles
+    # 【2026-12-12 B 方案】合成地面足迹（圆盘/椭圆）独立话题。
+    #
+    # /semantic_obstacles 现在【只含真实深度表面点】；本话题只含
+    # footprint_block() 铺的合成占位片。两者必须分开，原因：
+    # 合成点不能做射线清除（会把"圆盘和相机之间"的真实障碍一起擦掉），
+    # 混在一起时整个源被迫 clearing: False，于是 mark 过的格子永不清，
+    # 目标走了也留着。实测后果：local_costmap 累积 1623 格致命(45.1%)，
+    # 机器人脚下 cost=237，而激光最近回波 0.62m 外。
+    # 拆开后 /semantic_obstacles 可以 clearing: True 自清；
+    # 本话题交给 costmap 的 disc 源（marking only），并由行为树在
+    # 每次导航开始时清一次局部图兜底。
+    # 置空字符串 = 不发布（彻底关掉占位功能，省 DDS 与 CPU）。
+    disc_topic: /semantic_obstacles_disc
 
     # ===== 坐标系 =====
     # 必须是「x 朝前、y 朝左、z 朝上」的车体系。下面的 disc_height、
@@ -91,6 +104,20 @@ semantic_projection:
     detection_hold: 0.4
 
     # ===== 语义增强：置信度与跟踪一致性 =====
+    # 【2026-12-12 新增】低于此置信度的检测【完全不参与】代价地图。
+    #
+    # 为什么要在这里（而不是抬 vision_params 的 confidence_threshold）：
+    #   抬 vision 侧到 0.50 确实能挡住假阳性（空场景 4 个 suitcase -> 0），
+    #   但【破环了跟随】—— ByteTrack 的两阶段关联要用低分框做二次匹配，
+    #   实测 track_id 每 8~40 秒断一次（11->13->15->18->20->21），
+    #   follow_person 反复重新锁定，表现为「不跟随人了」。
+    #   两个阈值分工不同：vision 侧保跟踪连续，这里管地图干净。
+    #
+    # 0.50 的依据：实测假阳性 9 个样本里 7 个 <0.50（0.30/0.32/0.35/0.42/
+    #   0.44/0.49/0.55/0.56/0.62，空场景下 YOLO 报的 suitcase）；
+    #   真实目标置信度通常 0.7+（实测真人 person conf=0.86~0.87）。
+    # 调低 -> 更多假阳性进地图；调高 -> 真人/真车也可能被挡。
+    min_confidence: 0.50
     # 低于 low_confidence 的检测不当致命障碍：包络先按
     # low_confidence_margin_scale 缩小，只占中等代价区域，误检不会把过道整块吃掉。
     low_confidence: 0.55
@@ -163,9 +190,25 @@ semantic_projection:
     camera_height: 0.135
     # 框底边至少低于地平线（v=cy）这么多像素才可信，否则 Z 会发散
     mono_min_below_px: 8.0
-    # 单目只在近距离可信：实测 3.5m 处误差 25%（算 4.4m），1.5m 内约 ±0.2m。
     # 超过这个距离直接放弃（宁可不标，也不要把圆盘铺到错的格子上）。
+    # 实测 3.5m 处误差 25%（算 4.4m）。
     mono_max_range: 2.5
+    # 【2026-12-12】单目兜底的【最小】可信距离。
+    #
+    # 上面那句“1.5m 内约 ±0.2m”只对「框底边明显低于地平线」的远处目标成立。
+    # 目标贴近车体时情况相反：Z = fy*h/(v_bottom-cy) 是反比函数，
+    # v_bottom-cy 很小时 Z 对框底边一两个像素的抖动极度敏感，会算出
+    # 远小于真实值的距离。实测（摄像头前 2m 内空无一物）：
+    #   YOLO 假阳性报出 bicycle → 深度无回波 → 走 mono
+    #   → 算出 0.34m → footprint_block 铺半径 0.42m 圆盘
+    #   → 圆盘边缘压到 0.02m，整圈包住车体
+    #   → disc 源 clearing: False，永远擦不掉
+    #   → local_costmap 致命格 2000+(55%)、机器人自身格 cost=253
+    # 而 0.45m 以内本来就是【超声波】负责的区间
+    # （深度相机结构光近距有中心盲区，见 ultrasonic_cloud_node 注释），
+    # 所以单目在这么近的距离上既不可信、也不需要。
+    # 设 0.60m = 0.45m 盲区 + 过渡余量。
+    mono_min_range: 0.60
     # 静态子集话题：只含「不动但可能被挪走」的类别，给全局代价地图用。
     # 全局图不能订 /semantic_obstacles：里面有人，1Hz 全局更新下人一动
     # 就重规划，路径会抖；而椅子正是全局规划必须提前看见的东西。

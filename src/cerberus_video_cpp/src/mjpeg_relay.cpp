@@ -74,6 +74,13 @@ std::string param_str(
 
 // ROS 图像 -> JPEG。
 // 顺序是先缩放再转色：缩放后的像素少，cvtColor 的开销跟着降下来。
+//
+// 【2026-12-11】新增 encoding=="jpeg" 直通。
+// 相机驱动的 publish_compressed 支路发的是【原始 JPEG 字节】，
+// 此时当请求的宽高与帧一致（即不需要缩放）时，直接把字节发出去：
+//   零解码、零色彩转换、零重编码。实测这块是本车最大的单点 CPU
+//   （astra 70% 里有相当一部分是 uvc_mjpeg2rgb，relay 5.2% 是 imencode）。
+// 需要缩放时（手机页 width=320 档）仍走解码+缩放+编码，功能不变。
 bool encode_jpeg(
   const Image & msg, int want_w, int want_h, int quality,
   std::vector<uchar> & out)
@@ -81,9 +88,41 @@ bool encode_jpeg(
   const int w = static_cast<int>(msg.width);
   const int h = static_cast<int>(msg.height);
   if (w <= 0 || h <= 0) {return false;}
+  const auto & enc = msg.encoding;
+
+  // ---- 直通分支：本来就是 JPEG，且不需要缩放 ----
+  if (enc == "jpeg") {
+    const bool no_scale =
+      (want_w <= 0 || want_w >= w) && (want_h <= 0 || want_h >= h);
+    if (no_scale) {
+      out.assign(msg.data.begin(), msg.data.end());
+      return !out.empty();
+    }
+    // 需要缩放：解码这一帧 JPEG（用 turbojpeg 路径，OpenCV 默认就是），
+    // 再走下面的公共缩放/编码流程。
+    const cv::Mat enc_mat(
+      1, static_cast<int>(msg.data.size()), CV_8UC1,
+      const_cast<uint8_t *>(msg.data.data()));
+    cv::Mat decoded = cv::imdecode(enc_mat, cv::IMREAD_COLOR);
+    if (decoded.empty()) {return false;}
+    const int tw = std::min(want_w > 0 ? want_w : w, w);
+    const int th = std::min(want_h > 0 ? want_h : h, h);
+    cv::Mat scaled;
+    const double sx = static_cast<double>(decoded.cols) / tw;
+    const double sy = static_cast<double>(decoded.rows) / th;
+    const bool integer_step =
+      std::abs(sx - std::round(sx)) < 1e-6 && std::abs(sy - std::round(sy)) < 1e-6;
+    cv::resize(
+      decoded, scaled, cv::Size(tw, th), 0, 0,
+      integer_step ? cv::INTER_AREA : cv::INTER_LINEAR);
+    const std::vector<int> params2{
+      cv::IMWRITE_JPEG_QUALITY, clamp_int(quality, 1, 100)};
+    out.clear();
+    return cv::imencode(".jpg", scaled, out, params2);
+  }
+
   const size_t px = static_cast<size_t>(w) * static_cast<size_t>(h);
   auto * raw = const_cast<uint8_t *>(msg.data.data());
-  const auto & enc = msg.encoding;
 
   cv::Mat src;
   int code = -1;   // <0 表示已经是 BGR，不用转

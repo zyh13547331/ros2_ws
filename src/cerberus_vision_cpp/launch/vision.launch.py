@@ -55,6 +55,11 @@ def generate_launch_description():
             package='cerberus_vision_cpp',
             executable='vision_node',
             name='cerberus_vision_cpp',
+            # 【自愈】视觉节点是感知链入口，死了 /cerberus/detections 就断，
+            # follow 和语义投影全部失效。重启后模型重新加载约 2~4s。
+            # delay 给 5s：模型加载失败（路径错/内存不足）时避免快速刷屏。
+            respawn=True,
+            respawn_delay=5.0,
             parameters=[
                 LaunchConfiguration('params_file'),
                 {

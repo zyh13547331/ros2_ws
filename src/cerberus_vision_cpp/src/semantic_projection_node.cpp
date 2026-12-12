@@ -170,6 +170,29 @@ public:
     // 静态类别专用话题；置空 = 不发布（省 DDS）
     static_output_topic_ = trim(declare_parameter<std::string>(
           "static_output_topic", "/semantic_obstacles_static"));
+    // 【2026-12-12 B 方案】合成地面足迹（圆盘/椭圆）单独一个话题。
+    //
+    // 为什么必须拆开：footprint_block() 铺的不是真实回波，而是「目标脚下的
+    // 占位圆盘」—— 半径 0.5~1.0m（margin_person=1.0）的实心片。它在
+    // /semantic_obstacles 里和真实表面点混在一起，后果是：
+    //   1) 该源必须 clearing: False（不能拿合成点做射线清除，会把真实
+    //      障碍一起擦掉），于是它 mark 的格子【永远不清】；
+    //   2) 目标走了以后那些格子还在 → local_costmap 累积出大片假障碍。
+    //      实测：1623 格致命(45.1%)，机器人脚下 cost=237，
+    //      而激光最近回波在 0.62m 外。关掉本层直接归零。
+    //   3) follow 侧也踩过同一个坑（见 cerberus_follow_cpp/obstacle.hpp
+    //      注释："那个节点会在每个目标脚下铺一片半径 1.0m 的实心地面圆盘，
+    //      跟随对象本人就会在车前 0m 处产生障碍，直接把跟随锁死"）。
+    //
+    // 拆分后：
+    //   /semantic_obstacles      只含【真实深度表面点】→ costmap 可以
+    //                            clearing: True，鬼影能被射线清掉；
+    //   /semantic_obstacles_disc 只含【合成足迹】→ costmap 用
+    //                            marking: True / clearing: False，
+    //                            并且配一个看门狗（见 nav2_params 注释）。
+    // 置空 = 不发布（不需要占位时彻底关掉，省 DDS 与 CPU）。
+    disc_topic_ = trim(declare_parameter<std::string>(
+          "disc_topic", "/semantic_obstacles_disc"));
     // 输出坐标系：必须 x 朝前、y 朝左、z 朝上
     base_frame_ = declare_parameter<std::string>("base_frame", "base_footprint");
     tf_timeout_ = declare_parameter<double>("tf_timeout", 0.05);
@@ -188,6 +211,24 @@ public:
     detection_hold_ = declare_parameter<double>("detection_hold", 0.4);
 
     // ===== 语义增强：置信度与跟踪一致性 =====
+    // 【2026-12-12 新增 min_confidence】
+    //
+    // 背景：摄像头前 2m 内空无一物，YOLO 仍稳定报出 3~4 个 suitcase
+    // （置信度 0.30~0.62）。这些假阳性会在代价地图上铺合成足迹，
+    // 污染局部图（实测机器人自身格 cost=253）。
+    //
+    // 为什么不直接抬 vision_params 的 confidence_threshold：
+    //   那个参数的下游是 ByteTrack，两阶段关联要靠低分框做二次匹配。
+    //   实测把它抬到 0.50 后，follow_person 的 track_id 每 8~40 秒
+    //   换一个（11->13->15->18->20->21），跟随即刻重新锁定，
+    //   表现为「不跟随人了」。
+    //
+    // 所以两个阈值分工不同，不能合并：
+    //   vision 侧 0.30     —— 保证跟踪器拿得到低分框，轨迹不断；
+    //   本节点 min_confidence —— 只在「要不要往代价地图铺障碍」上把关。
+    // 0.50 的依据：实测假阳性 9 个样本里 7 个 < 0.50；
+    // 而真实目标置信度通常 0.7+（实测真人 person conf=0.86~0.87）。
+    min_confidence_ = declare_parameter<double>("min_confidence", 0.50);
     low_confidence_ = declare_parameter<double>("low_confidence", 0.55);
     low_confidence_margin_scale_ = declare_parameter<double>(
       "low_confidence_margin_scale", 0.6);
@@ -221,6 +262,21 @@ public:
     camera_height_ = declare_parameter<double>("camera_height", 0.135);
     mono_min_below_px_ = declare_parameter<double>("mono_min_below_px", 8.0);
     mono_max_range_ = declare_parameter<double>("mono_max_range", 2.5);
+    // 【2026-12-12】单目兜底的最小可信距离。
+    //
+    // mono_center() 用的是 distance = fy * camera_height / below，
+    // below 是框底边到光心的行数。这个公式在近距【极不稳定】：
+    // below 稍有误差，distance 就成倍变化（反比关系）。
+    // 实测：摄像头前 2m 内空无一物，YOLO 仍报出 bicycle
+    //   置信度低 + 深度无回波 → 走 mono → 算出 0.34m
+    //   → footprint_block 铺半径 0.42m 圆盘 → 边缘压到车身 (0.02m)。
+    //
+    // 设计上 0.45m 以内本来就是【超声波】负责的区间
+    // （见 ultrasonic_cloud_node 与 nav2_params 里 ultrasound 源的注释：
+    //   “深度相机是结构光，近距 <0.45m 有中心盲区”）。
+    // 所以单目兜底在这么近的距离上给出的结论既不可信、也不需要。
+    // 取 0.60m：0.45m 盲区余量 + 一点过渡。
+    mono_min_range_ = declare_parameter<double>("mono_min_range", 0.60);
 
     // ===== 按类别包络 =====
     margin_person_ = declare_parameter<double>("margin_person", 1.0);
@@ -322,6 +378,9 @@ public:
     publisher_ = create_publisher<PointCloud2Msg>(output_topic_, 10);
     if (!static_output_topic_.empty()) {
       static_publisher_ = create_publisher<PointCloud2Msg>(static_output_topic_, 10);
+    }
+    if (!disc_topic_.empty()) {
+      disc_publisher_ = create_publisher<PointCloud2Msg>(disc_topic_, 10);
     }
     if (low_obstacle_enabled_) {
       low_publisher_ = create_publisher<PointCloud2Msg>(low_obstacle_topic_, 10);
@@ -507,10 +566,18 @@ private:
 
     std::vector<Eigen::Vector3f> points;
     std::vector<Eigen::Vector3f> static_points;
+    // B 方案：合成地面足迹单独走一个话题（见 disc_topic_ 注释）
+    std::vector<Eigen::Vector3f> disc_cloud;
     std::string summaries;
     const size_t n_obj = std::min<size_t>(detections.size(), max_objects_);
     for (size_t di = 0; di < n_obj; ++di) {
       const auto & detection = detections[di];
+      // 低置信检测完全不参与代价地图（见 min_confidence_ 声明处的注释）。
+      // 注意这里只影响「铺不铺障碍」，不影响 vision 侧的检测输出与跟踪，
+      // 所以跟随链路仍然能看到低分框。
+      if (detection.confidence < min_confidence_) {
+        continue;
+      }
       // 框内点
       std::vector<size_t> inside;
       for (size_t i = 0; i < valid_points.size(); ++i) {
@@ -553,11 +620,22 @@ private:
       const double margin = footprint_radius(detection);
       const bool is_static_class = is_static(detection.class_name);
 
-      if (disc_enabled_) {
+      // 同 process_from_image：目标中心落在车体占地内时不铺合成足迹。
+      // 详见另一处的长注释。
+      constexpr double kSelfRadius = 0.25;
+      const bool inside_self = std::hypot(center_base.x(), center_base.y()) < kSelfRadius;
+      if (inside_self) {
+        summaries += (summaries.empty() ? "" : " | ");
+        summaries += detection.class_name + "@" + fmt2(distance) + "m(too-close)";
+      }
+
+      if (disc_enabled_ && !inside_self) {
         std::vector<Eigen::Vector3f> block;
         footprint_block(detection, center_base, stamp_s, block);
         if (!block.empty()) {
-          append(points, block);
+          // 合成足迹 → 独立话题：它不是真实回波，混入主话题会导致
+          // 主源必须 clearing: False，从而累积鬼影。
+          append(disc_cloud, block);
           if (is_static_class) {
             append(static_points, block);
           }
@@ -579,7 +657,7 @@ private:
     }
 
     log_result(summaries, points);
-    publish_cloud(stamp, points, has_static() ? &static_points : nullptr);
+    publish_cloud(stamp, points, has_static() ? &static_points : nullptr, &disc_cloud);
   }
 
   void process_from_image()
@@ -645,10 +723,16 @@ private:
 
     std::vector<Eigen::Vector3f> points;
     std::vector<Eigen::Vector3f> static_points;
+    // B 方案：合成地面足迹单独走一个话题（见 disc_topic_ 注释）
+    std::vector<Eigen::Vector3f> disc_cloud;
     std::string summaries;
     const size_t n_obj = std::min<size_t>(detections.size(), max_objects_);
     for (size_t di = 0; di < n_obj; ++di) {
       const auto & detection = detections[di];
+      // 低置信检测完全不参与代价地图（见 min_confidence_ 声明处的注释）
+      if (detection.confidence < min_confidence_) {
+        continue;
+      }
       const int u0 = std::max(0, static_cast<int>(std::floor(detection.x_min)));
       const int u1 = std::min(width - 1, static_cast<int>(std::ceil(detection.x_max)));
       const int v0 = std::max(0, static_cast<int>(std::floor(detection.y_min)));
@@ -715,21 +799,41 @@ private:
       const double margin = footprint_radius(detection);
       const bool is_static_class = is_static(detection.class_name);
 
-      if (disc_enabled_) {
+      // 【2026-12-12 关键修复】目标中心落在车体自身占地内时，不铺合成足迹。
+      //
+      // 实测 /semantic_obstacles_disc 出现过以 (0,0) 为圆心、半径 0.29m
+      // 的实心圆盘（16 个点全在机器人脚下 0.03~0.29m），不是真实障碍，
+      // 而是某个检测目标的中心被算到了车体原点。disc 源在 costmap 里是
+      // clearing: False，铺到车身内就永远擦不掉：致命格 2000+(55%)、
+      // 机器人自身格 cost=253，而激光最近真实回波在 0.58m 外。
+      //   footprint 外接圆半径 = hypot(0.1425, 0.1280) = 0.1916m，取 0.25m。
+      // 只丢弃【足迹】；真实表面点照常发（可信回波，且 semantic 源
+      // clearing: True 能自清）。
+      constexpr double kSelfRadius = 0.25;
+      const bool inside_self = std::hypot(center_base.x(), center_base.y()) < kSelfRadius;
+      if (inside_self) {
+        summaries += (summaries.empty() ? "" : " | ");
+        summaries += detection.class_name + "@" + fmt2(distance) + "m(too-close)";
+      }
+
+      if (disc_enabled_ && !inside_self) {
         std::vector<Eigen::Vector3f> block;
         footprint_block(detection, center_base, stamp_s, block);
         if (!block.empty()) {
-          append(points, block);
+          // 合成足迹 → 独立话题：它不是真实回波，混入主话题会导致
+          // 主源必须 clearing: False，从而累积鬼影。
+          append(disc_cloud, block);
           if (is_static_class) {
             append(static_points, block);
           }
         }
       }
-      // 单目兜底没有真实表面点，只发地面足迹
       if (publish_surface_points_ && !mono) {
         std::vector<Eigen::Vector3f> sampled;
         surface_points(selected, transform, sampled);
         if (!sampled.empty()) {
+          // 真实深度回波：留在主话题。这个源可以 clearing: True，
+          // 目标离开后射线清除能立刻擦掉，不留鬼影。
           append(points, sampled);
           if (is_static_class) {
             append(static_points, sampled);
@@ -743,7 +847,7 @@ private:
     }
 
     log_result(summaries, points);
-    publish_cloud(stamp, points, has_static() ? &static_points : nullptr);
+    publish_cloud(stamp, points, has_static() ? &static_points : nullptr, &disc_cloud);
   }
 
   // ------------------------------------------------------------------ 检测选择
@@ -867,6 +971,11 @@ private:
       return false;
     }
     const double distance = fy * camera_height_ / below;
+    // 近于 mono_min_range_ 的结论不可信（公式在近距反比放大误差），
+    // 而且这一段本来就归超声波管。详见 mono_min_range_ 声明处的注释。
+    if (distance < mono_min_range_) {
+      return false;
+    }
     if (!(min_range_ <= distance && distance <= std::min(max_range_, mono_max_range_))) {
       return false;
     }
@@ -1027,9 +1136,30 @@ private:
     }
     out.clear();
     out.reserve(footprint.size());
+    // 【2026-12-12 关键修复】逐点丢弃落在【车体自身占地】内的合成足迹点。
+    //
+    // 为什么必须逐点过滤，而不是只判目标中心：
+    //   实测日志 bicycle@0.34m xy=(0.44,0.02) r=0.42(mono) —— 中心离车心
+    //   0.44m（> 0.25m，中心判定放行），但圆盘半径 0.42m，于是边缘点
+    //   一直铺到 0.02m，形成一整圈围绕 (0,0) 的实心点（实测最近 16 点
+    //   分布在 0.03~0.29m，正好包住车体）。
+    //   圆盘是【合成占位】，而 costmap 里 disc 源是 clearing: False，
+    //   铺进车身内就永远擦不掉 → local_costmap 致命格 2000+(55%)、
+    //   机器人自身格 cost=253，而激光最近真实回波在 0.58m 外。
+    //
+    // 判据：footprint 外接圆半径 = hypot(0.1425, 0.1280) = 0.1916m，
+    // 取 0.22m（含轮子凸出与定位误差余量）。
+    // 语义上这是正确的：车体所在的那块地本来就不该被“障碍”占据 ——
+    // 车就在那儿。真正的近距障碍由超声波（0.45m 内唯一可信源）负责。
+    constexpr double kSelfRadius = 0.22;
     for (const auto & p : footprint) {
+      const double wx = center_x + p.x();
+      const double wy = center_y + p.y();
+      if (std::hypot(wx, wy) < kSelfRadius) {
+        continue;  // 落在车体占地内，丢弃
+      }
       out.emplace_back(
-        static_cast<float>(center_x + p.x()), static_cast<float>(center_y + p.y()),
+        static_cast<float>(wx), static_cast<float>(wy),
         static_cast<float>(disc_height_));
     }
   }
@@ -1099,7 +1229,8 @@ private:
 
   void publish_cloud(
     const builtin_interfaces::msg::Time & stamp, const std::vector<Eigen::Vector3f> & points,
-    const std::vector<Eigen::Vector3f> * static_points)
+    const std::vector<Eigen::Vector3f> * static_points,
+    const std::vector<Eigen::Vector3f> * disc = nullptr)
   {
     rclcpp::Time stamp_time{0, 0, RCL_ROS_TIME};
     if (stamp.sec || stamp.nanosec) {
@@ -1111,6 +1242,19 @@ private:
     publisher_->publish(make_cloud(base_frame_, delayed, points));
     if (static_publisher_ && static_points != nullptr) {
       static_publisher_->publish(make_cloud(base_frame_, delayed, *static_points));
+    }
+    // 【B 方案】合成足迹单独发布。
+    //
+    // 即使 disc_enabled_ 打开但当前没有目标，这里也要发【空云】：
+    // costmap 侧该源是 clearing: False，只有靠“节点主动发空包 + 另配
+    // 一个看门狗 topic”才能把上一帧的占位片擦掉。发空包是零成本的
+    // （width=0），而且让下游能区分“没有目标”与“节点挂了”。
+    if (disc_publisher_) {
+      if (disc != nullptr) {
+        disc_publisher_->publish(make_cloud(base_frame_, delayed, *disc));
+      } else {
+        disc_publisher_->publish(make_cloud(base_frame_, delayed, {}));
+      }
     }
   }
 
@@ -1369,6 +1513,8 @@ private:
   double near_percentile_{15.0}, depth_band_{0.60};
   double detection_timeout_{2.0}, detection_hold_{0.4};
   double low_confidence_{0.55}, low_confidence_margin_scale_{0.6};
+  // 低于此置信度的检测【完全不参与】代价地图（见声明处的长注释）
+  double min_confidence_{0.50};
   int track_min_hits_{3};
   double tracks_timeout_{1.0};
   bool ellipse_enabled_{true};
@@ -1381,6 +1527,8 @@ private:
   double disc_height_{0.10}, point_spacing_{0.10};
   bool mono_fallback_{true};
   double camera_height_{0.135}, mono_min_below_px_{8.0}, mono_max_range_{2.5};
+  // 单目兜底的最小可信距离（近于它直接放弃，交给超声波）
+  double mono_min_range_{0.60};
   double margin_person_{1.0}, margin_bicycle_{0.7}, margin_car_{0.7};
   double margin_default_{0.5}, margin_static_{0.18};
   std::set<std::string> ellipse_classes_, static_classes_;
@@ -1416,11 +1564,15 @@ private:
   rclcpp::Subscription<ImageMsg>::SharedPtr depth_sub_;
   rclcpp::Subscription<PointCloud2Msg>::SharedPtr cloud_sub_;
   rclcpp::Publisher<PointCloud2Msg>::SharedPtr publisher_, static_publisher_;
+  // B 方案：合成地面足迹的独立发布者（空串 = 不发布）
+  rclcpp::Publisher<PointCloud2Msg>::SharedPtr disc_publisher_;
 
   // ---- 低处障碍层 ----
   rclcpp::Publisher<PointCloud2Msg>::SharedPtr low_publisher_;
   bool low_obstacle_enabled_ = true;
   std::string low_obstacle_topic_ = "/low_obstacles";
+  // B 方案：合成足迹话题（默认 /semantic_obstacles_disc；空串 = 关）
+  std::string disc_topic_ = "/semantic_obstacles_disc";
   double low_min_z_ = 0.02;
   double low_max_z_ = 0.20;
   double low_min_range_ = 0.20;

@@ -273,6 +273,9 @@ void FollowPersonNode::on_mode(const std_msgs::msg::String::SharedPtr msg)
     } else {
       RCLCPP_INFO(get_logger(), "跟随已停用（模式=%s）", mode.c_str());
       cancel_navigation(true);
+      // 停车已经在这里做完了，tick() 不必再每拍发零速（见 tick 里的注释）。
+      // 置位后 tick 只需补一次 Idle 状态字。
+      idle_settled_ = false;
     }
   }
   if (nav2_) {
@@ -395,6 +398,19 @@ void FollowPersonNode::on_detections(
 void FollowPersonNode::handle_detections(
   const cerberus_msgs::msg::DetectionArray::SharedPtr & msg, bool from_tracks)
 {
+  // 【2026-12-11 降载】非 follow 模式直接返回。
+  //
+  // 原来没有这一条：检测/跟踪节点一在跑（12Hz），本节点就【每一帧】都要
+  //   - 遍历全部检测框筛 person
+  //   - 挑目标、算投影、查 camera->base 的 TF
+  //   - 更新 bearing 变化率、喂 picker_
+  // 而这些结果在非 follow 模式下没人消费（tick() 第一步就 return）。
+  // 实测 idle 下 follow_person 仍占 12.5% CPU，绝大部分就在这里。
+  // 深度图同理（on_depth 已有 active_ 判断，不受影响）。
+  // 切回 follow 后下一帧就恢复，first-frame 延迟 <100ms，不影响判障。
+  if (!active_) {
+    return;
+  }
   if (!from_tracks && mono_s() - tracks_stamp_ <= p_.tracks_timeout) {
     // 跟踪节点在跑，无 ID 的原始检测是重复信息，忽略它
     return;
@@ -681,10 +697,21 @@ void FollowPersonNode::shutdown_follow()
 void FollowPersonNode::tick()
 {
   if (!active_) {
-    cancel_navigation(true);
-    set_state(FollowState::Idle, "模式不是 follow");
+    // 【2026-12-11 降载】只在「刚停用」那一拍做一次收尾。
+    //
+    // 原来每个 20Hz 周期都调 cancel_navigation(true)，它会 publish_velocity(0,0)
+    // → 20Hz 往 cmd_vel_follow 发零速。而 mode_manager 在当前模式不是 follow
+    // 时会把这条话题当「非激活源」丢弃（还会计数），底盘也收不到，纯 DDS 开销。
+    // 真正的停车已经由 on_mode() 的 cancel_navigation(true) 做了，这里只需要
+    // 补一次状态字（Idle），之后整个 tick 直接返回。
+    if (!idle_settled_) {
+      idle_settled_ = true;
+      cancel_navigation(true);
+      set_state(FollowState::Idle, "模式不是 follow");
+    }
     return;
   }
+  idle_settled_ = false;
 
   if (!intr_.valid() || camera_frame_.empty()) {
     cancel_navigation(true);

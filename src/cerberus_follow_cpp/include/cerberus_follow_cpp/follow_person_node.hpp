@@ -120,6 +120,9 @@ private:
   double nav_stamp_ = 0.0;
 
   bool active_ = false;
+  // 非激活模式下是否已经做过一次收尾（cancel + 发布 Idle 状态）。
+  // 用来避免 tick() 每个周期都重复 cancel/发零速，见 tick() 里的注释。
+  bool idle_settled_ = false;
   bool scan_warned_ = false;
   bool tf_warned_ = false;
   int future_clamp_count_ = 0;

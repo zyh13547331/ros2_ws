@@ -100,6 +100,29 @@ cv::Mat decode_mjpeg_to_bgr(
 
 Nv12Frame preprocess_image(const sensor_msgs::msg::Image & message, int size)
 {
+  // 【2026-12-11】JPEG 直通：相机驱动的 publish_compressed 支路发的是
+  // 原始 MJPEG 字节（encoding=="jpeg"）。模型要的就是 NV12，
+  // 而 JPEG 内部本来就是 YCbCr —— cv::imdecode 直接给 YUV420 即可，
+  // 完全跳过“解成 RGB -> RGB2BGR -> BGR2I420”这两趟全图转换。
+  // 实测 color/image_raw 是 rgb8 900KB/帧，vision 这边 rgb→bgr 是
+  // 全图 92 万字节读写，占了 vision_node 33.5% 里相当一部分。
+  if (message.encoding == "jpeg") {
+    const cv::Mat encoded(
+      1, static_cast<int>(message.data.size()), CV_8UC1,
+      const_cast<uint8_t *>(message.data.data()));
+    // IMREAD_COLOR 是必须的：带 IMREAD_GRAYSCALE 会丢掉色度，
+    // 而 YOLO 需要颜色区分物体。这里得到的是 BGR，
+    // 但下面我们直接走 letterbox + BGR2YUV_I420，只需一趟转换。
+    cv::Mat decoded = cv::imdecode(encoded, cv::IMREAD_COLOR);
+    if (decoded.empty()) {
+      throw std::runtime_error("OpenCV could not decode the JPEG frame");
+    }
+    Nv12Frame frame;
+    const cv::Mat canvas = letterbox_bgr(decoded, size, &frame);
+    bgr_to_packed_nv12(canvas, &frame);
+    return frame;
+  }
+
   cv::Mat bgr;
   if (message.encoding == sensor_msgs::image_encodings::RGB8) {
     const cv::Mat rgb(
