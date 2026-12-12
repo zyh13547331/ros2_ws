@@ -659,7 +659,7 @@ std::string ProbeNode::health_json() const
       // 关键提示：告诉人「为什么没有」以及「怎么弄」
       s = stack ? "down" : "down";
       msg = stack
-        ? "语音节点未启动（启动参数需加 use_voice:=true）"
+        ? "点右侧「开启语音」即可使用（不用重启整机）"
         : stack_down_msg;
     } else {
       msg = voice_state.empty()
@@ -671,6 +671,7 @@ std::string ProbeNode::health_json() const
         {"detail", msg},
         {"age", age(h_voice_state)},
         {"node_present", voice_node_present},
+        {"can_start", !voice_node_present},
         {"value", voice_state},
         {"level_age", age(h_voice)}});
   }

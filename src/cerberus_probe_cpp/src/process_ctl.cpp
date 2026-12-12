@@ -490,4 +490,189 @@ SaveState ProcessCtl::save_state() const
   return st;
 }
 
+// ---------------------------------------------------------------------------
+// 语音节点独立启停
+//
+// 为什么不用 systemd 单开一个 unit：
+//   cerberus-stack 是整体 unit，语音在里面只是一个 launch action。
+//   要单独控它就得新建 cerberus-voice.service，但那会带来新的状态同步
+//   问题（栈停时 unit 还在、栈起时两份语音冲突）。用 fork+exec 拉起
+//   ros2 launch、并对【进程组】发信号，实现简单且不会与栈冲突 ——
+//   每次开语音前都检查一次，发现栈里已经有语音就不重复起。
+//
+// 为什么 setsid：让语音成为独立进程组，probe 重启/崩溃不会连带杀掉它，
+// 同时也让 stop_voice 能一条 kill(-pgid) 收干净 launch + 子节点。
+// ---------------------------------------------------------------------------
+
+namespace
+{
+// 找 voice_control_node 的 pid（遍历 /proc 自查，不用 popen pgrep）。
+//
+// 不能用 `pgrep -f voice_control_node`：popen 起的 /bin/sh -c 命令行
+// 自身就包含这个字符串，会把 shell 也匹配进来（本仓库已经踩过一次
+// 同类问题，见 pgrep_mapping 的注释）。
+std::vector<int> find_voice_pids(pid_t self)
+{
+  std::vector<int> pids;
+  std::error_code ec;
+  for (const auto & de : std::filesystem::directory_iterator("/proc", ec)) {
+    if (ec) {
+      break;
+    }
+    const std::string name = de.path().filename().string();
+    if (name.empty() || !std::isdigit(static_cast<unsigned char>(name[0]))) {
+      continue;
+    }
+    const int pid = std::atoi(name.c_str());
+    if (pid == self) {
+      continue;
+    }
+    std::ifstream f("/proc/" + name + "/cmdline", std::ios::binary);
+    if (!f) {
+      continue;
+    }
+    std::string cmd((std::istreambuf_iterator<char>(f)),
+                    std::istreambuf_iterator<char>());
+    for (char & c : cmd) {
+      if (c == '\0') {
+        c = ' ';
+      }
+    }
+    // 精确到可执行文件名，避免匹配到本函数的注释/命令行
+    if (cmd.find("voice_control_node") != std::string::npos &&
+      cmd.find("/proc/") == std::string::npos)
+    {
+      pids.push_back(pid);
+    }
+  }
+  return pids;
+}
+}  // namespace
+
+bool ProcessCtl::voice_running() const
+{
+  // 先看自己拉起的进程组，再兜底扫 /proc（探针重启后内存句柄会丢）
+  {
+    std::lock_guard<std::mutex> lk(voice_mutex_);
+    if (voice_pid_ > 0 && ::kill(-voice_pid_, 0) == 0) {
+      return true;
+    }
+  }
+  return !find_voice_pids(::getpid()).empty();
+}
+
+pid_t ProcessCtl::voice_pid() const
+{
+  std::lock_guard<std::mutex> lk(voice_mutex_);
+  return voice_pid_;
+}
+
+bool ProcessCtl::start_voice(std::string & message)
+{
+  // 幂等：已经在跑就直接返回成功，不报错。
+  // 这很重要 —— 网页上点两次、或者栈里本来就带 use_voice:=true，
+  // 都不该变成「启动失败」。
+  if (voice_running()) {
+    message = "语音已在运行，无需重复启动";
+    return true;
+  }
+
+  // 语音依赖 mode_manager 的 set_mode 服务（喊「跟随」要切模式）。
+  // 但栈没起时也能拉起节点本身（它只是收不到服务，日志会报错）；
+  // 这里仍允许启动，因为用户可能只想用「念话」播报功能。
+  const bool stack = stack_active();
+
+  std::vector<std::string> argv = {
+    "ros2", "launch", "cerberus_voice_cpp", "voice.launch.py",
+  };
+
+  const std::string log_path = "/tmp/cerberus-voice.log";
+  const pid_t pid = ::fork();
+  if (pid < 0) {
+    message = std::string("启动语音失败：") + std::strerror(errno);
+    return false;
+  }
+  if (pid == 0) {
+    ::setsid();
+    const int fd = ::open(log_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd >= 0) {
+      ::dup2(fd, STDOUT_FILENO);
+      ::dup2(fd, STDERR_FILENO);
+      ::close(fd);
+    }
+    if (::chdir(ws_dir_.c_str()) != 0) {
+      _exit(127);
+    }
+    std::vector<char *> cargv;
+    cargv.reserve(argv.size() + 1);
+    for (auto & a : argv) {
+      cargv.push_back(const_cast<char *>(a.c_str()));
+    }
+    cargv.push_back(nullptr);
+    ::execvp("ros2", cargv.data());
+    _exit(127);
+  }
+
+  {
+    std::lock_guard<std::mutex> lk(voice_mutex_);
+    voice_pid_ = pid;
+  }
+
+  // 等一会儿确认真的起来了：进程 fork 成功不代表节点能起
+  // （缺模型文件、ALSA 被占都会秒退）。这比让用户自己去看日志友好。
+  sleep_s(4.0);
+  if (::kill(-pid, 0) != 0 && ::kill(pid, 0) != 0) {
+    message = "语音启动后立刻退出了，请查看 /tmp/cerberus-voice.log"
+              "（常见原因：麦克风被占用、模型文件缺失）";
+    return false;
+  }
+
+  char buf[256];
+  std::snprintf(buf, sizeof(buf),
+    "语音已启动（约 3~5s 后可喊唤醒词），日志 %s%s",
+    log_path, stack ? "" : "；注意整机栈未运行，切换模式的指令会失败");
+  message = buf;
+  return true;
+}
+
+bool ProcessCtl::stop_voice(std::string & message)
+{
+  std::vector<int> pids = find_voice_pids(::getpid());
+  bool did = false;
+  // 先按进程组杀（能一次收掉 launch + 子节点）
+  {
+    std::lock_guard<std::mutex> lk(voice_mutex_);
+    if (voice_pid_ > 0) {
+      if (::kill(-voice_pid_, SIGTERM) == 0) {
+        did = true;
+      }
+      voice_pid_ = -1;
+    }
+  }
+  for (int p : pids) {
+    if (::kill(p, SIGTERM) == 0) {
+      did = true;
+    }
+  }
+  if (!did) {
+    message = "语音本来就没在运行";
+    return true;
+  }
+  // 给 launch 一点时间优雅退出（它会转发 SIGTERM 给子节点）
+  sleep_s(2.0);
+  // 仍然活着的强制收（ALSA 采集线程有时不响应 TERM）
+  for (int p : find_voice_pids(::getpid())) {
+    ::kill(p, SIGKILL);
+  }
+  {
+    std::lock_guard<std::mutex> lk(voice_mutex_);
+    if (voice_pid_ > 0) {
+      ::kill(-voice_pid_, SIGKILL);
+      voice_pid_ = -1;
+    }
+  }
+  message = "语音已停止";
+  return true;
+}
+
 }  // namespace cerberus_probe_cpp

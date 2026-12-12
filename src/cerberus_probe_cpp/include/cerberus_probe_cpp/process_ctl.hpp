@@ -54,6 +54,22 @@ public:
   bool save_map(const std::string & name, std::string & message);
   SaveState save_state() const;
 
+  // ---- 语音节点（可独立启停）----
+  //
+  // 为什么不走 cerberus-stack 重启：
+  //   1) 整栈重启要 40~60s 分步上电（相机/雷达/导航逐级），
+  //      而语音只依赖 mode_manager 的服务，单独拉起 3~5s 就可用；
+  //   2) 开关语音是「随时想用」的操作，不能每次都把车弄断连；
+  //   3) 语音常驻 12.4% CPU / 345MB，不用时确实该关，
+  //      所以默认 false 是对的，缺的是「网页能随时开」这个入口。
+  //
+  // 实现用 fork+exec ros2 launch，与本进程解耦（setsid），
+  // probe 重启不会连带杀掉语音。
+  bool start_voice(std::string & message);
+  bool stop_voice(std::string & message);
+  bool voice_running() const;
+  pid_t voice_pid() const;
+
 private:
   std::vector<int> pgrep_mapping() const;
   int systemctl(const std::vector<std::string> & args, int timeout_s,
@@ -71,6 +87,10 @@ private:
   pid_t save_pid_ = -1;
   std::string save_log_;
   double save_at_ = 0.0;
+
+  // 语音进程组（setsid 后的 pgid == pid）
+  mutable std::mutex voice_mutex_;
+  pid_t voice_pid_ = -1;
 };
 
 }  // namespace cerberus_probe_cpp

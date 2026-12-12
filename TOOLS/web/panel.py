@@ -528,6 +528,12 @@ PAGE = """<!doctype html>
 .hbadge.ok{color:var(--ok);border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.10)}
 .hbadge.stale{color:var(--warn);border-color:rgba(210,153,34,.45);background:rgba(210,153,34,.10)}
 .hbadge.down{color:var(--bad);border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.10)}
+.hbtn{margin-top:6px;padding:5px 10px;font-size:11px;border-radius:6px;cursor:pointer;
+  background:#242c3c;border:1px solid var(--line);color:var(--fg);transition:.15s}
+.hbtn:hover:not(:disabled){background:#2d3749;border-color:#39445a}
+.hbtn.go{background:#1f4a2a;border-color:#2f6b3d;color:#7ee093}
+.hbtn.go:hover:not(:disabled){background:#265c33}
+.hbtn:disabled{opacity:.55;cursor:default}
 
 </style></head><body>
 <header><div id="dot" class="bad"></div><b>Cerberus</b><span id="conn" class="badge">连接中…</span>
@@ -1536,18 +1542,41 @@ async function refreshHealth(){
       // 有值（跟随状态/语音状态）时优先显示值，它比 age 有用得多
       const valTxt=m.value?(' · '+m.value):'';
       const det=m.detail||HSTATE[st]||'';
+      // 语音是可独立启停的模块，直接在卡片里给按钮，
+      // 免得为了开语音去重启整机（那是 40~60s）。
+      const act=(m.key==='voice')
+        ? (m.node_present
+            ? '<button class="hbtn" onclick="voiceCtl(0)">关闭语音</button>'
+            : '<button class="hbtn go" onclick="voiceCtl(1)">开启语音</button>')
+        : '';
       return `<div class="hitem ${st}" title="${(det||'')}">`
         +`<div class="hhd"><span class="hdot"></span>${m.name||m.key}`
         +`<span style="flex:1"></span><span style="font-size:10px;color:var(--dim)">`
         +`${HSTATE[st]||st}</span></div>`
         +`<div class="hdet">${det}${valTxt}</div>`
-        +`<div class="hdet" style="opacity:.65">${ageTxt}</div></div>`;
+        +`<div class="hdet" style="opacity:.65">${ageTxt}</div>${act}</div>`;
     }).join('');
     box.innerHTML=list||'<div class="hdet">暂无数据</div>';
   }catch(e){
     const badge=document.getElementById('hbadge');
     if(badge){badge.className='hbadge down';badge.textContent='探针未连接';}
   }
+}
+
+// 语音开关。on=1 启动，on=0 停止。
+// 启动接口会阻塞约 4s（等节点确认没秒退），所以按钮先置忙再恢复，
+// 否则用户会以为没点到而连点好几次。
+async function voiceCtl(on){
+  const btns=document.querySelectorAll('.hbtn');
+  btns.forEach(b=>{b.disabled=true;b.textContent=on?'启动中…':'停止中…';});
+  try{
+    const j=await probePost(on?'/voice/start':'/voice/stop',{});
+    if(!j.ok)perr(j);
+    else document.getElementById('err').textContent=j.message||'';
+  }catch(e){
+    document.getElementById('err').textContent='语音操作失败：'+e;
+  }
+  await refreshHealth();
 }
 function startHealth(){
   if(healthTimer)return;

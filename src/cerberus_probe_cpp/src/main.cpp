@@ -493,6 +493,34 @@ int main(int argc, char ** argv)
       reply_json(res, json{{"ok", ok}, {"message", msg}}, ok ? 200 : 409);
     });
 
+  // ---- 语音独立启停 ----
+  //
+  // 为什么不复用 /modules（那个也会重启栈）：
+  //   开关语音是「随时想用」的操作，不能每次都把车断连 40~60s。
+  //   语音不碰任何传感器，只依赖 mode_manager 的服务，可单独拉起。
+  //
+  // 启动会阻塞约 4s（等它确认没秒退），因为「fork 成功」不等于
+  // 「节点起来了」—— 麦克风被占用或模型缺失都会立刻退出，
+  // 让用户在网页上直接看到原因，比让他们自己翻日志好。
+  srv.Post("/voice/start", [&](const httplib::Request &,
+      httplib::Response & res) {
+      if (!guard(res)) {
+        return;
+      }
+      std::string msg;
+      const bool ok = node->processes().start_voice(msg);
+      reply_json(res, json{{"ok", ok}, {"message", msg}}, ok ? 200 : 409);
+    });
+
+  srv.Post("/voice/stop", [&](const httplib::Request &, httplib::Response & res) {
+      if (!guard(res)) {
+        return;
+      }
+      std::string msg;
+      const bool ok = node->processes().stop_voice(msg);
+      reply_json(res, json{{"ok", ok}, {"message", msg}}, ok ? 200 : 409);
+    });
+
   srv.Post("/stack/stop", [&](const httplib::Request &, httplib::Response & res) {
       if (!guard(res)) {
         return;
