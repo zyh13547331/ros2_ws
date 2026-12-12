@@ -274,6 +274,24 @@ PAGE = """<!doctype html>
  .grouphd{margin:0;font-size:12px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;
   display:flex;align-items:center;gap:10px}
  .grouphd::after{content:"";flex:1;height:1px;background:var(--line)}
+ /* ---- 可折叠分组 ----
+    痛点：「滚动太长，找不到东西」—— 整页 4700px，一屏 600px 要滚 8 屏。
+    折叠后默认只展开「驾驶控制 + 视野」（遥控/建图最常用），
+    其余收起，整页压到约 1.5 屏，找东西不用滚。
+    展开状态存 localStorage，下次打开保持。 */
+ .group.collapsible > .grouphd{cursor:pointer;user-select:none;padding:4px 0;
+  transition:color .15s}
+ .group.collapsible > .grouphd:hover{color:var(--fg)}
+ .group.collapsible > .grouphd::before{content:"▾";font-size:10px;color:var(--dim);
+  transition:transform .18s;display:inline-block;width:12px}
+ .group.collapsed > .grouphd::before{transform:rotate(-90deg)}
+ .group.collapsed > .grouphd::after{background:linear-gradient(90deg,var(--line),transparent)}
+ .group.collapsed > *:not(.grouphd){display:none!important}
+ /* 折叠时在标题后面提示里面有几项 / 有没有故障，否则收起来就看不见问题 */
+ .gsum{margin-left:auto;font:10px/1 ui-monospace,monospace;color:var(--dim);
+  border:1px solid var(--line);border-radius:10px;padding:2px 7px;letter-spacing:0}
+ .gsum.bad{color:var(--bad);border-color:rgba(248,81,73,.5);background:rgba(248,81,73,.1)}
+ .gsum.warn{color:var(--warn);border-color:rgba(210,153,34,.5);background:rgba(210,153,34,.1)}
  .row{display:grid;gap:16px;grid-template-columns:1fr}
  @media(min-width:820px){.row.c2{grid-template-columns:1fr 1fr}.row.c3{grid-template-columns:1fr 1fr 1fr}}
  /* 视野（视频 | 地图）是遥控主界面，屏幕矮/窄时单独放宽：
@@ -505,6 +523,23 @@ PAGE = """<!doctype html>
 .poiempty{color:var(--dim);font-size:12px;padding:8px 2px;line-height:1.6}
 .poial{color:#5f6b80;font-size:11px;margin-left:4px}
 
+/* ---- 顶栏状态条 ----
+   原来「状态」卡片里的关键数字（模式/MQTT/电压/速度/雷达）要滚到第 3 屏
+   才看得到，而它们正是遥控时最需要随时瞄一眼的东西。
+   提一条精简版到 header 下方常驻，任何时候都在视野里。 */
+#topstrip{display:flex;align-items:center;gap:16px;padding:7px 20px;flex-wrap:wrap;
+  border-bottom:1px solid var(--line);background:rgba(13,16,23,.72);
+  backdrop-filter:blur(6px);font:11px/1 ui-monospace,monospace;color:var(--dim);
+  position:sticky;top:0;z-index:40}
+#topstrip .ts{display:flex;align-items:center;gap:5px;white-space:nowrap}
+#topstrip .ts b{font-weight:600;color:var(--fg)}
+#topstrip .ts .lbl{color:#5f6b80}
+#topstrip .ts.ok b{color:var(--ok)}
+#topstrip .ts.warn b{color:var(--warn)}
+#topstrip .ts.bad b{color:var(--bad)}
+#topstrip .sep{width:1px;height:12px;background:var(--line)}
+#topstrip .sp{flex:1}
+
 /* ---- 健康看板 ---- */
 .health{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
 .hitem{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:8px;
@@ -539,11 +574,27 @@ PAGE = """<!doctype html>
 <header><div id="dot" class="bad"></div><b>Cerberus</b><span id="conn" class="badge">连接中…</span>
 <span style="flex:1"></span><a class="badge" href="/m"
  style="text-decoration:none;color:var(--dim)">手机版</a><span id="mode" class="badge">模式 —</span></header>
+<div id="topstrip">
+ <span class="ts" id="ts-mode"><span class="lbl">模式</span><b>—</b></span>
+ <span class="sep"></span>
+ <span class="ts" id="ts-estop"><span class="lbl">急停</span><b>—</b></span>
+ <span class="sep"></span>
+ <span class="ts" id="ts-batt"><span class="lbl">电池</span><b>—</b></span>
+ <span class="sep"></span>
+ <span class="ts" id="ts-vel"><span class="lbl">速度</span><b>—</b></span>
+ <span class="sep"></span>
+ <span class="ts" id="ts-scan"><span class="lbl">雷达</span><b>—</b></span>
+ <span class="sep"></span>
+ <span class="ts" id="ts-health"><span class="lbl">功能</span><b>—</b></span>
+ <span class="sp"></span>
+ <span class="ts" id="ts-cpu"><span class="lbl">CPU</span><b>—</b></span>
+ <span class="ts" id="ts-temp"><span class="lbl">温度</span><b>—</b></span>
+</div>
 <div id="voicebar"><span class="mic">🎤</span><span class="said"></span>
 <span class="arrow">→</span><span class="act"></span></div>
 <main>
- <section class="group">
-  <h2 class="grouphd">驾驶控制</h2>
+ <section class="group collapsible" data-g="drive" data-open="1">
+  <h2 class="grouphd" onclick="toggleGroup(this)">驾驶控制<span class="gsum" hidden></span></h2>
   <div class="row c3">
    <section class="card"><h2>任务模式</h2>
     <div class="modes" id="modes">
@@ -585,8 +636,8 @@ PAGE = """<!doctype html>
    </section>
   </div>
  </section>
- <section class="group">
-  <h2 class="grouphd">视野</h2>
+ <section class="group collapsible" data-g="view" data-open="1">
+  <h2 class="grouphd" onclick="toggleGroup(this)">视野<span class="gsum" hidden></span></h2>
   <div class="row c2 vision">
    <section class="card"><h2>视频</h2>
     <div class="camwrap">
@@ -712,8 +763,8 @@ PAGE = """<!doctype html>
    </div>
   </div>
  </section>
- <section class="group">
-  <h2 class="grouphd">遥测与语音</h2>
+ <section class="group collapsible" data-g="tele" data-open="0">
+  <h2 class="grouphd" onclick="toggleGroup(this)">遥测与语音<span class="gsum" hidden></span></h2>
   <div class="row c2">
    <section class="card"><h2>语音助手</h2>
     <div class="vstate idle" id="vstate">
@@ -739,8 +790,8 @@ PAGE = """<!doctype html>
    <section class="card"><h2>状态</h2><div class="kv" id="tele"></div></section>
   </div>
  </section>
- <section class="group">
-  <h2 class="grouphd">整机与负载</h2>
+ <section class="group collapsible" data-g="load" data-open="0">
+  <h2 class="grouphd" onclick="toggleGroup(this)">整机与负载<span class="gsum" hidden></span></h2>
   <div class="split">
    <section class="card"><h2>功能健康</h2>
     <div class="hsum" id="hsum">
@@ -794,8 +845,8 @@ PAGE = """<!doctype html>
    </section>
   </div>
  </section>
- <section class="group">
-  <h2 class="grouphd">系统</h2>
+ <section class="group collapsible" data-g="sys" data-open="0">
+  <h2 class="grouphd" onclick="toggleGroup(this)">系统<span class="gsum" hidden></span></h2>
   <div class="row c2">
    <section class="card"><h2>系统总览</h2>
     <div class="kv" id="sys"></div>
@@ -925,6 +976,9 @@ async function sendSay(){
 }
 let moduleState={use_camera:true,use_lidar:true,use_vision:true,use_navigation:true,task_mode:'idle',follow_force_nav2:true};
 let hardwareEstop=false;
+// 最近一次 /api/state 的 telemetry，供顶栏与健康看板共用。
+// 两处轮询频率不同（500ms / 3s），共用一份避免顶栏数字来回跳。
+let STATE_TELE=null;
 // 当前按下的动作集合：支持 W+D 这类“边走边转”，
 // 用 Set 而不是单个 active，否则同时按两个键会互相抵消。
 const held=new Set();
@@ -1447,10 +1501,16 @@ async function poll(){
     dot.className=s.connected?'ok':'bad';
     document.getElementById('conn').textContent=s.connected?'已连接':'未连接';
     const t=s.telemetry||{};
+    // 顶栏常驻状态条要用最新的 telemetry（遥控时随时瞄一眼）。
+    // 存在模块级变量里，健康看板 3s 刷新时也能拿来一起更新，
+    // 避免两处轮询各持一份数据导致顶栏数字来回跳。
+    STATE_TELE=t;
     paintMic(t.voice_level);
     const chassis=t.chassis||{};
     hardwareEstop=!!t.estop||String(chassis.state||'').toUpperCase()==='ESTOP'||
       String(chassis.flags||'').split(',').some(x=>x.trim().toUpperCase()==='ESTOP');
+    // 顶栏 500ms 更新一次（它只依赖 telemetry，不需要等健康看板）
+    updateTopStrip(t,null);
     paintModes(t.mode||'');
     // 电压/电量：优先 chassis（已修好只认 chassis 段），再退 power，再退探针 battery。
     const pw=t.power||{};
@@ -1509,6 +1569,105 @@ async function probeGet(p){const r=await fetch('/probe'+p);return r.json();}
 async function probePost(p,b){const r=await fetch('/probe'+p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})});return r.json();}
 function perr(j){document.getElementById('err').textContent=(j&&j.message)||'操作失败';}
 
+// ---- 分组折叠 ----
+// 默认只展开「驾驶控制」和「视野」（遥控/建图最常用），
+// 其余收起，整页从 4700px 压到约 1200px，找东西不用滚 8 屏。
+// 展开状态存 localStorage（键 cerb.groups），下次打开保持上次的样子。
+function toggleGroup(hd){
+  const g=hd.parentElement;
+  if(!g||!g.classList.contains('collapsible'))return;
+  g.classList.toggle('collapsed');
+  saveGroups();
+}
+function saveGroups(){
+  const st={};
+  document.querySelectorAll('.group.collapsible').forEach(g=>{
+    st[g.dataset.g]=!g.classList.contains('collapsed');
+  });
+  try{localStorage.setItem('cerb.groups',JSON.stringify(st));}catch(e){}
+}
+function initGroups(){
+  let st={};
+  try{st=JSON.parse(localStorage.getItem('cerb.groups')||'{}')||{};}catch(e){}
+  document.querySelectorAll('.group.collapsible').forEach(g=>{
+    // 没存过就用 HTML 上的 data-open 默认值
+    const open=(g.dataset.g in st)?st[g.dataset.g]:(g.dataset.open==='1');
+    g.classList.toggle('collapsed',!open);
+  });
+}
+// 折叠后在标题右侧显示「N 项」或故障数，否则收起来就看不见问题。
+// 由健康看板的数据驱动（每 3s 刷新时调用）。
+function updateGroupSums(health){
+  const bad={};
+  const cnt={};
+  const map={drive:['任务模式','人工控制','安全'],view:['视频','建图 / 地图'],
+             tele:['语音助手','状态'],load:['功能健康','模块开关','各模式刚需参考'],
+             sys:['系统总览','回执 / 事件']};
+  // 把健康数据里的故障算到「整机与负载」组（功能健康卡在那组）
+  if(health&&health.counts){
+    const c=health.counts;
+    const n=(c.down||0)+(c.stale||0);
+    if(n>0)bad.load=(c.down>0?'bad':'warn');
+    cnt.load=n;
+  }
+  document.querySelectorAll('.group.collapsible').forEach(g=>{
+    const el=g.querySelector(':scope > .grouphd > .gsum');
+    if(!el)return;
+    const k=g.dataset.g;
+    const n=cnt[k]||0;
+    const title=(map[k]||[]).length;
+    if(n>0){
+      el.hidden=false;
+      el.className='gsum '+(bad[k]||'');
+      el.textContent=(bad[k]==='bad'?'✕ ':'! ')+n+' 项异常';
+    }else{
+      el.hidden=true;
+    }
+  });
+}
+
+// ---- 顶栏常驻状态条 ----
+// 遥控时最需要随时瞄一眼的几个数字，从第 3 屏的「状态」卡片提上来。
+function setTs(id,txt,cls){
+  const el=document.getElementById(id);
+  if(!el)return;
+  const b=el.querySelector('b');
+  if(b)b.textContent=txt;
+  el.className='ts'+(cls?(' '+cls):'');
+}
+function updateTopStrip(t,health){
+  if(!t)return;
+  setTs('ts-mode',MODE_LABEL[t.mode]||t.mode||'—',
+    (t.mode==='estop')?'bad':(t.mode==='idle'?'':'ok'));
+  const es=hardwareEstop||String(t.estop).toLowerCase()==='true';
+  setTs('ts-estop',es?'锁存':'解除',es?'bad':'ok');
+  const pw=t.power||{};
+  setTs('ts-batt',pw.batt_v!=null?(pw.batt_v.toFixed(2)+'V'):'—',
+    (pw.batt_v!=null&&pw.batt_v<7.2)?'bad':'');
+  const v=t.velocity||{};
+  setTs('ts-vel',(v.vx!=null?v.vx.toFixed(2):'0')+' / '+
+    (v.wz!=null?v.wz.toFixed(2):'0'),'');
+  const sen=t.sensors||{};
+  const shz=t.scan_hz!=null?t.scan_hz:sen.scan_hz;
+  const sage=t.scan_age_s!=null?t.scan_age_s:sen.scan_age_s;
+  // 雷达看「多久没更新」而不是只看频率：驱动死了 hz 会停在旧值
+  let scanCls='',scanTxt='—';
+  if(shz!=null){scanTxt=shz.toFixed(1)+'Hz';scanCls='ok';}
+  if(sage!=null&&Number(sage)>5){scanTxt='离线 '+(+sage).toFixed(0)+'s';scanCls='bad';}
+  setTs('ts-scan',scanTxt,scanCls);
+  if(health&&health.counts){
+    const c=health.counts;
+    const n=(c.down||0)+(c.stale||0);
+    setTs('ts-health',n>0?(n+' 项异常'):'全部正常',n>0?'bad':'ok');
+  }
+  const busy=t.cpu&&t.cpu.busy_pct;
+  const load=t.cpu&&t.cpu.load1;
+  setTs('ts-cpu',busy!=null?(busy.toFixed(0)+'%'):(load!=null?('load '+load.toFixed(1)):'—'),
+    (busy!=null&&busy>82)?'warn':'');
+  setTs('ts-temp',(t.cpu&&t.cpu.temp_c!=null)?(t.cpu.temp_c+'℃'):'—',
+    (t.cpu&&t.cpu.temp_c>75)?'warn':'');
+}
+
 // ---- 功能健康看板 ----
 // 数据来自 /probe/health（探针 8095），每 3 秒拉一次。
 // 为什么不塞进 /api/state 的 500ms 轮询：健康状态变化很慢（秒级），
@@ -1557,6 +1716,10 @@ async function refreshHealth(){
         +`<div class="hdet" style="opacity:.65">${ageTxt}</div>${act}</div>`;
     }).join('');
     box.innerHTML=list||'<div class="hdet">暂无数据</div>';
+    // 顺手更新折叠标题上的「N 项异常」和顶栏的功能状态，
+    // 否则收起分组后完全看不见故障。
+    updateGroupSums(j);
+    updateTopStrip(STATE_TELE, j);
   }catch(e){
     const badge=document.getElementById('hbadge');
     if(badge){badge.className='hbadge down';badge.textContent='探针未连接';}
@@ -2523,6 +2686,8 @@ setInterval(refreshMap,6000); refreshMap();
 setInterval(()=>loadSystem(false),8000); loadSystem(false);
 setInterval(()=>loadModules(false),4000); loadModules(false);
 // 功能健康看板：3 秒一次（健康状态是秒级变化的，没必要跟 500ms 轮询）
+// 同时驱动折叠标题上的「N 项异常」与顶栏的功能状态。
+initGroups();
 startHealth();
 </script></body></html>
 """
