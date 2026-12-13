@@ -337,7 +337,29 @@ controller_server:
       angular_granularity: 0.025
       transform_tolerance: 0.2
       xy_goal_tolerance: 0.25
-      trans_stopped_velocity: 0.05
+      # 【2026-12-13】0.05 -> 0.15：让「到点前原地对准」真正生效。
+      #
+      # RotateToGoal 是三阶段 critic（dwb_critics/rotate_to_goal.hpp）：
+      #   1) 离目标 > xy_goal_tolerance  → 不干预
+      #   2) 已进容差但仍在动            → 只许更慢的轨迹，并按
+      #                                    linear² × slowing_factor 罚分
+      #   3) 已进容差且「停稳」          → 禁掉线速度，纯旋转对准
+      # 2→3 的切换判据就是 |v| < trans_stopped_velocity。
+      #
+      # 原值 0.05 比本车死区下限还低：底盘 wheel_deadband_mmps=110、
+      # track=211mm，0.11m/s 以下的速度【不存在执行结果】（要么归零，
+      # 要么被抬到 0.11，见 velocity_intent.hpp 的 deadband()）。
+      # 把切换点设在 0.05 等于要求车「以比能走的最慢速度还慢」才算停稳，
+      # 于是多数时间卡在阶段 2 —— 边走边判、到点前反复小幅修正，
+      # 表现就是「在目标点周围转一两圈才进来」。
+      #
+      # 0.15 略高于死区下限：车一旦停下就稳定进入阶段 3，纯旋转把车头
+      # 对准目标朝向后，由 general_goal_checker 的 yaw_goal_tolerance 收尾。
+      # 车头朝向要求保留（yaw_goal_tolerance 不动）。
+      #
+      # 影响面：只作用于 FollowPath 末段。teleop 直连、不经 DWB，零影响；
+      # follow 的目标持续移动、极少进末段，实测不受影响。
+      trans_stopped_velocity: 0.15
       short_circuit_trajectory_evaluation: True
       stateful: True
       # 已知局限（暂时不动）：BaseObstacle 继承 MapGridCritic，默认

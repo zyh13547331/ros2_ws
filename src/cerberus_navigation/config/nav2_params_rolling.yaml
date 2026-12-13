@@ -252,7 +252,12 @@ controller_server:
       angular_granularity: 0.025
       transform_tolerance: 0.2
       xy_goal_tolerance: 0.25
-      trans_stopped_velocity: 0.05
+      # 【2026-12-13】0.05 -> 0.15。与 nav2_params.yaml 同义：
+      # RotateToGoal 的「阶段2（边走边判）→阶段3（纯旋转对准）」切换
+      # 判据是 |v| < trans_stopped_velocity，而本车 0 ~ 0.11m/s 之间
+      # 没有可执行速度（底盘死区 110mm/s），0.05 永远判不到停稳。
+      # 详见 nav2_params.yaml 里同一参数的完整说明。
+      trans_stopped_velocity: 0.15
       short_circuit_trajectory_evaluation: True
       stateful: True
       # 已知局限（暂时不动）：BaseObstacle 继承 MapGridCritic，默认
