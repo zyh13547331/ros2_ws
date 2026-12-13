@@ -251,12 +251,7 @@ controller_server:
       linear_granularity: 0.06
       angular_granularity: 0.025
       transform_tolerance: 0.2
-      # 【2026-12-13】0.25 -> 0.20：RotateToGoal 的判定窗口收紧，
-      # 只在到点附近才要求车头朝向。必须是 0.20 而不是 0.15 ——
-      # goal_checker 的 xy_goal_tolerance 就是 0.15，两者相等会导致
-      # 「刚进 15cm 就判成功、来不及转正车头」。
-      # 详见 nav2_params.yaml 同参数的长说明。
-      xy_goal_tolerance: 0.20
+      xy_goal_tolerance: 0.25
       # 0.05 必须保持（低于底盘 0.11m/s 死区下限），否则「最慢爬行」
       # 会被误判成「已停稳」→ 提前锁死纯旋转 → 到不了点。
       trans_stopped_velocity: 0.05
