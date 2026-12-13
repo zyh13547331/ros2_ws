@@ -74,4 +74,22 @@ install(DIRECTORY launch config
   FILES_MATCHING PATTERN "*.py" PATTERN "*.yaml"
 )
 
+# 轮速死区抖振的回归测试。
+# 抖振的数学（长期平均 == 原始指令）是整个功能正确性的根基，
+# 算错了车会走偏，所以必须能被自动验证，不能只靠人肉看日志。
+#
+# 默认【不】编译：本仓库的构建入口 tools/cerberus.sh 不传 BUILD_TESTING，
+# 它默认 OFF。要跑测试时显式打开：
+#   ./tools/cerberus.sh build cerberus_chassis_cpp --cmake-args -DBUILD_TESTING=ON
+#   source /opt/ros/humble/setup.bash
+#   build/native/build/cerberus_chassis_cpp/test_wheel_dither
+if(BUILD_TESTING)
+  add_executable(test_wheel_dither test/test_wheel_dither.cpp)
+  target_include_directories(test_wheel_dither PRIVATE include)
+  ament_target_dependencies(test_wheel_dither
+    rclcpp
+    geometry_msgs
+  )
+endif()
+
 ament_package()
