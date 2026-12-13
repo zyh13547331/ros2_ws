@@ -22,12 +22,12 @@ import rclpy
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from sensor_msgs.msg import BatteryState, Imu, Range
+from sensor_msgs.msg import BatteryState, Imu, LaserScan, Range
 from std_srvs.srv import SetBool
 
 # x5_protocol 已从 cerberus_chassis 包移到本目录：它是测试工具用的协议
 # 常量/编解码，不属于节点实现，留在 src 里会让人以为底盘还在用 Python。
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from x5_protocol import (  # noqa: E402
     CMD_CLEAR_ESTOP, CMD_ENABLE, CMD_ESTOP_LATCH, FrameStreamParser, build_up,
     parse_down,
@@ -56,7 +56,18 @@ class Sub(Node):
         self.create_subscription(Range, 'ultrasonic/left', self.on_us, 10)
         self.create_subscription(Twist, 'cmd_vel', lambda m: None, 10)
         self.pub_cmd = self.create_publisher(Twist, 'cmd_vel', 10)
+        self.pub_scan = self.create_publisher(LaserScan, '/scan', 10)
+        self.scan_enabled = True
+        self.create_timer(0.1, self.publish_scan)
         self.cli = self.create_client(SetBool, 'chassis/estop')
+
+    def publish_scan(self):
+        if self.scan_enabled:
+            msg = LaserScan()
+            msg.range_min = 0.1
+            msg.range_max = 10.0
+            msg.ranges = [1.0]
+            self.pub_scan.publish(msg)
 
     def on_odom(self, msg):
         COUNTS['odom'] += 1
@@ -136,7 +147,10 @@ def main():
          '-p', 'port:=' + slave_name,
          '-p', 'seq_file:=/tmp/_cpp_chassis_seq',
          '-p', 'odom_rate:=50.0', '-p', 'imu_rate:=50.0',
-         '-p', 'ultrasonic_rate:=10.0', '-p', 'battery_rate:=1.0'],
+         '-p', 'ultrasonic_rate:=10.0', '-p', 'battery_rate:=1.0',
+         '-p', 'lidar_watchdog_enabled:=true',
+         '-p', 'lidar_scan_timeout:=0.5',
+         '-p', 'lidar_startup_grace:=1.0'],
         env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
     seq_parser = None
@@ -245,6 +259,51 @@ def main():
               hex(seg[-1].flags) if seg else 'none')
         check('watchdog 目标归零', seg and all(c.target_left == 0 for c in seg),
               seg[-1].target_left if seg else 'none')
+
+        # 7) scan 看门狗：失流锁存急停，雷达恢复后仍须人工清除
+        node.scan_enabled = False
+        t_scan_loss = time.monotonic()
+        end = t_scan_loss + 1.0
+        while time.monotonic() < end:
+            node.pub_cmd.publish(msg2)
+            rclpy.spin_once(node, timeout_sec=0.02)
+        seg = flags_hist(0.0, 1.0, t_scan_loss)
+        check('scan 失流锁存急停',
+              seg and any(c.flags & CMD_ESTOP_LATCH for c in seg),
+              hex(seg[-1].flags) if seg else 'none')
+        stale_seg = flags_hist(0.6, 1.0, t_scan_loss)
+        check('scan 失流期间拒绝使能',
+              stale_seg and all(not (c.flags & CMD_ENABLE) for c in stale_seg))
+
+        req = SetBool.Request()
+        req.data = False
+        fut = node.cli.call_async(req)
+        end = time.monotonic() + 2.0
+        while not fut.done() and time.monotonic() < end:
+            rclpy.spin_once(node, timeout_sec=0.02)
+        check('雷达未恢复时拒绝清除急停',
+              fut.done() and not fut.result().success)
+
+        node.scan_enabled = True
+        spin_for(node, 0.7)
+        t_recovered = time.monotonic() - 0.7
+        seg = flags_hist(0.0, 0.7, t_recovered)
+        check('雷达恢复后仍保持锁存',
+              seg and all(not (c.flags & CMD_ENABLE) for c in seg)
+              and all(not (c.flags & CMD_CLEAR_ESTOP) for c in seg))
+        t_clear = time.monotonic()
+        fut = node.cli.call_async(req)
+        end = time.monotonic() + 2.0
+        while not fut.done() and time.monotonic() < end:
+            rclpy.spin_once(node, timeout_sec=0.02)
+        spin_for(node, 0.2)
+        seg = flags_hist(0.0, 0.2, t_clear)
+        check('雷达恢复后人工清除急停',
+              fut.done() and fut.result().success
+              and any(c.flags & CMD_CLEAR_ESTOP for c in seg),
+              (f'service={fut.result().success if fut.done() else "pending"} '
+               f'message={fut.result().message if fut.done() else ""} '
+               f'frames={len(seg)}'))
     finally:
         RUN['stop'] = True
         time.sleep(0.1)

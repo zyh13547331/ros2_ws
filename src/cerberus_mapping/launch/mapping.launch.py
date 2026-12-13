@@ -138,6 +138,12 @@ def generate_launch_description():
     chassis_publish_tf = PythonExpression([
         "'false' if '", use_ekf, "'.lower() == 'true' else 'true'",
     ])
+    lidar_startup_grace = PythonExpression([
+        "max(1.0, float('", LaunchConfiguration('lidar_delay'),
+        "') - float('", LaunchConfiguration('chassis_delay'),
+        "') + 2.0) if '", stagger,
+        "'.lower() in ('true', '1', 'yes') else 2.0",
+    ])
 
     # use_task:=true 时底盘不再直接订 cmd_vel，改订 mode_manager 输出的
     # cmd_vel_mux，这样网页「人工接管」经 remote_bridge -> cmd_vel_teleop ->
@@ -189,6 +195,8 @@ def generate_launch_description():
             ('params_file', os.path.join(chassis_dir, 'config', 'params.yaml')),
             ('publish_tf', chassis_publish_tf),
             ('cmd_vel_topic', chassis_cmd_vel),
+            ('lidar_watchdog_enabled', 'true'),
+            ('lidar_startup_grace', lidar_startup_grace),
         ],
         condition=IfCondition(full_stack),
     )
@@ -403,6 +411,7 @@ def generate_launch_description():
             name='mjpeg_relay',
             output='screen',
             parameters=[{
+                'host': LaunchConfiguration('web_video_host'),
                 'port': int(os.environ.get('WEB_VIDEO_PORT', '8090')),
                 'topic': '/camera/color/image_raw',
                 'fps': 10,
@@ -515,6 +524,9 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'web_video', default_value='true',
             description='启动 mjpeg_relay（网页面板的低延迟 MJPEG 视频源）'),
+        DeclareLaunchArgument(
+            'web_video_host', default_value='127.0.0.1',
+            description='mjpeg_relay 监听地址；仅可信网络需直连时才设为 0.0.0.0'),
         DeclareLaunchArgument(
             'use_camera', default_value='true',
             description='启动深度相机彩色流（网页遥控要看画面）；'

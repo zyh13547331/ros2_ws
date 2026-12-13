@@ -40,6 +40,18 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'cmd_timeout', default_value='0.5',
             description='cmd_vel 看门狗超时 s，0=关闭'),
+        DeclareLaunchArgument(
+            'lidar_watchdog_enabled', default_value='false',
+            description='是否在 /scan 失流时锁存底盘急停；整机 launch 按 use_lidar 设置'),
+        DeclareLaunchArgument(
+            'lidar_scan_topic', default_value='/scan',
+            description='雷达 LaserScan 话题'),
+        DeclareLaunchArgument(
+            'lidar_scan_timeout', default_value='3.0',
+            description='/scan 最后一帧后的停车阈值 s'),
+        DeclareLaunchArgument(
+            'lidar_startup_grace', default_value='7.0',
+            description='首次 /scan 到达前的启动宽限期 s'),
         # 启用 EKF 时必须传 publish_tf:=false，否则底盘和 EKF 会同时发布
         # odom->base_footprint，TF 来回覆盖，表现为地图/点云持续抖动
         DeclareLaunchArgument(
@@ -94,6 +106,13 @@ def generate_launch_description():
                     LaunchConfiguration('track_mm'), value_type=int),
                 'cmd_timeout': ParameterValue(
                     LaunchConfiguration('cmd_timeout'), value_type=float),
+                'lidar_watchdog_enabled': ParameterValue(
+                    LaunchConfiguration('lidar_watchdog_enabled'), value_type=bool),
+                'lidar_scan_topic': LaunchConfiguration('lidar_scan_topic'),
+                'lidar_scan_timeout': ParameterValue(
+                    LaunchConfiguration('lidar_scan_timeout'), value_type=float),
+                'lidar_startup_grace': ParameterValue(
+                    LaunchConfiguration('lidar_startup_grace'), value_type=float),
                 'publish_tf': ParameterValue(
                     LaunchConfiguration('publish_tf'), value_type=bool),
                 'imu_invert_yaw': ParameterValue(

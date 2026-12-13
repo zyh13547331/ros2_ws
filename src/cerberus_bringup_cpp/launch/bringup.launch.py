@@ -234,6 +234,12 @@ def generate_launch_description():
         "'cmd_vel_mux' if '", use_task,
         "'.lower() in ('true', '1', 'yes') else 'cmd_vel'",
     ])
+    lidar_startup_grace = PythonExpression([
+        "max(1.0, float('", LaunchConfiguration('lidar_delay'),
+        "') - float('", LaunchConfiguration('chassis_delay'),
+        "') + 2.0) if '", stagger,
+        "'.lower() in ('true', '1', 'yes') else 2.0",
+    ])
 
     # 显式传 params_file 是必须的：底盘和雷达的 launch 都声明了这个名字，
     # 而 launch 的 launch_configurations 是全局的、不隔离，
@@ -251,6 +257,8 @@ def generate_launch_description():
             ),
             ('publish_tf', chassis_publish_tf),
             ('cmd_vel_topic', chassis_cmd_vel),
+            ('lidar_watchdog_enabled', LaunchConfiguration('use_lidar')),
+            ('lidar_startup_grace', lidar_startup_grace),
         ],
     )
 

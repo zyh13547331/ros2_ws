@@ -73,6 +73,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/battery_state.hpp"
 #include "sensor_msgs/msg/imu.hpp"
+#include "sensor_msgs/msg/laser_scan.hpp"
 #include "sensor_msgs/msg/nav_sat_fix.hpp"
 #include "sensor_msgs/msg/nav_sat_status.hpp"
 #include "sensor_msgs/msg/range.hpp"
@@ -103,6 +104,17 @@ public:
     const double track_mm = static_cast<double>(declare_parameter<int64_t>("track_mm", 211));
     // cmd_vel 看门狗超时(s)，0=关闭。判定与恢复见 velocity_intent.py
     const double cmd_timeout = declare_parameter<double>("cmd_timeout", 0.5);
+    lidar_watchdog_enabled_ =
+      declare_parameter<bool>("lidar_watchdog_enabled", false);
+    lidar_scan_topic_ = declare_parameter<std::string>("lidar_scan_topic", "/scan");
+    lidar_scan_timeout_s_ = declare_parameter<double>("lidar_scan_timeout", 3.0);
+    lidar_startup_grace_s_ = declare_parameter<double>("lidar_startup_grace", 7.0);
+    if (lidar_watchdog_enabled_ &&
+      (lidar_scan_timeout_s_ <= 0.0 || lidar_startup_grace_s_ < 0.0))
+    {
+      throw std::runtime_error(
+              "lidar_scan_timeout must be positive and lidar_startup_grace non-negative");
+    }
     // 轮速死区（mm/s）：实测这台底盘 90mm/s 轮子仍不转，100mm/s 才起转，取 110 留余量
     const double deadband = declare_parameter<double>("wheel_deadband_mmps", 110.0);
     const double deadband_floor =
@@ -151,6 +163,11 @@ public:
     pub_odom_ = create_publisher<nav_msgs::msg::Odometry>("odom", 10);
     sub_cmd_vel_ = create_subscription<geometry_msgs::msg::Twist>(
       "cmd_vel", 10, [this](geometry_msgs::msg::Twist::SharedPtr msg) {on_cmd(*msg);});
+    if (lidar_watchdog_enabled_) {
+      sub_scan_ = create_subscription<sensor_msgs::msg::LaserScan>(
+        lidar_scan_topic_, rclcpp::SensorDataQoS(),
+        [this](sensor_msgs::msg::LaserScan::ConstSharedPtr msg) {on_scan(msg);});
+    }
 
     srv_estop_ = create_service<std_srvs::srv::SetBool>(
       "chassis/estop",
@@ -267,9 +284,60 @@ private:
     safety_->set_enable(true);
   }
 
+  void on_scan(const sensor_msgs::msg::LaserScan::ConstSharedPtr & msg)
+  {
+    if (msg->ranges.empty()) {
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), 5000,
+        "雷达看门狗：收到空 /scan，按雷达失流处理");
+      return;
+    }
+    last_scan_at_ = std::chrono::steady_clock::now();
+  }
+
+  bool lidar_scan_fresh() const
+  {
+    if (!last_scan_at_) {
+      return false;
+    }
+    const double age = std::chrono::duration<double>(
+      std::chrono::steady_clock::now() - *last_scan_at_).count();
+    return age <= lidar_scan_timeout_s_;
+  }
+
+  void check_lidar_watchdog()
+  {
+    if (!lidar_watchdog_enabled_ || lidar_fault_latched_) {
+      return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    double age;
+    double timeout;
+    if (last_scan_at_) {
+      age = std::chrono::duration<double>(now - *last_scan_at_).count();
+      timeout = lidar_scan_timeout_s_;
+    } else {
+      age = std::chrono::duration<double>(now - lidar_watchdog_started_at_).count();
+      timeout = std::max(lidar_startup_grace_s_, lidar_scan_timeout_s_);
+    }
+    if (age <= timeout) {
+      return;
+    }
+
+    lidar_fault_latched_ = true;
+    safety_->estop();
+    intent_->clear();
+    RCLCPP_ERROR(
+      get_logger(),
+      "雷达 %s 已 %.2fs 未更新（阈值 %.2fs），底盘急停已锁存；"
+      "雷达恢复后需人工调用 chassis/estop(false)",
+      lidar_scan_topic_.c_str(), age, timeout);
+  }
+
   // 下行定时器（50Hz）
   void tx_tick()
   {
+    check_lidar_watchdog();
     // 看门狗：超时则关使能位，底盘进 DISABLED 软停车。
     // check_timeout 只在状态跳变那一刻返回 true，日志不会被 20ms 周期刷屏
     if (intent_->check_timeout()) {
@@ -300,7 +368,14 @@ private:
       intent_->clear();
       RCLCPP_WARN(get_logger(), "E-STOP requested via service (latched)");
     } else {
+      if (lidar_fault_latched_ && !lidar_scan_fresh()) {
+        resp.success = false;
+        resp.message = "雷达仍未恢复，拒绝解除失流急停";
+        RCLCPP_WARN(get_logger(), "%s", resp.message.c_str());
+        return;
+      }
       safety_->clear_estop();
+      lidar_fault_latched_ = false;
       RCLCPP_WARN(get_logger(), "E-STOP latch cleared via service (waiting for cmd_vel)");
     }
     resp.success = true;
@@ -318,6 +393,14 @@ private:
   int baud_;
   std::string seq_file_;
   bool publish_tf_;
+  bool lidar_watchdog_enabled_ = false;
+  double lidar_scan_timeout_s_ = 3.0;
+  double lidar_startup_grace_s_ = 7.0;
+  std::string lidar_scan_topic_;
+  std::chrono::steady_clock::time_point lidar_watchdog_started_at_ =
+    std::chrono::steady_clock::now();
+  std::optional<std::chrono::steady_clock::time_point> last_scan_at_;
+  bool lidar_fault_latched_ = false;
   std::atomic<bool> stopping_{false};
   int spike_drops_seen_ = 0;
 
@@ -334,6 +417,7 @@ private:
 
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr pub_odom_;
   rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr sub_cmd_vel_;
+  rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr sub_scan_;
   rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr srv_estop_;
   rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr srv_clear_;
   rclcpp::TimerBase::SharedPtr timer_tx_;

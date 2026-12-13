@@ -23,8 +23,14 @@ CPU：Python 版每条消息都要序列化 + DDS 拷贝，上行 100Hz 时底�
   `battery_state`、`diagnostics`、TF `odom -> base_footprint`
 - 服务 `chassis/estop` (SetBool)、`chassis/clear_fault` (Trigger)
 - 参数：`port baud track_mm cmd_timeout wheel_deadband_mmps
+  lidar_watchdog_enabled lidar_scan_topic lidar_scan_timeout lidar_startup_grace
   wheel_deadband_floor_mmps seq_file publish_tf imu_invert_yaw
   odom_rate imu_rate gps_rate ultrasonic_rate battery_rate`
+
+整机 launch 会在 `use_lidar:=true` 时启用底盘侧 `/scan` 看门狗：连续 3 秒无有效
+LaserScan 即锁存急停；雷达恢复后仍需人工调用 `chassis/estop` 并传 `data:=false`
+清除。首次扫描有启动宽限期，按底盘与雷达的启动延迟计算。单独启动底盘时默认关闭，
+如同时启动雷达可显式传 `lidar_watchdog_enabled:=true`。
 
 注意 `track_mm` 在 params.yaml 里是整数，本包按 `int64` 声明（与 Python 版一致）；
 写成 `double` 会因参数类型不匹配直接启动失败。
