@@ -17,6 +17,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <unordered_map>
@@ -25,6 +26,9 @@
 #include <nlohmann/json.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_action/rclcpp_action.hpp>
+
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/transform_listener.h>
 
 #include <cerberus_msgs/srv/set_mode.hpp>
 #include <diagnostic_msgs/msg/diagnostic_array.hpp>
@@ -141,6 +145,9 @@ private:
   void stop_teleop(const std::string & reason);
   void teleop_watchdog();
   bool cancel_active_goal();
+  // 调用方没给朝向时，用「车当前位置 -> 目标点」的方位角当目标朝向。
+  // 拿不到 map->base_footprint 时返回 std::nullopt（调用方退回 0）。
+  std::optional<double> heading_to_goal(double gx, double gy) const;
   void send_nav_goal(const geometry_msgs::msg::PoseStamped & pose,
     const std::string & msg_id, const std::string & task_id, const std::string & summary);
   void send_waypoints_goal(const std::vector<geometry_msgs::msg::PoseStamped> & poses,
@@ -242,6 +249,13 @@ private:
   rclcpp::Publisher<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr
     initial_pose_pub_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr voice_say_pub_;
+
+  // TF 只用来「发目标点时推断朝向」，不参与控制。
+  // 用独立 Buffer + Listener，不共享 nav2 的，避免相互影响。
+  std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
+  std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
+  std::string map_frame_ = "map";
+  std::string base_frame_ = "base_footprint";
 
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_mode_state_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_cancel_;

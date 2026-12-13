@@ -607,7 +607,9 @@ PAGE = """<!doctype html>
     <div class="goalrow" style="margin-top:12px">
      <input id="gx" value="1.0" placeholder="前 X (米)">
      <input id="gy" value="0.0" placeholder="左 Y (米)">
-     <input id="gyaw" value="0" placeholder="朝向 (度)">
+     <!-- 朝向留空 = 到点后保持行进方向（车直着走到点上，末端不转身）。
+          填数字 = 强制车头朝该角度（deg），车可能会绕着走到位。 -->
+     <input id="gyaw" value="" placeholder="朝向° 空=行进方向">
     </div>
     <div style="display:flex;gap:8px">
      <button onclick="sendGoal()">下发目标</button>
@@ -993,9 +995,14 @@ async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'c
 async function sendGoal(){
   const x=parseFloat(document.getElementById('gx').value);
   const y=parseFloat(document.getElementById('gy').value);
-  const yaw=parseFloat(document.getElementById('gyaw').value||'0');
   if(!isFinite(x)||!isFinite(y)){document.getElementById('err').textContent='x/y 必须是数字';return;}
-  await cmd('nav.goto_indoor',{x,y,yaw_deg:yaw,frame_id:'map'});
+  // 朝向留空时【不传】yaw_deg：车端用「车->目标点」的方位角推断，
+  // 车会直着走到点上。注意传 0 不等于"不要求朝向"，那是硬要求朝正东，
+  // 会逼车绕一大圈再转回来（min_vel_x=0，不能倒车）。
+  const raw=document.getElementById('gyaw').value.trim();
+  const p={x:x,y:y,frame_id:'map'};
+  if(raw!==''){const yaw=parseFloat(raw);if(isFinite(yaw))p.yaw_deg=yaw;}
+  await cmd('nav.goto_indoor',p);
 }
 // 等车端对某个 msg_id 的回执。发布成功只说明消息进了 broker，
 // 不代表 remote_bridge 收到并接受——必须看 ack。
@@ -2013,7 +2020,10 @@ function poiGoto(i){
   if(!p)return;
   document.getElementById('gx').value=p.x.toFixed(2);
   document.getElementById('gy').value=p.y.toFixed(2);
-  document.getElementById('gyaw').value=(p.yaw_deg||0).toFixed(1);
+  // 点位没存朝向时留空（= 按行进方向），不要硬填 0 —— 0 是「必须朝正东」，
+  // 会逼车绕一圈再转回来。
+  document.getElementById('gyaw').value=
+    (p.yaw_deg!=null)?p.yaw_deg.toFixed(1):'';
   poiSelected=p;
   drawMapPoiOn('mappoi','mapcv');
   drawMapPoiOn('mapbigpoi','mapbigimg');
@@ -2212,8 +2222,11 @@ function mapCardToGoal(){
   if(!w){el.textContent='先在图上点一下选点';return;}
   document.getElementById('gx').value=w.x.toFixed(2);
   document.getElementById('gy').value=w.y.toFixed(2);
-  document.getElementById('gyaw').value=(w.bearing_deg!=null?w.bearing_deg:0).toFixed(1);
-  el.textContent='已填入导航目标 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2)+'（朝向沿用当前值）';
+  // 图上点选出的是「位置」，朝向留空 = 由车端按「车->目标点」的方位角推断。
+  // 硬填 0 会变成「到点后必须朝正东」，车会绕着走过去再转回来。
+  document.getElementById('gyaw').value='';
+  el.textContent='已填入导航目标 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2)+
+    '（朝向留空 = 按行进方向）';
 }
 // 只把位置带过去。朝向必须单独给：重定位时车的当前位姿本身不可信，
 // 拿它反推出来的角度只会把人带偏。
@@ -2336,8 +2349,10 @@ function mapBigToGoal(){
   if(!w){el.textContent='先在地图上点一下选点';return;}
   document.getElementById('gx').value=w.x.toFixed(2);
   document.getElementById('gy').value=w.y.toFixed(2);
-  document.getElementById('gyaw').value=(w.bearing_deg!=null?w.bearing_deg:0).toFixed(1);
-  el.textContent='已填入导航目标 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2);
+  // 同上：朝向留空 = 按行进方向，不要硬填 0
+  document.getElementById('gyaw').value='';
+  el.textContent='已填入导航目标 X '+w.x.toFixed(2)+' Y '+w.y.toFixed(2)+
+    '（朝向留空 = 按行进方向）';
 }
 function mapBigToInitPose(){
   const w=window._mapPick;
@@ -3024,7 +3039,7 @@ MOBILE_PAGE = """<!doctype html>
   <div class="grow">
    <input id="gx" inputmode="decimal" value="1.0" aria-label="x">
    <input id="gy" inputmode="decimal" value="0.0" aria-label="y">
-   <input id="gyaw" inputmode="decimal" value="0" aria-label="朝向">
+   <input id="gyaw" inputmode="decimal" value="" aria-label="朝向，留空按行进方向">
   </div>
   <div class="brow">
    <button id="goBtn">下发目标</button>
@@ -3483,10 +3498,12 @@ document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',asyn
 }));
 $('goBtn').addEventListener('click',async()=>{
   const x=parseFloat($('gx').value),y=parseFloat($('gy').value);
-  const yaw=parseFloat($('gyaw').value||'0');
   if(!isFinite(x)||!isFinite(y)){toast('x / y 要填数字');return;}
-  const j=await cmd('nav.goto_indoor',
-    {x:x,y:y,yaw_deg:yaw,frame_id:'map'},{okMsg:'目标已下发'});
+  // 朝向留空 -> 不传 yaw_deg，车端按行进方向推断（详见桌面版 sendGoal）
+  const raw=$('gyaw').value.trim();
+  const p={x:x,y:y,frame_id:'map'};
+  if(raw!==''){const yaw=parseFloat(raw);if(isFinite(yaw))p.yaw_deg=yaw;}
+  const j=await cmd('nav.goto_indoor',p,{okMsg:'目标已下发'});
   if(j.ok)closeSheet();
 });
 $('cancelBtn').addEventListener('click',()=>{cmd('nav.cancel',{},{okMsg:'已取消导航'});});

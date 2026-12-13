@@ -8,6 +8,9 @@
 #include <cmath>
 #include <random>
 
+#include <tf2/exceptions.h>
+#include <tf2/time.h>
+
 #include "cerberus_monitor_cpp/sysinfo.hpp"
 
 namespace cerberus_monitor_cpp {
@@ -190,6 +193,10 @@ void RemoteBridge::init_params()
   declare_parameter("diagnostics_topic", "/diagnostics");
   declare_parameter("odom_topic", "odom");
   declare_parameter("scan_topic", "/scan");
+  // 发导航目标点时推断朝向用（调用方没给 yaw 时）。
+  // 与 Nav2 的 global_frame / robot_base_frame 保持一致。
+  declare_parameter("map_frame", "map");
+  declare_parameter("base_frame", "base_footprint");
   declare_parameter("voice_text_topic", "/cerberus/voice/text");
   declare_parameter("voice_intent_topic", "/cerberus/voice/intent");
   declare_parameter("voice_status_topic", "/cerberus/voice/status");
@@ -231,6 +238,8 @@ void RemoteBridge::init_params()
   topic_scan_ = get_parameter("scan_topic").as_string();
   topic_teleop_ = get_parameter("teleop_topic").as_string();
   topic_initial_pose_ = get_parameter("initial_pose_topic").as_string();
+  map_frame_ = get_parameter("map_frame").as_string();
+  base_frame_ = get_parameter("base_frame").as_string();
   topic_voice_text_ = get_parameter("voice_text_topic").as_string();
   topic_voice_intent_ = get_parameter("voice_intent_topic").as_string();
   topic_voice_status_ = get_parameter("voice_status_topic").as_string();
@@ -313,6 +322,12 @@ void RemoteBridge::init_ros()
     this, get_parameter("navigate_to_pose_action").as_string());
   wps_client_ = rclcpp_action::create_client<FollowWaypoints>(
     this, get_parameter("follow_waypoints_action").as_string());
+
+  // TF：只为「发目标点时推断车头朝向」。
+  // 独立 Buffer + Listener，不与 nav2 共享，避免相互影响。
+  tf_buffer_ = std::make_unique<tf2_ros::Buffer>(get_clock());
+  tf_listener_ = std::make_shared<tf2_ros::TransformListener>(
+    *tf_buffer_, this, false);
 
   cmd_pub_ = create_publisher<geometry_msgs::msg::Twist>(topic_teleop_, 10);
   initial_pose_pub_ = create_publisher<geometry_msgs::msg::PoseWithCovarianceStamped>(
@@ -782,13 +797,39 @@ void RemoteBridge::cmd_nav_goto_indoor(
   const double x = jx.get<double>();
   const double y = jy.get<double>();
 
+  // 朝向三种来源，优先级从高到低：
+  //   1) 显式 yaw（弧度）      2) 显式 yaw_deg（度）
+  //   3) 都没给 -> 用「车当前位置指向目标点」的方位角
+  //
+  // 第 3 条是本函数最容易踩的坑：面板的朝向输入框默认值是 0，
+  // 于是每次点地图都等于「到点后必须让车头正对 map +X」。
+  // 而本车 min_vel_x=0.0（不能倒车），当目标朝向与实际接近方向
+  // 相差较大时，车只能往前走弧线绕过去再绕回来对准 ——
+  // 现象就是「从边上绕过去再绕回来，到点上再转」。
+  // 改用行进方向当朝向，车直着走到点上，末端不需要转身。
+  //
+  // 注意：显式给 0 仍然算「显式」（例如语音/云端明确要求朝东），
+  // 只有【两个字段都不存在】时才自动推断。
   json jyaw = get_field(payload, cmd, "yaw");
   json jyaw_deg = get_field(payload, cmd, "yaw_deg");
   double yaw = 0.0;
+  const bool yaw_given = !jyaw.is_null() || !jyaw_deg.is_null();
   if (!jyaw.is_null()) {
     yaw = as_float(jyaw, 0.0);
   } else if (!jyaw_deg.is_null()) {
     yaw = as_float(jyaw_deg, 0.0) * M_PI / 180.0;
+  } else {
+    const auto heading = heading_to_goal(x, y);
+    if (heading) {
+      yaw = *heading;
+    } else {
+      // 查不到位姿就退回 0，并明确告知 —— 静默用 0 会让用户以后
+      // 再遇到同样的绕圈现象却找不到原因。
+      RCLCPP_WARN(
+        get_logger(),
+        "未指定朝向且查不到 %s->%s 的 TF，目标朝向退回 0°",
+        map_frame_.c_str(), base_frame_.c_str());
+    }
   }
   const std::string frame_id = get_str(payload, cmd, "frame_id", "map");
 
@@ -805,9 +846,44 @@ void RemoteBridge::cmd_nav_goto_indoor(
   activate_mode(indoor_mode_);
 
   char summary[160];
-  std::snprintf(summary, sizeof(summary), "室内点 (%.2f, %.2f, yaw=%.1f°)",
-    x, y, yaw * 180.0 / M_PI);
+  std::snprintf(summary, sizeof(summary), "室内点 (%.2f, %.2f, yaw=%.1f°%s)",
+    x, y, yaw * 180.0 / M_PI, yaw_given ? "" : " 行进方向");
   send_nav_goal(pose, msg_id, task_id, summary);
+}
+
+// 用「车当前位置 -> 目标点」的方位角作为目标朝向。
+// 取不到 TF 返回 nullopt，由调用方决定退回什么值。
+//
+// 【绝不能带 timeout】本函数在 ROS 定时器回调（timer_drain_ 消费命令队列）
+// 里执行。带 timeout 的 lookupTransform 内部走 Buffer::waitForTransform，
+// 会建一次性 timer + 条件变量阻塞等待；而该 timer 只能由 executor 执行，
+// executor 此刻正卡在本回调里 → 永不唤醒 → 整条链路死锁
+// （与 costmap 点云打戳踩的是同一个坑）。
+// 因此这里用 TimePointZero + 无 timeout 重载：有数据立刻返回，没有就抛异常，
+// 绝不阻塞。
+std::optional<double> RemoteBridge::heading_to_goal(double gx, double gy) const
+{
+  if (!tf_buffer_) {
+    return std::nullopt;
+  }
+  geometry_msgs::msg::TransformStamped tf;
+  try {
+    tf = tf_buffer_->lookupTransform(map_frame_, base_frame_, tf2::TimePointZero);
+  } catch (const tf2::TransformException & e) {
+    // 定位还没起来（SLAM 首帧前、AMCL 未收敛）时会走到这里，属正常情况。
+    RCLCPP_DEBUG(
+      get_logger(), "lookupTransform(%s->%s) 失败：%s",
+      map_frame_.c_str(), base_frame_.c_str(), e.what());
+    return std::nullopt;
+  }
+  const auto & t = tf.transform.translation;
+  const double dx = gx - t.x;
+  const double dy = gy - t.y;
+  // 目标点离车太近时方位角没有意义（atan2 抖动），也不算可用的朝向。
+  if (std::hypot(dx, dy) < 0.05) {
+    return std::nullopt;
+  }
+  return std::atan2(dy, dx);
 }
 
 // 按「点位名」导航：先去 pois.json 查这张地图的点位表，再复用室内点逻辑。
@@ -926,6 +1002,23 @@ void RemoteBridge::cmd_nav_waypoints(
 
   std::vector<geometry_msgs::msg::PoseStamped> poses;
   int index = 0;
+  // 逐点朝向的推断基准：首点用「车当前位置」，其后各点用「上一个点」。
+  // 这样巡航时每个航点的车头朝向都顺着行进方向，不会每到一点就原地转头。
+  // 上一个点的坐标走完后更新，所以放在循环外。
+  double prev_x = 0.0, prev_y = 0.0;
+  bool have_prev = false;
+  // 只有整个清单一个朝向都没写时，才去查车的位置（避免白查）
+  if (tf_buffer_) {
+    try {
+      const auto tf = tf_buffer_->lookupTransform(
+        map_frame_, base_frame_, tf2::TimePointZero);
+      prev_x = tf.transform.translation.x;
+      prev_y = tf.transform.translation.y;
+      have_prev = true;
+    } catch (const tf2::TransformException &) {
+      // 拿不到车位置就退回原来的行为（首点朝向 0），不影响功能
+    }
+  }
   for (const auto & point : points) {
     if (!point.is_object()) {
       ack(msg_id, false, "BAD_ARGUMENT",
@@ -939,17 +1032,30 @@ void RemoteBridge::cmd_nav_waypoints(
         "points[" + std::to_string(index) + "] 缺少数值型 x/y");
       return;
     }
+    const double px = point["x"].get<double>();
+    const double py = point["y"].get<double>();
     double pyaw = 0.0;
     if (point.contains("yaw") && !point["yaw"].is_null()) {
       pyaw = as_float(point["yaw"], 0.0);
     } else if (point.contains("yaw_deg") && !point["yaw_deg"].is_null()) {
       pyaw = as_float(point["yaw_deg"], 0.0) * M_PI / 180.0;
+    } else if (have_prev) {
+      // 没写朝向 -> 顺着「上一个点（首点为车）-> 本点」的方向。
+      // 与单点导航同理：朝向钉死成 0 会逼车绕大圈再转回来。
+      const double dx = px - prev_x;
+      const double dy = py - prev_y;
+      if (std::hypot(dx, dy) >= 0.05) {
+        pyaw = std::atan2(dy, dx);
+      }
     }
+    prev_x = px;
+    prev_y = py;
+    have_prev = true;
     geometry_msgs::msg::PoseStamped stamped;
     stamped.header.frame_id = point.value("frame_id", std::string{"map"});
     stamped.header.stamp = now();
-    stamped.pose.position.x = point["x"].get<double>();
-    stamped.pose.position.y = point["y"].get<double>();
+    stamped.pose.position.x = px;
+    stamped.pose.position.y = py;
     auto q = quat_from_yaw(pyaw);
     stamped.pose.orientation.z = q.first;
     stamped.pose.orientation.w = q.second;
