@@ -35,9 +35,9 @@ cerberus_monitor:
     # ---- 上报节奏 ----
     position_interval: 2.0       # 位姿上报周期 s，<=0 表示关闭周期上报
 
-    # ---- ROS 侧话题（相对名，随命名空间解析） ----
-    task_status_topic: task_status    # 订阅：任务状态（上行到 MQTT）
-    odom_topic: odom                  # 订阅：里程计（周期上报位姿）
+    # ---- ROS 侧话题 ----
+    task_status_topic: /cerberus/task/status  # 订阅：任务状态（上行到 MQTT）
+    odom_topic: odom                         # 订阅：里程计（周期上报位姿）
     task_command_topic: task_command  # 发布：MQTT 下发的任务命令
 
 

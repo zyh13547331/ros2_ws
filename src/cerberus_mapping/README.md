@@ -24,7 +24,8 @@ ros2 launch cerberus_mapping mapping.launch.py backend:=slam_toolbox explore:=tr
 | `use_nav` | false | 额外拉起 Nav2（在线 slam 模式，map->odom 由 slam 发） |
 | `with_monitor` | **true** | 起 MQTT 监控链路（monitor_node + remote_bridge）。**遥控靠它**，缺了就只有任务层、网页按方向车不动 |
 | `with_bridge` | true | 起 remote_bridge（命令下行）；false 时只有遥测上行，收不到遥控 |
-| `web_video` | true | 起 web_video_server（面板 MJPEG 视频源，端口 8090）；遥控没画面等于闭眼开车 |
+| `web_video` | true | 起 mjpeg_relay（面板 MJPEG 视频源，端口 8090）；遥控没画面等于闭眼开车 |
+| `web_video_host` | 127.0.0.1 | 视频服务默认只监听本机，由面板同源反代；仅可信网络需直连时才设 `0.0.0.0` |
 | `use_ekf` | true | 轮速+IMU 融合 |
 | `rviz` | false | 车上一般不开 |
 | `slam_only` | false | 只起 slam，不起底盘/雷达 |
@@ -34,6 +35,9 @@ ros2 launch cerberus_mapping mapping.launch.py backend:=slam_toolbox explore:=tr
 **顺序约束**：Nav2 的 `global_costmap` 在 activate 时无限等 `map` 坐标系，所以
 `nav_delay` 不能早于 `slam_delay`；探索节点要等 Nav2 active，所以 `explore_delay`
 最晚。
+
+完整建图栈会启动 YDLIDAR，并启用底盘侧失流锁存停车（3 秒无 `/scan` 即停）。
+雷达恢复后需人工清除急停；`slam_only:=true` 不启动底盘和雷达。
 
 **遥控链路**（建图时网页人工接管的完整路径，少一环车就不动）：
 

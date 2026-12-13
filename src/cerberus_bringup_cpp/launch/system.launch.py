@@ -229,6 +229,7 @@ def _setup(context):
             name='mjpeg_relay',
             output='screen',
             parameters=[{
+                'host': _value(context, 'web_video_host') or '127.0.0.1',
                 'port': int(_value(context, 'web_video_port') or 8090),
                 # 【2026-12-11】直通开启时改订原始 JPEG 话题。
                 # mjpeg_relay 的工作本来就是“把图转成 JPEG 发出去”；
@@ -454,6 +455,9 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'web_video_port', default_value='8090',
             description='mjpeg_relay 端口'),
+        DeclareLaunchArgument(
+            'web_video_host', default_value='127.0.0.1',
+            description='mjpeg_relay 监听地址；仅可信网络需直连时才设为 0.0.0.0'),
         DeclareLaunchArgument(
             'web_video_fps', default_value='20',
             description='面板视频帧率。mjpeg_relay 只发最新帧，调高不堆延迟'),

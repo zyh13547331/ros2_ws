@@ -98,6 +98,7 @@ def generate_launch_description():
             Node(
                 package='nav2_controller',
                 executable='controller_server',
+                namespace=namespace,
                 output='screen',
                 respawn=use_respawn,
                 respawn_delay=2.0,
@@ -107,6 +108,7 @@ def generate_launch_description():
             Node(
                 package='nav2_planner',
                 executable='planner_server',
+                namespace=namespace,
                 output='screen',
                 respawn=use_respawn,
                 respawn_delay=2.0,
@@ -117,6 +119,7 @@ def generate_launch_description():
                 package='nav2_behaviors',
                 executable='behavior_server',
                 name='behavior_server',
+                namespace=namespace,
                 output='screen',
                 respawn=use_respawn,
                 respawn_delay=2.0,
@@ -127,6 +130,7 @@ def generate_launch_description():
                 package='nav2_bt_navigator',
                 executable='bt_navigator',
                 name='bt_navigator',
+                namespace=namespace,
                 output='screen',
                 respawn=use_respawn,
                 respawn_delay=2.0,
@@ -149,6 +153,7 @@ def generate_launch_description():
                 package='nav2_smoother',
                 executable='smoother_server',
                 name='smoother_server',
+                namespace=namespace,
                 output='screen',
                 respawn=use_respawn,
                 respawn_delay=2.0,
@@ -160,6 +165,7 @@ def generate_launch_description():
                 package='nav2_waypoint_follower',
                 executable='waypoint_follower',
                 name='waypoint_follower',
+                namespace=namespace,
                 output='screen',
                 respawn=use_respawn,
                 respawn_delay=2.0,
@@ -170,6 +176,7 @@ def generate_launch_description():
             Node(
                 package='nav2_velocity_smoother',
                 executable='velocity_smoother',
+                namespace=namespace,
                 name='velocity_smoother',
                 output='screen',
                 respawn=use_respawn,
@@ -186,6 +193,7 @@ def generate_launch_description():
                 package='nav2_lifecycle_manager',
                 executable='lifecycle_manager',
                 name='lifecycle_manager_navigation',
+                namespace=namespace,
                 output='screen',
                 arguments=['--ros-args', '--log-level', log_level],
                 parameters=[{
@@ -206,6 +214,7 @@ def generate_launch_description():
                 package='nav2_lifecycle_manager',
                 executable='lifecycle_manager',
                 name='lifecycle_manager_navigation',
+                namespace=namespace,
                 output='screen',
                 arguments=['--ros-args', '--log-level', log_level],
                 parameters=[{

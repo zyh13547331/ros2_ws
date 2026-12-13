@@ -181,7 +181,7 @@ int main(int argc, char ** argv)
   ::signal(SIGTERM, on_signal);
 
   auto node = rclcpp::Node::make_shared("mjpeg_relay");
-  const std::string host = node->declare_parameter<std::string>("host", "0.0.0.0");
+  const std::string host = node->declare_parameter<std::string>("host", "127.0.0.1");
   const int port = node->declare_parameter<int>("port", 8090);
   const std::string topic =
     node->declare_parameter<std::string>("topic", "/camera/color/image_raw");

@@ -32,7 +32,7 @@ ros2 launch cerberus_bringup_cpp bringup.launch.py localization:=amcl slam_map:=
 |---|---|---|
 | `use_task` | false | 是否起任务层（mode_manager + 模式节点）。开启后底盘改订 `cmd_vel_mux` |
 | `task_mode` | idle | 上电模式：idle / follow / waypoint / estop / teleop |
-| `use_lidar` / `use_camera` / `use_vision` / `use_navigation` | true | 模块开关；关相机必须关视觉（视觉订相机的彩色流） |
+| `use_lidar` / `use_camera` / `use_vision` / `use_navigation` | true | 模块开关；关相机必须关视觉（视觉订相机的彩色流）；雷达开时底盘启用失流锁存停车 |
 | `localization` | slam | `slam`（slam_toolbox 定位）或 `amcl`（需已有地图） |
 | `use_ekf` | true | 轮速+IMU 融合出 odom TF |
 | `stagger` | true | 分步上电：底盘 5s → 雷达 10s → 相机 14s → EKF 15s → 视觉 18s → slam 20s → Nav2 20s。false 仅排查用，会拉大电流 |
@@ -42,6 +42,8 @@ ros2 launch cerberus_bringup_cpp bringup.launch.py localization:=amcl slam_map:=
 
 = bringup + monitor（monitor_node + remote_bridge，延后 50s）+ voice + cloud。
 `cerberus-stack.service` 用的就是它。
+视频 relay 默认只监听 `127.0.0.1`，由面板同源反代；只有确需从可信网络直接访问时，
+才显式设置 `web_video_host:=0.0.0.0`。
 
 语音节点使用 `cerberus_voice_cpp/config/voice_params.yaml` 中的模型和 ALSA 参数；
 `voice.launch.py` 的唤醒词默认值为「小克」。云端网关依赖语音状态话题，且通过

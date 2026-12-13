@@ -64,7 +64,7 @@ public:
     declare_parameter("mqtt_client_id", "");
     declare_parameter("mqtt_topic_prefix", "cerberus");
     declare_parameter("position_interval", 2.0);
-    declare_parameter("task_status_topic", "task_status");
+    declare_parameter("task_status_topic", "/cerberus/task/status");
     declare_parameter("odom_topic", "odom");
     declare_parameter("task_command_topic", "task_command");
 

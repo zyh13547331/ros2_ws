@@ -7,11 +7,15 @@ Cerberus 小车的**远程监控桥**：把 ROS 侧遥测上行到 MQTT，把云
 
 | 方向 | ROS 话题 | MQTT 主题 | 说明 |
 |---|---|---|---|
-| 上行 | `task_status`（`cerberus_msgs/TaskStatus`） | `cerberus/<device_id>/task_status` | 任务状态变化时即发 |
+| 上行 | `/cerberus/task/status`（`cerberus_msgs/TaskStatus`） | `cerberus/<device_id>/task_status` | 任务状态变化时即发 |
 | 上行 | `odom`（`nav_msgs/Odometry`） | `cerberus/<device_id>/position` | 按 `position_interval` 周期采样最近一帧 |
 | 下行 | `task_command`（`cerberus_msgs/TaskCommand`） | `cerberus/<device_id>/command` | 收到 JSON 报文即发布 |
 
 上行报文均为 JSON（UTF-8，非 ASCII 不转义）。
+
+`TaskCommand` 下行是历史兼容接口：当前 `mode_manager` 只接收并记录该消息，
+不会执行命令。实际远程任务请启用 `with_bridge:=true`，使用下方
+`remote_bridge` 的命令信封与业务接口。
 
 ## 运行
 
@@ -36,7 +40,7 @@ ros2 launch cerberus_monitor_cpp monitor.launch.py broker_host:=192.168.1.10 dev
 | `mqtt_client_id` | 空 | MQTT client id，空则用 `device_id`；同 broker 多机必须唯一 |
 | `mqtt_topic_prefix` | `cerberus` | 主题前缀 |
 | `position_interval` | `2.0` | 位姿上报周期 s，<=0 关闭 |
-| `task_status_topic` | `task_status` | 订阅：任务状态 |
+| `task_status_topic` | `/cerberus/task/status` | 订阅：任务状态 |
 | `odom_topic` | `odom` | 订阅：里程计 |
 | `task_command_topic` | `task_command` | 发布：任务命令 |
 
