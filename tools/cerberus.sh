@@ -200,12 +200,21 @@ run_colcon() {
 case "${1:-help}" in
 
 sync)
+  shift
   ensure_build_trees
   # 危险操作：逐包 rm -rf 本地源码，再整体覆盖。必须显式确认。
   # 非交互环境（脚本/CI）用 -y / --yes 或 CERBERUS_YES=1 跳过。
-  CONFIRM="${1:-}"
-  if [ "$CONFIRM" != "-y" ] && [ "$CONFIRM" != "--yes" ] \
-     && [ "${CERBERUS_YES:-0}" != "1" ]; then
+  CONFIRM=0
+  for arg in "$@"; do
+    case "$arg" in
+      -y|--yes) CONFIRM=1 ;;
+      *)
+        echo "用法: cerberus sync [-y|--yes]" >&2
+        exit 2
+        ;;
+    esac
+  done
+  if [ "$CONFIRM" != "1" ] && [ "${CERBERUS_YES:-0}" != "1" ]; then
     echo "⚠️  这会用板子上的源码【覆盖】本地 $SRC 下的全部包："
     echo "     $(echo $ALL_PKGS | tr ' ' '\n' | head -5 | tr '\n' ' ') ... 共 $(echo $ALL_PKGS | wc -w) 个"
     echo "    本地未提交/未推送的改动会丢失。"
@@ -319,26 +328,29 @@ if out:
     print(f"    合并 compile_commands.json: {len(out)} 个编译单元")
 PYEOF
 
-  # 剥掉 RUNPATH 里的 sysroot 前缀。
-  # 每次编译都会跑，所以只在真的改了才打印，避免刷屏噪音。
-  #
-  # 【2026-12-12 修复】原来这里用的是 `-type f -executable`，而 .so 在
-  # colcon 产物里的权限是 644（不是可执行位），于是 **所有共享库都被跳过**，
-  # 交叉产物一律带着空 RUNPATH 上板。表现为：程序能起来，加载库时报
-  # "cannot open shared object file"，或者（本车实际踩的）库版本不匹配
-  # → 一打开设备就 exit code -11。
-  # 现在显式把 *.so* 也纳入候选集合。
+  # 剥掉交叉机构建目录和 sysroot 路径。
+  # 不能只扫 */lib/*：Python 的 ROSIDL .so 在
+  # local/lib/python3.*/dist-packages 下，之前会漏掉。
   fixed_n=0
   while IFS= read -r f; do
     rp=$(patchelf --print-rpath "$f" 2>/dev/null || true)
-    case "$rp" in
-      *"$SYSROOT"*)
-        patchelf --set-rpath "${rp//"$SYSROOT"/}" "$f" 2>/dev/null || continue
-        fixed_n=$((fixed_n + 1))
-        echo "    修正 rpath: $(basename "$f")"
-        ;;
-    esac
-  done < <(find "$CROSS/install" -path "*/lib/*" -type f \( -name '*.so' -o -name '*.so.*' -o -executable \) 2>/dev/null)
+    [ -n "$rp" ] || continue
+    clean_rp=""
+    IFS=':' read -ra parts <<< "$rp"
+    for part in "${parts[@]}"; do
+      [ -n "$part" ] || continue
+      case "$part" in
+        "$SYSROOT"*|"$CROSS/build"*|"$CROSS/install"*|"$ROOT/build/cross"*)
+          continue ;;
+      esac
+      if [ -n "$clean_rp" ]; then clean_rp="$clean_rp:$part"; else clean_rp="$part"; fi
+    done
+    if [ "$rp" != "$clean_rp" ]; then
+      patchelf --set-rpath "$clean_rp" "$f" 2>/dev/null || continue
+      fixed_n=$((fixed_n + 1))
+      echo "    修正 rpath: $f"
+    fi
+  done < <(find "$CROSS/install" -type f 2>/dev/null)
   if [ "$fixed_n" -gt 0 ]; then
     echo "    共修正 $fixed_n 个文件（可执行 + 共享库）的 rpath"
   fi
@@ -367,7 +379,18 @@ install)
   shift
   echo "==> 交叉编译（全量时不传参数，避开非包名目录）"
   "$0" cross "$@"
-  PKGS=${*:-$ALL_PKGS}
+  if [ "$#" -eq 0 ]; then
+    INSTALL_PKGS="$BUILD_PKGS"
+  else
+    # cross 使用 --packages-up-to，因此安装也必须包含其依赖，
+    # 且使用 colcon 包名而非源码传输目录名。
+    INSTALL_PKGS="$(source /opt/ros/humble/setup.bash && \
+      colcon list --base-paths "$SRC" --packages-up-to "$@" --names-only)"
+    if [ -z "$INSTALL_PKGS" ]; then
+      echo "✗ 没有找到需要安装的包" >&2
+      exit 1
+    fi
+  fi
   echo ""
   echo "==> 停栈替换"
   cd "$CROSS/install"
@@ -380,7 +403,7 @@ install)
   # `cerberus install astra_camera` 只换了 node 可执行文件、库还是旧的，
   # 表现为「编译明明成功了，板上行为一点没变」或 ABI 不匹配直接崩。
   ITEMS=""
-  for p in $PKGS; do
+  for p in $INSTALL_PKGS; do
     d="$p/lib/$p"
     if [ -d "$d" ]; then
       for f in "$d"/*; do
@@ -393,6 +416,44 @@ $d|$(basename "$f")|bin"
 $p/lib|$(basename "$f")|lib"
     done
   done
+  # ---------------------------------------------------------------------
+  # 【2026-12-13 护栏】拦住"交叉产物上板必崩"的那几个包。
+  #
+  # 背景：2026-12-12 相机崩溃循环 440 次，根因是把开发机交叉编译的
+  # libastra_camera.so 推到板上。该库一打开设备就 SIGSEGV，崩在板端自带
+  # liborbbec.so::checkOniStatuCode —— sysroot 的 libuvc/libOpenNI2 与
+  # 板端 ABI 不一致，补 RPATH 也救不了。只能在板上原生编译。
+  #
+  # 为什么用【黑名单】而不是"含交叉路径就拦"：
+  #   实测所有包的交叉产物都内嵌交叉构建路径（follow_cpp 24 处、
+  #   chassis_cpp 23 处、vision_cpp 4 处……），这是 -g 调试信息里的
+  #   源码路径，完全正常，它们上板跑得好好的。
+  #   用"有路径就拦"会把这几个正常包全部误伤。
+  # 只有深度依赖第三方 native 库的包才有 ABI 问题，目前已知就是
+  # astra_camera（libuvc + libOpenNI2 + liborbbec）。以后发现新的一律加进来。
+  # ---------------------------------------------------------------------
+  CROSS_UNSAFE_PKGS="${CROSS_UNSAFE_PKGS:-astra_camera}"
+  poison=""
+  for p in $INSTALL_PKGS; do
+    case " $CROSS_UNSAFE_PKGS " in
+      *" $p "*) ;;
+      *) continue ;;   # 不在黑名单，放行
+    esac
+    poison="$poison
+  $p （交叉产物上板必崩，只能板端原生编译）"
+  done
+  if [ -n "$poison" ]; then
+    echo "" >&2
+    echo "✗ 拒绝部署以下包：$poison" >&2
+    echo "" >&2
+    echo "  它们依赖第三方 native 库（libuvc/libOpenNI2/liborbbec），" >&2
+    echo "  sysroot 与板端 ABI 不一致，交叉产物无法运行。" >&2
+    echo "  正确做法是在板子上原生编译：" >&2
+    echo "    ssh root@<board> 'cd /root/ros2_ws/build/<pkg> && make -j1 <tgt>'" >&2
+    echo "  或: cerberus board-build --stop-stack <pkg>" >&2
+    echo "  确认无碍想强行部署，设 CROSS_UNSAFE_PKGS='' 再跑。" >&2
+    exit 1
+  fi
   # 用专用暂存目录，不要往板子 /tmp 根上撒文件：
   # 板端替换脚本若遍历 /tmp/*，会把无关文件（上次 deploy 的 /tmp/xbuild
   # 残留、其他进程的临时文件）也拿来做同名匹配，有误覆盖风险。
@@ -413,7 +474,7 @@ $p/lib|$(basename "$f")|lib"
   # 数据文件按包打包，板端整目录覆盖（先备份再 rm -rf 再解包），
   # 避免旧文件残留造成「配置里有两个同名 key」这类隐蔽问题。
   ssh $BOARD "mkdir -p $STAGE_DIR/share_tmp"
-  for p in $PKGS; do
+  for p in $INSTALL_PKGS; do
     [ -d "$p/share/$p" ] || continue
     tar czf - --owner=0 --group=0 --numeric-owner -C "$p/share" "$p" \
       | ssh $BOARD "tar xzf - --no-same-owner -C $STAGE_DIR/share_tmp"
@@ -424,35 +485,95 @@ $p/lib|$(basename "$f")|lib"
   # heredoc 用 'EOF' 引号包住 → 内容原样发送，本地不做任何变量展开；
   # 需要本地展开的 BOARD_WS / STAGE_DIR 通过参数传给板端。
   ssh $BOARD 'bash -s' -- "$BOARD_WS" "$STAGE_DIR" <<'REMOTE_EOF'
-set -e
+set -euo pipefail
 BOARD_WS="$1"
 STAGE_DIR="$2"
-systemctl stop cerberus-stack || true
+STACK_WAS_ACTIVE=0
+if systemctl is-active --quiet cerberus-stack; then
+  STACK_WAS_ACTIVE=1
+fi
+BACKUP_DIR="$BOARD_WS/.xbuild-backup/install-$(date +%Y%m%d-%H%M%S)-$$"
+MANIFEST="$BACKUP_DIR/manifest"
+mkdir -p "$BACKUP_DIR"
+CHANGED=0
+RESTART_DONE=0
+finish_install() {
+  rc=$?
+  trap - EXIT
+  set +e
+  cleanup_failed=0
+  if [ "$rc" -ne 0 ] && [ "$CHANGED" -eq 1 ]; then
+    echo "    安装失败，回滚已替换文件" >&2
+    systemctl stop cerberus-stack 2>/dev/null || true
+    if [ -f "$MANIFEST" ]; then
+      while IFS='|' read -r kind key dst; do
+        [ -n "$dst" ] || continue
+        case "$kind" in
+          file)
+            cp -a "$BACKUP_DIR/$key" "$dst" || {
+              echo "✗ 回滚文件失败: $dst" >&2
+              cleanup_failed=1
+            }
+            ;;
+          dir)
+            if ! rm -rf "$dst" || ! cp -a "$BACKUP_DIR/$key" "$dst"; then
+              echo "✗ 回滚目录失败: $dst" >&2
+              cleanup_failed=1
+            fi
+            ;;
+        esac
+      done < <(tac "$MANIFEST")
+    fi
+  fi
+  rm -rf "$STAGE_DIR" || {
+    echo "✗ 无法清理暂存目录: $STAGE_DIR" >&2
+    cleanup_failed=1
+  }
+  if [ "$STACK_WAS_ACTIVE" -eq 1 ] && [ "$RESTART_DONE" -eq 0 ]; then
+    if systemctl start cerberus-stack \
+      && systemctl is-active --quiet cerberus-stack; then
+      echo "    栈: active"
+    else
+      echo "✗ 无法重新启动 cerberus-stack" >&2
+      cleanup_failed=1
+    fi
+  fi
+  [ "$rc" -ne 0 ] || [ "$cleanup_failed" -eq 0 ] || rc=1
+  exit "$rc"
+}
+trap finish_install EXIT
+if [ "$STACK_WAS_ACTIVE" -eq 1 ]; then
+  systemctl stop cerberus-stack
+fi
 mkdir -p "$BOARD_WS/.xbuild-backup"
+index=0
 # 1) 二进制/库：按文件名匹配到板上的两个位置
 #    (a) install/<pkg>/lib/<pkg>/<name>   可执行文件（libexec 约定）
 #    (b) install/<pkg>/lib/<name>.so*     共享库（colcon 把 .so 放在 lib/ 根）
 #    (b) 是 2026-12-12 补的：原来只找 (a)，.so 永远替换不到。
 #    注意要包含符号链接（--symlink-install 下 install/ 里是 .so 的软链）。
-find "$STAGE_DIR" -maxdepth 1 \( -type f -o -type l \) | while read -r f; do
+while IFS= read -r f; do
   b=$(basename "$f")
-  dst=$(ls -d "$BOARD_WS"/install/*/lib/*/"$b" 2>/dev/null | head -1)
+  dst=$(ls -d "$BOARD_WS"/install/*/lib/*/"$b" 2>/dev/null | head -1 || true)
   if [ -z "$dst" ]; then
-    dst=$(ls -d "$BOARD_WS"/install/*/lib/"$b" 2>/dev/null | head -1)
+    dst=$(ls -d "$BOARD_WS"/install/*/lib/"$b" 2>/dev/null | head -1 || true)
   fi
   [ -z "$dst" ] && continue
   # --symlink-install 的包，install/ 里是符号链接，真实文件在 build/。
   # 必须写到 readlink -f 解析出的真实路径上，否则只换了个链接指向，
   # 内容仍是旧的。
   real=$(readlink -f "$dst")
-  cp -f "$real" "$BOARD_WS/.xbuild-backup/$b" 2>/dev/null || true
+  index=$((index + 1))
+  cp -a "$real" "$BACKUP_DIR/$index"
+  printf 'file|%s|%s\n' "$index" "$real" >> "$MANIFEST"
+  CHANGED=1
   cp -f "$f" "$real"
   case "$b" in
     *.so*) : ;;   # 共享库不需要可执行位
     *)     chmod +x "$real" ;;
   esac
   printf '    替换 %s -> %s\n' "$b" "$real"
-done
+done < <(find "$STAGE_DIR" -maxdepth 1 \( -type f -o -type l \))
 # 2) share/ 数据文件：整目录覆盖
 if [ -d "$STAGE_DIR/share_tmp" ]; then
   for pkgdir in "$STAGE_DIR/share_tmp"/*; do
@@ -460,20 +581,26 @@ if [ -d "$STAGE_DIR/share_tmp" ]; then
     p=$(basename "$pkgdir")
     for d in "$BOARD_WS"/install/*/share/"$p"; do
       [ -d "$d" ] || continue
-      if [ -d "$BOARD_WS/.xbuild-backup/share_$p" ]; then
-        rm -rf "$BOARD_WS/.xbuild-backup/share_$p"
-      fi
-      cp -a "$d" "$BOARD_WS/.xbuild-backup/share_$p"
+      index=$((index + 1))
+      cp -a "$d" "$BACKUP_DIR/$index"
+      printf 'dir|%s|%s\n' "$index" "$d" >> "$MANIFEST"
+      CHANGED=1
       rm -rf "$d"
       cp -a "$pkgdir" "$d"
       printf '    替换 share %s\n' "$p"
     done
   done
 fi
+if [ "$CHANGED" -eq 0 ]; then
+  echo "✗ 没有匹配到板端 install 产物，拒绝无变更安装" >&2
+  exit 1
+fi
 rm -rf "$STAGE_DIR"
 systemctl start cerberus-stack
 sleep 10
-echo "    栈: $(systemctl is-active cerberus-stack)"
+systemctl is-active --quiet cerberus-stack
+RESTART_DONE=1
+echo "    栈: active"
 REMOTE_EOF
   ;;
 
@@ -653,16 +780,34 @@ export MAKEFLAGS="-j$JOBS"
 export CMAKE_BUILD_PARALLEL_LEVEL="$JOBS"
 export NUMEXPR_NUM_THREADS=1
 export OMP_NUM_THREADS=1
+STACK_STOPPED_BY_US=0
+restore_stack() {
+  rc=$?
+  trap - EXIT
+  if [ "$STACK_STOPPED_BY_US" = "1" ]; then
+    if systemctl start cerberus-stack; then
+      echo "  整机栈已重新拉起"
+    else
+      echo "  ✗ 无法重新启动 cerberus-stack" >&2
+      [ "$rc" -ne 0 ] || rc=1
+    fi
+  fi
+  exit "$rc"
+}
+trap restore_stack EXIT
 if [ "$STOP_STACK" = "1" ]; then
   echo "  停掉整机栈以释放内存（结束后会自动拉起）"
-  systemctl stop cerberus-stack 2>/dev/null || true
+  if systemctl is-active --quiet cerberus-stack; then
+    STACK_STOPPED_BY_US=1
+    systemctl stop cerberus-stack
+  fi
   sleep 3
 fi
 memb=$(awk '/MemAvailable/{printf "%d", $2/1024}' /proc/meminfo)
 if [ "$memb" -lt 700 ]; then
   echo "  ✗ 可用内存仅 ${memb}MB，不足以编译 astra_camera（需 ≥700MB）" >&2
-  echo "    请先释放内存，或加 --stop-stack：cerberus board-build --stop-stack $PKGS" >&2
-  [ "$STOP_STACK" = "1" ] || exit 1
+  echo "    请先释放内存；--stop-stack 也未能释放足够内存。" >&2
+  exit 1
 fi
 source /opt/ros/humble/setup.bash
 if [ -f /opt/tros/humble/setup.bash ]; then
@@ -713,10 +858,6 @@ for f in "$BOARD_WS"/install/*/lib/*.so*; do
 done
 if [ "$rc" -ne 0 ]; then
   echo "  ✗ 构建失败，完整日志: $LOG"
-fi
-if [ "$STOP_STACK" = "1" ]; then
-  systemctl start cerberus-stack 2>/dev/null || true
-  echo "  整机栈已重新拉起"
 fi
 exit $rc
 REMOTE_EOF
