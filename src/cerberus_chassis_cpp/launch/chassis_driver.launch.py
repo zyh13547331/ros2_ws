@@ -50,8 +50,9 @@ def generate_launch_description():
             'lidar_scan_timeout', default_value='3.0',
             description='/scan 最后一帧后的停车阈值 s'),
         DeclareLaunchArgument(
-            'lidar_startup_grace', default_value='7.0',
-            description='首次 /scan 到达前的启动宽限期 s'),
+            'lidar_startup_grace', default_value='25.0',
+            description='首次 /scan 到达前的启动宽限期 s；必须覆盖雷达自身'
+                        '启动耗时（实测 4.6s）+ 分步延迟，7s 会误杀'),
         # 启用 EKF 时必须传 publish_tf:=false，否则底盘和 EKF 会同时发布
         # odom->base_footprint，TF 来回覆盖，表现为地图/点云持续抖动
         DeclareLaunchArgument(

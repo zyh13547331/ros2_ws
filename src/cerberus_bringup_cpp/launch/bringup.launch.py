@@ -234,11 +234,21 @@ def generate_launch_description():
         "'cmd_vel_mux' if '", use_task,
         "'.lower() in ('true', '1', 'yes') else 'cmd_vel'",
     ])
+    # 【2026-12-13 修正】宽限期必须覆盖雷达【自身启动耗时）】，不能只算
+    # 两个 TimerAction 的差。实测 YDLidar 从进程起到出首帧要 **4.6s**
+    # （日志：Successed to start scan mode, Elapsed time 4565 ms），
+    # 而默认 chassis_delay=5 / lidar_delay=10：
+    #   底盘 t=5s 起，宽限期从【节点构造】就开始计时
+    #   雷达 t=10s 起 + 4.6s 启动 → 首帧在 t≈14.6s
+    #   旧式 max(1, 10-5+2)=7s → 必然在 7s 误判失流、锁存急停。
+    # 现式：lidar_delay - chassis_delay + 雷达启动 + 余量，且下限 20s。
+    # 宁可宽一点：宽限期过长的唯一代价是「雷达真坏了但晚几秒才停车」，
+    # 而宽限期过短会直接把正常启动误杀成急停，车动不了。
     lidar_startup_grace = PythonExpression([
-        "max(1.0, float('", LaunchConfiguration('lidar_delay'),
+        "max(20.0, float('", LaunchConfiguration('lidar_delay'),
         "') - float('", LaunchConfiguration('chassis_delay'),
-        "') + 2.0) if '", stagger,
-        "'.lower() in ('true', '1', 'yes') else 2.0",
+        "') + 10.0) if '", stagger,
+        "'.lower() in ('true', '1', 'yes') else 25.0",
     ])
 
     # 显式传 params_file 是必须的：底盘和雷达的 launch 都声明了这个名字，

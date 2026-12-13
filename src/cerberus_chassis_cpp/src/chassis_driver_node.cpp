@@ -108,7 +108,11 @@ public:
       declare_parameter<bool>("lidar_watchdog_enabled", false);
     lidar_scan_topic_ = declare_parameter<std::string>("lidar_scan_topic", "/scan");
     lidar_scan_timeout_s_ = declare_parameter<double>("lidar_scan_timeout", 3.0);
-    lidar_startup_grace_s_ = declare_parameter<double>("lidar_startup_grace", 7.0);
+    // 默认 25s 而不是 7s：必须覆盖雷达自身启动耗时。实测 YDLidar
+    // 从进程起到出首帧要 4.6s，而分步上电时雷达比底盘晚 5s 起，
+    // 首帧要到 ~14.6s。再留一倍余量应付偶发重试（驱动的
+    // start_scan_with_retry 最多重试 3 次，每次 6s）。
+    lidar_startup_grace_s_ = declare_parameter<double>("lidar_startup_grace", 25.0);
     if (lidar_watchdog_enabled_ &&
       (lidar_scan_timeout_s_ <= 0.0 || lidar_startup_grace_s_ < 0.0))
     {
@@ -286,11 +290,23 @@ private:
 
   void on_scan(const sensor_msgs::msg::LaserScan::ConstSharedPtr & msg)
   {
+    // 【2026-12-13 修正】空 ranges 不能当成「失流」。
+    //
+    // YDLidar 启动瞬间会先发若干帧 ranges=[] 的空包（驱动刚建立连接、
+    // 还没攒到一圈数据），旧实现在这里直接 return 不更新时间戳，
+    // 结果首帧之前一直算「从未收到」→ 宽限期一到就误锁存急停。
+    //
+    // 正确语义：只要【收到了帧】就说明话题活着，时间戳就该刷新。
+    // 空包只说明这一圈没测到点（正前方无回波时会这样），不代表雷达死。
+    // 「雷达真死」的判据只有一个：连续 lidar_scan_timeout 秒【一帧都没有】。
     if (msg->ranges.empty()) {
-      RCLCPP_WARN_THROTTLE(
-        get_logger(), *get_clock(), 5000,
-        "雷达看门狗：收到空 /scan，按雷达失流处理");
-      return;
+      RCLCPP_DEBUG(
+        get_logger(), "雷达看门狗：收到空 /scan（无回波），仅刷时间戳");
+    }
+    if (!last_scan_at_) {
+      RCLCPP_INFO(
+        get_logger(), "雷达看门狗：收到首帧 %s（%zu 点），失流监控生效",
+        lidar_scan_topic_.c_str(), msg->ranges.size());
     }
     last_scan_at_ = std::chrono::steady_clock::now();
   }
@@ -317,8 +333,23 @@ private:
       age = std::chrono::duration<double>(now - *last_scan_at_).count();
       timeout = lidar_scan_timeout_s_;
     } else {
+      // 【从未收到过帧】：宽限期内不干预；宽限期后也【只警告、不锁存】。
+      //
+      // 为什么不锁存：这种情况几乎总是「雷达真的没起来」（硬件没插、
+      // 驱动反复重启失败），而车此时通常也还没开始导航。把它变成急停
+      // 只会让现场看到「车莫名其妙动不了」却找不到原因，排查成本极高。
+      // 真正的危险是「雷达曾经好过、中途挂了」，那种情况一定有
+      // last_scan_at_，走下面的正常分支，会被正确锁存。
       age = std::chrono::duration<double>(now - lidar_watchdog_started_at_).count();
-      timeout = std::max(lidar_startup_grace_s_, lidar_scan_timeout_s_);
+      if (age > lidar_startup_grace_s_) {
+        RCLCPP_WARN_THROTTLE(
+          get_logger(), *get_clock(), 30000,
+          "雷达 %s 启动后 %.0fs 仍无任何帧（宽限期 %.0fs）。"
+          "不锁存急停（从未收到过数据，多半是雷达没起）；"
+          "若确实要靠雷达行驶，请先检查雷达供电/串口",
+          lidar_scan_topic_.c_str(), age, lidar_startup_grace_s_);
+      }
+      return;
     }
     if (age <= timeout) {
       return;

@@ -138,11 +138,14 @@ def generate_launch_description():
     chassis_publish_tf = PythonExpression([
         "'false' if '", use_ekf, "'.lower() == 'true' else 'true'",
     ])
+    # 宽限期要同时覆盖：分步延迟差 + 雷达自身启动耗时（实测 4.6s）+ 余量。
+    # 旧式 +2.0 太短，会把正常启动误判成雷达失流并锁存急停（详见
+    # cerberus_bringup_cpp/launch/bringup.launch.py 同段的说明）。
     lidar_startup_grace = PythonExpression([
-        "max(1.0, float('", LaunchConfiguration('lidar_delay'),
+        "max(20.0, float('", LaunchConfiguration('lidar_delay'),
         "') - float('", LaunchConfiguration('chassis_delay'),
-        "') + 2.0) if '", stagger,
-        "'.lower() in ('true', '1', 'yes') else 2.0",
+        "') + 10.0) if '", stagger,
+        "'.lower() in ('true', '1', 'yes') else 25.0",
     ])
 
     # use_task:=true 时底盘不再直接订 cmd_vel，改订 mode_manager 输出的
