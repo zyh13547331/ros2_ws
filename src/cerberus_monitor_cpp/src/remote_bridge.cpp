@@ -797,6 +797,11 @@ void RemoteBridge::cmd_nav_goto_indoor(
   const double x = jx.get<double>();
   const double y = jy.get<double>();
 
+  // 把收到的原始报文打出来（DEBUG 级，排查时开 --log-level debug）。
+  // 用于确认「网页到底有没有带 yaw_deg」——这是判断绕圈原因的第一手证据。
+  RCLCPP_DEBUG(
+    get_logger(), "收到 goto_indoor 原始 payload: %s", payload.dump().c_str());
+
   // 朝向三种来源，优先级从高到低：
   //   1) 显式 yaw（弧度）      2) 显式 yaw_deg（度）
   //   3) 都没给 -> 用「车当前位置指向目标点」的方位角
@@ -848,6 +853,12 @@ void RemoteBridge::cmd_nav_goto_indoor(
   char summary[160];
   std::snprintf(summary, sizeof(summary), "室内点 (%.2f, %.2f, yaw=%.1f°%s)",
     x, y, yaw * 180.0 / M_PI, yaw_given ? "" : " 行进方向");
+  // 【2026-12-13】这一行必须有：排查「到点绕圈」时唯一能确认
+  // 「网页到底发了什么朝向 / 车端推算出什么朝向」的观测点。
+  // 之前 summary 只塞进事件、不打日志，导致无法判断修复是否生效。
+  RCLCPP_INFO(
+    get_logger(), "导航目标 %s（yaw 来源=%s）",
+    summary, yaw_given ? "调用方显式指定" : "按行进方向推断");
   send_nav_goal(pose, msg_id, task_id, summary);
 }
 
