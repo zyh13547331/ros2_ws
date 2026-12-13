@@ -53,6 +53,11 @@ def generate_launch_description():
             'lidar_startup_grace', default_value='25.0',
             description='首次 /scan 到达前的启动宽限期 s；必须覆盖雷达自身'
                         '启动耗时（实测 4.6s）+ 分步延迟，7s 会误杀'),
+        DeclareLaunchArgument(
+            'wheel_dither_enabled', default_value='false',
+            description='死区抖振：低于 110mm/s 的轮速改成满幅/0 交替，'
+                        '提高转角分辨率（目标在侧方/后方时不会画大弧）。'
+                        '会让轮子一顿一顿地走，仅在需要精确到点时开'),
         # 启用 EKF 时必须传 publish_tf:=false，否则底盘和 EKF 会同时发布
         # odom->base_footprint，TF 来回覆盖，表现为地图/点云持续抖动
         DeclareLaunchArgument(
@@ -114,6 +119,8 @@ def generate_launch_description():
                     LaunchConfiguration('lidar_scan_timeout'), value_type=float),
                 'lidar_startup_grace': ParameterValue(
                     LaunchConfiguration('lidar_startup_grace'), value_type=float),
+                'wheel_dither_enabled': ParameterValue(
+                    LaunchConfiguration('wheel_dither_enabled'), value_type=bool),
                 'publish_tf': ParameterValue(
                     LaunchConfiguration('publish_tf'), value_type=bool),
                 'imu_invert_yaw': ParameterValue(

@@ -269,6 +269,11 @@ def generate_launch_description():
             ('cmd_vel_topic', chassis_cmd_vel),
             ('lidar_watchdog_enabled', LaunchConfiguration('use_lidar')),
             ('lidar_startup_grace', lidar_startup_grace),
+            # 死区抖振：开启后 0~110mm/s 不再塔缩成 110，转角分辨率从
+            # 1.04rad/s（6Hz 下 10°/步）提升到 0.26rad/s（约 2.5°/步）。
+            # 不开的话目标在侧方/后方时车只能边走边转画大弧
+            # （实测侧向 0.7m 目标实走 6.8m、横偏 2m）。
+            ('wheel_dither_enabled', LaunchConfiguration('wheel_dither')),
         ],
     )
 
@@ -1187,6 +1192,12 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'chassis_delay', default_value='5.0',
             description='底盘启动延迟(s)，电流最大的部件'),
+        DeclareLaunchArgument(
+            'wheel_dither', default_value='true',
+            description='轮速死区抖振。开启后 0~110mm/s 改为满幅/0 交替，'
+                        '转角分辨率从 1.04rad/s 提到 0.26rad/s，'
+                        '目标是侧方/后方时不会画大弧。会让轮子一顿一顿，'
+                        '若觉得顿挫明显可传 false 关掉'),
         DeclareLaunchArgument(
             'lidar_delay', default_value='10.0',
             description='雷达启动延迟(s)，电机启动也拉电流'),

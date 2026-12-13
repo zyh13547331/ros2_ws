@@ -123,6 +123,20 @@ public:
     const double deadband = declare_parameter<double>("wheel_deadband_mmps", 110.0);
     const double deadband_floor =
       declare_parameter<double>("wheel_deadband_floor_mmps", 20.0);
+    // 【死区抖振】把「低于死区抬到满幅」改成「满幅/0 按占空比交替」，
+    // 从而在不改固件的前提下提高可执行车速/转速的分辨率。
+    //
+    // 为什么需要：不开抖振时 0~110mm/s 全部塔缩成 110，于是
+    //   最小纯转角速度 = 110/(track/2) = 1.0427 rad/s，
+    //   6Hz 下每一步就是 10°。而 min_vel_x=0（不能倒车），
+    //   所以目标在侧方/后方时车只能「边走边转画大弧」——
+    //   实测侧向目标实际路程是直线的 9.8 倍、横向偏离 1.99m。
+    // 开了之后下行 50Hz 约 4 帧凑一个脉冲，等效分辨率提升 4 倍，
+    // 角速度台阶 10° -> 约 2.5°。
+    //
+    // 默认【关闭】：抖振会让轮子一顿一顿地走，属于行为改变，
+    // 必须在明确需要的场景下才开。
+    const bool wheel_dither = declare_parameter<bool>("wheel_dither_enabled", false);
     // 下行序号落盘文件。固件有跨会话重放保护，序号必须续上（见 down_seq.py）
     seq_file_ = declare_parameter<std::string>("seq_file", "~/.ros/cerberus_chassis_seq");
     // 启用 EKF 时必须置 false：同一对 TF 不能有两个发布者
@@ -154,7 +168,7 @@ public:
     safety_ = std::make_unique<SafetyManager>();
     intent_ = std::make_unique<VelocityIntent>(
       this, track_mm, CHASSIS_MAX_WHEEL_MMPS, cmd_timeout,
-      0.3, deadband, deadband_floor);
+      0.3, deadband, deadband_floor, wheel_dither);
     diag_ = std::make_unique<Diagnostics>(this, *serial_, *safety_, *intent_);
     seq_recovery_ = std::make_unique<StaleSeqRecovery>(serial_->seq(), this);
 
