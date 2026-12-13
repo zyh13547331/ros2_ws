@@ -570,6 +570,277 @@ PAGE = """<!doctype html>
 .hbtn.go:hover:not(:disabled){background:#265c33}
 .hbtn:disabled{opacity:.55;cursor:default}
 
+/* ---------- Control-room visual system ---------- */
+:root{--bg:#081219;--card:#10202a;--card2:#142731;--fg:#eef6f6;
+  --dim:#9bb0b9;--line:#29404a;--ok:#58d6aa;--bad:#ff716d;
+  --warn:#f3bf5e;--accent:#55d4c6;--shadow:0 14px 36px rgba(0,0,0,.22)}
+body{background:
+  radial-gradient(900px 520px at 80% -20%,rgba(34,91,99,.28),transparent 72%),
+  linear-gradient(180deg,#0b1820 0%,var(--bg) 42rem)}
+header{min-height:62px;padding:12px clamp(18px,3vw,42px);
+  background:rgba(8,18,25,.94);border-color:rgba(132,177,188,.18);
+  box-shadow:0 8px 26px rgba(0,0,0,.2)}
+header b{font-size:19px;letter-spacing:.045em}
+#dot{box-shadow:0 0 0 4px rgba(255,113,109,.13),0 0 15px currentColor}
+#dot.ok{box-shadow:0 0 0 4px rgba(88,214,170,.13),0 0 15px currentColor}
+.badge{padding:7px 11px;background:#142731;border-color:#29404a}
+#topstrip{top:62px;gap:8px;padding:9px clamp(18px,3vw,42px);
+  background:rgba(13,29,38,.96);border-color:rgba(132,177,188,.16)}
+#topstrip .ts{gap:7px;padding:6px 10px;border:1px solid rgba(132,177,188,.15);
+  border-radius:9px;background:rgba(22,43,53,.72)}
+#topstrip .ts .lbl{color:#91aab3}
+#topstrip .ts b{font-size:11px}
+#topstrip .sep{display:none}
+#topstrip .sp{min-width:8px}
+main{max-width:1680px;gap:28px;padding:clamp(20px,2.6vw,40px)}
+.group{gap:13px}
+.grouphd{font-size:12px;letter-spacing:.1em;color:#c0d0d4}
+.group.collapsible>.grouphd{padding:7px 4px}
+.group.collapsible>.grouphd::before{color:var(--accent)}
+.row{gap:14px}
+.row.c3{grid-template-columns:minmax(0,1fr)}
+.row.vision{grid-template-columns:minmax(0,1fr)}
+.split{gap:16px}
+.card{padding:clamp(16px,1.4vw,22px);border-radius:17px;
+  background:linear-gradient(155deg,#142832 0%,#10212a 70%);
+  border-color:rgba(132,177,188,.19);box-shadow:0 12px 28px rgba(0,0,0,.17);
+  transition:border-color .18s,box-shadow .18s}
+.card:focus-within{border-color:rgba(85,212,198,.58);
+  box-shadow:0 14px 32px rgba(0,0,0,.22)}
+.card>h2{font-size:11px;letter-spacing:.12em;color:#bdd0d4;margin-bottom:15px}
+.card>h2::before{height:16px;width:3px;background:var(--accent)}
+button{min-height:43px;border-color:#35505b;
+  background:linear-gradient(180deg,#263d47,#1b303a);box-shadow:none}
+button:hover{background:#2b4651;border-color:#52717c}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,
+textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.stop{background:linear-gradient(180deg,#6a292c,#451e22);
+  border-color:#a94e50;color:#ffe9e8}
+button.stop:hover{background:#783236}
+button.go{background:linear-gradient(180deg,#24634c,#194936);
+  border-color:#419777;color:#e4fff5}
+button.go:hover{background:#2a7357}
+.modes{gap:7px}
+.modes button{min-height:48px;background:#182d37;border-color:#304852}
+.modes button.active{background:linear-gradient(145deg,#15554f,#173e47);
+  border-color:var(--accent);color:#e4fffa;box-shadow:inset 0 0 0 1px rgba(85,212,198,.3)}
+.modes button .sub{color:#9bb0b9}
+.modes button.active .sub{color:#bcefe7}
+.pad{gap:7px}
+.pad button{min-height:52px;border-radius:12px;background:#1a303a}
+.pad button.on{background:#17675d;border-color:#67e1c8;color:#f0fffc;
+  box-shadow:inset 0 0 0 1px rgba(103,225,200,.25)}
+.hint{color:#9bb0b9}
+kbd{background:#0b1820;border:1px solid #29404a;color:#c0d0d4}
+.spd{margin-top:15px}
+.spd label{color:#b5c7cc;white-space:nowrap;font-size:12px;gap:5px}
+.spd label input[type=range]{min-width:60px;flex:1 1 72px}
+.spd input[type=range]{accent-color:var(--accent)}
+#tvin{padding-top:10px;border-top:1px solid rgba(132,177,188,.15)}
+#tvin b{color:#74e6bd}
+.group[data-g=drive] .card:last-child{border-color:rgba(255,113,109,.28)}
+.group[data-g=drive] .card:last-child>h2::before{background:var(--bad)}
+.group[data-g=drive] .card:last-child button.stop{font-weight:700}
+.cam{aspect-ratio:16/9;border-color:#38535e;background:#050a0e}
+.camwrap{overflow:hidden;border-radius:12px;background:#050a0e}
+#camstate{display:flex;align-items:center;gap:7px}
+#camstate::before{content:"";width:7px;height:7px;border-radius:50%;
+  background:var(--warn);box-shadow:0 0 8px currentColor}
+.uscell,#blindbar,.ipbox,.note{border-color:rgba(132,177,188,.18);
+  background:rgba(8,20,27,.64)}
+.uscell{padding:9px 8px;color:#a9bec4}
+.uscell b{font-size:20px}
+#blindbar{border-radius:10px}
+.camrow input,.ipnum,.goalrow input,.modulegrid select,.mapopt select,
+.dlgrow input,.sayrow textarea{border-color:#35505b;background:#0c1b23;color:var(--fg)}
+.camrow input:focus,.ipnum:focus,.goalrow input:focus,.modulegrid select:focus,
+.mapopt select:focus,.dlgrow input:focus,.sayrow textarea:focus{outline:none;
+  border-color:var(--accent);box-shadow:0 0 0 3px rgba(85,212,198,.13)}
+.goalrow{gap:7px}
+.modulegrid label{border-color:rgba(132,177,188,.2);background:rgba(8,20,27,.42)}
+/* ---- 安全卡：原本 529px 宽 × 87px 高只放两个按钮，大片空白。
+   改成「左按钮 + 右状态」横排，横向空间用满，高度不变。 ---- */
+.safecard{border-color:rgba(255,113,109,.26)}
+.safecard>h2::before{background:var(--bad)}
+.safecard>h2{margin-bottom:11px}
+/* 空 #err 是一个有 padding 的 pre，会白占 ~57px；旧规则里靠
+   @media(min-width:701px) 的 #err:empty{display:none} 兜着，
+   那条规则删掉后必须在这里补回来。 */
+.safecard>#err:empty{display:none}
+.safe-inline{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* 关键：全局 button 是 width:100%，flex:0 0 auto 的 basis 也就成了整行宽，
+   不显式写 width:auto 的话两个按钮各占一行，.safe-inline 会被撑到 143px。 */
+.safe-inline>button{flex:0 0 auto;width:auto;min-width:104px;margin:0}
+.safe-inline>button.stop{font-weight:700}
+.safe-keys{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.sk{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;
+  border:1px solid rgba(132,177,188,.18);border-radius:8px;
+  background:rgba(8,20,27,.5);font-size:11px;color:#93aab2;white-space:nowrap}
+.sk b{font-size:11px;color:#cfdde0;font-weight:600}
+.sk.ok{border-color:rgba(88,214,170,.34)}
+.sk.ok b{color:#86edc7}
+.sk.bad{border-color:rgba(255,113,109,.4)}
+.sk.bad b{color:#ffaaa6}
+.sk.warn{border-color:rgba(243,191,94,.36)}
+.sk.warn b{color:#ffdc91}
+/* ---- 位姿速览：贴在视频卡下方，现场遥控最常看的数据 ---- */
+.posebar{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));
+  gap:7px;margin-top:9px}
+.pcell{padding:7px 10px;border:1px solid rgba(132,177,188,.17);
+  border-radius:9px;background:rgba(8,20,27,.5);min-width:0}
+.plbl{display:block;font-size:10px;letter-spacing:.04em;color:#8199a1;
+  margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcell b{display:block;font:600 13px/1.25 ui-monospace,monospace;
+  color:#dff0f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcell b.dimv{color:#8496a0;font-weight:400}
+.health{gap:10px}
+.hitem{padding:11px 13px;border-radius:12px;background:#172d37;
+  border-color:rgba(132,177,188,.14)}
+.hbadge.ok{color:#86edc7;border-color:rgba(88,214,170,.42);background:rgba(88,214,170,.1)}
+.hbadge.stale{color:#ffdc91;border-color:rgba(243,191,94,.42);background:rgba(243,191,94,.1)}
+.hbadge.down{color:#ffaaa6;border-color:rgba(255,113,109,.42);background:rgba(255,113,109,.1)}
+.poirow:hover{background:#19343e}
+.poirow.sel{background:#17424a;border-color:#3e8588}
+.vstate{background:#0d1d25;border-color:#29404a}
+.vstate.awake{background:#2d2816}
+.vstate.cmd{background:#10291f}
+.micbar .track{background:#0b1820;border-color:#29404a}
+.sayrow textarea{min-height:76px}
+.modereq th,.modereq td{padding:8px 7px}
+#voicebar{top:106px}
+@media(min-width:900px){
+  .row.c3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .row.c3>.card:last-child{grid-column:1/-1;display:grid;
+    grid-template-columns:1fr 1fr;gap:8px;align-content:center}
+  .row.c3>.card:last-child>h2,.row.c3>.card:last-child>#err{grid-column:1/-1}
+  .row.c3>.card:last-child>button{margin:0}
+  /* 安全卡（.safecard）现在只有一个 .safe-inline 子块，两列网格会把
+     它压到一半宽（338px）导致状态胶囊换行。改成单列，整行可用。 */
+  .row.c3>.card.safecard:last-child{grid-template-columns:minmax(0,1fr)}
+  .row.vision{grid-template-columns:minmax(0,1fr)}
+}
+@media(min-width:1180px){
+  .group[data-g=drive] .row.c3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* 安全卡原来被拆成 1fr 1fr 两列，只有两个按钮 → 529px 宽里空掉一大半。
+     现在整行交给 .safe-inline（flex：按钮定宽 + 状态胶囊吃掉余量）。 */
+  .group[data-g=drive] .row.c3>.card:last-child{grid-column:1/-1;
+    grid-template-columns:minmax(0,1fr)}
+  .group[data-g=drive] .row.c3>.card:last-child>.safe-inline{
+    grid-column:1/-1}
+  .group[data-g=drive] .row.c3>.card:last-child>#err{grid-column:1/-1}
+  .group[data-g=drive] .row.c3>.card:last-child>button{margin:0}
+  .group[data-g=drive] .modes{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .group[data-g=drive] .modes button{min-height:44px;padding:8px 4px;font-size:13px}
+  .group[data-g=drive] .modes button .sub{font-size:10px}
+  .group[data-g=drive] .row.c3>.card:nth-child(2) .pad button{min-height:44px;padding:7px 4px}
+  .group[data-g=drive] .goalrow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .group[data-g=drive] .goalrow #gyaw{grid-column:1/-1}
+  .group[data-g=view] .row.vision{grid-template-columns:minmax(0,1fr)}
+  .group[data-g=view] .row.vision>.card:first-child{
+    display:grid;grid-template-columns:minmax(0,1.55fr) minmax(210px,1fr);
+    gap:9px;align-items:start}
+  .group[data-g=view] .row.vision>.card:first-child>h2{grid-column:1/-1;margin-bottom:2px}
+  .group[data-g=view] .row.vision>.card:first-child>.camwrap{
+    grid-column:1;grid-row:2/8;align-self:stretch;min-height:0}
+  /* camwrap 里画布是 16:9：宽度 354px 只有 199px 高，但右侧一栏
+     (#camstate→camhelp 共 6 行) 要 313px，卡片高度就会少 126px
+     并把内容顶出去。给 camwrap 一个和侧栏匹配的 min-height，
+     画布用 object-fit:contain 吃掉多余高度。 */
+  .group[data-g=view] .row.vision>.card:first-child>.camwrap>.cam{
+    height:100%}
+  .group[data-g=view] .row.vision>.card:first-child>#camstate{
+    grid-column:2;grid-row:2;margin:0}
+  .group[data-g=view] .row.vision>.card:first-child>#blindbar{
+    grid-column:2;grid-row:3;margin:0}
+  .group[data-g=view] .row.vision>.card:first-child>.usbar{
+    grid-column:2;grid-row:4;margin:0;gap:5px}
+  .group[data-g=view] .row.vision>.card:first-child>.camquality{
+    grid-column:2;grid-row:5;gap:4px!important;margin:0!important}
+  .group[data-g=view] .row.vision>.card:first-child>.camquality button{
+    min-width:0;padding:7px 3px;font-size:11px;line-height:1.2}
+  .group[data-g=view] .row.vision>.card:first-child>.camrow{
+    grid-column:2;grid-row:6;margin:0}
+  .group[data-g=view] .row.vision>.card:first-child>.camhelp{
+    grid-column:2;grid-row:7;padding:8px 10px;border:1px solid rgba(132,177,188,.18);
+    border-radius:9px;background:rgba(8,20,27,.64)}
+  /* 位姿速览占满卡片底部整行：4 个格子正好均分 748px，
+     不会像塞在 250px 侧栏里那样挤成两行。 */
+  .group[data-g=view] .row.vision>.card:first-child>.posebar{
+    grid-column:1/-1;grid-row:8;margin-top:2px}
+  .camhelp summary{font-size:11px;color:var(--dim);cursor:pointer}
+  .camhelp .note{margin:8px 0 0;padding:0;border:0;background:transparent}
+  .uscell{padding:6px 4px}
+  .uscell b{font-size:16px;margin-top:2px}
+}
+@media(min-width:1180px) and (max-width:1279px){
+  .spd label{font-size:11px;gap:3px}
+  .spd label input[type=range]{min-width:48px;flex-basis:54px}
+}
+@media(min-width:1180px){
+  main{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));
+    align-items:stretch;gap:18px;
+    /* 内容比视口矮时（1366×900 下只到 762px），页面尾部会空出 100+px。
+       让 main 至少占满首屏，两列跟着拉伸，空白就被卡片吃掉。 */
+    min-height:calc(100vh - 142px)}
+  .workspace-column{display:flex;flex-direction:column;gap:18px;min-width:0}
+  /* 左列：驾驶控制组吃掉余量，其中「任务模式/人工控制」两张卡等高拉伸。 */
+  .control-stack>.group[data-g=drive]{flex:1 1 auto;display:flex;
+    flex-direction:column}
+  /* 右列：视野组吃掉余量，多余高度全部顺延给视频，画面变大而不是留黑边。 */
+  .view-stack>.group[data-g=view]{flex:1 1 auto;display:flex;
+    flex-direction:column}
+  .control-stack>.group[data-g=drive]>.row.c3,
+  .view-stack>.group[data-g=view]>.row.vision{flex:1 1 auto}
+  .view-stack>.group[data-g=view]>.row.vision>.card:first-child{height:100%}
+  .view-stack>.group[data-g=view]>.row.vision>.card:first-child>.camwrap{
+    align-self:stretch}
+  .control-stack{grid-column:1/7}
+  .view-stack{grid-column:7/-1}
+  .group.collapsible[data-g=tele].collapsed,
+  .group.collapsible[data-g=load].collapsed,
+  .group.collapsible[data-g=sys].collapsed{
+    gap:0;padding:10px 14px;border:1px solid rgba(132,177,188,.18);
+    border-radius:14px;background:linear-gradient(145deg,#142832,#10212a)}
+  .group.collapsible[data-g=tele].collapsed>.grouphd,
+  .group.collapsible[data-g=load].collapsed>.grouphd,
+  .group.collapsible[data-g=sys].collapsed>.grouphd{
+    padding:3px 2px;font-size:12px;letter-spacing:.04em}
+  .group.collapsible[data-g=tele].collapsed>.grouphd::after,
+  .group.collapsible[data-g=load].collapsed>.grouphd::after,
+  .group.collapsible[data-g=sys].collapsed>.grouphd::after{display:none}
+}
+@media(min-width:1280px){
+  /* 原来这里把分列覆写成 5/7（left 1/6、right 6/-1）：左列只剩 529px 却要
+     放 3 张卡（3 个输入框 + 5 个模式按钮），右列 748px 只放一个视频，
+     宽度明显失衡。删掉覆写即回到上面的 6/6 均分。 */
+}
+@media(max-width:1179px){
+  .workspace-column{display:contents}
+  .group[data-g=drive]{order:1}
+  .group[data-g=view]{order:2}
+  .group[data-g=tele]{order:3}
+  .group[data-g=load]{order:4}
+  .group[data-g=sys]{order:5}
+}
+@media(max-width:700px){
+  header{min-height:54px;padding:9px 14px}
+  #topstrip{top:54px;gap:6px;flex-wrap:nowrap;overflow-x:auto;
+    scrollbar-width:none;padding:7px 12px}
+  #topstrip::-webkit-scrollbar{display:none}
+  #topstrip .sp{min-width:0}
+  #topstrip .ts{padding:6px 8px}
+  main{padding:18px 12px 30px;gap:24px}
+  .row.c2,.split,.row.vision,.row.c3{grid-template-columns:minmax(0,1fr)}
+  .row.c3>.card:last-child{grid-column:auto;display:block}
+  .row.c3>.card:last-child>button{margin:0 0 8px}
+  #voicebar{top:98px;width:calc(100% - 24px);padding:10px 12px}
+}
+header #mode{display:none}
+/* 这里原本有一条 @media(min-width:701px) 规则，把安全卡强制成
+   「标题 .32fr + 按钮 1fr + 按钮 1fr」三列 —— 这正是旧版安全卡
+   529px 宽却只放两个按钮、右边一大片空白的来源。安全卡已改成
+   .safe-inline（按钮 + 状态胶囊单行 flex），该规则全部删除。 */
+
 </style></head><body>
 <header><div id="dot" class="bad"></div><b>Cerberus</b><span id="conn" class="badge">连接中…</span>
 <span style="flex:1"></span><a class="badge" href="/m"
@@ -593,6 +864,7 @@ PAGE = """<!doctype html>
 <div id="voicebar"><span class="mic">🎤</span><span class="said"></span>
 <span class="arrow">→</span><span class="act"></span></div>
 <main>
+ <div class="workspace-column control-stack">
  <section class="group collapsible" data-g="drive" data-open="1">
   <h2 class="grouphd" onclick="toggleGroup(this)">驾驶控制<span class="gsum" hidden></span></h2>
   <div class="row c3">
@@ -631,13 +903,34 @@ PAGE = """<!doctype html>
     <div class="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>按住走，松开停；方向键同效</span></div>
     <div id="tvin"><span>发送 <b id="tvvx">0.00</b> m/s</span><span>转向 <b id="tvwz">0.00</b> rad/s</span><span id="tvst">就绪</span></div>
    </section>
-   <section class="card"><h2>安全</h2>
-    <button class="stop" onclick="cmd('safety.estop')">急停</button>
-    <button onclick="cmd('safety.clear_estop')">解除急停</button>
+   <section class="card safecard"><h2>安全</h2>
+    <div class="safe-inline">
+     <button class="stop" onclick="cmd('safety.estop')">急停</button>
+     <button onclick="cmd('safety.clear_estop')">解除急停</button>
+     <div class="safe-keys">
+      <span class="sk" id="sk-chassis">底盘 <b>—</b></span>
+      <span class="sk" id="sk-lidar">雷达看门狗 <b>—</b></span>
+      <span class="sk" id="sk-cmd">速度源 <b>—</b></span>
+     </div>
+    </div>
     <pre id="err"></pre>
    </section>
   </div>
  </section>
+ <section class="group collapsible" data-g="sys" data-open="0">
+  <h2 class="grouphd" onclick="toggleGroup(this)">系统<span class="gsum" hidden></span></h2>
+  <div class="row c2">
+   <section class="card"><h2>系统总览</h2>
+    <div class="kv" id="sys"></div>
+    <button style="margin-top:8px" onclick="loadSystem(true)">刷新清单</button>
+    <details><summary style="cursor:pointer;font-size:12px;color:var(--dim);margin-top:8px">节点 / 话题 / 服务</summary>
+     <pre id="syslist" style="max-height:260px"></pre></details>
+   </section>
+   <section class="card"><h2>回执 / 事件</h2><pre id="log"></pre></section>
+  </div>
+ </section>
+ </div>
+ <div class="workspace-column view-stack">
  <section class="group collapsible" data-g="view" data-open="1">
   <h2 class="grouphd" onclick="toggleGroup(this)">视野<span class="gsum" hidden></span></h2>
   <div class="row c2 vision">
@@ -653,18 +946,34 @@ PAGE = """<!doctype html>
      <div class="uscell" id="usC">正前<b>—</b></div>
      <div class="uscell" id="usR">右前 45°<b>—</b></div>
     </div>
-    <div style="display:flex;gap:6px;margin-top:8px">
+    <div class="camquality" style="display:flex;gap:6px;margin-top:8px">
      <button id="q_low" style="margin:0" onclick="setCam('low')">流畅 240p8</button>
      <button id="q_mid" style="margin:0" onclick="setCam('mid')">标准 360p12</button>
      <button id="q_high" style="margin:0" onclick="setCam('high')">高清 480p20</button>
+    </div>
+    <!-- 位姿速览：现场遥控时「车在哪、朝哪、走多快」是最常看的数据，
+         原来这些只出现在折叠起来的「遥测」里，等于看不见。 -->
+    <div class="posebar" id="posebar">
+     <div class="pcell"><span class="plbl">位置 map</span>
+      <b id="pb-xy">—</b></div>
+     <div class="pcell"><span class="plbl">朝向</span>
+      <b id="pb-yaw">—</b></div>
+     <div class="pcell"><span class="plbl">当前速度</span>
+      <b id="pb-vel">—</b></div>
+     <div class="pcell"><span class="plbl">最近目标</span>
+      <b id="pb-goal">—</b></div>
     </div>
     <div class="camrow">
      <input id="camurl" value="">
      <button onclick="camReconnect()">重连</button>
     </div>
-    <pre class="note">画面外圈是 360° 激光的实时距离环（越红越近），车头方向朝上；上方三格是车头前脸的超声波，能抓到激光下限 0.1m 以内的贴脸距离。数据走探针 /scan.json，与视频链路互不影响，视频卡住时告警照常更新。</pre>
+    <details class="camhelp"><summary>传感器说明</summary>
+     <pre class="note">画面外圈是 360° 激光的实时距离环（越红越近），车头方向朝上；上方三格是车头前脸的超声波，能抓到激光下限 0.1m 以内的贴脸距离。数据走探针 /scan.json，与视频链路互不影响，视频卡住时告警照常更新。</pre>
+    </details>
    </section>
-   <section class="card"><h2>建图 / 地图</h2>
+   <section class="group collapsible" data-g="map" data-open="0">
+    <h2 class="grouphd" onclick="toggleGroup(this)">建图与地图<span class="gsum" hidden></span></h2>
+    <section class="card"><h2>建图工作区</h2>
     <div class="mapopt">
      <select id="mapBackend" style="flex:1;padding:8px;border-radius:8px;border:1px solid #2d3446;background:#11151d;color:var(--fg)">
       <option value="slam_toolbox">slam_toolbox（可保存/定位）</option>
@@ -763,6 +1072,7 @@ PAGE = """<!doctype html>
      </div>
     </div>
    </div>
+   </section>
   </div>
  </section>
  <section class="group collapsible" data-g="tele" data-open="0">
@@ -847,18 +1157,7 @@ PAGE = """<!doctype html>
    </section>
   </div>
  </section>
- <section class="group collapsible" data-g="sys" data-open="0">
-  <h2 class="grouphd" onclick="toggleGroup(this)">系统<span class="gsum" hidden></span></h2>
-  <div class="row c2">
-   <section class="card"><h2>系统总览</h2>
-    <div class="kv" id="sys"></div>
-    <button style="margin-top:8px" onclick="loadSystem(true)">刷新清单</button>
-    <details><summary style="cursor:pointer;font-size:12px;color:var(--dim);margin-top:8px">节点 / 话题 / 服务</summary>
-     <pre id="syslist" style="max-height:260px"></pre></details>
-   </section>
-  <section class="card"><h2>回执 / 事件</h2><pre id="log"></pre></section>
-  </div>
- </section>
+ </div>
 </main>
 <script>
 let teleopOn=false, timer=null, teleopEnableRequest=null, lastAckSeen='';
@@ -1526,6 +1825,11 @@ async function poll(){
     // 存在模块级变量里，健康看板 3s 刷新时也能拿来一起更新，
     // 避免两处轮询各持一份数据导致顶栏数字来回跳。
     STATE_TELE=t;
+    // 位姿速览要 map 系坐标，而 telemetry 里只有 odom 系。
+    // 面板已经从 /api/state 的 pose 字段拿到两者，直接挂到 t 上带给
+    // updateTopStrip -> updatePoseBar，不必让它们再各自去查。
+    t._poseMap=poseMap;
+    t._poseOdom=poseOdom;
     paintMic(t.voice_level);
     const chassis=t.chassis||{};
     hardwareEstop=!!t.estop||String(chassis.state||'').toUpperCase()==='ESTOP'||
@@ -1621,7 +1925,8 @@ function initGroups(){
 function updateGroupSums(health){
   const bad={};
   const cnt={};
-  const map={drive:['任务模式','人工控制','安全'],view:['视频','建图 / 地图'],
+  const map={drive:['任务模式','人工控制','安全'],view:['视频'],
+             map:['建图与地图'],
              tele:['语音助手','状态'],load:['功能健康','模块开关','各模式刚需参考'],
              sys:['系统总览','回执 / 事件']};
   // 把健康数据里的故障算到「整机与负载」组（功能健康卡在那组）
@@ -1687,6 +1992,86 @@ function updateTopStrip(t,health){
     (busy!=null&&busy>82)?'warn':'');
   setTs('ts-temp',(t.cpu&&t.cpu.temp_c!=null)?(t.cpu.temp_c+'℃'):'—',
     (t.cpu&&t.cpu.temp_c>75)?'warn':'');
+  updateSafeStrip(t);
+  updatePoseBar(t);
+}
+
+// ---- 安全卡右侧状态 ----
+// 三个「现在到底能不能动」的关键判据，从日志里提出来贴到急停按钮旁边：
+//   底盘：串口链路 + 使能位（LINK_OK / MOTION_EN）
+//   雷达看门狗：/scan 是否新鲜（失流会锁存急停，必须能看见）
+//   速度源：当前模式的 cmd_vel 是否在更新（断线会被仲裁器判定停车）
+function updateSafeStrip(t){
+  if(!t)return;
+  const set=(id,txt,cls)=>{
+    const el=document.getElementById(id);
+    if(!el)return;
+    el.className='sk'+(cls?' '+cls:'');
+    const b=el.querySelector('b');
+    if(b)b.textContent=txt;
+  };
+  // 底盘
+  const ch=t.chassis||{};
+  const f=String(ch.flags||'');
+  if(ch.state==='RUN'||f.includes('MOTION_EN')){
+    set('sk-chassis','就绪','ok');
+  }else if(ch.state==='ESTOP'||f.includes('ESTOP')){
+    set('sk-chassis','急停锁存','bad');
+  }else if(ch.link_alive===false||f.includes('LINK_LOST')){
+    set('sk-chassis','链路断开','bad');
+  }else if(ch.state){
+    set('sk-chassis',ch.state,'warn');
+  }else{
+    set('sk-chassis','—','');
+  }
+  // 雷达看门狗
+  const sen=t.sensors||{};
+  const sage=t.scan_age_s!=null?t.scan_age_s:sen.scan_age_s;
+  if(sage==null){set('sk-lidar','无数据','warn');}
+  else if(Number(sage)>5){set('sk-lidar','失流 '+(+sage).toFixed(0)+'s','bad');}
+  else{set('sk-lidar','正常','ok');}
+  // 速度源
+  const v=t.velocity||{};
+  const mode=t.mode||'';
+  if(mode==='idle'||mode==='estop'){
+    set('sk-cmd','不适用','');
+  }else if(v.vx!=null&&Math.abs(v.vx)>0.001){
+    set('sk-cmd','有输出','ok');
+  }else if(mode){
+    set('sk-cmd','待命','warn');
+  }else{set('sk-cmd','—','');}
+}
+
+// ---- 视频卡下方的位姿速览 ----
+function updatePoseBar(t){
+  if(!t)return;
+  const g=id=>document.getElementById(id);
+  const setTxt=(id,txt,dim)=>{
+    const el=g(id);
+    if(!el)return;
+    el.textContent=txt;
+    el.className=dim?'dimv':'';
+  };
+  // 位姿优先用 map 系（updateTopStrip 的调用方已把 pj 塞进 t._pose）
+  const pm=t._poseMap||null, po=t._poseOdom||null;
+  const p=pm||po;
+  if(p&&p.x!=null){
+    setTxt('pb-xy',p.x.toFixed(2)+', '+p.y.toFixed(2),false);
+    setTxt('pb-yaw',(p.yaw_deg!=null?p.yaw_deg.toFixed(0)+'°':'—'),false);
+  }else{
+    setTxt('pb-xy','无定位',true);
+    setTxt('pb-yaw','—',true);
+  }
+  const v=t.velocity||{};
+  if(v.vx!=null){
+    setTxt('pb-vel',
+      Math.abs(v.vx).toFixed(2)+' m/s · '+
+      (v.wz!=null?Math.abs(v.wz).toFixed(2):'0')+' rad/s',
+      Math.abs(v.vx)<0.005&&Math.abs(v.wz||0)<0.005);
+  }else{
+    setTxt('pb-vel','—',true);
+  }
+  setTxt('pb-goal',t.active_goal?String(t.active_goal):'无',!t.active_goal);
 }
 
 // ---- 功能健康看板 ----
@@ -2940,6 +3325,107 @@ MOBILE_PAGE = """<!doctype html>
   #deck{padding:10px 6px 10px 14px}
   #side{width:min(22vw,116px);padding:10px 14px 10px 6px}
   #mapview{grid-area:2/1/3/4}
+ }
+ /* ---------- Field console: touch-first phone layout ---------- */
+ :root{--bg:#08151d;--card:#11232c;--fg:#eef7f7;--dim:#a5bac1;
+   --line:#2b444e;--ok:#61ddb2;--bad:#ff716d;--warn:#f5c46b;
+   --accent:#63decf;--stick:min(44vw,30dvh,200px)}
+ html,body{height:100%;height:100dvh;background:#08151d}
+ body{background:radial-gradient(ellipse at 50% 40%,#142b34 0%,#08151d 74%)}
+ #app{height:100%;height:100dvh;padding:
+   env(safe-area-inset-top) env(safe-area-inset-right)
+   env(safe-area-inset-bottom) env(safe-area-inset-left)}
+ header{min-height:48px;padding:7px 13px 6px;
+   background:rgba(9,23,30,.97);border-bottom:1px solid rgba(137,181,190,.15)}
+ #dot{box-shadow:0 0 0 4px rgba(255,113,109,.14),0 0 13px currentColor}
+ #dot.ok{box-shadow:0 0 0 4px rgba(97,221,178,.14),0 0 13px currentColor}
+ .pill{padding:6px 10px;background:#172d37;border-color:#35515b}
+ #tabs{background:#10212a;border-color:#2b444e}
+ #tabs button{min-height:34px;padding:6px 12px}
+ #tabs button.on{background:#17554e;color:#d9fff8}
+ #moreBtn{width:40px;height:36px;background:#172d37;border-color:#35515b}
+ #view{background:radial-gradient(ellipse at center,#12242c,#050b0f 76%);
+   box-shadow:inset 0 0 0 1px rgba(137,181,190,.16)}
+ #cam{max-width:100%;max-height:100%}
+ #camtip{max-width:80%;padding:14px 18px;border:1px solid rgba(137,181,190,.17);
+   border-radius:14px;background:rgba(11,25,32,.78);backdrop-filter:blur(8px);
+   color:#c1d1d5;line-height:1.55}
+ #chips{left:12px;right:12px;bottom:12px}
+ .chip{padding:7px 11px;background:rgba(9,23,30,.9);
+   border-color:rgba(137,181,190,.28);color:#d4e2e4}
+ .chip.warn{color:#ffe0a2;border-color:#9c7737}
+ .chip.danger{color:#ffd0cd;border-color:#a74b49}
+ #fsBtn{width:40px;height:38px;background:rgba(12,28,36,.88);border-color:#3a5964}
+ #deck{padding:9px 5px calc(12px + env(safe-area-inset-bottom)) 10px;
+   border:1px solid rgba(137,181,190,.2);border-right:0;border-radius:20px 0 0 20px;
+   background:linear-gradient(145deg,#142a34,#10212a);
+   box-shadow:0 14px 36px rgba(0,0,0,.24)}
+ #side{width:min(30vw,126px);padding:9px 12px calc(12px + env(safe-area-inset-bottom)) 4px;
+   border:1px solid rgba(137,181,190,.2);border-left:0;border-radius:0 20px 20px 0;
+   background:linear-gradient(215deg,#142a34,#10212a);
+   box-shadow:0 14px 36px rgba(0,0,0,.24)}
+ #stickzone{gap:8px}
+ #stickhint{font-size:11px;color:#c1d1d5}
+ #spd{color:#e1eeee}
+ .dpad{gap:5px}
+ .dpad i{border-radius:13px;border-color:#38545e;
+   background:linear-gradient(145deg,#263f49,#172d36);
+   color:#c0d2d6;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 4px 10px rgba(0,0,0,.18)}
+ .dpad i.hub{border-color:rgba(97,221,178,.32);background:rgba(97,221,178,.06)}
+ .dpad i.on{background:#17685e;border-color:#71ead3;color:#f0fffc;
+   box-shadow:0 0 0 2px rgba(99,222,207,.14),inset 0 1px 0 rgba(255,255,255,.12)}
+ .estop{border:2px solid #ff8a84;
+   background:radial-gradient(circle at 50% 29%,#ff817b,#a9272b 82%);
+   box-shadow:0 9px 25px rgba(255,93,88,.25),inset 0 1px 0 rgba(255,255,255,.25)}
+ .estop.unlock{border-color:#8bc5ff;
+   background:radial-gradient(circle at 50% 29%,#69b3ff,#205bb0 82%)}
+ .estop .sub{font-size:10px}
+ #gears{gap:5px}
+ .gear{min-height:42px;border-color:#38545e;background:#19303a;color:#e2eeee}
+ .gear.on{background:#17554e;border-color:#63decf;color:#e8fffb}
+ #bootmask{background:rgba(8,21,29,.97);border-color:#38545e}
+ #bootmask button{min-height:46px;background:linear-gradient(180deg,#24664e,#194b39);
+   border-color:#4aa780;color:#effff8}
+ #toast{top:calc(52px + env(safe-area-inset-top));background:#321e20;
+   border-color:#865052;box-shadow:0 10px 30px rgba(0,0,0,.32)}
+ .sheetbox{background:#11232c;border-color:#35515b;box-shadow:0 -18px 50px rgba(0,0,0,.42)}
+ .sheetbox button,.sheetbox a{min-height:46px}
+ .sheetbox input,.sheetbox textarea{border-color:#38545e;background:#0d1c24;color:var(--fg)}
+ .sheetbox input:focus,.sheetbox textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+ .shd{padding-bottom:6px;border-bottom:1px solid rgba(137,181,190,.16)}
+ .shd b{font-size:16px}
+ .srow{margin-top:7px}
+ .srow b{color:#d8e6e8}
+ .mgrid button,.brow button,.brow a{background:#1a303a;border-color:#38545e}
+ .mgrid button.on,.brow button.on{background:#17554e;border-color:#63decf;color:#e8fffb}
+ .brow .danger{background:#542629;border-color:#a74b49;color:#ffe4e2}
+ #info{color:#9bb0b9}
+ #mapview{background:#08151d}
+ #mapchips .chip{box-shadow:0 5px 16px rgba(0,0,0,.25)}
+ #mapbar{bottom:calc(10px + env(safe-area-inset-bottom))}
+ #mapbar button{min-height:48px;background:rgba(17,35,44,.96);border-color:#38545e}
+ #mapbar #mbStart{background:rgba(30,91,66,.97);border-color:#4aa780}
+ #mapbar #mbStop{background:rgba(80,34,38,.97);border-color:#a74b49}
+ #mdpad i{background:linear-gradient(145deg,rgba(38,63,73,.96),rgba(23,45,54,.96))}
+ @media(max-width:360px){
+   :root{--stick:min(42vw,28dvh,160px)}
+   header{gap:6px;padding-left:9px;padding-right:9px}
+   #conn{font-size:12px}
+   #tabs button{padding-left:7px;padding-right:7px}
+   #side{width:29vw;padding-right:8px}
+   #deck{padding-left:6px}
+ }
+ @media(max-height:650px) and (orientation:portrait){
+   :root{--stick:min(46vw,25dvh,150px)}
+   #deck,#side{padding-top:5px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+   #side{gap:6px}
+   .gear{min-height:36px;padding:7px 0}
+ }
+ @media (orientation:landscape){
+   :root{--stick:min(34dvh,30vw,190px)}
+   #view{border-radius:16px;overflow:hidden;
+     box-shadow:0 0 0 1px rgba(137,181,190,.2),0 12px 34px rgba(0,0,0,.28)}
+   #deck,#side{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
  }
 </style></head><body data-tab="drive">
 <div id="app">
