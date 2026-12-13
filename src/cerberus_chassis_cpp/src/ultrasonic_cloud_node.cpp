@@ -71,6 +71,18 @@ public:
     point_z_ = declare_parameter<double>("point_z", 0.12);
     // 超过这个距离就不标（超声波 4m 量程太远，把整个房间都画成障碍没意义）
     max_range_ = declare_parameter<double>("max_range", 1.5);
+    // 发布周期。默认 10Hz，但要注意：这个点云源进的是
+    // controller_server 的 local_costmap（单线程），每帧都要做一次
+    // ObservationBuffer::bufferCloud。而超声波只有 3 个探头、
+    // arc_points 展开后约 15 个点 ——
+    // 用 10Hz 跑 15 个点是纯浪费，把 controller 的控制周期拖慢
+    // （实测 /cmd_vel_nav 间隔 p50 从 0.167s 涨到 0.318s）。
+    // 调低到 3~5Hz 对避障没影响（超声波本来只补 0.45m 内盲区，
+    // 低车速下 3Hz 已够），却能显著减少 costmap 开销。
+    const double publish_hz = std::max(
+      0.5, declare_parameter<double>("publish_hz", 10.0));
+    const auto publish_period = std::chrono::duration_cast<std::chrono::milliseconds>(
+      std::chrono::duration<double>(1.0 / publish_hz));
 
     tf_buffer_ = std::make_shared<tf2_ros::Buffer>(get_clock());
     tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
@@ -86,12 +98,12 @@ public:
 
     pub_ = create_publisher<sensor_msgs::msg::PointCloud2>(output_topic_, 10);
     timer_ = create_wall_timer(
-      std::chrono::milliseconds(100), [this]() {publish();});
+      publish_period, [this]() {publish();});
 
     RCLCPP_INFO(
       get_logger(),
-      "超声波点云桥接已启动：%s，弧 %d 点，最大 %.1f m，失效超时 %.2f s",
-      output_topic_.c_str(), arc_points_, max_range_, stale_timeout_);
+      "超声波点云桥接已启动：%s，%.1f Hz，弧 %d 点，最大 %.1f m，失效超时 %.2f s",
+      output_topic_.c_str(), publish_hz, arc_points_, max_range_, stale_timeout_);
   }
 
 private:

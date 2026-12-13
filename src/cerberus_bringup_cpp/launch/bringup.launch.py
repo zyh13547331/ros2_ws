@@ -311,6 +311,14 @@ def generate_launch_description():
             'max_range': 1.5,
             'stale_timeout': 0.5,
             'point_z': 0.12,
+            # 【2026-12-13 降载】10 -> 3Hz。
+            # 这个点云源进 local_costmap（跑在 controller_server 单线程里），
+            # 每帧都要做 ObservationBuffer::bufferCloud。而超声波只有 3 个
+            # 探头、arc_points=5 展开约 15 个点 —— 用 10Hz 跑 15 个点是纯浪费。
+            # 实测 controller 的控制周期被拖慢到 p50=0.318s（配置要求 0.167s）。
+            # 超声波只补深度相机 0.45m 内的盲区，车速 0.2m/s 下 3Hz 足够
+            # （3Hz 对应 3.3cm 位移间隔，远小于盲区半径）。
+            'publish_hz': 3.0,
         }],
         condition=IfCondition(LaunchConfiguration('use_lidar')),
     )
