@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#080b11">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cerberus">
+<title>Cerberus 遥控</title>
+<link rel="manifest" href="/m.webmanifest">
+<link rel="icon" href="/ui/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/ui/icon.svg">
+<link rel="stylesheet" href="/ui/assets/app.css">
+<link rel="stylesheet" href="/ui/assets/mobile.css">
+</head>
+<body class="mobile">
+
+<!-- ============================================================ 顶栏 -->
+<div class="m-bar">
+  <i class="dot bad" id="link-dot"></i>
+  <span class="title">Cerberus</span>
+  <span class="pill" id="mode-pill">模式 —</span>
+  <span class="pill" id="rtt-pill">— ms</span>
+  <span class="sp"></span>
+  <span class="pill" id="batt-pill">— V</span>
+  <button class="m-icon-btn" id="drawer-open" title="更多">⋯</button>
+</div>
+
+<!-- ============================================================ 页签 -->
+<div class="m-tabs">
+  <button data-tab="drive" class="on">驾驶</button>
+  <button data-tab="map">建图</button>
+</div>
+
+<!-- ============================================================ 内容 -->
+<div class="m-main">
+
+  <!-- ---------------------------- 驾驶 -->
+  <div class="m-page on" data-panel="drive">
+    <div class="m-video" id="m-video">
+      <canvas data-video-canvas width="480" height="360"></canvas>
+      <canvas data-ring-canvas></canvas>
+      <div class="ph" data-video-placeholder>
+        <span>等待视频流</span>
+      </div>
+      <div class="m-blind" id="blind-mobile">四周 —</div>
+      <button class="m-estop-mini" id="estop-mini">急停</button>
+      <button class="m-fs-btn" id="m-fs" title="全屏">⛶</button>
+    </div>
+
+    <div class="m-ctrl-row">
+      <div class="seg" id="speed-seg">
+        <button data-speed="slow">慢</button>
+        <button data-speed="mid" class="on">中</button>
+        <button data-speed="fast">快</button>
+      </div>
+      <span class="teleop-st" id="tele-st">就绪 · <b>0.18</b> m/s</span>
+    </div>
+
+    <div class="m-pad" id="m-pad">
+      <button class="empty"></button>
+      <button data-dir="f">▲<i>前进</i></button>
+      <button class="empty"></button>
+      <button data-dir="l">◀<i>左转</i></button>
+      <button data-dir="b" style="background:linear-gradient(180deg,#2a1414,#1b0d0d);border-color:#5d2727;color:#e59a9a">▼<i>后退</i></button>
+      <button data-dir="r">▶<i>右转</i></button>
+      <button class="empty"></button>
+      <button data-dir="bl" style="font-size:14px">↙<i>左后</i></button>
+      <button data-dir="br" style="font-size:14px">↘<i>右后</i></button>
+    </div>
+  </div>
+
+  <!-- ---------------------------- 建图 -->
+  <div class="m-page" data-panel="map">
+    <div class="m-map" id="m-map-scroll">
+      <div class="zone" id="m-map-zone">
+        <img data-map-img alt="地图" draggable="false">
+        <canvas data-map-poi></canvas>
+        <canvas data-map-ip></canvas>
+        <canvas data-map-pick></canvas>
+        <canvas data-map-robot></canvas>
+      </div>
+      <div class="m-map-tools">
+        <button id="m-map-zoom-in">＋</button>
+        <button id="m-map-zoom-out">−</button>
+        <button id="m-map-reset">⤾</button>
+      </div>
+      <!-- 选点后的浮出操作条：手机没有鼠标，点了必须给反馈 -->
+      <div class="m-pick-bar" id="m-pick-bar" hidden>
+        <span class="m-pick-xy" id="m-pick-xy">—</span>
+        <button class="btn primary sm" id="m-pick-goal">设为目标</button>
+        <button class="btn sm ghost" id="m-pick-close">✕</button>
+      </div>
+    </div>
+
+    <div class="m-map-stats">
+      <div class="m-stat" id="m-st-size"><span class="k">地图</span><span class="v">—</span></div>
+      <div class="m-stat" id="m-st-known"><span class="k">范围</span><span class="v">—</span></div>
+      <div class="m-stat" id="m-st-exp"><span class="k">探索</span><span class="v">—</span></div>
+      <div class="m-stat" id="m-st-mem"><span class="k">内存</span><span class="v">—</span></div>
+    </div>
+
+    <div class="m-map-actions">
+      <button class="btn ok" id="m-map-start">开始建图</button>
+      <button class="btn" id="m-map-stop">停止建图</button>
+      <button class="btn primary" id="m-map-save">保存地图</button>
+      <button class="btn" id="m-map-full">全屏</button>
+    </div>
+
+    <!-- 手动建图遥控：建图时必须能一边看地图一边推车，
+         否则手动扫根本没法做（旧版就是这样，不能少）。 -->
+    <div class="m-map-drive" id="m-map-drive" hidden>
+      <div class="m-map-drive-hd">
+        <span>手动扫：按住方向推车</span>
+        <button class="btn danger sm" id="m-map-estop">急停</button>
+      </div>
+      <div class="m-pad" id="m-map-pad">
+        <button class="empty"></button>
+        <button data-dir="f">▲<i>前进</i></button>
+        <button class="empty"></button>
+        <button data-dir="l">◀<i>左转</i></button>
+        <button data-dir="b">▼<i>后退</i></button>
+        <button data-dir="r">▶<i>右转</i></button>
+        <button class="empty"></button>
+        <button data-dir="bl">↙<i>左后</i></button>
+        <button data-dir="br">↘<i>右后</i></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ 抽屉 -->
+<div class="m-scrim" id="drawer-scrim"></div>
+<div class="m-drawer" id="drawer">
+  <div class="m-drawer-hd">
+    <span class="grip"></span>
+    <h3>控制</h3>
+    <button class="m-icon-btn" id="drawer-close">✕</button>
+  </div>
+  <div class="m-drawer-body">
+
+    <div class="m-field">
+      <span class="lab">任务模式</span>
+      <div class="m-seg" id="d-mode">
+        <button data-mode="follow">跟随</button>
+        <button data-mode="waypoint">目标点</button>
+        <button data-mode="teleop">接管</button>
+        <button data-mode="idle">空闲</button>
+        <button data-mode="estop">软急停</button>
+      </div>
+    </div>
+
+    <div class="m-field">
+      <span class="lab">导航目标（map 坐标）</span>
+      <div class="field-row">
+        <label class="field"><span>X</span><input id="d-goal-x" inputmode="decimal" value="1.0"></label>
+        <label class="field"><span>Y</span><input id="d-goal-y" inputmode="decimal" value="0.0"></label>
+        <label class="field"><span>朝向°</span><input id="d-goal-yaw" inputmode="decimal" placeholder="空"></label>
+      </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn primary sm" id="d-goal-send">下发目标</button>
+        <button class="btn sm" id="d-nav-cancel">取消导航</button>
+      </div>
+    </div>
+
+    <div class="m-field">
+      <span class="lab">视频画质</span>
+      <div class="m-seg" id="d-quality">
+        <button data-quality="low">省流</button>
+        <button data-quality="mid" class="on">标准</button>
+        <button data-quality="high">高清</button>
+      </div>
+      <div class="hint" style="margin-top:5px">手机用 4G 时建议「省流」，视频是流量大头。</div>
+    </div>
+
+    <div class="m-field">
+      <span class="lab">人工播报（车上喇叭）</span>
+      <div style="display:flex;gap:7px">
+        <input id="d-say" maxlength="200" placeholder="输入要说的话">
+        <button class="btn sm" id="d-say-btn">播报</button>
+      </div>
+    </div>
+
+    <div class="m-field">
+      <span class="lab">急停</span>
+      <button class="btn estop" id="estop-drawer">急停</button>
+      <div class="hint">解除需要长按 1 秒，防误触。</div>
+    </div>
+
+    <div class="m-field">
+      <span class="lab">整机</span>
+      <div class="btn-row">
+        <button class="btn ok sm" id="d-stack-start">启动整机</button>
+        <button class="btn danger sm" id="d-stack-stop">停止整机</button>
+      </div>
+    </div>
+
+    <div class="m-field">
+      <span class="lab">其它</span>
+      <a class="btn block ghost" href="/" style="text-decoration:none">打开桌面版控制台</a>
+      <div class="hint" id="m-probe-info" style="margin-top:5px">探针 —</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ 启动遮罩 -->
+<div class="m-boot" id="boot">
+  <div class="ic">⚠</div>
+  <h3>整机未启动</h3>
+  <p>网页能打开，但车上的功能节点还没起来。可以先触屏遥控（若底盘已上电），或一键启动整机（约 60 秒）。</p>
+  <button class="btn primary" id="boot-start">一键启动整机</button>
+  <button class="btn ghost" id="boot-dismiss">先不管，只遥控</button>
+</div>
+
+<script src="/ui/assets/core.js"></script>
+<script src="/ui/assets/video.js"></script>
+<script src="/ui/assets/teleop.js"></script>
+<script src="/ui/assets/map.js"></script>
+<script src="/ui/assets/mobile.js"></script>
+</body>
+</html>

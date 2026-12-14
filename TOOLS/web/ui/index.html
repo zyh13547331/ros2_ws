@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#080b11">
+<title>Cerberus 控制台</title>
+<link rel="icon" href="/ui/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/ui/assets/app.css">
+<link rel="stylesheet" href="/ui/assets/desktop.css">
+</head>
+<body class="desktop">
+
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="#4d8dff" stroke-width="2"/>
+      <path d="M15 9.5a4 4 0 1 0 0 5" stroke="#e9eef7" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="17.5" cy="5.5" r="2.2" fill="#35d399"/>
+    </svg>
+    <span>Cerberus</span>
+    <small>控制台</small>
+  </div>
+
+  <div class="topstats" id="topstats">
+    <div class="tstat" data-ts="mode"><span class="k">模式</span><span class="v">—</span></div>
+    <div class="tstat" data-ts="estop"><span class="k">急停</span><span class="v">—</span></div>
+    <div class="tstat" data-ts="batt"><span class="k">电池</span><span class="v">—</span></div>
+    <div class="tstat" data-ts="vel"><span class="k">速度</span><span class="v">—</span></div>
+    <div class="tstat" data-ts="scan"><span class="k">雷达</span><span class="v">—</span></div>
+    <div class="tstat" data-ts="health"><span class="k">功能</span><span class="v">—</span></div>
+    <div class="tstat-div"></div>
+    <div class="tstat" data-ts="cpu"><span class="k">CPU</span><span class="v">—</span></div>
+    <div class="tstat" data-ts="temp"><span class="k">温度</span><span class="v">—</span></div>
+  </div>
+
+  <div class="topbar-right">
+    <span class="pill" id="link-pill"><i class="dot bad"></i><span>连接中…</span></span>
+    <a class="btn sm ghost" href="/m" title="手机遥控页">手机版</a>
+  </div>
+</header>
+
+<!-- ============================================================ 语音横幅 -->
+<!-- 旧版的关键反馈：说出指令后顶部弹一条「🎤 说到的话 → 执行的动作」。
+     语音卡片在右栏，视线不在那儿时根本不知道有没有听见，所以必须有横幅。 -->
+<div class="voice-banner" id="voice-banner" hidden>
+  <span class="vb-mic">🎤</span>
+  <span class="vb-said" id="vb-said">—</span>
+  <span class="vb-arrow">→</span>
+  <span class="vb-act" id="vb-act">—</span>
+</div>
+
+<!-- ============================================================ 主体 -->
+<div class="shell">
+
+  <!-- ------------------------------------------------------ 左栏 -->
+  <div class="col col-left">
+
+    <!-- 任务模式 -->
+    <section class="card">
+      <div class="card-hd"><h2>任务模式</h2></div>
+      <div class="mode-grid" id="mode-grid">
+        <button data-mode="follow"><b>跟随</b><span>视觉跟人</span></button>
+        <button data-mode="waypoint"><b>目标点</b><span>导航到坐标</span></button>
+        <button data-mode="teleop"><b>人工接管</b><span>键盘 / 方向键</span></button>
+        <button data-mode="idle"><b>空闲</b><span>松手刹静止</span></button>
+        <button data-mode="estop" style="grid-column:1/-1"><b>软急停</b><span>拒绝一切速度（不锁存底盘）</span></button>
+      </div>
+
+      <div class="sect-label">导航目标（map 坐标系）</div>
+      <div class="goal-row">
+        <label class="field"><span>X (m)</span><input id="goal-x" value="1.0" inputmode="decimal"></label>
+        <label class="field"><span>Y (m)</span><input id="goal-y" value="0.0" inputmode="decimal"></label>
+        <label class="field"><span>朝向 (°)</span><input id="goal-yaw" placeholder="空=行进向" inputmode="decimal"></label>
+      </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn primary" id="goal-send">下发目标</button>
+        <button class="btn" id="nav-cancel">取消导航</button>
+      </div>
+    </section>
+
+    <!-- 人工控制 -->
+    <section class="card">
+      <div class="card-hd"><h2>人工控制</h2><span class="card-sub">按住走，松开停</span></div>
+      <div class="pad-wrap">
+        <div class="pad">
+          <span class="pad-empty"></span>
+          <button data-key="f">▲<i>W</i></button>
+          <span class="pad-empty"></span>
+          <button data-key="l">◀<i>A</i></button>
+          <button data-key="s">■<i>停</i></button>
+          <button data-key="r">▶<i>D</i></button>
+          <span class="pad-empty"></span>
+          <button data-key="b">▼<i>S</i></button>
+          <span class="pad-empty"></span>
+        </div>
+        <div class="speed-stack">
+          <div class="speed-item">
+            <div class="lab"><span>前进速度</span><b><span id="v-out">0.18</span> m/s</b></div>
+            <input type="range" id="rng-v" min="0.05" max="0.30" step="0.01" value="0.18">
+          </div>
+          <div class="speed-item">
+            <div class="lab"><span>转向速度</span><b><span id="w-out">0.80</span> rad/s</b></div>
+            <input type="range" id="rng-w" min="0.10" max="0.80" step="0.05" value="0.80">
+          </div>
+          <div class="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向键；<kbd>空格</kbd> 停止</div>
+        </div>
+      </div>
+      <div class="teleop-readout">
+        <span>下发 <b id="tele-vx">0.00</b> m/s</span>
+        <span>转向 <b id="tele-wz">0.00</b> rad/s</span>
+        <span class="st" id="tele-st">就绪</span>
+      </div>
+    </section>
+
+    <!-- 安全 -->
+    <section class="card">
+      <div class="card-hd"><h2>安全</h2></div>
+      <div class="estop-zone">
+        <button class="btn estop" id="estop-btn">急停</button>
+        <div class="safe-checks">
+          <span class="sk" id="sk-chassis">底盘<b>—</b></span>
+          <span class="sk" id="sk-lidar">雷达看门狗<b>—</b></span>
+          <span class="sk" id="sk-cmd">速度源<b>—</b></span>
+        </div>
+        <div class="err" id="err-desktop"></div>
+      </div>
+    </section>
+
+    <!-- 语音 -->
+    <section class="card">
+      <div class="card-hd">
+        <h2>语音助手</h2>
+        <span class="pill" id="voice-state-pill">待唤醒</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div class="mic-bar"><i id="mic-fill"></i><div class="peak" id="mic-peak" style="left:0"></div></div>
+        <div class="hint" id="mic-info">等待语音节点上报</div>
+        <div class="voice-log" id="voice-log">
+          <div class="voice-row"><span class="t">—</span><span>说「乐乐」唤醒后下指令</span></div>
+        </div>
+        <div style="display:flex;gap:7px">
+          <input id="say-text" placeholder="人工播报（车上喇叭念出来）" maxlength="200">
+          <button class="btn sm" id="say-btn">播报</button>
+        </div>
+        <div class="hint" id="say-count" style="text-align:right">0/200</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ------------------------------------------------------ 右栏 -->
+  <div class="col col-right">
+    <div class="workspace">
+      <div class="tabs">
+        <button data-tab="view" class="on">视野</button>
+        <button data-tab="map">建图与地图</button>
+        <button data-tab="status">状态</button>
+        <button data-tab="health">功能健康</button>
+        <button data-tab="config">模块与系统</button>
+        <button data-tab="log">回执与事件</button>
+      </div>
+
+      <!-- ==================== 视野 ==================== -->
+      <div class="panel on" data-panel="view">
+        <div class="view-grid">
+          <div class="side-stack">
+            <section class="card video-card" id="video-desktop">
+              <div class="card-hd"><h2>视频</h2>
+                <div class="seg" id="quality-seg">
+                  <button data-video-quality="low">省流</button>
+                  <button data-video-quality="mid" class="on">标准</button>
+                  <button data-video-quality="high">高清</button>
+                </div>
+              </div>
+              <div class="video-frame">
+                <canvas data-video-canvas width="480" height="360"></canvas>
+                <canvas data-ring-canvas></canvas>
+                <div class="video-ph" data-video-placeholder>
+                  <span>等待视频流</span>
+                  <span style="font-size:11px">相机未启动或选择「省流」重试</span>
+                </div>
+              </div>
+              <div class="video-bar">
+                <span class="status" data-video-status>未连接</span>
+                <button class="btn sm ghost" data-video-snapshot>截图</button>
+              </div>
+              <div class="blindbar" id="blind-desktop">四周 —</div>
+              <div class="us-row">
+                <div class="uscell" id="us-left">左前<b>—</b></div>
+                <div class="uscell" id="us-center">正前<b>—</b></div>
+                <div class="uscell" id="us-right">右前<b>—</b></div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-hd"><h2>位姿与速度</h2></div>
+              <div class="metric-grid">
+                <div class="metric tile"><span class="v num" id="pose-xy">—</span><span class="k">位置 map</span></div>
+                <div class="metric tile"><span class="v num" id="pose-yaw">—</span><span class="k">朝向</span></div>
+                <div class="metric tile"><span class="v num" id="vel-vx">—</span><span class="k">线速度 m/s</span></div>
+                <div class="metric tile"><span class="v num" id="vel-wz">—</span><span class="k">角速度 rad/s</span></div>
+              </div>
+              <div class="kv" style="margin-top:12px">
+                <b>目标</b><span id="pose-goal">无</span>
+                <b>位置 odom</b><span id="pose-odom">—</span>
+              </div>
+            </section>
+          </div>
+
+          <div class="side-stack">
+            <section class="card">
+              <div class="card-hd"><h2>机器人状态</h2></div>
+              <div class="kv" id="kv-status"></div>
+            </section>
+
+            <section class="card">
+              <div class="card-hd"><h2>板载资源</h2></div>
+              <div class="metric-grid">
+                <div class="metric tile"><span class="v num" id="m-cpu">—</span><span class="k">CPU</span></div>
+                <div class="metric tile"><span class="v num" id="m-temp">—</span><span class="k">温度</span></div>
+                <div class="metric tile"><span class="v num" id="m-mem">—</span><span class="k">内存</span></div>
+                <div class="metric tile"><span class="v num" id="m-disk">—</span><span class="k">磁盘</span></div>
+              </div>
+              <div style="margin-top:12px;display:flex;flex-direction:column;gap:9px">
+                <div>
+                  <div class="speed-item" style="margin-bottom:4px">
+                    <div class="lab"><span>内存</span><b id="mem-txt">—</b></div>
+                  </div>
+                  <div class="bar" id="mem-bar"><i style="width:0%"></i></div>
+                </div>
+                <div>
+                  <div class="speed-item" style="margin-bottom:4px">
+                    <div class="lab"><span>磁盘</span><b id="disk-txt">—</b></div>
+                  </div>
+                  <div class="bar" id="disk-bar"><i style="width:0%"></i></div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 建图与地图 ==================== -->
+      <div class="panel" data-panel="map">
+        <div class="map-layout">
+          <section class="card map-card">
+            <div class="card-hd">
+              <h2>地图</h2>
+              <span class="pill" id="map-status-pill">—</span>
+              <button class="btn sm ghost" id="map-full">全屏</button>
+            </div>
+            <div class="map-scroll" id="map-main-scroll" data-map-scroll>
+              <div class="map-zone" id="map-main-zone" data-map-wrap>
+                <img data-map-img alt="地图" draggable="false">
+                <canvas data-map-poi></canvas>
+                <canvas data-map-ip></canvas>
+                <canvas data-map-pick></canvas>
+                <canvas data-map-robot></canvas>
+              </div>
+            </div>
+            <div class="map-toolbar">
+              <span class="map-pos" id="map-pos">点地图查看坐标</span>
+              <button class="btn sm" id="map-zoom-out" title="缩小">−</button>
+              <button class="btn sm" id="map-zoom-in" title="放大">＋</button>
+              <button class="btn sm" id="map-to-goal" title="把选中的点作为导航目标">设为目标</button>
+              <button class="btn sm" id="map-to-ip" title="把选中的点作为初始位姿">设为初始位姿</button>
+            </div>
+            <div class="hint" style="margin-top:7px" id="map-stat-detail">—</div>
+          </section>
+
+          <div class="side-stack">
+            <section class="card">
+              <div class="card-hd"><h2>建图</h2></div>
+              <label class="field" style="margin-bottom:8px"><span>SLAM 后端</span>
+                <select id="map-backend">
+                  <option value="slam_toolbox">slam_toolbox</option>
+                  <option value="cartographer">cartographer</option>
+                </select>
+              </label>
+              <div class="check-grid" style="margin-bottom:9px">
+                <label class="check"><input type="checkbox" id="map-explore">自主探索</label>
+                <label class="check"><input type="checkbox" id="map-task">跑任务层</label>
+                <label class="check"><input type="checkbox" id="map-restore">停止后恢复整机</label>
+              </div>
+              <div class="btn-row">
+                <button class="btn ok" id="map-start">开始建图</button>
+                <button class="btn" id="map-stop">停止</button>
+              </div>
+              <div class="sect-label">保存地图</div>
+              <div style="display:flex;gap:7px">
+                <input id="map-save-name" placeholder="留空 = 自动命名">
+                <button class="btn sm primary" id="map-save">保存</button>
+              </div>
+              <details class="fold">
+                <summary>已保存的地图</summary>
+                <div id="map-list" style="display:flex;flex-direction:column;gap:4px;max-height:180px;overflow-y:auto"></div>
+              </details>
+            </section>
+
+            <section class="card">
+              <div class="card-hd"><h2>命名点位</h2>
+                <button class="btn sm" id="poi-add" title="先在地图上点选位置">＋ 加点</button>
+              </div>
+              <div class="poi-list" id="poi-list">
+                <div class="poi-empty">还没有点位。先在地图上点一下位置，再点「＋ 加点」。</div>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-hd"><h2>初始位姿</h2>
+                <button class="btn sm ghost" id="ip-arm">图上选点</button>
+              </div>
+              <div class="ip-grid" style="margin-bottom:8px">
+                <label class="field"><span>X (m)</span><input id="ip-x" inputmode="decimal"></label>
+                <label class="field"><span>Y (m)</span><input id="ip-y" inputmode="decimal"></label>
+                <label class="field"><span>朝向 (°)</span><input id="ip-yaw" inputmode="decimal"></label>
+              </div>
+              <div style="display:flex;gap:10px;align-items:flex-start">
+                <div class="ip-nudge" style="flex:0 0 auto">
+                  <button data-ip-nudge="-1,1">↖</button>
+                  <button data-ip-nudge="0,1">↑</button>
+                  <button data-ip-nudge="1,1">↗</button>
+                  <button data-ip-nudge="-1,0">←</button>
+                  <span class="c" id="ip-step-label">2格</span>
+                  <button data-ip-nudge="1,0">→</button>
+                  <button data-ip-nudge="-1,-1">↙</button>
+                  <button data-ip-nudge="0,-1">↓</button>
+                  <button data-ip-nudge="1,-1">↘</button>
+                </div>
+                <div style="flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:6px">
+                  <div class="btn-row">
+                    <button class="btn sm" data-ip-yaw="-5">−5°</button>
+                    <button class="btn sm" data-ip-yaw="5">＋5°</button>
+                    <button class="btn sm" id="ip-toward">朝车</button>
+                  </div>
+                  <div class="btn-row">
+                    <button class="btn sm ghost" id="ip-odom">用里程计朝向</button>
+                    <button class="btn sm ghost" id="ip-current">用当前位姿</button>
+                  </div>
+                  <label class="field"><span>微调步长</span>
+                    <select id="ip-step">
+                      <option value="1">1 格</option>
+                      <option value="2" selected>2 格</option>
+                      <option value="5">5 格</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+              <button class="btn primary block" id="ip-send" style="margin-top:10px">下发初始位姿</button>
+              <div class="hint" style="margin-top:6px" id="ip-hint">重定位只影响定位，不移动车辆。</div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 状态 ==================== -->
+      <div class="panel" data-panel="status">
+        <div class="stat-grid">
+          <section class="card"><div class="card-hd"><h2>完整遥测</h2></div><div class="kv" id="kv-telemetry"></div></section>
+          <section class="card"><div class="card-hd"><h2>底盘</h2></div><div class="kv" id="kv-chassis"></div></section>
+          <section class="card"><div class="card-hd"><h2>网络与系统</h2></div><div class="kv" id="kv-sys"></div></section>
+        </div>
+      </div>
+
+      <!-- ==================== 功能健康 ==================== -->
+      <div class="panel" data-panel="health">
+        <section class="card">
+          <div class="card-hd">
+            <h2>功能健康</h2>
+            <span class="pill" id="health-pill">—</span>
+            <span class="card-sub" id="health-hint"></span>
+          </div>
+          <div class="health-grid" id="health-grid"></div>
+          <div class="hint" style="margin-top:10px">
+            判据是「最后一条数据什么时候到的」，不是进程在不在。语音只在说话时有数据，
+            安静时显示「未启用/待命」属正常。
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== 模块与系统 ==================== -->
+      <div class="panel" data-panel="config">
+        <div class="stat-grid">
+          <section class="card">
+            <div class="card-hd"><h2>整机模块</h2></div>
+            <div class="mod-stats" id="mod-stats"></div>
+            <div class="check-grid">
+              <label class="check"><input type="checkbox" id="mod-camera">相机</label>
+              <label class="check"><input type="checkbox" id="mod-lidar">激光雷达</label>
+              <label class="check"><input type="checkbox" id="mod-vision">视觉</label>
+              <label class="check"><input type="checkbox" id="mod-nav">导航</label>
+            </div>
+            <div class="field-row two" style="margin-top:9px">
+              <label class="field"><span>上电模式</span>
+                <select id="mod-boot">
+                  <option value="idle">空闲</option>
+                  <option value="follow">跟随</option>
+                </select>
+              </label>
+              <label class="field"><span>跟随避障</span>
+                <select id="mod-follow">
+                  <option value="global">全局（Nav2 绕障）</option>
+                  <option value="local">局部（省 CPU）</option>
+                </select>
+              </label>
+            </div>
+            <div class="btn-row" style="margin-top:10px">
+              <button class="btn primary" id="mod-apply">应用并重启</button>
+              <button class="btn" id="mod-lowload">低负载遥控</button>
+            </div>
+            <div class="btn-row" style="margin-top:7px">
+              <button class="btn ok" id="stack-start">启动整机</button>
+              <button class="btn danger" id="stack-stop">停止整机</button>
+            </div>
+            <div class="hint" style="margin-top:8px">应用设置会重启整机栈（约 40~60s）。建图运行时不可改。</div>
+          </section>
+
+          <section class="card">
+            <div class="card-hd"><h2>各模式刚需</h2></div>
+            <div class="kv" style="gap:9px 12px">
+              <b>跟随</b><span>相机＋视觉＋雷达</span>
+              <b>目标点</b><span>导航＋雷达（需先建图定位）</span>
+              <b>人工接管</b><span>仅底盘</span>
+              <b>空闲</b><span>无</span>
+              <b>软急停</b><span>无</span>
+            </div>
+            <div class="hint" style="margin-top:9px">
+              跟随选「全局」会额外起 Nav2（CPU 重）；「局部」只靠深度+激光 P 控。
+              关闭雷达必须同时关闭导航。
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-hd"><h2>系统总览</h2>
+              <button class="btn sm ghost" id="sys-refresh">刷新</button>
+            </div>
+            <div class="kv" id="kv-system"></div>
+            <details class="fold">
+              <summary>节点 / 话题 / 服务清单</summary>
+              <pre id="sys-list"></pre>
+            </details>
+          </section>
+        </div>
+      </div>
+
+      <!-- ==================== 回执与事件 ==================== -->
+      <div class="panel" data-panel="log">
+        <div class="stat-grid">
+          <section class="card">
+            <div class="card-hd"><h2>回执 (ACK)</h2></div>
+            <pre id="log-acks"></pre>
+          </section>
+          <section class="card">
+            <div class="card-hd"><h2>事件 (Event)</h2></div>
+            <pre id="log-events"></pre>
+          </section>
+          <section class="card">
+            <div class="card-hd"><h2>任务状态</h2></div>
+            <pre id="log-task"></pre>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ 全屏地图 -->
+<div class="fullmap" id="fullmap">
+  <div class="fullmap-hd">
+    <h3>地图</h3>
+    <span class="map-pos" id="fullmap-pos">点地图查看坐标</span>
+    <button class="btn sm" id="fullmap-goal">设为导航目标</button>
+    <button class="btn sm" id="fullmap-ip">设为初始位姿</button>
+    <button class="btn sm ghost" id="fullmap-close">关闭</button>
+  </div>
+  <div class="fullmap-body">
+    <div class="map-scroll" id="fullmap-scroll" style="height:100%;aspect-ratio:auto;max-height:none;border:0;border-radius:0" data-fullmap-scroll>
+      <div class="map-zone" id="fullmap-zone" data-fullmap-wrap>
+        <img data-map-img alt="地图" draggable="false">
+        <canvas data-map-poi></canvas>
+        <canvas data-map-ip></canvas>
+        <canvas data-map-pick></canvas>
+        <canvas data-map-robot></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ 点位弹窗 -->
+<div class="modal" id="poi-modal">
+  <div class="modal-box">
+    <h3 id="poi-modal-title">新增点位</h3>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <label class="field"><span>名称</span><input id="poi-name" maxlength="32" placeholder="如：柜台"></label>
+      <label class="field"><span>语音别名（空格分隔）</span><input id="poi-alias" placeholder="如：前台 收银台"></label>
+      <div class="hint" id="poi-coord">—</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="poi-cancel">取消</button>
+      <button class="btn primary" id="poi-ok">保存</button>
+    </div>
+  </div>
+</div>
+
+<script src="/ui/assets/core.js"></script>
+<script src="/ui/assets/video.js"></script>
+<script src="/ui/assets/teleop.js"></script>
+<script src="/ui/assets/map.js"></script>
+<script src="/ui/assets/desktop.js"></script>
+</body>
+</html>

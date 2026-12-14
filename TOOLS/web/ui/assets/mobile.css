@@ -1,0 +1,438 @@
+/* ==========================================================================
+   mobile.css — 手机端单屏遥控
+   设计原则（来自实测经验）：
+     · 「驾驶」与「建图」两个页签互斥：视频是 MJPEG 持续推流（每帧几十 KB），
+       走 4G 时是流量/电量大头；地图一张 7～20KB，便宜得多。绝不同时拉。
+     · 驾驶页一屏不滚动：视频撑满剩余高度，方向盘贴在手边。
+     · 急停随手可及；解除必须长按 1 秒。
+   ========================================================================== */
+
+body.mobile {
+  display: flex;
+  flex-direction: column;
+  height: 100vh; height: 100dvh;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+/* ------------------------------------------------------------------ 顶栏 */
+.m-bar {
+  flex: 0 0 auto;
+  display: flex; align-items: center; gap: 8px;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(9, 13, 20, .94);
+  backdrop-filter: blur(12px);
+  z-index: 20;
+}
+.m-bar > .dot { width: 9px; height: 9px; }
+.m-bar > .title { font-size: 13.5px; font-weight: 700; letter-spacing: .01em; }
+.m-bar > .sp { flex: 1 1 auto; }
+.m-bar .pill { font-size: 10.5px; padding: 2px 8px; }
+.m-icon-btn {
+  width: 32px; height: 32px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 9px;
+  border: 1px solid var(--line-2);
+  background: var(--card-2);
+  color: var(--fg-2);
+  cursor: pointer;
+  font-size: 15px; line-height: 1;
+  flex: 0 0 auto;
+}
+.m-icon-btn:active { background: var(--card-3); }
+
+/* --------------------------------------------------------------- 页签 */
+.m-tabs {
+  flex: 0 0 auto;
+  display: flex; gap: 3px;
+  margin: 7px 12px 0;
+  padding: 3px;
+  border-radius: 10px;
+  background: #0b1119;
+  border: 1px solid var(--line);
+}
+.m-tabs > button {
+  flex: 1 1 0;
+  border: 0; background: transparent; color: var(--dim);
+  padding: 8px 6px; border-radius: 7px;
+  font-size: 13px; font-weight: 650;
+  cursor: pointer;
+  transition: background .14s, color .14s;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.m-tabs > button.on { background: var(--card-3); color: var(--fg); box-shadow: var(--shadow-sm); }
+.m-tabs > button > .badge-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--bad);
+}
+
+/* --------------------------------------------------------------- 内容区 */
+.m-main {
+  flex: 1 1 auto;
+  position: relative;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.m-page {
+  position: absolute; inset: 0;
+  display: none;
+  flex-direction: column;
+  padding: 8px 12px calc(8px + var(--safe-b));
+  gap: 8px;
+  min-height: 0;
+}
+.m-page.on { display: flex; }
+
+/* ----------------------------------------------------------- 驾驶页 */
+.m-video {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 100px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #04070c;
+  border: 1px solid var(--line);
+}
+.m-video > canvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  display: block;
+}
+.m-video > canvas[data-ring-canvas] { pointer-events: none; }
+.m-video > .ph {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px;
+  color: var(--faint); font-size: 12px;
+  background: repeating-linear-gradient(45deg, #080d14 0 10px, #0a1018 10px 20px);
+}
+.m-video > .ph[hidden] { display: none; }
+
+/* 视频左上角浮层：盲区文字 */
+.m-blind {
+  position: absolute; left: 8px; right: 8px; bottom: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(6, 10, 16, .82);
+  backdrop-filter: blur(6px);
+  font-size: 11px; color: var(--dim);
+  border: 1px solid rgba(255,255,255,.07);
+  pointer-events: none;
+}
+.m-blind > b { color: var(--fg-2); font-family: var(--mono); font-weight: 600; }
+.m-blind.warn   { border-color: rgba(245,184,61,.4); color: #f0cd8c; }
+.m-blind.warn > b   { color: var(--warn); }
+.m-blind.danger { border-color: rgba(251,109,109,.44); color: #f3a9a9; }
+.m-blind.danger > b { color: var(--bad); }
+
+/* 视频右上角：急停（小） */
+.m-estop-mini {
+  position: absolute; right: 8px; top: 8px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid #ff6b6b;
+  background: linear-gradient(180deg, #e04747, #b62727);
+  color: #fff; font-size: 12px; font-weight: 750;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(220,60,60,.4);
+}
+.m-estop-mini.armed {
+  border-color: #ffd166;
+  background: linear-gradient(180deg, #b62727, #7d1717);
+}
+
+/* 全屏按钮：手机横屏看画面时很需要，右上角急停下方 */
+.m-fs-btn {
+  position: absolute; right: 8px; top: 44px;
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: rgba(12, 18, 27, .82);
+  backdrop-filter: blur(8px);
+  color: var(--fg-2); font-size: 13px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.m-fs-btn:active { background: var(--card-3); }
+
+/* 控件行：速度档 + 状态 */
+.m-ctrl-row {
+  flex: 0 0 auto;
+  display: flex; align-items: center; gap: 8px;
+}
+.m-ctrl-row > .teleop-st {
+  flex: 1 1 auto;
+  font-family: var(--mono); font-size: 11px;
+  color: var(--faint);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.m-ctrl-row > .teleop-st > b { color: var(--fg-2); }
+
+/* 八方向 pad */
+.m-pad {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(44px, 1fr));
+  gap: 6px;
+  height: min(38vh, 220px);
+  min-height: 150px;
+}
+.m-pad > button {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 1px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: linear-gradient(180deg, #1a2534, #121a25);
+  color: var(--fg-2);
+  font-size: 19px; font-weight: 700;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background .09s, border-color .09s, transform .06s, box-shadow .09s;
+}
+.m-pad > button > i {
+  font-style: normal; font-size: 9px; font-weight: 500;
+  color: var(--faint); letter-spacing: .03em;
+}
+.m-pad > button.on {
+  background: linear-gradient(180deg, #2f6fd6, #2358ad);
+  border-color: #6ea3ff;
+  color: #fff;
+  transform: scale(.96);
+  box-shadow: 0 0 20px rgba(77,141,255,.42);
+}
+.m-pad > button.on > i { color: rgba(255,255,255,.66); }
+.m-pad > button[data-key=s] {
+  background: linear-gradient(180deg, #3a1b1b, #241010);
+  border-color: #6d3030; color: #ffb0b0;
+}
+.m-pad > button[data-key=s].on {
+  background: linear-gradient(180deg, #c22e2e, #8f1f1f);
+  border-color: #ff6b6b; color: #fff;
+}
+.m-pad > .empty { visibility: hidden; background: transparent; border: 0; }
+
+/* ----------------------------------------------------------- 建图页 */
+/* 手动建图遥控：建图中要一边看地图一边推车。不显示时 hidden 隐藏。 */
+.m-map-drive {
+  flex: 0 0 auto;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: rgba(12, 18, 27, .72);
+}
+.m-map-drive[hidden] { display: none; }
+.m-map-drive-hd {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11px; font-weight: 600; color: var(--fg-3);
+}
+.m-map-drive .m-pad {
+  height: min(26vh, 168px);
+  min-height: 120px;
+}
+.m-map-drive .m-pad > button { font-size: 16px; }
+.m-map {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 120px;
+  border-radius: 12px;
+  overflow: auto;
+  background: #060a10;
+  border: 1px solid var(--line);
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+.m-map > .zone {
+  position: relative;
+  width: 100%; height: 100%;
+  min-width: 100%; min-height: 100%;
+}
+.m-map > .zone > img, .m-map > .zone > canvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  display: block;
+}
+.m-map > .zone > img {
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: #060a10;
+}
+.m-map > .zone > canvas { pointer-events: none; }
+.m-map > .zone.map-down::after {
+  content: '地图不可用';
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--faint); font-size: 12px;
+  background: repeating-linear-gradient(135deg, #070b11 0 10px, #0a1018 10px 20px);
+}
+
+.m-map-stats {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.m-stat {
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #0b1119;
+  min-width: 0;
+}
+.m-stat > .k {
+  font-size: 9px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--faint);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.m-stat > .v {
+  font-family: var(--mono); font-size: 12.5px; font-weight: 650;
+  color: var(--fg-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.m-stat.ok   > .v { color: var(--ok); }
+.m-stat.warn > .v { color: var(--warn); }
+.m-stat.bad  > .v { color: var(--bad); }
+
+.m-map-actions {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.m-map-actions > .btn { padding: 11px 8px; font-size: 13px; }
+
+/* 地图浮动工具 */
+.m-map-tools {
+  position: absolute; right: 8px; top: 8px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.m-map-tools > button {
+  width: 34px; height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--line-2);
+  background: rgba(12, 18, 27, .9);
+  backdrop-filter: blur(8px);
+  color: var(--fg-2);
+  font-size: 14px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.m-map-tools > button:active { background: var(--card-3); }
+
+/* 选点浮出条：手机点地图后必须马上看到「点到了」+ 能一键设为目标，
+   否则手指点完什么都不变，完全无法判断是否命中。 */
+.m-pick-bar {
+  position: absolute; left: 8px; right: 56px; bottom: 8px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(79, 224, 140, .42);
+  background: rgba(10, 20, 16, .94);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+  animation: pick-in .16s ease-out;
+}
+.m-pick-bar[hidden] { display: none; }
+.m-pick-xy {
+  flex: 1 1 auto; min-width: 0;
+  font: 600 11px/1.2 ui-monospace, monospace;
+  color: #7df0ae;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.m-pick-bar .btn { flex: 0 0 auto; }
+@keyframes pick-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ------------------------------------------------------------- 抽屉 */
+.m-drawer {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+  border-radius: 18px 18px 0 0;
+  background: var(--card);
+  border: 1px solid var(--line-2);
+  border-bottom: 0;
+  box-shadow: 0 -10px 40px rgba(0,0,0,.6);
+  transform: translateY(102%);
+  transition: transform .24s cubic-bezier(.4, 0, .2, 1);
+  max-height: 86vh;
+  display: flex; flex-direction: column;
+}
+.m-drawer.on { transform: none; }
+.m-drawer-hd {
+  flex: 0 0 auto;
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px 8px;
+}
+.m-drawer-hd > .grip {
+  width: 34px; height: 4px; border-radius: 2px;
+  background: var(--line-2);
+  position: absolute; left: 50%; top: 6px; transform: translateX(-50%);
+}
+.m-drawer-hd > h3 { flex: 1; font-size: 14px; }
+.m-drawer-body {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto;
+  padding: 4px 16px calc(18px + var(--safe-b));
+  display: flex; flex-direction: column; gap: 14px;
+  -webkit-overflow-scrolling: touch;
+}
+.m-scrim {
+  position: fixed; inset: 0; z-index: 55;
+  background: rgba(3, 6, 10, .6);
+  backdrop-filter: blur(3px);
+  display: none;
+}
+.m-scrim.on { display: block; }
+
+.m-field { display: flex; flex-direction: column; gap: 5px; }
+.m-field > .lab { font-size: 11px; color: var(--dim); }
+.m-seg { display: flex; gap: 5px; }
+.m-seg > button {
+  flex: 1 1 0;
+  padding: 9px 6px;
+  border-radius: 9px;
+  border: 1px solid var(--line-2);
+  background: #0d131c;
+  color: var(--fg-2);
+  font-size: 12.5px; font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.m-seg > button.on { border-color: rgba(77,141,255,.6); background: rgba(77,141,255,.14); color: #cfe0ff; }
+
+/* ---------------------------------------------------------- 启动遮罩 */
+.m-boot {
+  position: fixed; inset: 0; z-index: 70;
+  display: none;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px; padding: 26px;
+  background: rgba(6, 10, 16, .93);
+  backdrop-filter: blur(8px);
+  text-align: center;
+}
+.m-boot.on { display: flex; }
+.m-boot > .ic { font-size: 40px; opacity: .8; }
+.m-boot > h3 { font-size: 16px; }
+.m-boot > p { font-size: 12.5px; color: var(--dim); line-height: 1.7; max-width: 320px; }
+.m-boot > .btn { min-width: 190px; }
+
+/* ------------------------------------------------------- 横向时更扁 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .m-pad { height: min(52vh, 190px); grid-template-rows: repeat(3, minmax(38px, 1fr)); }
+  .m-map-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .m-blind { font-size: 10px; padding: 4px 7px; }
+}
+
+/* 很窄的机器 */
+@media (max-width: 360px) {
+  .m-tabs > button { font-size: 12px; padding: 7px 4px; }
+  .m-map-actions > .btn { font-size: 12px; padding: 10px 6px; }
+  .m-main { padding-left: 8px; padding-right: 8px; }
+}

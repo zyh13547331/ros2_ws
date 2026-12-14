@@ -1,0 +1,28 @@
+{
+  "id": "/m",
+  "name": "Cerberus 遥控",
+  "short_name": "Cerberus",
+  "description": "单屏遥控：视频、方向键、急停、建图",
+  "start_url": "/m",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen"],
+  "orientation": "any",
+  "background_color": "#080b11",
+  "theme_color": "#080b11",
+  "categories": ["utilities", "productivity"],
+  "icons": [
+    {
+      "src": "/ui/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/ui/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

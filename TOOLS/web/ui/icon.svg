@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Cerberus">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16233a"/>
+      <stop offset="1" stop-color="#080b11"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="52%" r="50%">
+      <stop offset="0" stop-color="#4d8dff" stop-opacity=".30"/>
+      <stop offset="1" stop-color="#4d8dff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#bg)"/>
+  <rect width="192" height="192" rx="44" fill="url(#glow)"/>
+  <circle cx="96" cy="100" r="53" fill="none" stroke="#4d8dff" stroke-width="6" opacity=".92"/>
+  <path d="M121 76a27 27 0 1 0 0 48" fill="none" stroke="#e9eef7"
+        stroke-width="11" stroke-linecap="round"/>
+  <circle cx="146" cy="51" r="11" fill="#35d399"/>
+  <circle cx="146" cy="51" r="11" fill="none" stroke="#080b11" stroke-width="3"/>
+</svg>

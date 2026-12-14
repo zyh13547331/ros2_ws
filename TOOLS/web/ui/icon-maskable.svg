@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Cerberus">
+  <!-- maskable：所有内容压在安全圆内（半径 40%），四周留满底色 -->
+  <rect width="192" height="192" fill="#0a0e15"/>
+  <circle cx="96" cy="96" r="72" fill="#111a27"/>
+  <circle cx="96" cy="100" r="40" fill="none" stroke="#4d8dff" stroke-width="6"/>
+  <path d="M114 82a20 20 0 1 0 0 36" fill="none" stroke="#e9eef7"
+        stroke-width="9" stroke-linecap="round"/>
+  <circle cx="131" cy="63" r="8" fill="#35d399"/>
+</svg>
