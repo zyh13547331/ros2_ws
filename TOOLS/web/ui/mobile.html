@@ -60,15 +60,17 @@
       <span class="teleop-st" id="tele-st">就绪 · <b>0.18</b> m/s</span>
     </div>
 
+    <!-- 3×3 九宫格 = 8 个方向 + 中心空。旧版就是八方向，
+         用户明确说过「摇杆不灵敏，还是八个方向好一点」，不能减成 6 向。 -->
     <div class="m-pad" id="m-pad">
-      <button class="empty"></button>
+      <button data-dir="fl" style="font-size:14px">↖<i>左前</i></button>
       <button data-dir="f">▲<i>前进</i></button>
-      <button class="empty"></button>
+      <button data-dir="fr" style="font-size:14px">↗<i>右前</i></button>
       <button data-dir="l">◀<i>左转</i></button>
-      <button data-dir="b" style="background:linear-gradient(180deg,#2a1414,#1b0d0d);border-color:#5d2727;color:#e59a9a">▼<i>后退</i></button>
-      <button data-dir="r">▶<i>右转</i></button>
       <button class="empty"></button>
+      <button data-dir="r">▶<i>右转</i></button>
       <button data-dir="bl" style="font-size:14px">↙<i>左后</i></button>
+      <button data-dir="b" style="background:linear-gradient(180deg,#2a1414,#1b0d0d);border-color:#5d2727;color:#e59a9a">▼<i>后退</i></button>
       <button data-dir="br" style="font-size:14px">↘<i>右后</i></button>
     </div>
   </div>
@@ -118,15 +120,15 @@
         <button class="btn danger sm" id="m-map-estop">急停</button>
       </div>
       <div class="m-pad" id="m-map-pad">
-        <button class="empty"></button>
+        <button data-dir="fl" style="font-size:14px">↖<i>左前</i></button>
         <button data-dir="f">▲<i>前进</i></button>
-        <button class="empty"></button>
+        <button data-dir="fr" style="font-size:14px">↗<i>右前</i></button>
         <button data-dir="l">◀<i>左转</i></button>
-        <button data-dir="b">▼<i>后退</i></button>
-        <button data-dir="r">▶<i>右转</i></button>
         <button class="empty"></button>
-        <button data-dir="bl">↙<i>左后</i></button>
-        <button data-dir="br">↘<i>右后</i></button>
+        <button data-dir="r">▶<i>右转</i></button>
+        <button data-dir="bl" style="font-size:14px">↙<i>左后</i></button>
+        <button data-dir="b">▼<i>后退</i></button>
+        <button data-dir="br" style="font-size:14px">↘<i>右后</i></button>
       </div>
     </div>
   </div>

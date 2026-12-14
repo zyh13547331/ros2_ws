@@ -94,6 +94,18 @@ python3 TOOLS/check/metrics.py 'runs/corridor_narrow*' --csv runs/metrics.csv
 
 ## 网页控制台
 
+目录构成（2026-12-14 清理后，旧演示链路脚本已删除）：
+
+| 文件/目录 | 用途 |
+|---|---|
+| `panel.py` | 面板后端：静态托管 + MQTT 桥 + `/probe/*` 反代 |
+| `ui/` | 静态前端（`index.html` / `mobile.html` / `assets/*` / `sw.js`） |
+| `dial_4g_qmi.sh` | 4G 拨号（EC20F） |
+| `reset_4g.sh` / `prefer_wifi.sh` / `test_4g_tailscale.sh` | 网络故障处理 |
+| `debug/` | 语音/音频/云端网关的临时调试脚本 |
+
+整机栈的启停 `TOOLS/stack/`，不要再用 `web/` 下的演示脚本。
+
 ```bash
 python3 TOOLS/web/panel.py --host 0.0.0.0 --port 8080 \
     --broker 100.103.205.8 --device cerberus_01
@@ -125,9 +137,13 @@ TOOLS/web/ui/
     mobile.js         手机页装配
 ```
 
-要改前端：直接改 `ui/` 下的文件，浏览器刷新即可（服务端所有静态资源带
-`Cache-Control: no-cache`）。旧的内嵌单文件版本备份在
-`_archive_panel_inline_ui.py.bak`。
+要改前端：直接改 `ui/` 下的文件，浏览器刷新即可。静态资源地址带
+`?v=<指纹>` 且发 `Cache-Control: immutable`，HTML 发 `no-cache`，所以
+改完不用清浏览器缓存。文件指纹由 `panel.py` 的 `stamp_html()` 计算，
+是 ui 目录所有文件的 mtime+size 哈希，**改任何前端文件都会自动变**。
+
+> 历史：早期 `panel.py` 内嵌了整页 HTML/CSS/JS（单文件 243KB）。现已拆分为
+> `panel.py`（纯后端）+ `ui/`（静态前端），内嵌版本与配套的 `.bak` 已删除。
 
 ### 桌面端 `/`
 

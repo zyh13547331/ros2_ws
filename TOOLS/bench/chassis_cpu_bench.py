@@ -12,7 +12,10 @@ import sys
 import threading
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# x5_protocol.py 只有一份，在仓库根目录（与 rdk_x5_comm.py 同目录）。
+# 本文件在 TOOLS/bench/ 下，往上两级才是根；TOOLS/ 下那个副本已删除。
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__)))))
 from x5_protocol import build_up  # noqa: E402
 
 WARMUP = 3.0

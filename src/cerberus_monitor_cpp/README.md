@@ -141,8 +141,8 @@ ros2 launch cerberus_monitor_cpp monitor.launch.py with_bridge:=true
   仍在执行的旧导航。
 - `task.resume` 是重发上次目标，不是断点续跑（Nav2 无此语义）。
 - 室外经纬度导航未实现；`nav.goto_outdoor` 会返回 `UNSUPPORTED`。
-- `media.*` 命令不承载视频。网页视频使用独立 MJPEG/ROS 视频服务，见
-  `TOOLS/web/cam_server.py` 与 `TOOLS/web/start_cam_from_ros.sh`。
+- `media.*` 命令不承载视频。网页视频由 C++ `mjpeg_relay`（`cerberus_video_cpp`）
+  提供，面板经同源 `/cam` 反代读取，见 `TOOLS/web/panel.py` 的 `_proxy_video`。
 - `TOOLS/web/panel.py` 默认只监听 `127.0.0.1`，没有身份认证；若改为监听局域网，
   应限制在可信网络或 VPN，不要直接暴露到公网。
 

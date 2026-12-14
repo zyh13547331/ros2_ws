@@ -488,7 +488,7 @@ ros2 run nav2_map_server map_saver_cli \
 以及「系统总览」列出全部节点/话题/服务与传感器频率。
 
 它依赖一个只在车上跑的本机探针 `cerberus_probe_cpp` 的 `ros_probe_cpp`（监听 127.0.0.1:8095，
-由 `cerberus-probe.service` 开机自启；联调脚本 `demo_web.sh` 也会拉起）。浏览器
+由 `cerberus-probe.service` 开机自启）。浏览器
 只访问 panel，panel 经 `/probe/*` 反代到探针，所以探针不暴露到局域网。**建图与
 整机栈互斥**：点"开始建图"会先 `systemctl stop cerberus-stack` 释放雷达与 TF，
 点"停止建图"后自动恢复整机栈（可在卡片上取消勾选"建图后恢复整机栈"）。
@@ -500,8 +500,8 @@ ros2 run nav2_map_server map_saver_cli \
 > 要跟随请手动切模式。
 
 ```bash
-# 一键起 web 栈（含探针），浏览器开 http://<车IP>:8080
-bash TOOLS/web/demo_web.sh
+# 起整机栈（含探针启动依赖），浏览器开 http://<车IP>:8080
+bash TOOLS/stack/start_stack.sh
 ```
 
 网页「开始建图」等价于在车上执行（`use_task` 打开时遥控才会落到车）：
