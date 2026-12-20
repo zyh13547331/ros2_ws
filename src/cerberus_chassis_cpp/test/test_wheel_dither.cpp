@@ -31,7 +31,7 @@ double avg_left(double wz, bool dither, int N = 1000)
 {
   auto node = std::make_shared<rclcpp::Node>("dither_test");
   cerberus_chassis_cpp::VelocityIntent vi(
-    node.get(), 211.0, 500, 1.0, 0.3, 110.0, 20.0, dither);
+    node.get(), 324.0, 500, 1.0, 0.3, 110.0, 20.0, dither);
   geometry_msgs::msg::Twist msg;
   msg.angular.z = wz;
   vi.update_from_twist(msg);
@@ -49,15 +49,15 @@ int main(int argc, char ** argv)
   rclcpp::init(argc, argv);
   std::printf("=== 关抖振（旧行为）：死区内一律 110 ===\n");
   {
-    double a = avg_left(0.3, false);   // 0.3*105.5 = 31.7 mm/s
+    double a = avg_left(0.3, false);   // 0.3*162 = 48.6 mm/s
     check("w=0.3 -> 左轮恒 -110（塌缩）", std::abs(a + 110.0) < 0.5, a, -110);
   }
   std::printf("=== 开抖振：平均应接近原始指令 ===\n");
   {
     struct Case {double wz, want;} cs[] = {
-      {0.3, 0.3 * 105.5},
-      {0.6, 0.6 * 105.5},
-      {0.9, 0.9 * 105.5},
+      {0.2, 0.2 * 162.0},
+      {0.4, 0.4 * 162.0},
+      {0.6, 0.6 * 162.0},
     };
     for (auto & c : cs) {
       double a = std::abs(avg_left(c.wz, true));
@@ -70,12 +70,12 @@ int main(int argc, char ** argv)
   }
   std::printf("=== 边界：>= 死区原样透传 ===\n");
   {
-    double a = std::abs(avg_left(1.2, true));   // 1.2*105.5 = 126 > 110
-    check("w=1.2 -> 126 透传", std::abs(a - 126.0) < 1.0, a, 126);
+    double a = std::abs(avg_left(1.2, true));   // 1.2*162 = 194.4 > 110
+    check("w=1.2 -> 194.4 透传", std::abs(a - 194.4) < 1.0, a, 194.4);
   }
   std::printf("=== 边界：floor 以下归零 ===\n");
   {
-    double a = std::abs(avg_left(0.1, true));   // 10.5 < floor 20
+    double a = std::abs(avg_left(0.1, true));   // 16.2 < floor 20
     check("w=0.1 (10.5 < floor) 恒 0", a < 0.01, a, 0);
   }
 

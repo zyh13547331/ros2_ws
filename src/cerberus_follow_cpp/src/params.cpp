@@ -60,7 +60,7 @@ FollowParams load_params(rclcpp::Node & n)
   // ---- 几何标定 ----
   p.follow_distance = d(n, "follow_distance", 1.00);
   p.distance_deadband = d(n, "distance_deadband", 0.05);
-  p.camera_height = d(n, "camera_height", 0.135);
+  p.camera_height = d(n, "camera_height", 0.140);
   p.distance_scale = d(n, "distance_scale", 1.0);
   p.bearing_offset = d(n, "bearing_offset", 0.0);
   p.min_distance = d(n, "min_distance", 0.50);
@@ -128,12 +128,12 @@ FollowParams load_params(rclcpp::Node & n)
   p.search_angular = d(n, "search_angular", 0.35);
   p.search_duration = d(n, "search_duration", 20.0);
   p.search_direction = (d(n, "search_direction", 1.0) >= 0.0) ? 1.0 : -1.0;
-  p.search_clearance = d(n, "search_clearance", 0.25);
+  p.search_clearance = d(n, "search_clearance", 0.32);
   p.search_follow_bearing = b(n, "search_follow_bearing", true);
   p.search_bearing_gain = d(n, "search_bearing_gain", 1.0);
 
   // ---- 轮速饱和 ----
-  p.track_mm = d(n, "track_mm", 211.0);
+  p.track_mm = d(n, "track_mm", 324.0);
   p.wheel_limit = d(n, "wheel_limit_mmps", 500.0);
 
   // ---- 加速度 ----
@@ -154,8 +154,9 @@ FollowParams load_params(rclcpp::Node & n)
   if (p.safety_near_margin < 0.0) {
     p.safety_near_margin = 0.0;
   }
-  p.safety_body_half_length = d(n, "safety_body_half_length", 0.1425);
-  p.safety_body_half_width = d(n, "safety_body_half_width", 0.075);
+  p.safety_body_half_length = d(n, "safety_body_half_length", 0.200);
+  p.safety_body_half_width = d(n, "safety_body_half_width", 0.105);
+  p.safety_lidar_x = d(n, "safety_lidar_x", 0.050);
 
   // ---- 丢失 ----
   p.lost_timeout = d(n, "lost_timeout", 2.0);

@@ -8,7 +8,7 @@ namespace cerberus_follow_cpp
 {
 struct ShapeConfig
 {
-  double track_mm = 211.0;
+  double track_mm = 324.0;
   double wheel_limit_mmps = 500.0;
   double max_accel = 0.5;
   double max_decel = 1.0;
@@ -34,7 +34,7 @@ public:
   // 底盘的差速解算是 vl = v - w*track/2, vr = v + w*track/2，
   // 然后【每一侧各自】夹到 ±CHASSIS_MAX_WHEEL_MMPS。固件是分侧独立限幅的，
   // 所以某一侧先饱和时另一侧照走 —— 结果是实际角速度低于指令值，
-  // 而调用方完全不知情。实测（track=211mm, 上限 500mm/s）：
+  // 而调用方完全不知情。旧车实测（track=211mm, 上限 500mm/s）；car_v3 track=324mm：
   //   指令 v=0.50 w=0.90 -> 轮速 405/595 -> 实际 w 被削
   //   指令 v=0.50 w=0.50 -> 轮速 447/553 -> 实际 w 被削
   // 0.50m/s 正是 follow 的 max_linear，也就是说只要车在满速前进，

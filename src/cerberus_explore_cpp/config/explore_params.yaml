@@ -23,7 +23,7 @@ explore_node:
     min_frontier_cells: 10      # 0.05 m 下约 0.5 m 长的一段边界，滤掉噪声小尖角
     min_goal_distance: 0.5      # 太近的边界没意义（原地转两下就探掉了）
     max_goal_distance: 8.0      # 太远的目标在履带里程计漂移下不划算
-    goal_clearance: 0.20        # 终点离障碍至少这么远（内切半径 0.138 + 余量）
+    goal_clearance: 0.28        # 终点离障碍至少这么远（car_v3 内切半径 0.202 + 余量）
     switch_hysteresis: 0.20     # 新目标要近 20% 以上才换，防两个等距边界来回摆头
 
     # 失败处理：门坎、玻璃、家具底下这些"到了也探不出来"的地方，

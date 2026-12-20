@@ -268,7 +268,7 @@ ros2 launch cerberus_chassis_cpp chassis_driver.launch.py
 
 ```bash
 ros2 launch cerberus_chassis_cpp chassis_driver.launch.py \
-  port:=/dev/ttyS1 baud:=115200 track_mm:=211 \
+  port:=/dev/ttyS1 baud:=115200 track_mm:=324 \
   cmd_timeout:=0.5 publish_tf:=false \
   cmd_vel_topic:=cmd_vel
 ```
@@ -847,7 +847,7 @@ ros2 param get /follow_person follow_distance
 
 雷达判障有两道过滤，避免车载附件把车锁死：
 
-- `safety_body_half_length` / `safety_body_half_width`（默认 0.1425 / 0.075，
+- `safety_body_half_length` / `safety_body_half_width`（默认 0.200 / 0.105，
   取自 URDF 的 `body_length/2`、`body_width/2）：激光读数落在车体轮廓内时
   只可能是车载附件（相机排线就悬在雷达上方），一律丢弃。设 0 关闭。
 - `safety_min_points`（默认 3）/ `safety_near_margin`（默认 0.10 米）：
@@ -877,7 +877,10 @@ source install/setup.bash
 ### 底盘链路端到端检查
 
 底盘链路已于 2026-11-19 实测标定完成（编码器极性修正、轮径 54 mm、
-odom 误差 <3%）。日常检查直接用 `/diagnostics`、`/cmd_vel` 与 `/odom`：
+odom 误差 <3%）。**换 car_v3 后必须重标**：驱动齿盘分度圆 R=50.23 mm
+（直径 100.46 mm，不是外径 92.46 mm），`track_mm=324`；若固件仍按旧轮径 54 mm
+换算，里程计速度会偏小约 46%，指令实速会放大约 1.86 倍。日常检查直接用
+`/diagnostics`、`/cmd_vel` 与 `/odom`：
 
 ```bash
 # 前进时 speed_left/right 应为正且接近 target_*_mmps
@@ -912,7 +915,7 @@ ros2 launch cerberus_vision_cpp vision.launch.py
 | `depth_semantic.launch.py` | `start_camera` / `start_vision` / `start_projection` | `true` | 分别启动相机、检测、投影 |
 | 同上 | `color_fps` / `depth_fps` | `30` / `30` | 相机帧率；只支持 640x480@30 |
 | 同上 | `publish_mount_tf` | `true` | 独立启动时补相机静态 TF；bringup 下设 `false` |
-| 同上 | `camera_x/y/z` | `0.1305/0.0/0.135` | 相机安装平移，米（y=0 为左右中线） |
+| 同上 | `camera_x/y/z` | `0.176/0.0/0.140` | 相机安装平移，米（y=0 为左右中线） |
 | 同上 | `camera_roll/pitch/yaw` | `0/0/0` | 相机安装旋转，弧度 |
 | `vision.launch.py` | `model_path` | 包内 `yolov5s.om` | 模型文件路径 |
 | 同上 | `params_file` | 包内参数 YAML | 视觉参数文件 |

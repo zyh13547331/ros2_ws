@@ -65,8 +65,8 @@ public:
     // 读数超过这么久没更新就当失效，不再把它画进地图。
     // 底盘 10Hz 发布，0.5s 足够宽松又能挡住"停车后残留旧值"。
     stale_timeout_ = declare_parameter<double>("stale_timeout", 0.5);
-    // 高度带：超声波装在 8.5cm，但 car 有起伏，取一个小范围把它抬到
-    // costmap 能接受的高度。z 用固定值而不是测量值 ——
+    // 高度带：car_v3 前探头 7.3cm、两侧探头 15.6cm，统一用一个 costmap
+    // 能接受的固定 z（point_z）而不是测量值 ——
     // 超声波只知道"那个方向有东西"，不知道东西多高。
     point_z_ = declare_parameter<double>("point_z", 0.12);
     // 超过这个距离就不标（超声波 4m 量程太远，把整个房间都画成障碍没意义）

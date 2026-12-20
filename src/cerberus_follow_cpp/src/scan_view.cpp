@@ -89,9 +89,10 @@ namespace
 {
 // 点 (x, y) 是否落在车体矩形轮廓内（各边再放宽 slack，抵消贴边抖动）。
 inline bool inside_body(
-  double x, double y, double half_length, double half_width, double slack)
+  double x, double y, double center_x, double half_length, double half_width,
+  double slack)
 {
-  return std::fabs(x) <= half_length + slack &&
+  return std::fabs(x - center_x) <= half_length + slack &&
          std::fabs(y) <= half_width + slack;
 }
 }  // namespace
@@ -142,6 +143,7 @@ bool ScanView::nearest_in_window_filtered(
     if (self_filter &&
       inside_body(
         r * static_cast<double>(cos_[k]), r * static_cast<double>(sin_[k]),
+        -filter.lidar_x,
         filter.body_half_length, filter.body_half_width, body_slack))
     {
       // 车体内部：车载附件（排线、支架），不参与判障

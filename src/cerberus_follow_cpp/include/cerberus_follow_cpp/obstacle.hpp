@@ -15,7 +15,7 @@ namespace cerberus_follow_cpp
 {
 struct ObstacleConfig
 {
-  double camera_height = 0.135;
+  double camera_height = 0.140;
   double depth_min = 0.60;
   double depth_max = 6.0;
   double depth_units = 0.001;

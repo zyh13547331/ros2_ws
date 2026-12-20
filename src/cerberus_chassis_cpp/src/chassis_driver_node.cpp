@@ -99,9 +99,9 @@ public:
     // GND 共地。3.3V TTL，不要直连 5V。接成 TX->TX / RX->RX 会完全静默。
     port_ = declare_parameter<std::string>("port", "/dev/cerberus_chassis");
     baud_ = declare_parameter<int>("baud", 115200);
-    // track_mm 在 params.yaml / Python 版里都是整数（211），这里必须按 int64 声明，
+    // track_mm 在 params.yaml / Python 版里都是整数（car_v3 为 324），这里必须按 int64 声明，
     // 否则 ros__parameters 里的整数值无法赋给 double 参数直接报类型错误。
-    const double track_mm = static_cast<double>(declare_parameter<int64_t>("track_mm", 211));
+    const double track_mm = static_cast<double>(declare_parameter<int64_t>("track_mm", 324));
     // cmd_vel 看门狗超时(s)，0=关闭。判定与恢复见 velocity_intent.py
     const double cmd_timeout = declare_parameter<double>("cmd_timeout", 0.5);
     lidar_watchdog_enabled_ =
@@ -127,8 +127,8 @@ public:
     // 从而在不改固件的前提下提高可执行车速/转速的分辨率。
     //
     // 为什么需要：不开抖振时 0~110mm/s 全部塔缩成 110，于是
-    //   最小纯转角速度 = 110/(track/2) = 1.0427 rad/s，
-    //   6Hz 下每一步就是 10°。而 min_vel_x=0（不能倒车），
+    //   最小纯转角速度 = 110/(track/2)；car_v3 track=324 时为 0.679 rad/s
+    //   （旧车 track=211 时为 1.0427 rad/s），6Hz 下每步约 6.5°。而 min_vel_x=0（不能倒车），
     //   所以目标在侧方/后方时车只能「边走边转画大弧」——
     //   实测侧向目标实际路程是直线的 9.8 倍、横向偏离 1.99m。
     // 开了之后下行 50Hz 约 4 帧凑一个脉冲，等效分辨率提升 4 倍，

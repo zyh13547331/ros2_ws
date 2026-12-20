@@ -19,7 +19,7 @@ struct ExploreParams
   int min_frontier_cells = 10;      // 格数（分辨率无关）
   double min_goal_distance = 0.5;   // m
   double max_goal_distance = 8.0;   // m
-  double goal_clearance = 0.20;     // m，终点离障碍的最小距离（内切半径 0.138 的余量）
+  double goal_clearance = 0.28;     // m，终点离障碍的最小距离（car_v3 内切半径 0.202 的余量）
   double switch_hysteresis = 0.20;  // 新目标要比当前近 20% 才换，防来回摆头
 };
 

@@ -1,37 +1,44 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="cerberus">
 
-    <!-- ===== 履带车外形尺寸（单位 m，按实物实测值调整）=====
-         整车：长 285、宽 240（含履带）、高 125；两条履带外挂在车体两侧 -->
-    <xacro:property name="body_length"      value="0.285"/>  <!-- 整车长，履带同长 -->
-    <xacro:property name="body_width"       value="0.150"/>  <!-- 车模底部（底座）宽 -->
-    <xacro:property name="body_base_height" value="0.045"/>  <!-- 车身底座高 -->
-    <xacro:property name="vehicle_height"   value="0.125"/>  <!-- 整车高 -->
-    <!-- 底座之上的上层车身高 = 整车高 - 底座高 = 0.08 -->
-    <xacro:property name="body_upper_height" value="${vehicle_height - body_base_height}"/>
+    <!-- ===== car_v3 履带车外形尺寸（单位 m，来源：建模描述.md v3.24 / car_v3.urdf）=====
+         坐标：x 前、y 左、z 上；原点 = 车体长宽中心在地面上的投影
+         车体 400 x 210 x 125，Z 42~167；顶盖厚 5，上表面 Z=172
+         履带宽 60，Y 132~192（中心 162），全宽 384；履带环 X 7~390，Z 0~132 -->
+    <xacro:property name="body_length"      value="0.400"/>
+    <xacro:property name="body_width"       value="0.210"/>
+    <xacro:property name="body_height"      value="0.125"/>
+    <xacro:property name="ground_clearance" value="0.042"/>
+    <xacro:property name="body_center_z"    value="${ground_clearance + body_height/2}"/>
+    <xacro:property name="top_cover_thickness" value="0.005"/>
+    <xacro:property name="top_cover_z"      value="${ground_clearance + body_height + top_cover_thickness/2}"/>
+    <xacro:property name="vehicle_height"   value="0.172"/>  <!-- 含顶盖上表面 -->
 
-    <!-- 履带：单条宽 45、高 80，与整车等长；两履带中心距 211
-         （与 cerberus_chassis 的 track_mm 一致，改这里必须同步改那里） -->
-    <xacro:property name="track_length"     value="0.285"/>
-    <xacro:property name="track_width"      value="0.045"/>
-    <xacro:property name="track_height"     value="0.080"/>
-    <xacro:property name="track_separation" value="0.211"/>
-    <!-- 含履带总宽 = 中心距 + 单条带宽 = 0.256 -->
+    <!-- 履带：单条宽 60、高 132.2、长 391.2；左右履带中心距 324mm
+         （与 cerberus_chassis_cpp 的 track_mm=324 一致，改这里必须同步改那里） -->
+    <xacro:property name="track_length"     value="0.3912"/>
+    <xacro:property name="track_width"      value="0.060"/>
+    <xacro:property name="track_height"     value="0.1322"/>
+    <xacro:property name="track_x"          value="-0.0014"/>
+    <xacro:property name="track_z"          value="0.0661"/>
+    <xacro:property name="track_separation" value="0.324"/>
+    <!-- 含履带总宽 = 中心距 + 单条带宽 = 0.384 -->
     <xacro:property name="overall_width"    value="${track_separation + track_width}"/>
 
-    <!-- 传感器安装位置 -->
-    <xacro:property name="lidar_height" value="0.190"/>  <!-- 雷达离地高 -->
-    <xacro:property name="imu_height"   value="0.095"/>  <!-- IMU 离地高 -->
-    <xacro:property name="mast_radius"  value="0.012"/>  <!-- 雷达立杆半径 -->
-    <!-- GPS：距车头 140、距左侧履带外沿 75（+y 为左） -->
-    <xacro:property name="gps_x" value="${round(body_length/2 - 0.140, 4)}"/>
-    <xacro:property name="gps_y" value="${round(overall_width/2 - 0.075, 4)}"/>
-
-    <!-- 超声波探头外形与安装位置 -->
-    <xacro:property name="us_size_x" value="0.045"/>
-    <xacro:property name="us_size_y" value="0.020"/>
-    <xacro:property name="us_size_z" value="0.015"/>
-    <xacro:property name="us_y"      value="0.050"/>  <!-- 左右探头距中线的距离 -->
+    <!-- 传感器安装位置（来自建模描述.md，单位 m） -->
+    <xacro:property name="lidar_x"      value="0.050"/>
+    <xacro:property name="lidar_z"      value="0.2227"/>   <!-- 雷达中心离地高 -->
+    <xacro:property name="lidar_size_x" value="0.0655"/>
+    <xacro:property name="lidar_size_y" value="0.0655"/>
+    <xacro:property name="lidar_size_z" value="0.0413"/>
+    <xacro:property name="mast_radius"  value="0.012"/>    <!-- 雷达立柱半径 -->
+    <!-- 建模描述未单独列 IMU/GPS：IMU 暂按 GD32 板位置，GPS 暂放顶盖中心，按实车可再调 -->
+    <xacro:property name="imu_x"  value="-0.140"/>
+    <xacro:property name="imu_y"  value="0.0375"/>
+    <xacro:property name="imu_z"  value="0.115"/>
+    <xacro:property name="gps_x"  value="0.0"/>
+    <xacro:property name="gps_y"  value="0.0"/>
+    <xacro:property name="gps_z"  value="${vehicle_height}"/>
 
     <!-- 视觉材质 -->
     <material name="white"><color rgba="1 1 1 1"/></material>
@@ -63,54 +70,61 @@
     <!-- base_footprint：车体在地面的投影，整棵 TF 树的根 -->
     <link name="base_footprint"/>
 
-    <!-- base_link：车身底座（底层车体，宽 15cm、高 4.5cm，底面贴地） -->
+    <!-- base_link：车身 400 x 210 x 125（Z 42~167），原点在地面 -->
     <link name="base_link">
         <visual>
-            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <origin xyz="0 0 ${round(body_center_z, 4)}" rpy="0 0 0"/>
             <geometry>
-                <box size="${body_length} ${body_width} ${body_base_height}"/>
+                <box size="${body_length} ${body_width} ${body_height}"/>
             </geometry>
             <material name="white"/>
         </visual>
-        <collision>
-            <origin xyz="0 0 0" rpy="0 0 0"/>
+        <visual>
+            <!-- 顶盖：厚 5mm，上表面 Z=172mm -->
+            <origin xyz="0 0 ${round(top_cover_z, 4)}" rpy="0 0 0"/>
             <geometry>
-                <box size="${body_length} ${body_width} ${body_base_height}"/>
+                <box size="${body_length} ${body_width} ${top_cover_thickness}"/>
+            </geometry>
+            <material name="black"/>
+        </visual>
+        <collision>
+            <origin xyz="0 0 ${round(body_center_z, 4)}" rpy="0 0 0"/>
+            <geometry>
+                <box size="${body_length} ${body_width} ${body_height}"/>
             </geometry>
         </collision>
-        <xacro:box_inertia m="1.2" w="${body_width}" h="${body_base_height}" d="${body_length}"/>
+        <xacro:box_inertia m="2.60" w="${body_width}" h="${body_height}" d="${body_length}"/>
     </link>
 
     <joint name="base_joint" type="fixed">
-        <!-- 底座底面贴地：车体系从地面向上堆叠 -->
-        <origin xyz="0 0 ${body_base_height/2}" rpy="0 0 0"/>
+        <!-- car_v3 的 base_link 原点就在地面投影，不加 z 偏移 -->
+        <origin xyz="0 0 0" rpy="0 0 0"/>
         <parent link="base_footprint"/>
         <child link="base_link"/>
     </joint>
 
-    <!-- 履带：左右两条，挂在车身底座两侧的外侧；与整车等长，底面贴地 -->
+    <!-- 履带：左右各一条，宽 60、高 132.2、长 391.2；中心距 324mm -->
     <xacro:macro name="track" params="prefix yj">
         <link name="${prefix}_track_link">
             <visual>
-                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <origin xyz="${track_x} 0 ${track_z}" rpy="0 0 0"/>
                 <geometry>
                     <box size="${track_length} ${track_width} ${track_height}"/>
                 </geometry>
                 <material name="black"/>
             </visual>
             <collision>
-                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <origin xyz="${track_x} 0 ${track_z}" rpy="0 0 0"/>
                 <geometry>
                     <box size="${track_length} ${track_width} ${track_height}"/>
                 </geometry>
             </collision>
-            <xacro:box_inertia m="0.55" w="${track_width}" h="${track_height}" d="${track_length}"/>
+            <xacro:box_inertia m="0.45" w="${track_width}" h="${track_height}" d="${track_length}"/>
         </link>
 
-        <!-- 固定关节：履带整体不绕轴旋转，只表达几何与 TF 链 -->
+        <!-- 实车不上报轮/履带关节状态，这里用 fixed 只表达几何；仿真需要再改 continuous -->
         <joint name="${prefix}_track_joint" type="fixed">
-            <!-- y = ±中心距/2（+y 为左）；z 使履带底面正好贴地 -->
-            <origin xyz="0 ${yj} ${track_height/2 - body_base_height/2}" rpy="0 0 0"/>
+            <origin xyz="0 ${yj} 0" rpy="0 0 0"/>
             <parent link="base_link"/>
             <child link="${prefix}_track_link"/>
         </joint>
@@ -119,150 +133,159 @@
     <xacro:track prefix="left"  yj="${track_separation/2}"/>
     <xacro:track prefix="right" yj="${-track_separation/2}"/>
 
-    <!-- 上层车身：底座顶面(4.5cm) 到整车顶面(12.5cm)，传感器都挂在它上面 -->
-    <link name="body_upper_link">
-        <visual>
-            <origin xyz="0 0 0" rpy="0 0 0"/>
-            <geometry>
-                <box size="${body_length} ${body_width} ${body_upper_height}"/>
-            </geometry>
-            <material name="white"/>
-        </visual>
-        <collision>
-            <origin xyz="0 0 0" rpy="0 0 0"/>
-            <geometry>
-                <box size="${body_length} ${body_width} ${body_upper_height}"/>
-            </geometry>
-        </collision>
-        <xacro:box_inertia m="0.8" w="${body_width}" h="${body_upper_height}" d="${body_length}"/>
-    </link>
+    <!-- 轮系（每侧 5 个；位置/半径来自 car_v3.urdf；实车无 joint_state，固定为几何） -->
+    <xacro:macro name="wheel" params="prefix suffix x yj z r width mass">
+        <link name="${prefix}_${suffix}">
+            <visual>
+                <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+                <geometry>
+                    <cylinder radius="${r}" length="${width}"/>
+                </geometry>
+                <material name="yellow"/>
+            </visual>
+            <collision>
+                <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+                <geometry>
+                    <cylinder radius="${r}" length="${width}"/>
+                </geometry>
+            </collision>
+            <xacro:cylinder_inertia m="${mass}" r="${r}" h="${width}"/>
+        </link>
+        <joint name="${prefix}_${suffix}_joint" type="fixed">
+            <origin xyz="${x} ${yj} ${z}" rpy="0 0 0"/>
+            <parent link="base_link"/>
+            <child link="${prefix}_${suffix}"/>
+        </joint>
+    </xacro:macro>
 
-    <joint name="body_upper_joint" type="fixed">
-        <!-- z = 底座半高 + 上层车身半高 -->
-        <origin xyz="0 0 ${body_base_height/2 + body_upper_height/2}" rpy="0 0 0"/>
-        <parent link="base_link"/>
-        <child link="body_upper_link"/>
-    </joint>
+    <xacro:wheel prefix="left" suffix="idler"    x="-0.145" yj="${track_separation/2}"  z="0.078" r="0.0440" width="0.060" mass="0.060"/>
+    <xacro:wheel prefix="left" suffix="road1"    x="-0.075" yj="${track_separation/2}"  z="0.038" r="0.0300" width="0.060" mass="0.060"/>
+    <xacro:wheel prefix="left" suffix="road2"    x="-0.010" yj="${track_separation/2}"  z="0.038" r="0.0300" width="0.060" mass="0.060"/>
+    <xacro:wheel prefix="left" suffix="road3"    x="0.060"  yj="${track_separation/2}"  z="0.038" r="0.0300" width="0.060" mass="0.060"/>
+    <xacro:wheel prefix="left" suffix="sprocket" x="0.140"  yj="${track_separation/2}"  z="0.078" r="0.0462" width="0.045" mass="0.100"/>
+    <xacro:wheel prefix="right" suffix="idler"    x="-0.145" yj="${-track_separation/2}" z="0.078" r="0.0440" width="0.060" mass="0.060"/>
+    <xacro:wheel prefix="right" suffix="road1"    x="-0.075" yj="${-track_separation/2}" z="0.038" r="0.0300" width="0.060" mass="0.060"/>
+    <xacro:wheel prefix="right" suffix="road2"    x="-0.010" yj="${-track_separation/2}" z="0.038" r="0.0300" width="0.060" mass="0.060"/>
+    <xacro:wheel prefix="right" suffix="road3"    x="0.060"  yj="${-track_separation/2}" z="0.038" r="0.0300" width="0.060" mass="0.060"/>
+    <xacro:wheel prefix="right" suffix="sprocket" x="0.140"  yj="${-track_separation/2}" z="0.078" r="0.0462" width="0.045" mass="0.100"/>
 
-    <!-- 超声波：左前 -->
-    <link name="ultrasonic_left_link">
-        <visual>
-            <origin xyz="0 0 0" rpy="0 0 0"/>
-            <geometry>
-                <box size="${us_size_x} ${us_size_y} ${us_size_z}"/>
-            </geometry>
-            <material name="green"/>
-        </visual>
-        <inertial>
-            <mass value="0.01"/>
-            <inertia ixx="1e-6" ixy="0" ixz="0"
-                     iyy="1e-6" iyz="0" izz="1e-6"/>
-        </inertial>
-    </link>
+    <!-- 电子模块（fixed，位置来自 建模描述.md / car_v3.urdf） -->
+    <xacro:macro name="module" params="name x y z sx sy sz mass material">
+        <link name="${name}">
+            <visual>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <geometry><box size="${sx} ${sy} ${sz}"/></geometry>
+                <material name="${material}"/>
+            </visual>
+            <collision>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <geometry><box size="${sx} ${sy} ${sz}"/></geometry>
+            </collision>
+            <xacro:box_inertia m="${mass}" w="${sy}" h="${sz}" d="${sx}"/>
+        </link>
+        <joint name="${name}_joint" type="fixed">
+            <origin xyz="${x} ${y} ${z}" rpy="0 0 0"/>
+            <parent link="base_link"/>
+            <child link="${name}"/>
+        </joint>
+    </xacro:macro>
 
-    <joint name="ultrasonic_left_joint" type="fixed">
-        <!-- 上层车身前脸偏左，探头朝左前 45° -->
-        <origin xyz="${body_length/2 + 0.01} ${us_y} 0" rpy="0 0 0.785398"/>
-        <parent link="body_upper_link"/>
-        <child link="ultrasonic_left_link"/>
-    </joint>
+    <xacro:module name="rdk_x5"  x="0.0545" y="-0.072"  z="0.122"  sx="0.085" sy="0.056" sz="0.020" mass="0.100" material="blue"/>
+    <xacro:module name="gd32"    x="-0.140" y="0.0375"  z="0.115"  sx="0.070" sy="0.045" sz="0.008" mass="0.060" material="green"/>
+    <xacro:module name="power"   x="-0.055" y="-0.0575" z="0.1185" sx="0.070" sy="0.055" sz="0.015" mass="0.100" material="yellow"/>
+    <xacro:module name="battery" x="-0.1055" y="0.0"    z="0.072"  sx="0.165" sy="0.070" sz="0.050" mass="0.700" material="red"/>
 
-    <!-- 超声波：正前 -->
-    <link name="ultrasonic_center_link">
-        <visual>
-            <origin xyz="0 0 0" rpy="0 0 0"/>
-            <geometry>
-                <box size="${us_size_x} ${us_size_y} ${us_size_z}"/>
-            </geometry>
-            <material name="green"/>
-        </visual>
-        <inertial>
-            <mass value="0.01"/>
-            <inertia ixx="1e-6" ixy="0" ixz="0"
-                     iyy="1e-6" iyz="0" izz="1e-6"/>
-        </inertial>
-    </link>
+    <!-- 超声波：连接 link 的 x 轴就是探头朝向（ultrasonic_cloud_node 用 x 轴展开 FOV）
+         路线：center=正前（朝 +x）；left=左侧（朝 +y）；right=右侧（朝 -y） -->
+    <xacro:macro name="ultrasonic" params="side x y z sx sy sz yaw">
+        <link name="ultrasonic_${side}_link">
+            <visual>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <geometry>
+                    <box size="${sx} ${sy} ${sz}"/>
+                </geometry>
+                <material name="green"/>
+            </visual>
+            <collision>
+                <origin xyz="0 0 0" rpy="0 0 0"/>
+                <geometry>
+                    <box size="${sx} ${sy} ${sz}"/>
+                </geometry>
+            </collision>
+            <inertial>
+                <mass value="0.02"/>
+                <inertia ixx="1e-6" ixy="0" ixz="0"
+                         iyy="1e-6" iyz="0" izz="1e-6"/>
+            </inertial>
+        </link>
+        <joint name="ultrasonic_${side}_joint" type="fixed">
+            <origin xyz="${x} ${y} ${z}" rpy="0 0 ${yaw}"/>
+            <parent link="base_link"/>
+            <child link="ultrasonic_${side}_link"/>
+        </joint>
+    </xacro:macro>
 
-    <joint name="ultrasonic_center_joint" type="fixed">
-        <!-- 上层车身前脸正中，探头朝正前 -->
-        <origin xyz="${body_length/2 + 0.01} 0 0" rpy="0 0 0"/>
-        <parent link="body_upper_link"/>
-        <child link="ultrasonic_center_link"/>
-    </joint>
+    <!-- center 位于前脸 186/0/72.7（朝 +x）；left/right 位于两侧 123/±109/155.5（朝 ±y） -->
+    <xacro:ultrasonic side="center" x="0.186" y="0.0"    z="0.0727" sx="0.020" sy="0.045" sz="0.015" yaw="0.0"/>
+    <xacro:ultrasonic side="left"   x="0.123" y="0.109"  z="0.1555" sx="0.015" sy="0.046" sz="0.021" yaw="1.5707963"/>
+    <xacro:ultrasonic side="right"  x="0.123" y="-0.109" z="0.1555" sx="0.015" sy="0.046" sz="0.021" yaw="-1.5707963"/>
 
-    <!-- 超声波：右前 -->
-    <link name="ultrasonic_right_link">
-        <visual>
-            <origin xyz="0 0 0" rpy="0 0 0"/>
-            <geometry>
-                <box size="${us_size_x} ${us_size_y} ${us_size_z}"/>
-            </geometry>
-            <material name="green"/>
-        </visual>
-        <inertial>
-            <mass value="0.01"/>
-            <inertia ixx="1e-6" ixy="0" ixz="0"
-                     iyy="1e-6" iyz="0" izz="1e-6"/>
-        </inertial>
-    </link>
-
-    <joint name="ultrasonic_right_joint" type="fixed">
-        <!-- 上层车身前脸偏右，探头朝右前 45° -->
-        <origin xyz="${body_length/2 + 0.01} ${-us_y} 0" rpy="0 0 -0.785398"/>
-        <parent link="body_upper_link"/>
-        <child link="ultrasonic_right_link"/>
-    </joint>
-
-    <!-- 雷达立杆：从车顶(12.5cm) 升到雷达安装高度(19cm) -->
+    <!-- 雷达立柱：从顶盖(172mm) 升到雷达底面(222.7-41.3/2≈202mm) -->
     <link name="laser_mast_link">
         <visual>
             <origin xyz="0 0 0" rpy="0 0 0"/>
             <geometry>
-                <cylinder radius="${mast_radius}" length="${lidar_height - vehicle_height}"/>
+                <cylinder radius="${mast_radius}"
+                          length="${round(lidar_z - lidar_size_z/2 - vehicle_height, 4)}"/>
             </geometry>
             <material name="black"/>
         </visual>
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0"/>
             <geometry>
-                <cylinder radius="${mast_radius}" length="${lidar_height - vehicle_height}"/>
+                <cylinder radius="${mast_radius}"
+                          length="${round(lidar_z - lidar_size_z/2 - vehicle_height, 4)}"/>
             </geometry>
         </collision>
-        <xacro:cylinder_inertia m="0.05" r="${mast_radius}" h="${lidar_height - vehicle_height}"/>
+        <xacro:cylinder_inertia m="0.05" r="${mast_radius}" h="${round(lidar_z - lidar_size_z/2 - vehicle_height, 4)}"/>
     </link>
 
     <joint name="laser_mast_joint" type="fixed">
-        <!-- 杆中心 = 上层车身顶面 + 杆长/2 -->
-        <origin xyz="0 0 ${round(body_upper_height/2 + (lidar_height - vehicle_height)/2, 4)}" rpy="0 0 0"/>
-        <parent link="body_upper_link"/>
+        <origin xyz="${lidar_x} 0 ${round((vehicle_height + lidar_z - lidar_size_z/2)/2, 4)}" rpy="0 0 0"/>
+        <parent link="base_link"/>
         <child link="laser_mast_link"/>
     </joint>
 
-    <!-- 激光雷达 -->
+    <!-- 激光雷达：x=+50mm、离地 222.7mm（扫平面 z≈222mm） -->
     <!-- 注意：驱动侧发布的话题 frame_id 必须写 laser_frame，否则 TF 接不上 -->
     <link name="laser_frame">
         <visual>
             <origin xyz="0 0 0" rpy="0 0 0"/>
             <geometry>
-                <cylinder radius="0.02" length="0.02"/>
+                <cylinder radius="${lidar_size_x/2}" length="${lidar_size_z}"/>
             </geometry>
             <material name="black"/>
         </visual>
+        <collision>
+            <origin xyz="0 0 0" rpy="0 0 0"/>
+            <geometry>
+                <box size="${lidar_size_x} ${lidar_size_y} ${lidar_size_z}"/>
+            </geometry>
+        </collision>
         <inertial>
-            <mass value="0.1"/>
-            <inertia ixx="1e-5" ixy="0" ixz="0"
-                     iyy="1e-5" iyz="0" izz="1e-5"/>
+            <mass value="0.16"/>
+            <inertia ixx="1.6e-4" ixy="0" ixz="0"
+                     iyy="1.6e-4" iyz="0" izz="1.6e-4"/>
         </inertial>
     </link>
 
     <joint name="laser_joint" type="fixed">
-        <!-- 车体中线、离地 19cm（即立杆顶端） -->
-        <origin xyz="0 0 ${round((lidar_height - vehicle_height)/2, 4)}" rpy="0 0 0"/>
-        <parent link="laser_mast_link"/>
+        <origin xyz="${lidar_x} 0 ${lidar_z}" rpy="0 0 0"/>
+        <parent link="base_link"/>
         <child link="laser_frame"/>
     </joint>
 
-    <!-- IMU -->
+    <!-- IMU：建模描述未单独给出位置，暂按 GD32 板中心 (-140,+37.5,115mm) -->
     <!-- 底盘驱动的 /imu 用 frame_id=imu_link，与本处的 link 名一致 -->
     <link name="imu_link">
         <visual>
@@ -279,13 +302,12 @@
     </link>
 
     <joint name="imu_joint" type="fixed">
-        <!-- 车模正中间（长宽中心）、离地 9.5cm -->
-        <origin xyz="0 0 ${round(imu_height - body_base_height/2, 4)}" rpy="0 0 0"/>
+        <origin xyz="${imu_x} ${imu_y} ${imu_z}" rpy="0 0 0"/>
         <parent link="base_link"/>
         <child link="imu_link"/>
     </joint>
 
-    <!-- GPS -->
+    <!-- GPS：建模描述未单独给出位置，暂放顶盖中心 (0,0,172mm)，按实车天线位置再调 -->
     <!-- 底盘驱动的 /gps/fix 用 frame_id=gps_link，与本处的 link 名一致 -->
     <link name="gps_link">
         <visual>
@@ -303,57 +325,51 @@
     </link>
 
     <joint name="gps_joint" type="fixed">
-        <!-- 车顶：距车头 14cm、距左侧履带最外沿 7.5cm（+y 为左），贴在整车顶面 -->
-        <origin xyz="${gps_x} ${gps_y} ${body_upper_height/2}" rpy="0 0 0"/>
-        <parent link="body_upper_link"/>
+        <origin xyz="${gps_x} ${gps_y} ${gps_z}" rpy="0 0 0"/>
+        <parent link="base_link"/>
         <child link="gps_link"/>
     </joint>
 
     <!-- ===== 深度相机（Orbbec Astra Pro Plus）=====
-         这里只补 base_footprint -> camera_link 这一段；camera_link 往下
+         这里只补 base_link -> camera_link 这一段；camera_link 往下
          （camera_color_frame / camera_color_optical_frame 等）由 astra_camera
          驱动自己按设备标定发布，不要在这里重复写，否则会打架。
          frame_id 必须正好叫 camera_link（驱动的 camera_link_frame_id 默认取
          camera_name + "_link"，即 camera_link），否则 TF 接不上。
 
-         安装位置按实测改下面三个 property：
-           camera_x     前后位置（+x 朝前）。沿用原来那台相机的位置，即贴前脸
-           camera_y     左右位置（+y 朝左）。已改到车体左右中线：y = 0
-                        （原来是偏右 58mm，现在不再偏置）
-           camera_z     离地高度。原为 150mm，现下降 15mm -> 135mm
-           camera_pitch 俯仰（弧度，负值 = 镜头朝下。朝下一点能更早看到地面和低矮障碍） -->
-    <xacro:property name="camera_x"     value="${round(body_length/2 - 0.012, 4)}"/>
+         car_v3 位置：x=+176mm、y=0、z=140mm，光轴 +x，镜头面 x≈196mm；
+         camera_pitch 俯仰（弧度，负值 = 镜头朝下）。 -->
+    <xacro:property name="camera_x"     value="0.176"/>
     <xacro:property name="camera_y"     value="0.0"/>
-    <xacro:property name="camera_z"     value="0.135"/>
+    <xacro:property name="camera_z"     value="0.140"/>
     <xacro:property name="camera_pitch" value="0.0"/>
 
     <link name="camera_link">
         <visual>
             <origin xyz="0 0 0" rpy="0 0 0"/>
             <geometry>
-                <!-- Astra Pro Plus 主体约 165x40x30mm -->
-                <box size="0.040 0.165 0.030"/>
+                <!-- car_v3：40 x 165 x 48mm -->
+                <box size="0.040 0.165 0.048"/>
             </geometry>
             <material name="black"/>
         </visual>
         <collision>
             <origin xyz="0 0 0" rpy="0 0 0"/>
             <geometry>
-                <box size="0.040 0.165 0.030"/>
+                <box size="0.040 0.165 0.048"/>
             </geometry>
         </collision>
         <inertial>
-            <mass value="0.15"/>
+            <mass value="0.25"/>
             <inertia ixx="1e-4" ixy="0" ixz="0"
                      iyy="1e-4" iyz="0" izz="1e-4"/>
         </inertial>
     </link>
 
     <joint name="camera_joint" type="fixed">
-        <!-- body_upper_link 的原点在其几何中心，离地 = 底座高 + 上层车身半高 -->
-        <origin xyz="${camera_x} ${camera_y} ${round(camera_z - body_base_height - body_upper_height/2, 4)}"
+        <origin xyz="${camera_x} ${camera_y} ${camera_z}"
                 rpy="0 ${camera_pitch} 0"/>
-        <parent link="body_upper_link"/>
+        <parent link="base_link"/>
         <child link="camera_link"/>
     </joint>
 

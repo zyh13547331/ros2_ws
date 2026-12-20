@@ -37,7 +37,7 @@ struct Measurement
 // 测距所需的标定/阈值参数。抽出来是为了让本模块不依赖 ROS 参数结构体。
 struct RangeConfig
 {
-  double camera_height = 0.135;
+  double camera_height = 0.140;
   double distance_scale = 1.0;
   double bearing_offset = 0.0;
   double min_distance = 0.35;

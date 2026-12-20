@@ -13,7 +13,7 @@ struct SearchConfig
   double angular = 0.35;        // rad/s 基础上限
   double duration = 20.0;       // s 累计
   double direction = 1.0;       // ±1，无线索时兜底
-  double clearance = 0.25;      // m
+  double clearance = 0.32;      // m
   bool follow_bearing = true;
   double bearing_gain = 1.0;
   double restart_delay = 5.0;   // s，0 = 不自动重试
@@ -40,7 +40,7 @@ public:
   // 搜索时的角速度（rad/s，带符号）。
   //
   // 可以放心用比跟随更大的值：原地旋转时 v=0，左右轮速 = ±w*track/2，
-  // 不受「边前进边转向导致某侧轮饱和」的限制，物理上限是 4.739 rad/s。
+  // 不受「边前进边转向导致某侧轮饱和」的限制，car_v3 物理上限约 3.086 rad/s。
   // 仍夹在 max_angular 以内，与 mode_manager 的限幅保持一致。
   double rate(double bearing_rate, double dir_used) const;
 

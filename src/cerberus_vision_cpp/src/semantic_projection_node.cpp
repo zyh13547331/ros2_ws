@@ -259,7 +259,7 @@ public:
 
     // ===== 单目地面兜底 =====
     mono_fallback_ = declare_parameter<bool>("mono_fallback", true);
-    camera_height_ = declare_parameter<double>("camera_height", 0.135);
+    camera_height_ = declare_parameter<double>("camera_height", 0.140);
     mono_min_below_px_ = declare_parameter<double>("mono_min_below_px", 8.0);
     mono_max_range_ = declare_parameter<double>("mono_max_range", 2.5);
     // 【2026-12-12】单目兜底的最小可信距离。
@@ -286,7 +286,7 @@ public:
     margin_static_ = declare_parameter<double>("margin_static", 0.18);
 
     // ===== 低处障碍层（2026-12-09）=====
-    // 雷达扫描平面在 19cm 高，下面的东西（纸箱、地锁、门槛、鞋、
+    // 雷达扫描平面在 22.2cm 高（car_v3），下面的东西（纸箱、地锁、门槛、鞋、
     // 椅子横档）全都看不见；语义层又只有 YOLO 认得的类别才有障碍点。
     // 所以这里补一层「不做识别、只按高度裁剪」的深度点云：
     // 深度图 -> 反投影 -> 变换到 base_frame -> 只留 low_min_z~low_max_z
@@ -298,9 +298,9 @@ public:
     low_obstacle_enabled_ = declare_parameter<bool>("low_obstacle_enabled", true);
     low_obstacle_topic_ = declare_parameter<std::string>(
       "low_obstacle_topic", "/low_obstacles");
-    // 高度带：02 是防止地面噪声，0.20 略高于雷达平面(0.19)好让两层衔接上
+    // 高度带：0.02 是防止地面噪声，0.24 略高于雷达平面(0.222)好让两层衔接上
     low_min_z_ = declare_parameter<double>("low_min_z", 0.02);
-    low_max_z_ = declare_parameter<double>("low_max_z", 0.20);
+    low_max_z_ = declare_parameter<double>("low_max_z", 0.24);
     low_min_range_ = declare_parameter<double>("low_min_range", 0.20);
     low_max_range_ = declare_parameter<double>("low_max_range", 3.0);
     // 体素边长；0.05 与 costmap 分辨率一致，再小就是给 costmap 找麻烦
@@ -621,8 +621,8 @@ private:
       const bool is_static_class = is_static(detection.class_name);
 
       // 同 process_from_image：目标中心落在车体占地内时不铺合成足迹。
-      // 详见另一处的长注释。
-      constexpr double kSelfRadius = 0.25;
+      // 详见另一处的长注释。car_v3 外接圆半径 hypot(0.200,0.192)=0.277m。
+      constexpr double kSelfRadius = 0.30;
       const bool inside_self = std::hypot(center_base.x(), center_base.y()) < kSelfRadius;
       if (inside_self) {
         summaries += (summaries.empty() ? "" : " | ");
@@ -806,10 +806,10 @@ private:
       // 而是某个检测目标的中心被算到了车体原点。disc 源在 costmap 里是
       // clearing: False，铺到车身内就永远擦不掉：致命格 2000+(55%)、
       // 机器人自身格 cost=253，而激光最近真实回波在 0.58m 外。
-      //   footprint 外接圆半径 = hypot(0.1425, 0.1280) = 0.1916m，取 0.25m。
+      //   car_v3 footprint 外接圆半径 = hypot(0.200, 0.192) = 0.277m，取 0.30m。
       // 只丢弃【足迹】；真实表面点照常发（可信回波，且 semantic 源
       // clearing: True 能自清）。
-      constexpr double kSelfRadius = 0.25;
+      constexpr double kSelfRadius = 0.30;
       const bool inside_self = std::hypot(center_base.x(), center_base.y()) < kSelfRadius;
       if (inside_self) {
         summaries += (summaries.empty() ? "" : " | ");
@@ -1147,11 +1147,11 @@ private:
     //   铺进车身内就永远擦不掉 → local_costmap 致命格 2000+(55%)、
     //   机器人自身格 cost=253，而激光最近真实回波在 0.58m 外。
     //
-    // 判据：footprint 外接圆半径 = hypot(0.1425, 0.1280) = 0.1916m，
-    // 取 0.22m（含轮子凸出与定位误差余量）。
+    // 判据：car_v3 footprint 外接圆半径 = hypot(0.200, 0.192) = 0.277m，
+    // 取 0.30m（含履带凸出与定位误差余量）。
     // 语义上这是正确的：车体所在的那块地本来就不该被“障碍”占据 ——
     // 车就在那儿。真正的近距障碍由超声波（0.45m 内唯一可信源）负责。
-    constexpr double kSelfRadius = 0.22;
+    constexpr double kSelfRadius = 0.30;
     for (const auto & p : footprint) {
       const double wx = center_x + p.x();
       const double wy = center_y + p.y();
@@ -1526,7 +1526,7 @@ private:
   bool disc_enabled_{true};
   double disc_height_{0.10}, point_spacing_{0.10};
   bool mono_fallback_{true};
-  double camera_height_{0.135}, mono_min_below_px_{8.0}, mono_max_range_{2.5};
+  double camera_height_{0.140}, mono_min_below_px_{8.0}, mono_max_range_{2.5};
   // 单目兜底的最小可信距离（近于它直接放弃，交给超声波）
   double mono_min_range_{0.60};
   double margin_person_{1.0}, margin_bicycle_{0.7}, margin_car_{0.7};
@@ -1574,7 +1574,7 @@ private:
   // B 方案：合成足迹话题（默认 /semantic_obstacles_disc；空串 = 关）
   std::string disc_topic_ = "/semantic_obstacles_disc";
   double low_min_z_ = 0.02;
-  double low_max_z_ = 0.20;
+  double low_max_z_ = 0.24;
   double low_min_range_ = 0.20;
   double low_max_range_ = 3.0;
   double low_voxel_ = 0.05;

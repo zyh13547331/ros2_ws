@@ -34,7 +34,7 @@ struct FollowParams
   // ---- 几何标定 ----
   double follow_distance = 1.0;
   double distance_deadband = 0.05;
-  double camera_height = 0.135;
+  double camera_height = 0.140;
   double distance_scale = 1.0;
   double bearing_offset = 0.0;
   double min_distance = 0.50;
@@ -103,12 +103,12 @@ struct FollowParams
   double search_angular = 0.35;
   double search_duration = 20.0;
   double search_direction = 1.0;
-  double search_clearance = 0.25;
+  double search_clearance = 0.32;
   bool search_follow_bearing = true;
   double search_bearing_gain = 1.0;
 
   // ---- 底盘轮速饱和 ----
-  double track_mm = 211.0;
+  double track_mm = 324.0;
   double wheel_limit = 500.0;
 
   // ---- 加速度限制 ----
@@ -126,9 +126,10 @@ struct FollowParams
   int safety_min_points = 3;
   double safety_near_margin = 0.10;
   // 车体轮廓（半长 / 半宽）。该矩形内的激光读数视为车载附件丢弃。
-  // <= 0 关闭。默认取自 URDF：0.285/2、0.150/2。
-  double safety_body_half_length = 0.1425;
-  double safety_body_half_width = 0.075;
+  // <= 0 关闭。默认取自 URDF：0.400/2、0.210/2；lidar_x 取 URDF lidar x=+50mm。
+  double safety_body_half_length = 0.200;
+  double safety_body_half_width = 0.105;
+  double safety_lidar_x = 0.050;
 
   // ---- 目标丢失 ----
   double lost_timeout = 2.0;

@@ -164,7 +164,7 @@ semantic_projection:
     surface_stride: 4
 
     # ===== 按类别膨胀 =====
-    # 这才是本节点存在的意义：激光平面离地 19cm，椅子底座、桌腿、
+    # 这才是本节点存在的意义：car_v3 激光平面离地 22.2cm，椅子底座、桌腿、
     # 人腿之间的空档在 2D 雷达看来是空的，相机看得见但只看到“一部分”。
     # 所以在目标 xy 处铺一片地面足迹，把整块占地补上。
     #
@@ -187,7 +187,7 @@ semantic_projection:
     # 精度约 ±0.3m，所以只用小半径圆盘，不参与椭圆。
     mono_fallback: true
     # 相机光学中心离地高度（m），必须与 URDF / launch 的 camera_z 一致
-    camera_height: 0.135
+    camera_height: 0.140
     # 框底边至少低于地平线（v=cy）这么多像素才可信，否则 Z 会发散
     mono_min_below_px: 8.0
     # 超过这个距离直接放弃（宁可不标，也不要把圆盘铺到错的格子上）。

@@ -10,16 +10,19 @@ chassis_driver:
                         # /dev/ttyUSB0（激光雷达的口），或未使能的其它 ttyS 节点。
                         # 接线必须 TX->RX 交叉，接成 TX->TX、RX->RX 会完全静默。
     baud: 115200         # 串口波特率，须与 STM32 侧一致
-    track_mm: 211        # 轮距 mm（左右轮中心距，实测值）；填错会导致偏航角比例错误
+    track_mm: 324        # 轮距 mm（car_v3 左右履带/齿盘中心距 = ±162mm）；填错会导致偏航角比例错误
     cmd_timeout: 0.5     # cmd_vel 看门狗超时 s：超时未收到 cmd_vel 即停车；0=关闭该保护
     lidar_watchdog_enabled: false # 整机 launch 按 use_lidar 自动设定
     lidar_scan_topic: /scan
     lidar_scan_timeout: 3.0        # 雷达最后一帧后的停车阈值 s
     lidar_startup_grace: 7.0       # 等待雷达启动/发现的宽限期 s
-    # 轮速死区补偿（2026-11-21 实测：90mm/s 空载仍不转，100mm/s 起转）
+    # 轮速死区补偿（旧车 2026-11-21 实测：90mm/s 空载仍不转，100mm/s 起转）
     #   |目标| 在 (floor, deadband) 之间 -> 抬到 deadband，符号不变
     #   |目标| < floor -> 视为噪声归零（避免终点附近打着抖咕涌）
     #   0 = 关闭补偿
+    # 【换 car_v3 注意】驱动齿盘分度圆 R=50.23mm（旧轮径 54mm 的一倍多），
+    #   同样 PWM 死区对应约两倍的线速度，装车后必须用 chassis_check.py ramp
+    #   重新实测本项与 wheel_deadband_floor_mmps，不能直接沿用旧值。
     wheel_deadband_mmps: 110.0
     wheel_deadband_floor_mmps: 20.0
     # 是否发布 odom->base_footprint。启用 EKF 时必须用 publish_tf:=false 关掉，

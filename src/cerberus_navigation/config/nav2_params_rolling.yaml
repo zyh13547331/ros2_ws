@@ -312,22 +312,23 @@ local_costmap:
       width: 3
       height: 3
       resolution: 0.05
-      footprint: "[[0.1425, 0.1280], [0.1425, -0.1280], [-0.1425, -0.1280], [-0.1425, 0.1280]]"
+      footprint: "[[0.200, 0.192], [0.200, -0.192], [-0.200, -0.192], [-0.200, 0.192]]"
       plugins: ["obstacle_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
-        # 不能小于 footprint 的内切半径。本车 footprint 半宽 0.128，加
-        # footprint_padding 0.01 后内切半径为 0.138。设成 0.10 时
-        # 0.10~0.138m 之间的格子代价为 0，而 0.138m 内必然碰撞，
+        # 不能小于 footprint 的内切半径。car_v3 footprint 半宽 0.192，加
+        # footprint_padding 0.01 后内切半径为 0.202。设成小于 0.202 时
+        # 内切半径以内的格子代价为 0，而 0.202m 内必然碰撞，
         # 等于告诉 DWB “贴到 10cm 没问题” → 日志里刷
         # “Collision Ahead - Exiting Spin/DriveOnHeading”。
         # 之前为了过窄缝改成 0.10 是行不通的：降低膨胀半径不会把缝隙变宽，
         # 只会让车敢往里面冲。想过窄缝请改 cost_scaling_factor（调大 →
         # 中远距离代价衰减更快），而不是动这个半径。
-        # 0.20 → 0.26：柱子在“内切半径 0.138 + 跟踪误差”之外就开始有高代价，
-        # 给 AMCL 定位误差和履带打滑留出余量（原来只多 6cm，一偏就贴上）。
-        inflation_radius: 0.26
+        # 0.20 → 0.26（旧车）；car_v3 内切半径 0.202，保持同量级余量取 0.34：
+        # 柱子在“内切半径 0.202 + 跟踪误差”之外就开始有高代价，
+        # 给 AMCL 定位误差和履带打滑留出余量。
+        inflation_radius: 0.34
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
@@ -419,7 +420,7 @@ global_costmap:
       track_unknown_space: false
       # 直接写字面值：rcl 的 YAML 解析器不支持别名(*anchor)，
       # 单独 --params-file 加载该文件时会报 "Will not support aliasing" 并 abort
-      footprint: "[[0.1425, 0.1280], [0.1425, -0.1280], [-0.1425, -0.1280], [-0.1425, 0.1280]]"
+      footprint: "[[0.200, 0.192], [0.200, -0.192], [-0.200, -0.192], [-0.200, 0.192]]"
       resolution: 0.05
       plugins: ["obstacle_layer", "inflation_layer"]
       obstacle_layer:
@@ -439,10 +440,10 @@ global_costmap:
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0
-        # 0.20 → 0.30：全局路径由 NavFn 按代价图选路，膨胀太小会让它
-        # 直接从柱子边上穿过去，局部再想绕已经晚了。加宽后路径先天居中。
-        # 代价：宽度 < 0.6m 的通道会变成不可通行（大工作室里没有这种门）。
-        inflation_radius: 0.30
+        # 0.20 → 0.30（旧车）；car_v3 内切半径 0.202，取 0.38 维持相近余量：
+        # 全局路径由 NavFn 按代价图选路，膨胀太小会让它直接从柱子边上穿过去。
+        # 代价：宽度 < 0.76m 的通道会变成不可通行（大工作室里没有这种门）。
+        inflation_radius: 0.38
       always_send_full_costmap: True
 
 planner_server:

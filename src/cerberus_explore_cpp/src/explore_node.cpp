@@ -44,7 +44,7 @@ ExploreNode::ExploreNode()
     1, static_cast<int>(declare_parameter<int>("min_frontier_cells", 10)));
   params_.min_goal_distance = declare_parameter<double>("min_goal_distance", 0.5);
   params_.max_goal_distance = declare_parameter<double>("max_goal_distance", 8.0);
-  params_.goal_clearance = declare_parameter<double>("goal_clearance", 0.20);
+  params_.goal_clearance = declare_parameter<double>("goal_clearance", 0.28);
   params_.switch_hysteresis = declare_parameter<double>("switch_hysteresis", 0.20);
   const std::string map_topic = declare_parameter<std::string>("map_topic", "map");
   const std::string action_name =

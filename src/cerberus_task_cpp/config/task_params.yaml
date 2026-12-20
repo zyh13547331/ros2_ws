@@ -69,12 +69,10 @@ mode_manager:
     max_linear: 0.50
     max_linear_reverse: 0.10
     # 【2026-12-11】0.90 -> 1.05。
-    # 底盘纯转时轮速 = w × 105.5mm，而电机死区是 110mm/s，
-    # 所以任何 w < 1.0427 都会被死区补偿抬到 1.0427。
-    # 仲裁层原设 0.90（对应轮速 95mm/s，比死区还低）会把
-    # DWB/跟随发出的 1.0~1.05 削回 0.9，等于维持“配置上限不可达 + 实际超调”。
-    # 必须与 nav2 velocity_smoother 的 max_velocity[2]（1.05）保持一致，
-    # 否则它在中间被削掉，下游再抬，还是超调。
+    # 底盘纯转时轮速 = w × track/2；旧车 track=211 → 105.5mm，死区 110mm/s
+    # 对应 w_min=1.0427。car_v3 track=324 → 162mm，同一死区下 w_min≈0.679。
+    # 1.05 仍与 nav2 velocity_smoother 的 max_velocity[2] 保持一致，
+    # 避免在中间被削掉、下游再抬。（新车死区需重测，见 chassis params.yaml）
     max_angular: 1.05
 
     # ---- 视觉联动 ----
@@ -148,7 +146,7 @@ follow_person:
 
     # ---- 单目标定（兼底路线用）----
     # 相机离地高度 m，必须和 URDF 里的 camera_z 一致，否则单目测距全偏
-    camera_height: 0.135
+    camera_height: 0.140
     # 单目分支的现场标定系数：让人站 1m 和 2m 各读一次，
     # scale = 真值/读数 的平均。读数偏小就调大。
     # 相机已居中安装（y=0），正常应保持 1.0；只有装配/镜头系统误差才重标。
@@ -187,7 +185,7 @@ follow_person:
     max_linear: 0.50
     # 【2026-12-11】0.90 -> 1.05，与 mode_manager.max_angular 和
     # nav2 velocity_smoother.max_velocity[2] 保持一致。
-    # < 1.0427 的角速度会被底盘死区补偿抬回 1.0427（超调），
+    # 低于死区对应的最小角速度（旧车 1.0427，car_v3 track=324 约 0.679）会被抬回（超调），
     # 所以上限必须 ≥ 1.05 才能让限幅生效而不是变成“反向超调”。
     max_angular: 1.05
     # 【已由 speed_ramp_* 取代】仅保留以兼容旧参数文件，当前不参与控制
@@ -284,21 +282,22 @@ follow_person:
     # （上限仍受 max_angular 约束）。1.2m/s 侧移在 1.2m 距离上约 1.0rad/s，
     # 还用 0.35 慢转是追不上的。
     search_bearing_gain: 1.0
-    # 车体旋转扫掠半径 = sqrt(0.1425^2+0.128^2) = 0.192m。
-    # 必须 > 0.192（否则物理上会撞），但**必须 < safety_stop(0.35)**：
-    # 人刚走开时雷达还能测到 0.35~0.40m，若设成 0.40 则四面最小值恒小于它，
-    # 判定 blocked 而永远不转 —— 表现就是「丢了人但不找人」。
-    search_clearance: 0.25   # m，四周激光余量不足则暂停旋转
+    # 车体旋转扫掠：车身角点相对 base 原点 max = sqrt(0.200^2+0.192^2)=0.277m；
+    # 但激光在 x=+0.05m，相对雷达的最远车体角点是后角 0.315m。
+    # search_clearance 与激光读数比较，因此必须 > 0.315，取 0.32；
+    # 同时必须 < safety_stop(0.35)：人刚走开时雷达能测到 0.35~0.40m，若设 0.40
+    # 则四面最小值恒小于它，判定 blocked 永远不转。
+    search_clearance: 0.32   # m，四周激光余量不足则暂停旋转
 
     # ---- 底盘轮速饱和补偿 ----
     # 底盘固件对左右轮【各自】夹到 ±500mm/s。边前进边转向时
     # vl=v-w*track/2、vr=v+w*track/2，快的一侧先顶到上限，另一侧照走，
     # 于是实际角速度低于指令值且无人知晓。纯原地旋转不受影响，
-    # 可达 500/105.5=4.739rad/s。
+    # car_v3 可达 500/162 ≈ 3.086 rad/s（旧车 500/105.5=4.739）。
     # 越限时按同一比例同时缩小 v 和 w，让角速度真实生效。
     # track_mm 必须与 chassis_driver 一致，wheel_limit_mmps 对应
     # CHASSIS_MAX_WHEEL_MMPS。
-    track_mm: 211.0
+    track_mm: 324.0
     wheel_limit_mmps: 500.0
 
     # ---- 加速度限制 ----
@@ -348,8 +347,10 @@ follow_person:
     # 车体轮廓（半长 / 半宽，米）。落在这个矩形里的激光读数只可能是车载
     # 附件（相机排线就在雷达上方），一律丢弃。取自 URDF body_length/2、
     # body_width/2。设 0 关闭。
-    safety_body_half_length: 0.1425
-    safety_body_half_width: 0.075
+    safety_body_half_length: 0.200
+    safety_body_half_width: 0.105
+    # 雷达在 base 系的 x 偏移（car_v3 lidar x=+50mm），把激光点换回车体系用
+    safety_lidar_x: 0.050
 
     # ---- 目标丢失 ----
     # 单帧漏检不算丢，超过这个时长取消 Nav2 目标并停车

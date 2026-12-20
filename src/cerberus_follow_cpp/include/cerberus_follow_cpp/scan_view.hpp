@@ -15,11 +15,10 @@ namespace cerberus_follow_cpp
 // 两道独立的口径，解决两个不同的坑：
 //
 // 1) `body_half_length / body_half_width` —— 车体自身的规避。
-//    雷达在车体几何中心，读数只要落在车体轮廓内部，物理上就不可能是外部
-//    障碍，只能是车身附件。实测：相机排线悬在雷达上方，在 −21°~−15° 连续
-//    打了 7 条 0.12m 的 beam，而该角度上车身轮廓延伸到 0.15m —— 全在车里。
-//    按矩形轮廓逐 beam 求交（不是用一个半径）才对：正前方车体伸到 0.1425m，
-//    侧向只有 0.075m，用单一半径会把侧向的真障碍误删。
+//    激光在 base 系有 x 偏置（car_v3 lidar x=+50mm，由 lidar_x 传入），
+//    读数落在车体轮廓内部时物理上不可能是外部障碍，只能是车身附件。
+//    按矩形轮廓逐 beam 求交（不是用一个半径）才对：正前方车体伸到 0.200m，
+//    侧向只有 0.105m，用单一半径会把侧向的真障碍误删。
 //
 // 2) `min_beams` —— 反光、水雾、单点误码会零星打出假近点。窗口内落在
 //    (车体轮廓, safety_stop + near_margin] 的点数少于 min_beams 时降级为
@@ -30,9 +29,12 @@ struct IsolationFilter
   int min_beams = 3;          // 窗口内近点数达到这个值才算真障碍
   double near_margin = 0.10;  // 「近点」的判定放宽量：r < safety_stop + margin
   // 车体轮廓（半长 / 半宽，米）。<= 0 关闭车体过滤。默认值取自 URDF：
-  // body_length 0.285 / 2 = 0.1425，body_width 0.150 / 2 = 0.075。
-  double body_half_length = 0.1425;
-  double body_half_width = 0.075;
+  // body_length 0.400 / 2 = 0.200，body_width 0.210 / 2 = 0.105。
+  double body_half_length = 0.200;
+  double body_half_width = 0.105;
+  // 雷达在 base 系的 x 偏移（car_v3 为 +0.050m）。激光点 x 是相对雷达的，
+  // 过滤车体矩形时必须把它换回 base 系，否则前后各错 5cm。
+  double lidar_x = 0.050;
 };
 
 class ScanView

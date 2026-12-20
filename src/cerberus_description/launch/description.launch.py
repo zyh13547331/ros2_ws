@@ -5,7 +5,7 @@
 # 运行：ros2 launch cerberus_description description.launch.py
 #
 # 【2026-12-11】joint_state_publisher 默认不再启动。
-# 理由：cerberus.urdf.xacro 里 11 个关节【全部是 type="fixed"】
+# 理由：cerberus.urdf.xacro 里全部关节【都是 type="fixed"】
 # （无 revolute/continuous/prismatic），robot_state_publisher 会把 fixed
 # 关节直接发到 /tf_static（transient_local，只发一次），根本不需要
 # /joint_states 输入。而 joint_state_publisher 是 Python 进程，实测常驻

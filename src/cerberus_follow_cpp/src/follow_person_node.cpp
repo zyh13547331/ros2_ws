@@ -121,6 +121,7 @@ FollowPersonNode::FollowPersonNode(const rclcpp::NodeOptions & options)
   guard_cfg_.isolation.near_margin = p_.safety_near_margin;
   guard_cfg_.isolation.body_half_length = p_.safety_body_half_length;
   guard_cfg_.isolation.body_half_width = p_.safety_body_half_width;
+  guard_cfg_.isolation.lidar_x = p_.safety_lidar_x;
   guard_cfg_.slow_margin = p_.slow_margin;
   guard_cfg_.obstacle_stop = p_.obstacle_stop;
   guard_cfg_.obstacle_slow = p_.obstacle_slow;

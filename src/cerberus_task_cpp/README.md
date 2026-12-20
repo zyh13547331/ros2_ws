@@ -144,7 +144,7 @@ bearing = atan(x_n)                   # 相对车头方位，左正右负
 ```
 
 成立前提：相机光轴基本水平（URDF 里 `camera_pitch: 0`）、离地高度已知
-（`camera_height: 0.135`，与 URDF `camera_z` 一致）。
+（`camera_height: 0.140`，与 URDF `camera_z` 一致）。
 
 #### 为什么两条都要
 
@@ -164,7 +164,7 @@ bearing = atan(x_n)                   # 相对车头方位，左正右负
 
 #### 单目分支的现场标定
 
-相机现已装在左右中线（`y=0`）、离地 135mm，`bearing_offset` 应为 **0**、
+相机现已装在左右中线（`y=0`）、离地 140mm，`bearing_offset` 应为 **0**、
 `distance_scale` 应为 **1.0**。深度正常时不需要动这两个值。
 
 只有确实存在装配/镜头系统误差时才标定：人站 1m 读一次 `d=`、站 2m 读一次，

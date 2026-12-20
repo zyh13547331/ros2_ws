@@ -48,7 +48,7 @@ Nav2 出的速度会被 `mode_manager` 当"非激活源"丢掉，车不动却会
 |---|---|---|
 | `min_frontier_cells` | 10 | 0.05 m 下约 0.5 m 长，滤噪声尖角 |
 | `min_goal_distance` / `max_goal_distance` | 0.5 / 8.0 | 目标范围（m） |
-| `goal_clearance` | 0.20 | 终点离障碍最小距离，比内切半径 0.138 留余量 |
+| `goal_clearance` | 0.28 | 终点离障碍最小距离，比 car_v3 内切半径 0.202 留余量 |
 | `blacklist_radius` / `blacklist_ttl` | 0.8 / 180 | 失败点冷却 |
 | `goal_timeout` / `no_progress_timeout` | 120 / 30 | 超时判失败（s） |
 | `finish_confirm_cycles` | 5 | 防地图刷新抖动误判结束 |
