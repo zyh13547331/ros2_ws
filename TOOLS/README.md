@@ -14,6 +14,7 @@
 | `check/` | **检查诊断**：底盘现场检查、录制前预检、bag 指标、话题与参数工具 |
 | `test/` | **测试夹具**：假人注入器、检测框固定数据 |
 | `web/` | **网页与远程**：控制台、视频、4G 拨号 |
+| `ota/` | **X5 远程升级**：发布包打包、板端升级/回滚执行器 |
 | `migrate_x5/` | X5 迁移脚本（独立成套） |
 | `_archive/` | 已验收的一次性脚本，需要时取回 |
 
@@ -112,6 +113,31 @@ python3 TOOLS/web/panel.py --host 0.0.0.0 --port 8080 \
 # 桌面控制台  http://100.103.205.8:8080
 # 手机遥控    http://100.103.205.8:8080/m
 ```
+
+### 远程升级（X5 ROS2）
+
+开发机打包：
+
+```bash
+./tools/cerberus.sh cross
+python3 TOOLS/ota/make_release.py          # 产物在 releases/
+```
+
+板端升级走 panel：
+
+```bash
+# 查看状态/当前版本
+curl -s http://<车IP>:8080/api/ota/status
+# 上传包后触发
+curl -s -X POST 'http://<车IP>:8080/api/ota/upload?filename=xxx.tar.gz' \
+    --data-binary @releases/cerberus-xxx-aarch64.tar.gz
+curl -s -X POST http://<车IP>:8080/api/ota/start \
+    -H 'Content-Type: application/json' -d '{"archive":"upload-....tar.gz"}'
+```
+
+升级器会停栈、备份、逐文件校验替换、启动探针和整栈并做健康检查；失败
+自动回滚到升级前版本。地图/点位、`astra_camera` 等板端原生包不会被覆盖。
+详细说明见 [`ota/README.md`](ota/README.md)。
 
 ### 前端结构
 

@@ -11,6 +11,7 @@
 #   cerberus cross [pkg...]    交叉编译 aarch64（出板上产物）
 #   cerberus deploy [pkg...]   交叉编译 + 推板上 + 校验依赖
 #   cerberus install [pkg...]  交叉编译 + 停栈替换 + 重启 + 验证
+#   cerberus release [args]    从 build/cross/install 打 OTA 发布包（releases/）
 #   cerberus status            看板子状态
 #   cerberus sysroot-add <路径...>  往 sysroot 补文件
 #   cerberus size              看各目录占用
@@ -289,6 +290,11 @@ build)
     --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
                  "${SHERPA_ARGS[@]}" \
     --event-handlers console_direct-
+  ;;
+
+release)
+  shift
+  exec python3 "$ROOT/TOOLS/ota/make_release.py" "$@"
   ;;
 
 cross)

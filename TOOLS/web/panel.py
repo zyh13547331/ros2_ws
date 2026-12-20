@@ -68,6 +68,7 @@ import re
 import select
 import socket
 import struct
+import subprocess
 import threading
 import time
 import urllib.error
@@ -117,6 +118,24 @@ POSE_LOCK = threading.Lock()
 
 # --------------------------------------------------------------- 静态目录
 UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ui')
+
+# --------------------------------------------------------------- 远程升级（OTA）
+# 面板本身不直接改 install/，只负责上传/启动/展示状态；真正的停栈、
+# 备份、覆盖、健康检查和失败回滚都在 TOOLS/ota/ota_apply.py 里。
+WS_ROOT = os.path.abspath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+OTA_ROOT = os.path.join(WS_ROOT, '.ota')
+OTA_STATE_FILE = os.path.join(OTA_ROOT, 'state.json')
+OTA_INCOMING_DIR = os.path.join(OTA_ROOT, 'incoming')
+OTA_LOGS_DIR = os.path.join(OTA_ROOT, 'logs')
+OTA_SCRIPT = os.path.abspath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), '..', 'ota', 'ota_apply.py'))
+MAX_OTA_UPLOAD = 512 * 1024 * 1024
+OTA_ACTIVE_STATUSES = {
+    'queued', 'downloading', 'verifying', 'checking', 'stopping',
+    'backing_up', 'applying', 'restarting', 'health_checking',
+    'rolling_back', 'restoring',
+}
 
 # ------------------------------------------------------- WebSocket 常量
 WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
@@ -197,6 +216,120 @@ def probe_pose(probe_base, ttl=0.4):
         POSE_CACHE['at'] = now
         POSE_CACHE['data'] = data
     return data
+
+
+# ------------------------------------------------------------ OTA 状态/检查
+
+def _read_json_file(path):
+    try:
+        with open(path, 'r', encoding='utf-8') as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _write_json_file(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + '.tmp-%d' % os.getpid()
+    with open(tmp, 'w', encoding='utf-8') as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, path)
+
+
+def _pid_alive(pid):
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def _probe_json(probe_base, path, timeout=2.0):
+    with urllib.request.urlopen(probe_base.rstrip('/') + path,
+                                timeout=timeout) as resp:
+        if resp.status != 200:
+            raise RuntimeError('HTTP %d' % resp.status)
+        return json.loads(resp.read() or b'{}')
+
+
+def ota_status_snapshot():
+    st = _read_json_file(OTA_STATE_FILE)
+    status = str(st.get('status') or 'idle')
+    pid = st.get('pid')
+    active = status in OTA_ACTIVE_STATUSES
+    alive = _pid_alive(pid)
+    st = dict(st)
+    st['status'] = status
+    st['running'] = bool(active and alive)
+    st['stale_running'] = bool(active and not alive)
+    st['updater_script'] = os.path.isfile(OTA_SCRIPT)
+    # 最近上传的包，方便网页选择“已上传的包”重新升级
+    incoming = []
+    try:
+        names = sorted(os.listdir(OTA_INCOMING_DIR), reverse=True)[:10]
+        for name in names:
+            full = os.path.join(OTA_INCOMING_DIR, name)
+            if not os.path.isfile(full):
+                continue
+            stat_info = os.stat(full)
+            incoming.append({
+                'filename': name,
+                'size': stat_info.st_size,
+                'mtime': stat_info.st_mtime,
+            })
+    except OSError:
+        pass
+    st['incoming'] = incoming
+    return st
+
+
+def ota_precheck(probe_base):
+    """升级前在面板侧做一次快速安全确认，返回错误字符串；None 表示通过。"""
+    try:
+        status = _probe_json(probe_base, '/status')
+        system = _probe_json(probe_base, '/system')
+    except Exception as exc:             # noqa: BLE001
+        return '建图探针未连接，无法确认车辆状态：%s' % exc
+    if status.get('mapping_running'):
+        return '正在建图，先结束建图再升级'
+    if status.get('explore'):
+        return '正在探索，先停止探索再升级'
+    save = status.get('save')
+    if isinstance(save, dict) and save.get('running'):
+        return '正在保存地图，稍后再升级'
+    if system.get('mapping_running'):
+        return '正在建图，先结束建图再升级'
+    if status.get('stack_active'):
+        mode = str(system.get('mode') or '').strip().lower()
+        if mode not in ('idle', 'estop'):
+            return '当前模式为 %r，请先切到 idle 或急停停放状态再升级' % (
+                system.get('mode'),)
+    # 遥测只在足够新时参考（避免整机栈已停/陈旧遥测造成误判）
+    with STATE_LOCK:
+        telemetry = dict(STATE.get('telemetry') or {})
+    try:
+        ts = float(telemetry.get('ts') or 0)
+    except (TypeError, ValueError):
+        ts = 0.0
+    if ts and time.time() - ts < 5.0:
+        if telemetry.get('teleop'):
+            return '人工接管中，先松手并结束接管再升级'
+        if telemetry.get('active_goal'):
+            return '正在执行导航目标，先取消目标再升级'
+        tel_mode = str(telemetry.get('mode') or '').strip().lower()
+        if tel_mode and tel_mode not in ('idle', 'estop'):
+            return '当前模式为 %r，请先切到 idle 或急停停放状态再升级' % (
+                telemetry.get('mode'),)
+    return None
 
 
 def sys_snapshot():
@@ -632,6 +765,142 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    # ------------------------------------------------------------ OTA 上传/启动
+    def _ota_upload(self):
+        """接收浏览器/curl 上传的 tar.gz，边收边写盘并算 sha256。
+
+        不走 JSON body：几十 MB 的包不能一次性读进内存。
+        """
+        if not self._check_auth():
+            return
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        name = (qs.get('filename') or [''])[0] or \
+            self.headers.get('X-Filename', '') or 'cerberus-upload.tar.gz'
+        name = os.path.basename(str(name)).strip().replace(' ', '_')
+        name = ''.join(c for c in name if c.isalnum() or c in '._-+')
+        if not name:
+            name = 'cerberus-upload.tar.gz'
+        if not name.endswith(('.tar.gz', '.tgz', '.tar')):
+            name += '.tar.gz'
+        try:
+            length = int(self.headers.get('Content-Length') or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            self._send(411, json.dumps(
+                {'ok': False, 'message': '缺少 Content-Length'}))
+            return
+        if length > MAX_OTA_UPLOAD:
+            self._send(413, json.dumps(
+                {'ok': False, 'message': '升级包过大（上限 %d MiB）' %
+                 (MAX_OTA_UPLOAD // 1048576)}))
+            return
+        os.makedirs(OTA_INCOMING_DIR, exist_ok=True)
+        stored = 'upload-%s-%s' % (time.strftime('%Y%m%d-%H%M%S'), name)
+        full = os.path.join(OTA_INCOMING_DIR, stored)
+        tmp = full + '.part'
+        h = hashlib.sha256()
+        left = length
+        try:
+            with open(tmp, 'wb') as fh:
+                while left > 0:
+                    chunk = self.rfile.read(min(1024 * 1024, left))
+                    if not chunk:
+                        raise IOError('连接提前断开')
+                    fh.write(chunk)
+                    h.update(chunk)
+                    left -= len(chunk)
+            os.replace(tmp, full)
+        except Exception as exc:         # noqa: BLE001
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            self._send(500, json.dumps(
+                {'ok': False, 'message': '上传失败：%s' % exc}))
+            return
+        digest = h.hexdigest()
+        self._send(200, json.dumps({
+            'ok': True,
+            'filename': stored,
+            'size': length,
+            'sha256': digest,
+            'message': '升级包上传完成',
+        }, ensure_ascii=False))
+
+    def _ota_start(self, body):
+        archive = str(body.get('archive') or '').strip()
+        url = str(body.get('url') or '').strip()
+        sha = str(body.get('sha256') or '').strip()
+        if not archive and not url:
+            self._send(400, json.dumps(
+                {'ok': False, 'message': '需要 archive 或 url'}))
+            return
+        if not os.path.isfile(OTA_SCRIPT):
+            self._send(500, json.dumps(
+                {'ok': False, 'message': '缺少升级执行器：%s' % OTA_SCRIPT}))
+            return
+        cur = ota_status_snapshot()
+        if cur.get('running'):
+            self._send(409, json.dumps(
+                {'ok': False, 'message': '已有升级任务在运行'}))
+            return
+        if cur.get('stale_running'):
+            self._send(409, json.dumps(
+                {'ok': False, 'message': '检测到上次升级进程已退出，状态异常，先排查 .ota/state.json'}))
+            return
+        if archive:
+            archive = os.path.basename(archive)
+            full = os.path.join(OTA_INCOMING_DIR, archive)
+            if not os.path.isfile(full):
+                self._send(404, json.dumps(
+                    {'ok': False, 'message': '找不到已上传升级包：%s' % archive}))
+                return
+        else:
+            parsed = urllib.parse.urlparse(url)
+            if parsed.scheme not in ('http', 'https'):
+                self._send(400, json.dumps(
+                    {'ok': False, 'message': 'url 只允许 http/https'}))
+                return
+        err = ota_precheck(self.probe_base)
+        if err:
+            self._send(409, json.dumps(
+                {'ok': False, 'message': err}, ensure_ascii=False))
+            return
+        os.makedirs(OTA_LOGS_DIR, exist_ok=True)
+        log_path = os.path.join(
+            OTA_LOGS_DIR, 'ota-%s.log' % time.strftime('%Y%m%d-%H%M%S'))
+        cmd = [
+            '/usr/bin/python3', OTA_SCRIPT,
+            '--ws-root', WS_ROOT,
+            '--probe', self.probe_base,
+            '--log-file', log_path,
+        ]
+        if archive:
+            cmd += ['--archive', archive]
+        if url:
+            cmd += ['--url', url]
+        if sha:
+            cmd += ['--sha256', sha]
+        env = dict(os.environ)
+        env.setdefault('HOME', '/root')
+        try:
+            with open(log_path, 'ab') as lf:
+                proc = subprocess.Popen(
+                    cmd, stdin=subprocess.DEVNULL, stdout=lf,
+                    stderr=subprocess.STDOUT, start_new_session=True,
+                    close_fds=True, cwd=WS_ROOT, env=env)
+        except Exception as exc:         # noqa: BLE001
+            self._send(500, json.dumps(
+                {'ok': False, 'message': '启动升级进程失败：%s' % exc}))
+            return
+        self._send(200, json.dumps({
+            'ok': True,
+            'pid': proc.pid,
+            'message': '升级任务已启动',
+            'log_file': log_path,
+        }, ensure_ascii=False))
+
     # --------------------------------------------------------- WebSocket
     def _ws_teleop(self):
         """遥控专用 WebSocket，消除 HTTP 每帧一个新连接的往返开销。
@@ -772,7 +1041,14 @@ class Handler(BaseHTTPRequestHandler):
             snapshot['pose'] = probe_pose(self.probe_base)
             self._send(200, json.dumps(snapshot))
         elif path.startswith('/api/sys'):
-            self._send(200, json.dumps(sys_snapshot()))
+            snap = sys_snapshot()
+            snap['ota'] = {k: ota_status_snapshot().get(k)
+                           for k in ('status', 'current_version',
+                                     'running', 'stale_running')}
+            self._send(200, json.dumps(snap))
+        elif path in ('/api/ota', '/api/ota/status'):
+            self._send(200, json.dumps(
+                ota_status_snapshot(), ensure_ascii=False))
         elif path.startswith('/probe'):
             self._proxy('GET')
         else:
@@ -781,9 +1057,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):                       # noqa: N802
         if not self._check_auth():
             return
+        path = self.path.split('?', 1)[0]
+        if path == '/api/ota/upload':
+            self._ota_upload()
+            return
         length = int(self.headers.get('Content-Length') or 0)
         raw = self.rfile.read(length) if length else b'{}'
-        path = self.path.split('?', 1)[0]
         if path.startswith('/probe'):
             self._proxy('POST', raw)
             return
@@ -791,6 +1070,9 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(raw or b'{}')
         except ValueError:
             self._send(400, '{"ok":false,"message":"bad json"}')
+            return
+        if path == '/api/ota/start':
+            self._ota_start(body)
             return
 
         msg_id = ''
