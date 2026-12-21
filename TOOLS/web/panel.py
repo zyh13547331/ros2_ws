@@ -137,6 +137,23 @@ OTA_ACTIVE_STATUSES = {
     'rolling_back', 'restoring',
 }
 
+# --------------------------------------------------------------- 固件 OTA
+# GD32 固件升级复用 USART2（/dev/ttyS1）；执行器会停整机栈释放串口，
+# 完成后恢复。镜像只有 .hex/.bin，体积远小于 ROS2 包。
+GD32_OTA_ROOT = os.path.join(OTA_ROOT, 'gd32')
+GD32_INCOMING_DIR = os.path.join(GD32_OTA_ROOT, 'incoming')
+GD32_STATE_FILE = os.path.join(OTA_ROOT, 'gd32_state.json')
+GD32_SCRIPT = os.path.abspath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), '..', 'ota',
+    'gd32_ota_apply.py'))
+GD32_SERIAL = '/dev/ttyS1'
+MAX_GD32_UPLOAD = 2 * 1024 * 1024
+GD32_ACTIVE_STATUSES = {
+    'queued', 'checking', 'stopping', 'entering', 'erasing',
+    'transferring', 'verifying', 'activating', 'waiting_app',
+    'settling', 'restarting', 'health_checking',
+}
+
 # ------------------------------------------------------- WebSocket 常量
 WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 # 遥控帧只关心最新一帧：握手后客户端 20Hz 推，服务端逐条转发 MQTT。
@@ -289,6 +306,42 @@ def ota_status_snapshot():
     except OSError:
         pass
     st['incoming'] = incoming
+    return st
+
+
+def gd32_incoming_list():
+    images = []
+    try:
+        names = sorted(os.listdir(GD32_INCOMING_DIR), reverse=True)[:10]
+        for name in names:
+            full = os.path.join(GD32_INCOMING_DIR, name)
+            if not os.path.isfile(full):
+                continue
+            stat_info = os.stat(full)
+            images.append({
+                'filename': name,
+                'size': stat_info.st_size,
+                'mtime': stat_info.st_mtime,
+            })
+    except OSError:
+        pass
+    return images
+
+
+def gd32_ota_status_snapshot():
+    st = _read_json_file(GD32_STATE_FILE)
+    status = str(st.get('status') or 'idle')
+    pid = st.get('pid')
+    active = status in GD32_ACTIVE_STATUSES
+    alive = _pid_alive(pid)
+    st = dict(st)
+    st['status'] = status
+    st['running'] = bool(active and alive)
+    st['stale_running'] = bool(active and not alive)
+    st['updater_script'] = os.path.isfile(GD32_SCRIPT)
+    st['port'] = GD32_SERIAL
+    st['port_present'] = os.path.exists(GD32_SERIAL)
+    st['incoming'] = gd32_incoming_list()
     return st
 
 
@@ -901,6 +954,147 @@ class Handler(BaseHTTPRequestHandler):
             'log_file': log_path,
         }, ensure_ascii=False))
 
+    # ------------------------------------------------------ 固件 OTA 上传/启动
+    def _gd32_ota_upload(self):
+        """接收 .hex/.bin 固件镜像（体积小，边收边写盘并算 sha256）。"""
+        if not self._check_auth():
+            return
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        name = (qs.get('filename') or [''])[0] or \
+            self.headers.get('X-Filename', '') or 'boot.hex'
+        name = os.path.basename(str(name)).strip().replace(' ', '_')
+        name = ''.join(c for c in name if c.isalnum() or c in '._-+')
+        if not name:
+            name = 'boot.hex'
+        if not name.lower().endswith(('.hex', '.bin')):
+            self._send(400, json.dumps(
+                {'ok': False, 'message': '只支持 .hex / .bin 固件镜像'}))
+            return
+        try:
+            length = int(self.headers.get('Content-Length') or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            self._send(411, json.dumps(
+                {'ok': False, 'message': '缺少 Content-Length'}))
+            return
+        if length > MAX_GD32_UPLOAD:
+            self._send(413, json.dumps(
+                {'ok': False, 'message': '固件镜像过大（上限 %d MiB）' %
+                 (MAX_GD32_UPLOAD // 1048576)}))
+            return
+        os.makedirs(GD32_INCOMING_DIR, exist_ok=True)
+        stored = 'gd32-%s-%s' % (time.strftime('%Y%m%d-%H%M%S'), name)
+        full = os.path.join(GD32_INCOMING_DIR, stored)
+        tmp = full + '.part'
+        h = hashlib.sha256()
+        left = length
+        try:
+            with open(tmp, 'wb') as fh:
+                while left > 0:
+                    chunk = self.rfile.read(min(1024 * 1024, left))
+                    if not chunk:
+                        raise IOError('连接提前断开')
+                    fh.write(chunk)
+                    h.update(chunk)
+                    left -= len(chunk)
+            os.replace(tmp, full)
+        except Exception as exc:         # noqa: BLE001
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            self._send(500, json.dumps(
+                {'ok': False, 'message': '上传失败：%s' % exc}))
+            return
+        self._send(200, json.dumps({
+            'ok': True,
+            'filename': stored,
+            'size': length,
+            'sha256': h.hexdigest(),
+            'message': '固件镜像上传完成',
+        }, ensure_ascii=False))
+
+    def _gd32_ota_start(self, body):
+        image = str(body.get('image') or body.get('archive') or '').strip()
+        slot = str(body.get('slot') or 'auto').strip().lower()
+        if not image:
+            self._send(400, json.dumps(
+                {'ok': False, 'message': '需要 image'}))
+            return
+        if slot not in ('auto', 'a', 'b'):
+            self._send(400, json.dumps(
+                {'ok': False, 'message': 'slot 只能是 auto/A/B'}))
+            return
+        if not os.path.isfile(GD32_SCRIPT):
+            self._send(500, json.dumps(
+                {'ok': False, 'message': '缺少固件升级执行器：%s' % GD32_SCRIPT}))
+            return
+        cur = gd32_ota_status_snapshot()
+        if cur.get('running'):
+            self._send(409, json.dumps(
+                {'ok': False, 'message': '已有固件升级任务在运行'}))
+            return
+        if cur.get('stale_running'):
+            self._send(409, json.dumps(
+                {'ok': False, 'message': '检测到上次固件升级进程已退出，状态异常，先排查 .ota/gd32_state.json'}))
+            return
+        if ota_status_snapshot().get('running'):
+            self._send(409, json.dumps(
+                {'ok': False, 'message': 'ROS2 升级任务正在运行，稍后再升级固件'}))
+            return
+        if not os.path.exists(GD32_SERIAL):
+            self._send(500, json.dumps(
+                {'ok': False, 'message': '找不到底盘串口：%s' % GD32_SERIAL}))
+            return
+        image = os.path.basename(image)
+        full = os.path.join(GD32_INCOMING_DIR, image)
+        if not os.path.isfile(full):
+            self._send(404, json.dumps(
+                {'ok': False, 'message': '找不到已上传固件：%s' % image}))
+            return
+        err = ota_precheck(self.probe_base)
+        if err:
+            self._send(409, json.dumps(
+                {'ok': False, 'message': err}, ensure_ascii=False))
+            return
+        os.makedirs(OTA_LOGS_DIR, exist_ok=True)
+        log_path = os.path.join(
+            OTA_LOGS_DIR, 'gd32-ota-%s.log' % time.strftime('%Y%m%d-%H%M%S'))
+        cmd = [
+            '/usr/bin/python3', GD32_SCRIPT,
+            '--ws-root', WS_ROOT,
+            '--probe', self.probe_base,
+            '--port', GD32_SERIAL,
+            '--image', image,
+            '--slot', 'auto' if slot == 'auto' else slot.upper(),
+            '--log-file', log_path,
+        ]
+        try:
+            version = int(body.get('version') or 0)
+        except (TypeError, ValueError):
+            version = 0
+        if version:
+            cmd += ['--version', str(version)]
+        env = dict(os.environ)
+        env.setdefault('HOME', '/root')
+        try:
+            with open(log_path, 'ab') as lf:
+                proc = subprocess.Popen(
+                    cmd, stdin=subprocess.DEVNULL, stdout=lf,
+                    stderr=subprocess.STDOUT, start_new_session=True,
+                    close_fds=True, cwd=WS_ROOT, env=env)
+        except Exception as exc:         # noqa: BLE001
+            self._send(500, json.dumps(
+                {'ok': False, 'message': '启动固件升级进程失败：%s' % exc}))
+            return
+        self._send(200, json.dumps({
+            'ok': True,
+            'pid': proc.pid,
+            'message': '固件升级任务已启动',
+            'log_file': log_path,
+        }, ensure_ascii=False))
+
     # --------------------------------------------------------- WebSocket
     def _ws_teleop(self):
         """遥控专用 WebSocket，消除 HTTP 每帧一个新连接的往返开销。
@@ -1045,10 +1239,18 @@ class Handler(BaseHTTPRequestHandler):
             snap['ota'] = {k: ota_status_snapshot().get(k)
                            for k in ('status', 'current_version',
                                      'running', 'stale_running')}
+            snap['gd32_ota'] = {k: gd32_ota_status_snapshot().get(k)
+                                for k in ('status', 'current_slot',
+                                          'current_version', 'new_slot',
+                                          'new_version', 'new_confirmed',
+                                          'running', 'stale_running')}
             self._send(200, json.dumps(snap))
         elif path in ('/api/ota', '/api/ota/status'):
             self._send(200, json.dumps(
                 ota_status_snapshot(), ensure_ascii=False))
+        elif path in ('/api/ota/gd32', '/api/ota/gd32/status'):
+            self._send(200, json.dumps(
+                gd32_ota_status_snapshot(), ensure_ascii=False))
         elif path.startswith('/probe'):
             self._proxy('GET')
         else:
@@ -1060,6 +1262,9 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split('?', 1)[0]
         if path == '/api/ota/upload':
             self._ota_upload()
+            return
+        if path == '/api/ota/gd32/upload':
+            self._gd32_ota_upload()
             return
         length = int(self.headers.get('Content-Length') or 0)
         raw = self.rfile.read(length) if length else b'{}'
@@ -1073,6 +1278,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == '/api/ota/start':
             self._ota_start(body)
+            return
+        if path in ('/api/ota/gd32/start', '/api/ota/gd32'):
+            self._gd32_ota_start(body)
             return
 
         msg_id = ''

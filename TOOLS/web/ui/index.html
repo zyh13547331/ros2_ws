@@ -441,6 +441,46 @@
               <pre id="sys-list"></pre>
             </details>
           </section>
+
+          <section class="card">
+            <div class="card-hd">
+              <h2>GD32 固件升级</h2>
+              <span class="pill" id="gd32-ota-pill">—</span>
+            </div>
+            <div class="kv" id="gd32-ota-kv"></div>
+            <div class="field-row two" style="margin-top:9px">
+              <label class="field"><span>固件镜像 (.hex / .bin)</span>
+                <input id="gd32-ota-file" type="file" accept=".hex,.bin">
+              </label>
+              <label class="field"><span>版本号（留空=时间戳）</span>
+                <input id="gd32-ota-version" inputmode="numeric" placeholder="例如 20261222">
+              </label>
+            </div>
+            <div class="field-row two" style="margin-top:8px">
+              <label class="field"><span>目标槽</span>
+                <select id="gd32-ota-slot">
+                  <option value="auto">自动（空闲槽）</option>
+                  <option value="A">A</option>
+                  <option value="B">B</option>
+                </select>
+              </label>
+              <label class="field"><span>或选择已上传镜像</span>
+                <select id="gd32-ota-uploaded"></select>
+              </label>
+            </div>
+            <div class="bar" style="margin-top:10px"><i id="gd32-ota-bar" style="width:0%"></i></div>
+            <div class="hint" id="gd32-ota-msg">—</div>
+            <div class="btn-row" style="margin-top:10px">
+              <button class="btn primary" id="gd32-ota-upload-btn">上传镜像</button>
+              <button class="btn ok" id="gd32-ota-start">开始升级</button>
+              <button class="btn sm ghost" id="gd32-ota-refresh">刷新</button>
+            </div>
+            <div class="hint" style="margin-top:8px">
+              升级会先停整机栈释放 /dev/ttyS1，完成后自动恢复。<br>
+              A 镜像必须写 A 槽、B 镜像必须写 B 槽；脚本会自动核对镜像链接地址。<br>
+              新固件启动稳定 5 秒后才确认，失败会自动回滚旧槽。
+            </div>
+          </section>
         </div>
       </div>
 

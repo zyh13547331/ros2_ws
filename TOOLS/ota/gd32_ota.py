@@ -159,7 +159,16 @@ class OtaClient:
         self.ser.flush()
 
     def _read_some(self):
-        data = self.ser.read(256)
+        # 优先读“当前已到达”的字节；固定 read(256) 会为了凑满 256 字节
+        # 一直等到 timeout（50ms），每块 DATA 都白白多等一次。
+        try:
+            pending = int(self.ser.in_waiting)
+        except Exception:
+            pending = 0
+        if pending > 0:
+            data = self.ser.read(min(256, pending))
+        else:
+            data = self.ser.read(1)
         if data:
             self._rx_buf.extend(data)
 
@@ -205,13 +214,24 @@ class OtaClient:
         raise OtaError('等待 GD32 Bootloader 超时')
 
     def upgrade(self, image_path: Path, version: int,
-                target_slot: Optional[int], timeout: float = 5.0):
+                target_slot: Optional[int], timeout: float = 5.0,
+                progress=None, settled_cb=None):
+        """执行完整升级。
+
+        progress(stage, percent, message) 可选，用于面板/CLI 展示进度；
+        settled_cb(up) 可选，在收到新 App 稳定确认的 QUERY 响应时调用。
+        """
+        def report(stage, percent, message):
+            if progress is not None:
+                progress(stage, percent, message)
+
         slot, data = load_image(image_path)
         size = len(data)
         crc = binascii.crc32(data) & 0xFFFFFFFF
 
         print(f'镜像: {image_path}  slot={"A" if slot == 0 else "B"}  '
               f'size={size}  crc32=0x{crc:08X}  version={version}')
+        report('entering', 2, '请求 App 进入 Bootloader')
 
         # 1) 请求 App 进入 Bootloader
         self.send(build_ota_ctrl(OTA_OP_ENTER))
@@ -225,6 +245,7 @@ class OtaClient:
               f'version={up.value}）')
 
         # 2) 等 Bootloader 起来
+        report('entering', 5, '等待 Bootloader 就绪')
         self.parser = OtaFrameStreamParser()
         self._rx_buf.clear()
         q = self.wait_bootloader(timeout=15.0)
@@ -249,6 +270,7 @@ class OtaClient:
             print(f'升级目标槽：{"A" if target_slot == 0 else "B"}')
 
             # 3) BEGIN（擦除目标槽，耗时可能 1~3s）
+            report('erasing', 10, '擦除目标槽')
             self.send(build_ota_ctrl(OTA_OP_BEGIN, version=version, size=size,
                                      crc32=crc, target_slot=target_slot))
             up = self.wait_up(OTA_OP_BEGIN, timeout=15.0)
@@ -292,9 +314,12 @@ class OtaClient:
                 if self.verbose or now - last_report >= 1.0 or offset == size:
                     pct = offset * 100.0 / size
                     print(f'  进度 {offset}/{size} ({pct:.1f}%)')
+                    report('transferring', 12 + int(pct * 0.72),
+                           f'传输固件 {offset}/{size} 字节')
                     last_report = now
 
             # 5) END：设备校验 CRC32 + 写 Metadata
+            report('verifying', 88, '校验镜像 CRC 并写 Metadata')
             self.send(build_ota_ctrl(OTA_OP_END))
             up = self.wait_up(OTA_OP_END, timeout=20.0)
             if up is None or up.status != OTA_STATUS_OK:
@@ -305,6 +330,7 @@ class OtaClient:
 
             # 6) ACTIVATE：复位并从新槽启动
             activating = True
+            report('activating', 92, '切换槽位并复位')
             self.send(build_ota_ctrl(OTA_OP_ACTIVATE))
             up = self.wait_up(OTA_OP_ACTIVATE, timeout=3.0)
             if up is None or up.status != OTA_STATUS_OK:
@@ -316,6 +342,7 @@ class OtaClient:
                 self.abort(timeout=1.5)
 
         # 7) 轮询新 App 的 QUERY，确认槽/版本
+        report('waiting_app', 95, '等待新 App 启动')
         deadline = time.monotonic() + 30.0
         self.parser = OtaFrameStreamParser()
         self._rx_buf.clear()
@@ -336,6 +363,7 @@ class OtaClient:
             raise OtaError('新 App 启动确认超时（请检查 USART1 调试口日志）')
 
         # 8) 跨过 App 5s RTC CONFIRM 窗口再确认一次，确保没有崩溃回滚
+        report('settling', 97, '等待新固件稳定运行确认')
         print('等待 6s 确认新固件稳定运行...')
         drain_until = time.monotonic() + 6.0
         while time.monotonic() < drain_until:
@@ -351,6 +379,9 @@ class OtaClient:
             raise OtaError(
                 f'新 App 未稳定（当前 slot={"A" if up.offset == 0 else "B"} '
                 f'version={up.value}），可能已自动回滚；请检查 USART1 日志')
+        if settled_cb is not None:
+            settled_cb(up)
+        report('success', 100, '固件升级成功')
         print('新固件已稳定运行，升级成功。App 已置 RTC 确认；下次复位时 '
               'Bootloader 正式把 pending 提升为 active。')
 

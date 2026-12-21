@@ -120,3 +120,32 @@ python3 /root/ros2_ws/TOOLS/ota/gd32_ota.py --port /dev/ttyS1 \
 槽位/版本，失败会自动 `ABORT`。Bootloader 采用 A/B 双分区 + 元数据交替
 写入，5 秒内未收到 RTC `CONFIRM` 时自动回滚旧槽。完整协议/分区见固件仓库
 `TOOLS/OTA.md`。
+
+### 面板/HTTP 远程升级（Phase 3）
+
+板端 `panel.py` 新增：
+
+- `GET /api/ota/gd32/status`：固件升级状态、进度、当前槽/版本、已上传镜像
+- `POST /api/ota/gd32/upload?filename=xxx.hex`：上传固件镜像（raw body，
+  支持 `.hex/.bin`，上限 2 MiB）
+- `POST /api/ota/gd32/start`：
+  ```json
+  {"image": "upload-xxx.hex", "slot": "auto", "version": 20261222}
+  ```
+  或
+  ```json
+  {"image": "gd32-xxx.hex", "slot": "auto"}
+  ```
+
+执行器 `TOOLS/ota/gd32_ota_apply.py` 会：
+
+1. 本地校验镜像（A/B 链接地址、向量表、大小）
+2. 检查车辆状态（未建图、`idle`/`estop`）
+3. 停 `cerberus-stack` 释放 `/dev/ttyS1`
+4. 调用 `gd32_ota.OtaClient` 完成 `ENTER → BEGIN → DATA → END → ACTIVATE`
+5. 等待新 App 启动并跨过 5s RTC CONFIRM 稳定窗口
+6. 恢复 `cerberus-stack` 并做健康检查
+7. 失败时也会尽量恢复整机栈，状态写入 `.ota/gd32_state.json`
+
+桌面面板「模块与系统」页新增「GD32 固件升级」卡片，可直接选文件/上传、
+选目标槽、输入版本号并查看进度；每 1.5s 刷新一次状态。

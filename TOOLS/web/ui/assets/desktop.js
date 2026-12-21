@@ -360,7 +360,7 @@
     else video.stopStream();
     if (name === 'map') { mapMain.loadImage(true); mapMain.loadPoi(); }
     if (name === 'health') refreshHealth();
-    if (name === 'config') { loadModules(); loadSystem(); }
+    if (name === 'config') { loadModules(); loadSystem(); refreshGd32Ota(); }
   });
   bus.on('pause', () => video.stopStream());
   bus.on('resume', () => ensureVideo());
@@ -905,6 +905,153 @@
   }
   $('#sys-refresh').addEventListener('click', loadSystem);
 
+  /* ------------------------------------------------------ GD32 固件升级 */
+  const GD32_STATUS_LABEL = {
+    idle: '空闲', queued: '排队', checking: '校验中', stopping: '停整机栈',
+    entering: '进入 Bootloader', erasing: '擦除槽位', transferring: '传输中',
+    verifying: '校验镜像', activating: '切换槽位', waiting_app: '等待新 App',
+    settling: '稳定确认', restarting: '恢复整机栈',
+    health_checking: '健康检查', success: '升级成功', failed: '升级失败',
+  };
+
+  function gd32VersionText(v) {
+    if (v == null) return '—';
+    const n = Number(v);
+    return isFinite(n) ? `${n} (0x${(n >>> 0).toString(16).toUpperCase()})` : String(v);
+  }
+
+  function renderGd32Uploaded(list) {
+    const sel = $('#gd32-ota-uploaded');
+    if (!sel) return;
+    const cur = sel.value;
+    const items = list || [];
+    if (!items.length) {
+      sel.innerHTML = '<option value="">（没有已上传镜像）</option>';
+      return;
+    }
+    sel.innerHTML = items.map((it) =>
+      `<option value="${esc(it.filename)}">${esc(it.filename)} · ${(it.size / 1024).toFixed(1)} KB</option>`
+    ).join('');
+    if (cur && items.some((it) => it.filename === cur)) sel.value = cur;
+  }
+
+  async function refreshGd32Ota() {
+    const pill = $('#gd32-ota-pill');
+    const kv = $('#gd32-ota-kv');
+    const msg = $('#gd32-ota-msg');
+    const bar = $('#gd32-ota-bar');
+    if (!pill || !kv) return;
+    let s;
+    try {
+      s = await api.get('/api/ota/gd32/status');
+    } catch (e) {
+      s = null;
+    }
+    if (!s || (s.ok === false)) {
+      pill.className = 'pill bad';
+      pill.textContent = '接口不可用';
+      if (msg) msg.textContent = (s && s.message) || '读取固件升级状态失败';
+      return;
+    }
+    const st = s.status || 'idle';
+    const label = GD32_STATUS_LABEL[st] || st;
+    pill.className = 'pill ' + (st === 'success' ? 'ok'
+      : st === 'failed' ? 'bad'
+        : (s.running ? 'acc' : ''));
+    pill.textContent = label;
+    const pct = Math.max(0, Math.min(100, Number(s.progress || 0)));
+    if (bar) bar.style.width = pct + '%';
+    const rows = [
+      ['状态', label + (s.running ? ' · 运行中' : '')],
+      ['进度', `${pct}%`],
+      ['消息', s.message || '—'],
+      ['当前槽', s.current_slot != null ? (Number(s.current_slot) === 0 ? 'A' : 'B') : '—'],
+      ['当前版本', gd32VersionText(s.current_version)],
+      ['目标槽', s.target_slot || '—'],
+      ['候选镜像', s.image_name || '—'],
+      ['候选版本', gd32VersionText(s.version)],
+      ['新版确认', s.new_confirmed ? '已确认稳定' : '—'],
+      ['错误', s.error || '—'],
+    ];
+    kv.innerHTML = rows.map(([k, v]) =>
+      `<b>${esc(k)}</b><span>${esc(v == null ? '—' : v)}</span>`).join('');
+    if (msg) msg.textContent = s.error || s.message || '—';
+    renderGd32Uploaded(s.incoming);
+    const running = !!s.running;
+    const btns = ['#gd32-ota-upload-btn', '#gd32-ota-start'].map((x) => $(x));
+    for (const b of btns) if (b) b.disabled = running;
+  }
+
+  async function uploadGd32Image() {
+    const fileEl = $('#gd32-ota-file');
+    const file = fileEl && fileEl.files && fileEl.files[0];
+    if (!file) { toast('先选择 .hex 或 .bin 固件镜像', 'warn'); return false; }
+    const name = file.name || '';
+    if (!/\.(hex|bin)$/i.test(name)) { toast('只支持 .hex / .bin 镜像', 'warn'); return false; }
+    const msg = $('#gd32-ota-msg');
+    if (msg) msg.textContent = `正在上传 ${name}…`;
+    try {
+      const res = await fetch('/api/ota/gd32/upload?filename=' + encodeURIComponent(name), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: file,
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!j.ok) {
+        toast(j.message || '上传失败', 'bad');
+        return false;
+      }
+      const sel = $('#gd32-ota-uploaded');
+      await refreshGd32Ota();
+      if (sel && j.filename) sel.value = j.filename;
+      if (fileEl) fileEl.value = '';
+      toast('固件镜像上传完成', 'ok');
+      return true;
+    } catch (e) {
+      toast('上传失败：' + (e && e.message ? e.message : e), 'bad');
+      return false;
+    }
+  }
+
+  const gd32UploadBtn = $('#gd32-ota-upload-btn');
+  if (gd32UploadBtn) {
+    gd32UploadBtn.addEventListener('click', uploadGd32Image);
+  }
+  const gd32RefreshBtn = $('#gd32-ota-refresh');
+  if (gd32RefreshBtn) {
+    gd32RefreshBtn.addEventListener('click', refreshGd32Ota);
+  }
+  const gd32StartBtn = $('#gd32-ota-start');
+  if (gd32StartBtn) {
+    gd32StartBtn.addEventListener('click', async () => {
+      let image = ($('#gd32-ota-uploaded') && $('#gd32-ota-uploaded').value) || '';
+      const fileEl = $('#gd32-ota-file');
+      if (fileEl && fileEl.files && fileEl.files[0]) {
+        // 用户选了新文件但没点上传：先上传再接续升级
+        const ok = await uploadGd32Image();
+        if (!ok) return;
+        image = ($('#gd32-ota-uploaded') && $('#gd32-ota-uploaded').value) || '';
+      }
+      if (!image) { toast('请选择已上传镜像或先上传固件', 'warn'); return; }
+      const versionRaw = ($('#gd32-ota-version') && $('#gd32-ota-version').value || '').trim();
+      const slot = ($('#gd32-ota-slot') && $('#gd32-ota-slot').value) || 'auto';
+      if (!confirm(`将升级 GD32 固件：${image}\n升级前会停止整机栈，完成后自动恢复。\n确认车辆已停稳、周围无障碍，继续？`)) return;
+      const body = { image, slot };
+      if (versionRaw) {
+        const v = Number(versionRaw);
+        if (Number.isFinite(v) && v > 0) body.version = Math.trunc(v);
+      }
+      const j = await api.post('/api/ota/gd32/start', body);
+      if (!j.ok) toast(j.message || '启动固件升级失败', 'bad');
+      else toast(j.message || '固件升级已启动', 'ok');
+      setTimeout(refreshGd32Ota, 800);
+    });
+  }
+  setInterval(() => {
+    const panel = $('.panel[data-panel=config]');
+    if (panel && panel.classList.contains('on')) refreshGd32Ota();
+  }, 1500);
+
   /* ============================================================ 语音 */
   const MODE_LABEL2 = MODE_LABEL;
   let lastVoiceStateTs = 0, lastVoiceCmdTs = 0, voiceCdEnd = 0, voiceCdTimer = null;
@@ -1076,6 +1223,7 @@
   refreshHealth();
   loadModules();
   loadSystem();
+  refreshGd32Ota();
   $('.panel[data-panel=view]') && $('.panel[data-panel=view]').classList.add('on');
   syncIpInputs();
 })();
