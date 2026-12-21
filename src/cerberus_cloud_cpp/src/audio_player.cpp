@@ -181,24 +181,31 @@ std::string AudioPlayer::tts_edge(
   const std::string & text, const std::string & out_path)
 {
   std::string err;
-  const int rc = run_command(
-    {"python3", "-m", "edge_tts", "--voice", params_.tts_voice,
-      "--text", text, "--write-media", out_path},
-    static_cast<int>(params_.tts_timeout) + 1, &err);
-  if (rc == 127 || rc == -1) {
-    RCLCPP_WARN(logger_, "edge-tts 未安装（pip3 install edge-tts）");
-    return {};
-  }
-  if (rc == -2) {
-    RCLCPP_WARN(logger_, "edge-tts 超时（%.1fs）", params_.tts_timeout);
-    return {};
-  }
-  if (rc != 0 || !file_exists_nonempty(out_path)) {
+  // 2026-12-21：一次偶发失败（网络/微软服务）就会被 espeak 兜底成“机器人腔”，
+  // 比没声音还难听。先重试一次（同一进程里第二次通常就好），仍失败交给上层。
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    err.clear();
+    const int rc = run_command(
+      {"python3", "-m", "edge_tts", "--voice", params_.tts_voice,
+        "--text", text, "--write-media", out_path},
+      static_cast<int>(params_.tts_timeout) + 1, &err);
+    if (rc == 127 || rc == -1) {
+      RCLCPP_WARN(logger_, "edge-tts 未安装（pip3 install edge-tts）");
+      return {};
+    }
+    if (rc == -2) {
+      RCLCPP_WARN(logger_, "edge-tts 超时（%.1fs）", params_.tts_timeout);
+      return {};
+    }
+    if (rc == 0 && file_exists_nonempty(out_path)) {
+      return out_path;
+    }
     std::string brief = err.substr(0, 200);
-    RCLCPP_WARN(logger_, "edge-tts 失败(%d)：%s", rc, brief.c_str());
-    return {};
+    RCLCPP_WARN(
+      logger_, "edge-tts 失败(%d，第 %d 次)：%s", rc, attempt + 1,
+      brief.c_str());
   }
-  return out_path;
+  return {};
 }
 
 std::string AudioPlayer::tts_espeak(const std::string & text)
@@ -228,9 +235,10 @@ std::string AudioPlayer::tts_wav(const std::string & text)
   const std::string & engine = params_.tts_engine;
   const bool want_edge =
     (engine == "edge-tts" || engine == "edge" || engine == "auto");
+  // 只有显式选了 espeak / auto 才允许掉进 espeak-ng。
+  // 默认的 edge-tts 失败就宁可不播（文字照发），也不要用那种难听的机械音兜底。
   const bool want_espeak =
-    (engine == "espeak" || engine == "espeak-ng" || engine == "auto" ||
-    engine == "edge-tts" || engine == "edge");
+    (engine == "espeak" || engine == "espeak-ng" || engine == "auto");
 
   if (want_edge) {
     src = tts_edge(text, mp3);
