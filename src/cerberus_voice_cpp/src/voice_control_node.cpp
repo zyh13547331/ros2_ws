@@ -30,8 +30,10 @@
 //   * 意图匹配不到就只发文本不动作，环境音/闲聊不会让车乱动。
 //   * 唤醒窗口一次只认一条指令，执行完即关窗。
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -231,6 +233,11 @@ public:
       model_path_.c_str(), vad_path_.c_str(), alsa_device_.c_str(),
       wake_word_.empty() ? "(无，听到指令即执行)" : wake_word_.c_str(),
       wake_aliases_.size(), effective_window_s(), mode_service_.c_str());
+    RCLCPP_INFO(
+      get_logger(),
+      "audio: capture_agc=%s target_rms=%.3f max_gain=%.2f reply_gain=%.1fdB",
+      capture_agc_enabled_ ? "on" : "off", agc_target_rms_,
+      agc_max_gain_, reply_gain_db_);
     for (const auto & rule : rules_) {
       RCLCPP_INFO(
         get_logger(), "  语音指令: \"%s\" -> %s", rule.keyword.c_str(), rule.mode.c_str());
@@ -275,6 +282,17 @@ private:
     min_silence_ = static_cast<float>(declare_parameter<double>("min_silence_duration", 0.5));
     max_speech_ = static_cast<float>(declare_parameter<double>("max_speech_duration", 8.0));
     gain_ = static_cast<float>(declare_parameter<double>("gain", 1.0));
+    capture_agc_enabled_ = declare_parameter<bool>("capture_agc_enabled", true);
+    agc_target_rms_ = static_cast<float>(
+      declare_parameter<double>("capture_agc_target_rms", 0.06));
+    agc_max_gain_ = static_cast<float>(
+      declare_parameter<double>("capture_agc_max_gain", 2.2));
+    agc_min_gain_ = static_cast<float>(
+      declare_parameter<double>("capture_agc_min_gain", 0.7));
+    agc_noise_floor_ = static_cast<float>(
+      declare_parameter<double>("capture_agc_noise_floor", 0.006));
+    reply_gain_db_ = static_cast<float>(
+      declare_parameter<double>("reply_gain_db", 3.0));
     wake_word_ = cerberus_voice_cpp::strip(declare_parameter<std::string>("wake_word", "乐乐"));
     // 听写别名（分号分隔）：SenseVoice 对叠词常听成「了了/勒勒/乐乐乐」，
     // 只配一个词唤醒率会低。命中任意一个都算唤醒。
@@ -437,10 +455,13 @@ private:
     char buf[224];
     std::snprintf(
       buf, sizeof(buf),
-      "{\"rms\":%.4f,\"peak\":%.4f,\"dbfs\":%.1f,\"gain\":%.2f,\"vad\":%.2f,"
+      "{\"rms\":%.4f,\"peak\":%.4f,\"dbfs\":%.1f,\"gain\":%.2f,"
+      "\"agc\":%.2f,\"agc_on\":%s,\"vad\":%.2f,"
       "\"device\":\"%s\",\"ch\":%d}",
-      level_rms_, level_peak_, level_dbfs_, gain_, vad_threshold_, alsa_device_.c_str(),
-      level_channel_.load());
+      level_rms_, level_peak_, level_dbfs_, gain_,
+      capture_agc_enabled_ ? agc_gain_ : 1.0f,
+      capture_agc_enabled_ ? "true" : "false",
+      vad_threshold_, alsa_device_.c_str(), level_channel_.load());
     std_msgs::msg::String msg;
     msg.data = buf;
     level_pub_->publish(msg);
@@ -502,6 +523,19 @@ private:
   // 顺便统计原始（未乘 gain）的 RMS 与峰值。
   // 电平要在乘 gain 之前统计，否则面板上调 gain 会让数字跟着变，
   // 看不出"麦克风本来收到多少"，没法判断是麦太小还是 gain 不够。
+  // 软限幅：正常区间线性，接近满幅时平滑压缩，避免硬削顶把 ASR 弄坏。
+  static float soft_clip(float x)
+  {
+    const float knee = 0.85f;
+    if (x > knee) {
+      return knee + (1.0f - knee) * std::tanh((x - knee) / (1.0f - knee));
+    }
+    if (x < -knee) {
+      return -knee - (1.0f - knee) * std::tanh((-x - knee) / (1.0f - knee));
+    }
+    return x;
+  }
+
   void to_float(const int16_t * in, int n, float * out)
   {
     double acc = 0.0;
@@ -513,13 +547,38 @@ private:
       if (a > peak) {
         peak = a;
       }
-      out[i] = static_cast<float>(v) / 32768.0f * gain_;
     }
+    const float raw_rms = (n > 0) ?
+      static_cast<float>(std::sqrt(acc / n) / 32768.0) : 0.0f;
+    const float raw_peak = static_cast<float>(peak) / 32768.0f;
     if (n > 0) {
-      level_rms_ = static_cast<float>(std::sqrt(acc / n) / 32768.0);
-      level_peak_ = static_cast<float>(peak) / 32768.0f;
-      // 平滑一下再上报，避免每帧跳
+      // 电平统计保持“未乘软件 gain”的原始值，方便判断是麦太小还是增益问题。
+      level_rms_ = raw_rms;
+      level_peak_ = raw_peak;
       level_dbfs_ = 20.0f * std::log10(std::max(level_rms_, 1e-6f));
+    }
+
+    // 采集 AGC：只在有人声能量时慢慢抬增益，安静时回落到基础增益，
+    // 避免底噪被长期放大后触发 VAD/ASR 幻听；大声时快速压低，配合软限幅防削顶。
+    if (capture_agc_enabled_ && n > 0) {
+      const float base_rms = raw_rms * std::max(gain_, 0.01f);
+      if (raw_rms > agc_noise_floor_ && agc_target_rms_ > 0.0f) {
+        float desired = agc_target_rms_ / base_rms;
+        desired = std::max(agc_min_gain_, std::min(agc_max_gain_, desired));
+        const float alpha = (desired < agc_gain_) ? 0.35f : 0.05f;
+        agc_gain_ += alpha * (desired - agc_gain_);
+      } else {
+        // 静音段缓慢松回 1.0，不把噪声底一直抬着；放慢到约 3s 时间常数，
+        // 正常说话的气口/短停顿不会把刚抬上去的增益又放掉。
+        agc_gain_ += 0.01f * (1.0f - agc_gain_);
+        if (agc_gain_ > 1.0f && agc_gain_ < 1.01f) {
+          agc_gain_ = 1.0f;
+        }
+      }
+    }
+    const float eff_gain = gain_ * (capture_agc_enabled_ ? agc_gain_ : 1.0f);
+    for (int i = 0; i < n; ++i) {
+      out[i] = soft_clip(static_cast<float>(in[i]) / 32768.0f * eff_gain);
     }
   }
 
@@ -537,6 +596,22 @@ private:
       }
     }
     return false;
+  }
+
+  // 对 PCM 做软件增益 + 软限幅（唤醒提示音和应答音共用思路）。
+  static void apply_pcm_gain(std::vector<int16_t> & samples, float gain_db)
+  {
+    if (gain_db == 0.0f || samples.empty()) {
+      return;
+    }
+    const float g = std::pow(10.0f, gain_db / 20.0f);
+    for (auto & s : samples) {
+      float x = static_cast<float>(s) / 32768.0f * g;
+      x = soft_clip(x);
+      long v = std::lround(x * 32767.0f);
+      v = std::max(-32768L, std::min(32767L, v));
+      s = static_cast<int16_t>(v);
+    }
   }
 
   // 把应答提示音读进内存（16k/mono/S16）。读不到只记一条 WARN，
@@ -559,8 +634,10 @@ private:
       auto wav = cerberus_voice_cpp::read_wav_pcm(path);
       if (wav.sample_rate == kSampleRate && wav.channels == 1 && wav.bits == 16) {
         reply_samples_ = std::move(wav.samples);
-        RCLCPP_INFO(get_logger(), "应答提示音已加载：%s（%.1fs）", path.c_str(),
-          reply_samples_.size() / static_cast<double>(kSampleRate));
+        apply_pcm_gain(reply_samples_, reply_gain_db_);
+        RCLCPP_INFO(get_logger(), "应答提示音已加载：%s（%.1fs，增益 %.1fdB）",
+          path.c_str(), reply_samples_.size() / static_cast<double>(kSampleRate),
+          reply_gain_db_);
       } else {
         RCLCPP_WARN(get_logger(), "应答提示音需 16k/mono/16bit，实际 %uHz/%uch/%ubit，忽略",
           wav.sample_rate, wav.channels, wav.bits);
@@ -952,6 +1029,11 @@ private:
   // 实时电平（乘 gain 前统计），供面板显示麦克风是否真的收到声音
   float level_rms_{0.0f}, level_peak_{0.0f}, level_dbfs_{-120.0f};
   double level_sent_at_{0.0};
+  bool capture_agc_enabled_{true};
+  float agc_target_rms_{0.06f}, agc_max_gain_{2.2f}, agc_min_gain_{0.7f};
+  float agc_noise_floor_{0.006f};
+  float agc_gain_{1.0f};
+  float reply_gain_db_{3.0f};
   float wake_window_{6.0f};
   float session_window_{30.0f};
   int session_max_misses_{2};

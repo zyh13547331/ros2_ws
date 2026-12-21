@@ -270,8 +270,20 @@ std::string AudioPlayer::tts_wav(const std::string & text)
   // 统一转 16k/mono——voicehat 只吃这个格式，且 aplay 直连 plughw
   // 时由 plug 层做转换会产生额外延迟，不如自己先转好。
   std::vector<std::string> ff = {"ffmpeg", "-y", "-loglevel", "error", "-i", src};
-  if (params_.say_gain_db != 0.0) {
-    char filt[64];
+  // 先用 loudnorm 把不同 TTS 音色/云端音频拉到统一响度，再叠 volume 微调，
+  // 最后 alimiter 防削顶。某些精简版 ffmpeg 没有 loudnorm/alimiter 时，
+  // 上面的 run_command 可能失败；调用方会回退原文件，下面再提供一条只用
+  // volume 的保守链。
+  if (params_.tts_loudnorm) {
+    char filt[256];
+    std::snprintf(
+      filt, sizeof(filt),
+      "loudnorm=I=%.1f:TP=%.1f:LRA=7,volume=%.1fdB,alimiter=limit=0.89:attack=5:release=50,aresample=16000",
+      params_.tts_target_lufs, params_.tts_peak_db, params_.say_gain_db);
+    ff.push_back("-af");
+    ff.push_back(filt);
+  } else if (params_.say_gain_db != 0.0) {
+    char filt[96];
     std::snprintf(
       filt, sizeof(filt), "volume=%.1fdB,aresample=16000",
       params_.say_gain_db);
@@ -285,7 +297,18 @@ std::string AudioPlayer::tts_wav(const std::string & text)
   ff.push_back("1");
   ff.push_back(wav);
 
-  const int rc = run_command(ff, 20);
+  int rc = run_command(ff, 20);
+  if (rc != 0 && params_.tts_loudnorm) {
+    RCLCPP_WARN(
+      logger_, "ffmpeg loudnorm 链失败(%d)，回退 volume/aresample", rc);
+    ff = {"ffmpeg", "-y", "-loglevel", "error", "-i", src};
+    char filt[96];
+    std::snprintf(filt, sizeof(filt), "volume=%.1fdB,alimiter=limit=0.89,aresample=16000",
+      params_.say_gain_db);
+    ff.push_back("-af");
+    ff.push_back(filt);
+    rc = run_command(ff, 20);
+  }
   if (rc != 0) {
     RCLCPP_WARN(logger_, "ffmpeg 归一化失败(%d)，直接播原文件", rc);
     return src;
@@ -326,9 +349,12 @@ bool AudioPlayer::play_any(const std::string & path, bool is_wav)
     // 直接 aplay 只吃 wav；mp3 先 ffmpeg 转 16k 单声道
     const std::string conv = "/tmp/cloud_reply_16k.wav";
     remove_if_exists(conv);
+    char filt[96];
+    std::snprintf(filt, sizeof(filt),
+      "volume=%.1fdB,alimiter=limit=0.89", params_.say_gain_db);
     const int rc = run_command(
       {"ffmpeg", "-y", "-loglevel", "error", "-i", path,
-        "-ar", "16000", "-ac", "1", conv}, 15);
+        "-af", filt, "-ar", "16000", "-ac", "1", conv}, 15);
     if (rc == 127 || rc == -1) {
       RCLCPP_WARN(logger_, "ffmpeg 未安装，云端 mp3 无法播放");
       return false;

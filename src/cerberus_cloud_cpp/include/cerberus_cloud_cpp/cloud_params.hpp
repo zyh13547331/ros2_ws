@@ -30,9 +30,15 @@ struct CloudParams
   std::string tts_engine = "edge-tts";
   std::string tts_voice = "zh-CN-XiaoxiaoNeural";
   double tts_timeout = 15.0;
-  // 播报音量（dB，作用在 TTS 生成的 wav 上）。voicehat 没有 mixer，
-  // 只能靠软件增益。
-  double say_gain_db = 0.0;
+  // 播报音量（dB，作用在 TTS 生成的 wav 上）。voicehat 没有可用 mixer，
+  // 只能靠软件增益；默认提 3dB，并用限幅器防止削顶。
+  double say_gain_db = 3.0;
+  // 是否做 EBU 响度归一化 + 峰值限幅（ffmpeg loudnorm/alimiter 不可用时自动跳过）
+  bool tts_loudnorm = true;
+  // 归一化目标（LUFS）；-16 适合 1m 内清晰播报
+  double tts_target_lufs = -16.0;
+  // 峰值上限（dBFS），-1.5 留余量避免削顶
+  double tts_peak_db = -1.5;
 
   // 半双工借麦克风：播报前调 voice 节点的 SetBool 服务让它释放录音设备。
   // 置空 = 不协调。

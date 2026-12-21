@@ -59,7 +59,10 @@ CloudParams load_cloud_params(rclcpp::Node & n)
     n.declare_parameter<std::string>(
       "tts_voice", "zh-CN-XiaoxiaoNeural"));
   p.tts_timeout = n.declare_parameter<double>("tts_timeout", 15.0);
-  p.say_gain_db = n.declare_parameter<double>("say_gain_db", 0.0);
+  p.say_gain_db = n.declare_parameter<double>("say_gain_db", 3.0);
+  p.tts_loudnorm = n.declare_parameter<bool>("tts_loudnorm", true);
+  p.tts_target_lufs = n.declare_parameter<double>("tts_target_lufs", -16.0);
+  p.tts_peak_db = n.declare_parameter<double>("tts_peak_db", -1.5);
 
   p.release_mic_service = trim(
     n.declare_parameter<std::string>(

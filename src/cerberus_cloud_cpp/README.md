@@ -58,7 +58,10 @@
 | `enabled` | true | false = 完全不联网，直接兜底 |
 | `tts_engine` | edge-tts | 合成引擎 |
 | `tts_timeout` | 15.0 | TTS 合成超时 |
-| `say_gain_db` | 0.0 | 播报音量增益 |
+| `say_gain_db` | 3.0 | 播报音量微调（dB） |
+| `tts_loudnorm` | true | TTS 做 EBU 响度归一化 + 峰值限幅 |
+| `tts_target_lufs` | -16.0 | 归一化目标响度（LUFS） |
+| `tts_peak_db` | -1.5 | 峰值上限（dBFS） |
 | `playback_device` | ALSA 设备 | aplay -D 参数 |
 | `offline_wav` | media/offline.wav | 兜底音频（相对路径按 share 目录解析） |
 | `say_topic` | /cerberus/voice/say | 播报文本出口 |

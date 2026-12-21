@@ -80,7 +80,11 @@ ALSA 麦克风
 | `alsa_device` | `hw:0,0` | ALSA 采集设备 |
 | `mic_channel` | `-1` | `-1` 取平均；非负值指定声道 |
 | `playback_device` | `plughw:0,0` | 唤醒提示音播放设备 |
-| `gain` | `1.6` | 软件采集增益 |
+| `gain` | `1.6` | 软件采集基础增益 |
+| `capture_agc_enabled` | `true` | 采集 AGC（弱语音自动抬升，安静时不放大） |
+| `capture_agc_target_rms` | `0.06` | AGC 目标 RMS |
+| `capture_agc_max_gain` / `min_gain` | `3.0` / `0.8` | AGC 增益上下限 |
+| `reply_gain_db` | `3.0` | 唤醒应答提示音增益（dB） |
 | `half_duplex` | `true` | 播音时暂停采集 |
 | `half_duplex_reopen_ms` | `30` | 播放后恢复采集前的等待时间 |
 | `release_service` | `/cerberus/voice/release_mic` | 云端播报时的 `SetBool` 借麦服务 |
