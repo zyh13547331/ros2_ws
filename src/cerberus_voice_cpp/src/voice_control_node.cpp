@@ -226,10 +226,11 @@ public:
       [this] {test_wav_.empty() ? capture_loop() : wav_test_loop(); });
 
     RCLCPP_INFO(
-      get_logger(), "voice control started: model=%s vad=%s alsa=%s wake=%s(+%zu别名) window=%.1fs service=%s",
+      get_logger(),
+      "voice control started: model=%s vad=%s alsa=%s wake=%s(+%zu别名) session=%.1fs service=%s",
       model_path_.c_str(), vad_path_.c_str(), alsa_device_.c_str(),
       wake_word_.empty() ? "(无，听到指令即执行)" : wake_word_.c_str(),
-      wake_aliases_.size(), wake_window_, mode_service_.c_str());
+      wake_aliases_.size(), effective_window_s(), mode_service_.c_str());
     for (const auto & rule : rules_) {
       RCLCPP_INFO(
         get_logger(), "  语音指令: \"%s\" -> %s", rule.keyword.c_str(), rule.mode.c_str());
