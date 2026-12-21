@@ -354,7 +354,20 @@ bool AudioPlayer::play_base64(const std::string & b64, const std::string & fmt)
   }
   f.write(raw.data(), static_cast<std::streamsize>(raw.size()));
   f.close();
-  return play_any(tmp, is_wav);
+  // 与 play_payload/say 一致：播放期间先借走麦克风（半双工），并拿播放锁。
+  // 之前漏了这两步：云端 audio 播放时 voice 仍开麦 → 录到 TTS（如“我叫小克…”）
+  // 又命中唤醒词“小克”自唤醒；同时也可能与 say()/网页播报并发抢 aplay。
+  std::lock_guard<std::mutex> lock(play_mutex_);
+  acquire_mic();
+  bool played = false;
+  try {
+    played = play_any(tmp, is_wav);
+  } catch (...) {
+    release_mic();
+    throw;
+  }
+  release_mic();
+  return played;
 }
 
 bool AudioPlayer::play_offline()
