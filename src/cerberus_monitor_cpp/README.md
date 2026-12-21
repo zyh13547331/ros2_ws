@@ -156,3 +156,10 @@ python3-paho-mqtt，C++ 版直接用 libmosquitto。
 本包是**自包含**的：自己的 launch 起 `monitor_node` / `remote_bridge`，不 include 其他包。
 若要在整机启动时一并拉起，需在 `cerberus_bringup_cpp` 里 include 本包的 launch
 （按项目约定，包间联动只允许出现在 bringup 包）。
+
+## 动作回执 ROS 副本（2026-12-21）
+
+`ack()` / `event()` 除了 MQTT，现在还会在 `/cerberus/remote/feedback`（`std_msgs/String`）
+发一份相同 JSON（多一个 `"type":"ack"|"event"` 字段）。供 `cloud_gateway` 判断动作
+是否被接受、导航是否到达；不影响原 MQTT 通道。`goal_finished` / `goal_rejected` 事件
+另外补了 `task_id` 字段，用来匹配是哪条云端动作的导航。

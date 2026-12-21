@@ -105,3 +105,36 @@ src/                         cloud_params.cpp   audio_player.cpp   cloud_gateway
 
 `audio_player` 单独成文件：TTS 合成、ffmpeg 转码、aplay 播放、借麦信号都收在
 这里，节点本体只管「云端 ↔ 话题」的编排。
+
+## 动作回执（2026-12-21 晚新增）
+
+`remote_bridge` 的 `ack()` / `event()` 除了发 MQTT，现在还会在各同一份 JSON 发到
+ROS 话题 **`/cerberus/remote/feedback`**（`std_msgs/String`）：
+
+- `{"type":"ack", "msg_id":..., "ok":..., "code":..., "message":..., "task_id":..., "ts":...}`
+- `{"type":"event", "kind":"goal_started|goal_finished|goal_rejected", "task_id":..., "status":..., "message":...}`
+
+`cloud_gateway_node` 订阅它，用 `execute_action()` 时记下的 `msg_id` / `task_id` 对回执：
+
+| 回执 | 行为 |
+|---|---|
+| ack `ok=false` | 播报「刚才的操作没成功：<车端 message>」，记 last_action |
+| ack `ok=true` | 记 `ACCEPTED`，继续等导航结果 |
+| goal_finished `SUCCEEDED` | 播报「到啦，这里就是<点位>。」 |
+| goal_finished `ABORTED` | 播报「抱歉，导航没能到达，中途停下了。」 |
+| goal_finished `CANCELED` | 不额外播报（用户/其它来源取消） |
+| goal_rejected | 播报「导航没能开始，被拒绝了。」 |
+
+回执结果还会写进下一次 `/chat` 请求的 `context.last_action`
+（`command_type / poi / status / ok / message / age_s`）——云端因此能回答
+“到了吗 / 刚才成功了吗 / 怎么停了”。
+
+实现注意：
+
+- `execute_action()` 的 `msg_id` 现在是 `voice-cloud-<毫秒时间戳>-<seq>`（`task_id` 同源），
+  因为 `remote_bridge` 的幂等 `seen_` 缓存跨 gateway 进程仍在：重启网关后如果又从
+  `voice-cloud-1` 开始，会被当“重复命令”静默忽略（连 ack 都没有）。
+- 一个回合多个 action 的 task_id 以前共用同一时间戳，会串台；现在每个 action 唯一。
+- 只有 `cloud_gateway` 自己发的动作才匹配（非本节点来源的 ack 会被忽略）；
+  动作 `ACCEPTED` 后，非导航类动作立即从 pending 表清掉，避免越跑越大。
+- `goal_finished` / `goal_rejected` 事件补了 `task_id` 字段（`goal_started` 原来就有）。

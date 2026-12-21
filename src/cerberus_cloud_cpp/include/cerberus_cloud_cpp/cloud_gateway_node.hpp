@@ -20,6 +20,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <deque>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -58,6 +59,34 @@ private:
     std::string error;
   };
 
+  // ---- 动作回执：来自 remote_bridge 的 /cerberus/remote/feedback ----
+  // 每个 action 发出时记下 msg_id / task_id；ack 与 goal_finished 回来时按它们匹配。
+  struct PendingAction
+  {
+    std::string msg_id;
+    std::string task_id;
+    std::string command_type;
+    std::string poi_name;
+  };
+
+  struct ActionFeedback
+  {
+    bool valid = false;
+    bool ok = false;
+    std::string command_type;
+    std::string poi_name;
+    std::string status;    // ACCEPTED / SUCCEEDED / ABORTED / FAILED / REJECTED ...
+    std::string message;
+    double ts = 0.0;
+  };
+
+  // say 队列的一项：text + 来源（web=人工播报 / cloud=动回执等）
+  struct SayItem
+  {
+    std::string text;
+    std::string source;
+  };
+
   // ---- 输入 ----
   void on_status(const std_msgs::msg::String & msg);
   void on_say(const std_msgs::msg::String & msg);
@@ -65,6 +94,7 @@ private:
   void on_odom(const nav_msgs::msg::Odometry & msg);
   void on_battery(const sensor_msgs::msg::BatteryState & msg);
   void on_diagnostics(const diagnostic_msgs::msg::DiagnosticArray & msg);
+  void on_feedback(const std_msgs::msg::String & msg);
 
   // ---- 定时 ----
   void watchdog();
@@ -87,6 +117,10 @@ private:
   void flush_confirmed();
   void clear_pending_confirm();
   void update_map_info();
+  void announce_feedback(const std::string & text);
+  void record_feedback(
+    const PendingAction & pending, bool ok, const std::string & status,
+    const std::string & message);
 
   static double mono_s();
 
@@ -114,8 +148,14 @@ private:
 
   // ---- 网页播报 worker ----
   std::mutex say_mutex_;
-  std::deque<std::string> say_queue_;
+  std::deque<SayItem> say_queue_;
   std::thread say_thread_;
+
+  // ---- 动作回执（on_feedback 与 build_context / execute_action 共享）----
+  std::mutex feedback_mutex_;
+  std::map<std::string, PendingAction> pending_by_msg_;
+  std::map<std::string, PendingAction> pending_by_task_;
+  ActionFeedback last_feedback_;
 
   // ---- 上下文缓存（ROS 回调写入，worker 读取）----
   std::mutex ctx_mutex_;
@@ -140,6 +180,7 @@ private:
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_fallback_sub_;
   rclcpp::Subscription<sensor_msgs::msg::BatteryState>::SharedPtr battery_sub_;
   rclcpp::Subscription<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr diag_sub_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr feedback_sub_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr reply_pub_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr state_pub_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr cmd_pub_;

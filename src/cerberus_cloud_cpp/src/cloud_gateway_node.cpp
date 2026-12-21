@@ -186,6 +186,9 @@ CloudGatewayNode::CloudGatewayNode(const rclcpp::NodeOptions & options)
         on_diagnostics(*msg);
       }
     });
+  feedback_sub_ = create_subscription<std_msgs::msg::String>(
+    "/cerberus/remote/feedback", 10,
+    [this](const std_msgs::msg::String & msg) {on_feedback(msg);});
 
   if (!params_.maps_dir.empty()) {
     map_info_ = load_map_info(params_.maps_dir);
@@ -220,7 +223,7 @@ CloudGatewayNode::~CloudGatewayNode()
   {
     std::lock_guard<std::mutex> lock(say_mutex_);
     say_queue_.clear();
-    say_queue_.push_back(std::string());
+    say_queue_.push_back(SayItem{});
   }
   wake_cv_.notify_all();
   if (say_thread_.joinable()) {
@@ -338,6 +341,21 @@ nlohmann::json CloudGatewayNode::build_context(const std::string & /*text*/)
     }
     ctx["pois"] = pois;
   }
+  {
+    std::lock_guard<std::mutex> lock(feedback_mutex_);
+    if (last_feedback_.valid) {
+      const double now_s = get_clock()->now().seconds();
+      const double age = now_s - last_feedback_.ts;
+      ctx["last_action"] = {
+        {"command_type", last_feedback_.command_type},
+        {"poi", last_feedback_.poi_name},
+        {"status", last_feedback_.status},
+        {"ok", last_feedback_.ok},
+        {"message", last_feedback_.message},
+        {"age_s", age < 0.0 ? 0.0 : age},
+      };
+    }
+  }
   return ctx;
 }
 
@@ -369,6 +387,9 @@ void CloudGatewayNode::on_status(const std_msgs::msg::String & msg)
   }
   const std::string state = data.value("state", "");
   std::string text = trim(data.value("text", ""));
+  RCLCPP_INFO(
+    get_logger(), "收到语音状态：state=%s text=%s",
+    state.c_str(), text.substr(0, 40).c_str());
 
   const double now = mono_s();
 
@@ -445,7 +466,7 @@ void CloudGatewayNode::on_say(const std_msgs::msg::String & msg)
   while (say_queue_.size() > 4) {
     say_queue_.pop_front();
   }
-  say_queue_.push_back(text);
+  say_queue_.push_back(SayItem{text, "web"});
   wake_cv_.notify_all();
 }
 
@@ -453,6 +474,7 @@ void CloudGatewayNode::say_worker()
 {
   while (running_) {
     std::string text;
+    std::string source;
     {
       std::unique_lock<std::mutex> lock(say_mutex_);
       // 用一个短超时轮询，避免 running_ 变化时还要额外维护条件变量
@@ -460,7 +482,8 @@ void CloudGatewayNode::say_worker()
           return !running_ || !say_queue_.empty();
         });
       if (!say_queue_.empty()) {
-        text = say_queue_.front();
+        text = say_queue_.front().text;
+        source = say_queue_.front().source;
         say_queue_.pop_front();
       }
     }
@@ -479,7 +502,7 @@ void CloudGatewayNode::say_worker()
       RCLCPP_WARN(get_logger(), "网页播报失败：%s", exc.what());
     }
     // 合成失败也要让网页看到，否则操作员以为按了没反应
-    publish_reply(text, played ? "web" : "web-tts-failed", played);
+    publish_reply(text, played ? source : source + "-tts-failed", played);
   }
 }
 
@@ -490,11 +513,27 @@ bool CloudGatewayNode::execute_action(const ActionDecision & decision)
   if (!cmd_pub_) {
     return false;
   }
+  const unsigned long seq = ++local_seq_;
+  // msg_id 带上时间：remote_bridge 的幂等 seen_ 缓存跨进程保留，重启网关后
+  // 如果又从 voice-cloud-1 开始，会被当“重复命令”直接忽略（连 ack 都没有）。
+  const long long stamp_ms = static_cast<long long>(
+    get_clock()->now().nanoseconds() / 1000000LL);
   const std::string msg_id =
-    "voice-cloud-" + std::to_string(++local_seq_);
+    "voice-cloud-" + std::to_string(stamp_ms) + "-" + std::to_string(seq);
+  // task_id 也要唯一：以前一个回合的多个 action 会共用同一个时间戳 task_id，
+  // 动作回执按 task_id 匹配 goal_finished 时就会张冠李戴。
   const std::string task_id =
-    "voice-cloud-" + std::to_string(
-    static_cast<long>(get_clock()->now().seconds()) % 100000);
+    "voice-cloud-t" + std::to_string(stamp_ms) + "-" + std::to_string(seq);
+  {
+    PendingAction p;
+    p.msg_id = msg_id;
+    p.task_id = task_id;
+    p.command_type = decision.command_type;
+    p.poi_name = decision.poi_name;
+    std::lock_guard<std::mutex> lock(feedback_mutex_);
+    pending_by_msg_[msg_id] = p;
+    pending_by_task_[task_id] = p;
+  }
   const std::string env = build_local_command_envelope(
     decision, msg_id, task_id, get_clock()->now().seconds());
   std_msgs::msg::String msg;
@@ -604,6 +643,156 @@ void CloudGatewayNode::clear_pending_confirm()
   std::lock_guard<std::mutex> lock(state_mutex_);
   confirm_actions_.clear();
   confirm_active_ = false;
+}
+
+// ------------------------------------------------------------------ 动作回执
+//
+// remote_bridge 每次 ack()/event() 除了 MQTT 还会在 /cerberus/remote/feedback
+// 发一份同内容的 ROS JSON（type=ack|event）。本节点靠它知道云端下发的动作
+// 到底有没有被接受、导航到没到：
+//   ack(ok=false)        -> 失败，直接播报原因
+//   goal_finished        -> SUCCEEDED 播“到啦…”、ABORTED 播失败、CANCELED 不播
+//   goal_rejected        -> 播“导航没能开始”
+// 结果同时记入 last_feedback_，下一次 /chat 的 context 带 last_action。
+
+void CloudGatewayNode::record_feedback(
+  const PendingAction & pending, bool ok, const std::string & status,
+  const std::string & message)
+{
+  std::lock_guard<std::mutex> lock(feedback_mutex_);
+  ActionFeedback f;
+  f.valid = true;
+  f.ok = ok;
+  f.command_type = pending.command_type;
+  f.poi_name = pending.poi_name;
+  f.status = status;
+  f.message = message;
+  f.ts = get_clock()->now().seconds();
+  last_feedback_ = f;
+}
+
+void CloudGatewayNode::announce_feedback(const std::string & text)
+{
+  // 不在这里直接 aplay（这是 executor 回调，会卡住 on_status）——
+  // 丢进 say_worker 的队列，由它去借麦、播报、发 /cerberus/voice/reply。
+  std::lock_guard<std::mutex> lock(say_mutex_);
+  while (say_queue_.size() > 4) {
+    say_queue_.pop_front();
+  }
+  say_queue_.push_back(SayItem{text, "cloud"});
+  wake_cv_.notify_all();
+}
+
+void CloudGatewayNode::on_feedback(const std_msgs::msg::String & msg)
+{
+  json data;
+  try {
+    data = json::parse(msg.data);
+  } catch (const std::exception &) {
+    return;
+  }
+  if (!data.is_object()) {
+    return;
+  }
+  const std::string type = data.value("type", "");
+
+  if (type == "ack") {
+    const std::string msg_id = data.value("msg_id", "");
+    PendingAction p;
+    bool found = false;
+    {
+      std::lock_guard<std::mutex> lock(feedback_mutex_);
+      auto it = pending_by_msg_.find(msg_id);
+      if (it != pending_by_msg_.end()) {
+        p = it->second;
+        found = true;
+      }
+    }
+    if (!found) {
+      return;                  // 不是云端本节点发的动作（网页/其它来源）
+    }
+    const bool ok = data.value("ok", false);
+    const std::string code = data.value("code", "");
+    const std::string message = data.value("message", "");
+    RCLCPP_INFO(
+      get_logger(), "动作回执 ack：%s %s %s",
+      p.command_type.c_str(), code.c_str(), message.c_str());
+    if (!ok) {
+      {
+        std::lock_guard<std::mutex> lock(feedback_mutex_);
+        pending_by_msg_.erase(msg_id);
+        pending_by_task_.erase(p.task_id);
+      }
+      record_feedback(p, false, code.empty() ? "FAILED" : code, message);
+      std::string text = "刚才的操作没成功";
+      if (!message.empty()) {
+        text += "：" + message;
+      }
+      announce_feedback(text);
+    } else {
+      // ACCEPTED —— 记下“已受理”，真正的结果等 goal_finished 事件
+      record_feedback(p, true, code.empty() ? "ACCEPTED" : code, message);
+      const bool expects_goal =
+        p.command_type == "nav.goto_poi" ||
+        p.command_type == "nav.goto_indoor" ||
+        p.command_type == "nav.waypoints";
+      if (!expects_goal) {
+        // 切模式/跟随/取消这类动作 ACCEPTED 就是终态，别让 pending 表一直涨
+        // （否则每执行一条动作都留一条，越跑越多）
+        std::lock_guard<std::mutex> lock(feedback_mutex_);
+        pending_by_msg_.erase(msg_id);
+        pending_by_task_.erase(p.task_id);
+      }
+    }
+    return;
+  }
+
+  if (type != "event") {
+    return;
+  }
+  const std::string kind = data.value("kind", "");
+  if (kind != "goal_finished" && kind != "goal_rejected") {
+    return;
+  }
+  const std::string task_id = data.value("task_id", "");
+  PendingAction p;
+  bool found = false;
+  {
+    std::lock_guard<std::mutex> lock(feedback_mutex_);
+    auto it = pending_by_task_.find(task_id);
+    if (it != pending_by_task_.end()) {
+      p = it->second;
+      found = true;
+    }
+  }
+  if (!found) {
+    return;                  // 不是云端本节点发的导航（本地/网页发起）
+  }
+  const std::string message = data.value("message", "");
+  {
+    std::lock_guard<std::mutex> lock(feedback_mutex_);
+    pending_by_task_.erase(task_id);
+    pending_by_msg_.erase(p.msg_id);
+  }
+
+  if (kind == "goal_rejected") {
+    record_feedback(p, false, "REJECTED", message);
+    announce_feedback("导航没能开始，被拒绝了。");
+    return;
+  }
+
+  const std::string status = data.value("status", "");
+  if (status == "SUCCEEDED") {
+    record_feedback(p, true, "SUCCEEDED", message);
+    announce_feedback(
+      p.poi_name.empty() ? "到啦，已经到了。" : "到啦，这里就是" + p.poi_name + "。");
+  } else if (status == "CANCELED") {
+    // 用户/其它来源取消了：不额外播报，避免和“好的，已取消”重复
+    record_feedback(p, false, "CANCELED", message);
+  } else {
+    record_feedback(p, false, status.empty() ? "ABORTED" : status, message);
+    announce_feedback("抱歉，导航没能到达，中途停下了。");
+  }
 }
 
 // ------------------------------------------------------------------ 咨询 worker

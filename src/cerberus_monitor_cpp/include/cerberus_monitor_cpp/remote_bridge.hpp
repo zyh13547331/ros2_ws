@@ -249,6 +249,8 @@ private:
   rclcpp::Publisher<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr
     initial_pose_pub_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr voice_say_pub_;
+  // /cerberus/remote/feedback：ack/event 的 ROS 副本（JSON），给 cloud_gateway 用
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr feedback_pub_;
 
   // TF 只用来「发目标点时推断朝向」，不参与控制。
   // 用独立 Buffer + Listener，不共享 nav2 的，避免相互影响。

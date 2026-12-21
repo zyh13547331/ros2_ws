@@ -379,6 +379,12 @@ void RemoteBridge::init_ros()
     voice_say_pub_ = create_publisher<std_msgs::msg::String>(topic_voice_say_, 10);
   }
 
+  // 动作回执（只加不改）：ack()/event() 除了发 MQTT，再同步一份到 ROS 话题，
+  // 让 cloud_gateway 这类本地节点也能知道"动作有没有被接受 / 导航到没到"。
+  // MQTT 仍是原通道，既有订阅者不受影响。
+  feedback_pub_ = create_publisher<std_msgs::msg::String>(
+    "/cerberus/remote/feedback", 10);
+
   sub_odom_ = create_subscription<nav_msgs::msg::Odometry>(
     topic_odom_, 10,
     [this](nav_msgs::msg::Odometry::ConstSharedPtr m) {on_odom(m);});
@@ -594,6 +600,13 @@ void RemoteBridge::ack(
     }
   }
   mqtt_->publish(topic_ack_, payload.dump());
+  if (feedback_pub_) {
+    json fb = payload;
+    fb["type"] = "ack";
+    std_msgs::msg::String m;
+    m.data = fb.dump();
+    feedback_pub_->publish(m);
+  }
 }
 
 void RemoteBridge::event(
@@ -611,6 +624,13 @@ void RemoteBridge::event(
     }
   }
   mqtt_->publish(topic_event_, payload.dump());
+  if (feedback_pub_) {
+    json fb = payload;
+    fb["type"] = "event";
+    std_msgs::msg::String m;
+    m.data = fb.dump();
+    feedback_pub_->publish(m);
+  }
   RCLCPP_INFO(get_logger(), "event %s: %s", kind.c_str(), message.c_str());
 }
 
@@ -1727,7 +1747,8 @@ void RemoteBridge::send_nav_goal(
   opts.goal_response_callback =
     [this, task_id](const GoalHandleNav::SharedPtr & handle) {
       if (!handle) {
-        event("goal_rejected", "Nav2 拒绝了目标", {{"goal_kind", "nav"}});
+        event("goal_rejected", "Nav2 拒绝了目标",
+          {{"goal_kind", "nav"}, {"task_id", task_id}});
         return;
       }
       {
@@ -1741,7 +1762,7 @@ void RemoteBridge::send_nav_goal(
       {{"goal_kind", "nav"}, {"task_id", task_id}});
     };
   opts.result_callback =
-    [this](const GoalHandleNav::WrappedResult & result) {
+    [this, task_id](const GoalHandleNav::WrappedResult & result) {
       const std::string name = goal_status_name(result.code);
       {
         std::lock_guard<std::mutex> lock(goal_mutex_);
@@ -1749,7 +1770,7 @@ void RemoteBridge::send_nav_goal(
         active_kind_.clear();
       }
       event("goal_finished", "导航结束：" + name,
-      {{"goal_kind", "nav"}, {"status", name}});
+      {{"goal_kind", "nav"}, {"status", name}, {"task_id", task_id}});
     };
 
   nav_client_->async_send_goal(goal, opts);
@@ -1782,7 +1803,8 @@ void RemoteBridge::send_waypoints_goal(
   opts.goal_response_callback =
     [this, task_id](const GoalHandleWps::SharedPtr & handle) {
       if (!handle) {
-        event("goal_rejected", "Nav2 拒绝了目标", {{"goal_kind", "wps"}});
+        event("goal_rejected", "Nav2 拒绝了目标",
+          {{"goal_kind", "wps"}, {"task_id", task_id}});
         return;
       }
       {
@@ -1794,7 +1816,7 @@ void RemoteBridge::send_waypoints_goal(
       {{"goal_kind", "wps"}, {"task_id", task_id}});
     };
   opts.result_callback =
-    [this](const GoalHandleWps::WrappedResult & result) {
+    [this, task_id](const GoalHandleWps::WrappedResult & result) {
       const std::string name = goal_status_name(result.code);
       {
         std::lock_guard<std::mutex> lock(goal_mutex_);
@@ -1802,7 +1824,7 @@ void RemoteBridge::send_waypoints_goal(
         active_kind_.clear();
       }
       event("goal_finished", "导航结束：" + name,
-      {{"goal_kind", "wps"}, {"status", name}});
+      {{"goal_kind", "wps"}, {"status", name}, {"task_id", task_id}});
     };
 
   wps_client_->async_send_goal(goal, opts);
