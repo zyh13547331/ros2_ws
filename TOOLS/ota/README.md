@@ -1,7 +1,8 @@
 # X5 ROS2 远程升级（Phase 1）
 
 目标：让开发机交叉编译出的 `cerberus_*` ROS2 包可以经网页/HTTP 远程升级
-到 RDK X5 板端，无需 SSH 手工替换二进制。固件（GD32）升级暂不在此目录。
+到 RDK X5 板端，无需 SSH 手工替换二进制。GD32 固件 OTA 的主机工具
+`gd32_ota.py` 也在本目录（Phase 2，复用 X5 USART2 / `/dev/ttyS1`）。
 
 ## 文件
 
@@ -101,3 +102,21 @@ curl -s -X POST http://<board-ip>:8080/api/ota/start \
 建图、探索、保存地图、导航目标中、人工接管或非 `idle`/`estop` 模式都会拒绝。
 面板当前无认证，只应暴露在可信局域网/VPN 内；对外暴露前必须给 panel 加
 `--auth-user/--auth-pass`。
+
+## 4. GD32 固件 OTA（Phase 2）
+
+固件升级复用现有 USART2，运行前必须先停止 `cerberus-stack` 释放
+`/dev/ttyS1`（否则 `chassis_driver` 占用串口）：
+
+```bash
+# 板上（root）
+python3 /root/ros2_ws/TOOLS/ota/gd32_ota.py --port /dev/ttyS1 --query
+python3 /root/ros2_ws/TOOLS/ota/gd32_ota.py --port /dev/ttyS1 \
+  --image /root/ros2_ws/.ota/gd32/App_B.hex --version 20261221
+```
+
+脚本会自动 `ENTER` 让 App 急停并复位进 Bootloader，确认当前 active 槽后
+选择另一槽擦写，传输/校验完成后 `ACTIVATE`；新 App 启动 6 秒后再次确认
+槽位/版本，失败会自动 `ABORT`。Bootloader 采用 A/B 双分区 + 元数据交替
+写入，5 秒内未收到 RTC `CONFIRM` 时自动回滚旧槽。完整协议/分区见固件仓库
+`TOOLS/OTA.md`。
