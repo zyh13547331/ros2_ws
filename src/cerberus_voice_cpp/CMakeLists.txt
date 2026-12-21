@@ -12,6 +12,7 @@ find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(cerberus_msgs REQUIRED)
+find_package(nlohmann_json REQUIRED)
 # ALSA 采集（libasound2-dev）：语音节点直接读麦克风，不走 usb_camera 那套
 find_package(ALSA REQUIRED)
 
@@ -39,6 +40,7 @@ target_include_directories(voice_control_node PRIVATE
   ${std_msgs_INCLUDE_DIRS}
   ${std_srvs_INCLUDE_DIRS}
   ${cerberus_msgs_INCLUDE_DIRS}
+  ${nlohmann_json_INCLUDE_DIRS}
 )
 target_link_libraries(voice_control_node PRIVATE
   ${ament_index_cpp_TARGETS}
@@ -46,6 +48,7 @@ target_link_libraries(voice_control_node PRIVATE
   ${std_msgs_TARGETS}
   ${std_srvs_TARGETS}
   ${cerberus_msgs_TARGETS}
+  nlohmann_json::nlohmann_json
   ${ALSA_LIBRARIES}
   # 只用纯 C API（c-api），不链 cxx-api：cxx wrapper 的 std::string config
   # 在本机 Create 时崩，C 层 POD struct 稳定（见 voice_control_node.cpp 头注）。
@@ -54,8 +57,20 @@ target_link_libraries(voice_control_node PRIVATE
 )
 set_target_properties(voice_control_node PROPERTIES
   BUILD_RPATH "${SHERPA_ROOT}/lib"
-  INSTALL_RPATH "${SHERPA_ROOT}/lib"
 )
+# 交叉编译时 SHERPA_ROOT 指向 sysroot 路径；cerberus.sh 会把 sysroot / cross
+# 路径从 RUNPATH 清掉（它们上板后不存在）。sherpa 的 .so 在板端固定装在
+# /root/.local/...，所以交叉产物直接写板端路径，避免部署后 “libsherpa-onnx-c-api.so
+# not found”。
+if(CMAKE_CROSSCOMPILING)
+  set_target_properties(voice_control_node PROPERTIES
+    INSTALL_RPATH "/root/.local/lib/python3.10/site-packages/sherpa_onnx/lib"
+  )
+else()
+  set_target_properties(voice_control_node PROPERTIES
+    INSTALL_RPATH "${SHERPA_ROOT}/lib"
+  )
+endif()
 install(TARGETS voice_control_node DESTINATION lib/${PROJECT_NAME})
 
 install(DIRECTORY launch/

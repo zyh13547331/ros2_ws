@@ -53,10 +53,14 @@ ALSA 麦克风
 ## 唤醒、命令与安全边界
 
 - 默认唤醒词为「小克」；`wake_aliases` 中的分号分隔别名也会触发唤醒。
-  默认窗口为 6 秒，唤醒后播放 `media/xiaoke_16k.wav`。
-- 窗口内可说跟随、停止/停下、急停、接管/遥控、导航/目标点等命令；实际关键词
-  映射由 `command_map` 配置。执行一条模式命令后窗口关闭，未匹配的文本只会转写并
-  作为咨询交给云端网关。
+  唤醒后播放 `media/xiaoke_16k.wav`，进入会话窗口（默认 `session_window=30s`）。
+- 会话窗口内可说跟随/停止/急停/接管/取消导航等命令和点位导航；执行一条本地
+  命令后不立即关窗，可以继续说下一句。连续 `session_max_misses`（默认 2）次
+  没听懂则主动结束会话；无语音超过 `session_window` 秒也自动结束。
+- 未匹配的文本会作为咨询交给云端网关；云端思考和播报期间节点分别发布
+  `/cerberus/voice/status` 的 `thinking` / `speaking` 状态，回复后恢复 `awake`。
+- `command_map` 的安全词表优先：`急停`、`停止跟随/取消导航` 等本地精确命中，
+  不依赖云端。
 - `poi_prefixes` 支持「去柜台」「导航到前台」等说法；点位名称/别名由
   `cerberus_mapping/maps/pois.json` 管理。匹配后通过 `/cerberus/local_command`
   发 `nav.goto_poi`，由 `remote_bridge` 复用远程导航的急停锁存、仲裁和回执路径。
@@ -82,7 +86,9 @@ ALSA 麦克风
 | `release_service` | `/cerberus/voice/release_mic` | 云端播报时的 `SetBool` 借麦服务 |
 | `wake_word` | `小克` | 主唤醒词；可由 launch 参数覆盖 |
 | `wake_aliases` | 见 YAML | 分号分隔的唤醒词听写别名 |
-| `wake_window` | `6.0` | 唤醒后命令窗口，秒 |
+| `wake_window` | `6.0` | 兼容旧配置的窗口值（session_window<=0 时使用） |
+| `session_window` | `30.0` | 会话窗口，一次唤醒可连续对话的秒数 |
+| `session_max_misses` | `2` | 连续未识别多少次后结束会话 |
 | `reply_wav` | `media/xiaoke_16k.wav` | 唤醒应答 WAV，相对路径按包 share 目录解析 |
 | `num_threads` | `1` | SenseVoice 解码线程数 |
 | `vad_threshold` | `0.40` | VAD 阈值 |
@@ -101,7 +107,7 @@ ALSA 麦克风
 |---|---|
 | `/cerberus/voice/text` (`std_msgs/msg/String`) | 每句非空识别文本 |
 | `/cerberus/voice/intent` (`std_msgs/msg/String`) | 命中模式命令时发布 `{text, mode}` |
-| `/cerberus/voice/status` (`std_msgs/msg/String`) | 唤醒状态事件：`awake`、`consult`、`cmd`、`idle` |
+| `/cerberus/voice/status` (`std_msgs/msg/String`) | 唤醒状态事件：`awake`、`consult`、`cmd`、`thinking`、`speaking`、`idle` |
 | `/cerberus/voice/level` (`std_msgs/msg/String`) | 约 5 Hz 电平 JSON：RMS、peak、dBFS、增益、VAD 阈值、设备和声道 |
 | `/cerberus/mode/set_mode` (`cerberus_msgs/srv/SetMode`) | 请求任务层切换模式 |
 | `/cerberus/voice/release_mic` (`std_srvs/srv/SetBool`) | 半双工模式下借出/归还麦克风 |

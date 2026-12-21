@@ -14,6 +14,9 @@
   <depend>std_msgs</depend>
   <depend>std_srvs</depend>
   <depend>nlohmann_json</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>diagnostic_msgs</depend>
   <!-- 播报链路依赖的外部命令：ffmpeg 转码、aplay 放音、curl 问云端 -->
   <exec_depend>curl</exec_depend>
 

@@ -1,7 +1,10 @@
-// 云端咨询网关本体。1:1 移植自 cloud_gateway_node.py。
+// 云端咨询/意图网关：唤醒窗口内的非指令文本 -> 云端 /chat 或 /ask -> 播报/执行 actions。
 #include "cerberus_cloud_cpp/cloud_gateway_node.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <random>
@@ -25,6 +28,91 @@ std::string gen_session_id()
     static_cast<unsigned long long>(dist(rng) & 0xFFFFFFFFFFFFULL));
   return buf;
 }
+
+std::string trim(const std::string & s)
+{
+  const auto b = s.find_first_not_of(" \t\r\n");
+  if (b == std::string::npos) {
+    return {};
+  }
+  const auto e = s.find_last_not_of(" \t\r\n");
+  return s.substr(b, e - b + 1);
+}
+
+std::string upper(std::string s)
+{
+  std::transform(
+    s.begin(), s.end(), s.begin(),
+    [](unsigned char c) {return static_cast<char>(std::toupper(c));});
+  return s;
+}
+
+std::string join_url(const std::string & base, const std::string & path)
+{
+  if (path.empty()) {
+    return base;
+  }
+  if (path.front() == '/') {
+    return base + path;
+  }
+  return base + "/" + path;
+}
+
+bool write_file(const std::string & path, const std::string & data)
+{
+  std::ofstream f(path, std::ios::binary);
+  if (!f) {
+    return false;
+  }
+  f << data;
+  return static_cast<bool>(f);
+}
+
+int curl_post(const std::string & url, const std::string & body_path,
+  double timeout_s, std::string & out, std::string & http_code)
+{
+  // 用 curl 而不是引 HTTP 客户端库：这台机器上 curl 一定有，超时语义
+  // 清楚（--max-time），失败原因也直接可读。响应体落临时文件，stdout 只取
+  // HTTP 状态码，方便区分“服务端没有 /chat（404/405，回退 /ask）”与网络失败。
+  const std::string resp_path = "/tmp/cloud_http_resp.json";
+  std::remove(resp_path.c_str());
+  char cmd[2048];
+  std::snprintf(
+    cmd, sizeof(cmd),
+    "curl -sS --max-time %.1f -o '%s' -w '%%{http_code}' "
+    "-X POST -H 'Content-Type: application/json' "
+    "--data-binary @%s '%s'",
+    timeout_s, resp_path.c_str(), body_path.c_str(), url.c_str());
+  out.clear();
+  http_code.clear();
+  FILE * pipe = popen(cmd, "r");
+  if (pipe == nullptr) {
+    return -1;
+  }
+  char buf[1024];
+  size_t n = 0;
+  while ((n = std::fread(buf, 1, sizeof(buf), pipe)) > 0) {
+    http_code.append(buf, n);
+  }
+  const int rc = pclose(pipe);
+  if (rc != 0) {
+    return rc;
+  }
+  http_code = trim(http_code);
+  std::ifstream in(resp_path, std::ios::binary);
+  if (in) {
+    in.seekg(0, std::ios::end);
+    const auto size = in.tellg();
+    if (size > 0) {
+      out.resize(static_cast<size_t>(size));
+      in.seekg(0, std::ios::beg);
+      in.read(&out[0], size);
+    }
+  }
+  std::remove(resp_path.c_str());
+  return 0;
+}
+
 }  // namespace
 
 double CloudGatewayNode::mono_s()
@@ -52,12 +140,57 @@ CloudGatewayNode::CloudGatewayNode(const rclcpp::NodeOptions & options)
     [this](const std_msgs::msg::String & msg) {on_status(msg);});
   reply_pub_ = create_publisher<std_msgs::msg::String>(
     "/cerberus/voice/reply", 10);
+  state_pub_ = create_publisher<std_msgs::msg::String>(
+    "/cerberus/voice/gateway_state", 10);
+  cmd_pub_ = create_publisher<std_msgs::msg::String>(
+    params_.local_cmd_topic, 10);
 
   if (!params_.say_topic.empty()) {
     say_sub_ = create_subscription<std_msgs::msg::String>(
       params_.say_topic, 10,
       [this](const std_msgs::msg::String & msg) {on_say(msg);});
   }
+
+  mode_sub_ = create_subscription<std_msgs::msg::String>(
+    params_.mode_topic, 10,
+    [this](const std_msgs::msg::String & msg) {on_mode_state(msg);});
+  odom_sub_ = create_subscription<nav_msgs::msg::Odometry>(
+    params_.odom_topic, 10,
+    [this](nav_msgs::msg::Odometry::ConstSharedPtr msg) {
+      if (msg) {
+        on_odom(*msg);
+      }
+    });
+  if (!params_.odom_fallback_topic.empty() &&
+    params_.odom_fallback_topic != params_.odom_topic)
+  {
+    odom_fallback_sub_ = create_subscription<nav_msgs::msg::Odometry>(
+      params_.odom_fallback_topic, 10,
+      [this](nav_msgs::msg::Odometry::ConstSharedPtr msg) {
+        if (msg) {
+          on_odom(*msg);
+        }
+      });
+  }
+  battery_sub_ = create_subscription<sensor_msgs::msg::BatteryState>(
+    params_.battery_topic, 10,
+    [this](sensor_msgs::msg::BatteryState::ConstSharedPtr msg) {
+      if (msg) {
+        on_battery(*msg);
+      }
+    });
+  diag_sub_ = create_subscription<diagnostic_msgs::msg::DiagnosticArray>(
+    params_.diagnostics_topic, 10,
+    [this](diagnostic_msgs::msg::DiagnosticArray::ConstSharedPtr msg) {
+      if (msg) {
+        on_diagnostics(*msg);
+      }
+    });
+
+  if (!params_.maps_dir.empty()) {
+    map_info_ = load_map_info(params_.maps_dir);
+  }
+  map_info_at_ = mono_s();
 
   watchdog_timer_ = create_wall_timer(
     std::chrono::seconds(1), [this]() {watchdog();});
@@ -69,8 +202,9 @@ CloudGatewayNode::CloudGatewayNode(const rclcpp::NodeOptions & options)
 
   RCLCPP_INFO(
     get_logger(),
-    "cloud gateway started: api=%s timeout=%.1fs offline_wav=%s",
+    "cloud gateway started: api=%s chat=%s timeout=%.1fs offline_wav=%s",
     params_.cloud_url.empty() ? "(未配置)" : params_.cloud_url.c_str(),
+    params_.chat_enabled ? params_.chat_path.c_str() : "(禁用)",
     params_.timeout_s,
     params_.offline_wav.empty() ? "(无)" : params_.offline_wav.c_str());
 }
@@ -94,6 +228,132 @@ CloudGatewayNode::~CloudGatewayNode()
   }
 }
 
+// ------------------------------------------------------------------ 上下文回填
+
+void CloudGatewayNode::on_mode_state(const std_msgs::msg::String & msg)
+{
+  std::string text = trim(msg.data);
+  std::transform(
+    text.begin(), text.end(), text.begin(),
+    [](unsigned char c) {return static_cast<char>(std::tolower(c));});
+  std::lock_guard<std::mutex> lock(ctx_mutex_);
+  mode_ = text;
+}
+
+void CloudGatewayNode::on_odom(const nav_msgs::msg::Odometry & msg)
+{
+  std::lock_guard<std::mutex> lock(ctx_mutex_);
+  pose_x_ = msg.pose.pose.position.x;
+  pose_y_ = msg.pose.pose.position.y;
+  have_pose_ = std::isfinite(pose_x_) && std::isfinite(pose_y_);
+}
+
+void CloudGatewayNode::on_battery(const sensor_msgs::msg::BatteryState & msg)
+{
+  std::lock_guard<std::mutex> lock(ctx_mutex_);
+  if (std::isfinite(msg.percentage)) {
+    battery_pct_ = msg.percentage * 100.0;
+    have_battery_ = true;
+  }
+  if (std::isfinite(msg.voltage)) {
+    battery_v_ = msg.voltage;
+  }
+}
+
+void CloudGatewayNode::on_diagnostics(
+  const diagnostic_msgs::msg::DiagnosticArray & msg)
+{
+  const diagnostic_msgs::msg::DiagnosticStatus * chassis = nullptr;
+  for (const auto & st : msg.status) {
+    if (st.name.find("chassis") != std::string::npos) {
+      chassis = &st;
+      break;
+    }
+  }
+  if (chassis == nullptr) {
+    return;
+  }
+  std::string state, flags;
+  for (const auto & kv : chassis->values) {
+    if (kv.key == "state") {
+      state = upper(kv.value);
+    } else if (kv.key == "flags") {
+      flags = upper(kv.value);
+    }
+  }
+  const std::string message = upper(chassis->message);
+  const bool estop = (state == "ESTOP") ||
+    flags.find("ESTOP") != std::string::npos ||
+    message.find("ESTOP") != std::string::npos;
+  std::lock_guard<std::mutex> lock(ctx_mutex_);
+  estop_ = estop;
+}
+
+void CloudGatewayNode::update_map_info()
+{
+  const double now = mono_s();
+  if (now - map_info_at_ < 5.0) {
+    return;
+  }
+  MapInfo info = load_map_info(params_.maps_dir);
+  std::lock_guard<std::mutex> lock(ctx_mutex_);
+  map_info_ = std::move(info);
+  map_info_at_ = now;
+}
+
+nlohmann::json CloudGatewayNode::build_context(const std::string & /*text*/)
+{
+  json ctx = json::object();
+  {
+    std::lock_guard<std::mutex> lock(ctx_mutex_);
+    ctx["mode"] = mode_;
+    ctx["estop"] = estop_;
+    if (have_pose_) {
+      ctx["pose"] = json{{"x", pose_x_}, {"y", pose_y_}};
+    } else {
+      ctx["pose"] = nullptr;
+    }
+    if (have_battery_) {
+      ctx["battery"] = std::round(battery_pct_ * 10.0) / 10.0;
+    } else {
+      ctx["battery"] = nullptr;
+    }
+    if (battery_v_ > 0.0) {
+      ctx["battery_v"] = std::round(battery_v_ * 100.0) / 100.0;
+    }
+    ctx["last_poi"] = last_poi_;
+    if (!map_info_.default_map.empty()) {
+      ctx["map"] = map_info_.default_map;
+    }
+    json pois = json::array();
+    std::vector<std::string> seen;
+    for (const auto & p : map_info_.pois) {
+      if (!map_info_.default_map.empty() && p.map != map_info_.default_map) {
+        continue;
+      }
+      if (std::find(seen.begin(), seen.end(), p.name) == seen.end()) {
+        seen.push_back(p.name);
+        pois.push_back(p.name);
+      }
+    }
+    ctx["pois"] = pois;
+  }
+  return ctx;
+}
+
+PolicyContext CloudGatewayNode::policy_context()
+{
+  PolicyContext c;
+  std::lock_guard<std::mutex> lock(ctx_mutex_);
+  c.mode = mode_;
+  c.estop = estop_;
+  c.have_pose = have_pose_;
+  c.x = pose_x_;
+  c.y = pose_y_;
+  c.last_poi = last_poi_;
+  return c;
+}
+
 // ------------------------------------------------------------------ 窗口状态
 
 void CloudGatewayNode::on_status(const std_msgs::msg::String & msg)
@@ -108,11 +368,7 @@ void CloudGatewayNode::on_status(const std_msgs::msg::String & msg)
     return;
   }
   const std::string state = data.value("state", "");
-  std::string text = data.value("text", "");
-  // 去首尾空白，空文本没有意义
-  const auto b = text.find_first_not_of(" \t\r\n");
-  text = (b == std::string::npos) ? std::string() :
-    text.substr(b, text.find_last_not_of(" \t\r\n") - b + 1);
+  std::string text = trim(data.value("text", ""));
 
   const double now = mono_s();
 
@@ -128,12 +384,23 @@ void CloudGatewayNode::on_status(const std_msgs::msg::String & msg)
     }
   } else if (state == "cmd" || state == "idle") {
     std::lock_guard<std::mutex> lock(state_mutex_);
-    window_open_ = false;
+    // 本地命令（例如停下/取消）打断待确认动作；会话模式下 cmd 不关窗，
+    // 只有 idle 才代表语音会话结束。
+    confirm_active_ = false;
+    confirm_actions_.clear();
+    if (state == "idle") {
+      window_open_ = false;
+    }
   } else if (state == "consult" && !text.empty()) {
     bool open = false;
     {
       std::lock_guard<std::mutex> lock(state_mutex_);
       open = window_open_;
+      if (open) {
+        const double window = data.value("window", 6.0);
+        window_deadline_ = std::max(
+          window_deadline_, now + (window > 0.0 ? window : 6.0) + 2.0);
+      }
     }
     if (!open || params_.cloud_url.empty()) {
       return;
@@ -147,14 +414,20 @@ void CloudGatewayNode::on_status(const std_msgs::msg::String & msg)
     std::lock_guard<std::mutex> lock(state_mutex_);
     session_last_ = now;
   }
+  // thinking / speaking 是展示状态，不改窗口
 }
 
 void CloudGatewayNode::watchdog()
 {
   // 节点侧超时发 idle 之前，这里先按 deadline 兜底关窗（节点挂了也不悬着）
   std::lock_guard<std::mutex> lock(state_mutex_);
-  if (window_open_ && mono_s() > window_deadline_) {
+  const double now = mono_s();
+  if (window_open_ && now > window_deadline_) {
     window_open_ = false;
+  }
+  if (confirm_active_ && now > confirm_deadline_) {
+    confirm_active_ = false;
+    confirm_actions_.clear();
   }
 }
 
@@ -162,12 +435,10 @@ void CloudGatewayNode::watchdog()
 
 void CloudGatewayNode::on_say(const std_msgs::msg::String & msg)
 {
-  std::string text = msg.data;
-  const auto b = text.find_first_not_of(" \t\r\n");
-  if (b == std::string::npos) {
+  std::string text = trim(msg.data);
+  if (text.empty()) {
     return;
   }
-  text = text.substr(b, text.find_last_not_of(" \t\r\n") - b + 1);
 
   std::lock_guard<std::mutex> lock(say_mutex_);
   // 连续点发送会把队列堆满，老的播报已经没意义了，丢掉最旧的
@@ -185,7 +456,6 @@ void CloudGatewayNode::say_worker()
     {
       std::unique_lock<std::mutex> lock(say_mutex_);
       // 用一个短超时轮询，避免 running_ 变化时还要额外维护条件变量
-      // （两步等待，语义简单且不会漏唤醒）
       wake_cv_.wait_for(lock, std::chrono::milliseconds(200), [this]() {
           return !running_ || !say_queue_.empty();
         });
@@ -201,6 +471,7 @@ void CloudGatewayNode::say_worker()
       continue;
     }
 
+    publish_gateway_state("speaking", text);
     bool played = false;
     try {
       played = audio_->say(text);
@@ -210,6 +481,129 @@ void CloudGatewayNode::say_worker()
     // 合成失败也要让网页看到，否则操作员以为按了没反应
     publish_reply(text, played ? "web" : "web-tts-failed", played);
   }
+}
+
+// ------------------------------------------------------------------ 动作执行
+
+bool CloudGatewayNode::execute_action(const ActionDecision & decision)
+{
+  if (!cmd_pub_) {
+    return false;
+  }
+  const std::string msg_id =
+    "voice-cloud-" + std::to_string(++local_seq_);
+  const std::string task_id =
+    "voice-cloud-" + std::to_string(
+    static_cast<long>(get_clock()->now().seconds()) % 100000);
+  const std::string env = build_local_command_envelope(
+    decision, msg_id, task_id, get_clock()->now().seconds());
+  std_msgs::msg::String msg;
+  msg.data = env;
+  cmd_pub_->publish(msg);
+
+  if (decision.command_type == "nav.goto_poi" && !decision.poi_name.empty()) {
+    std::lock_guard<std::mutex> lock(ctx_mutex_);
+    last_poi_ = decision.poi_name;
+  }
+  RCLCPP_INFO(
+    get_logger(), "执行云端动作：%s payload=%s msg_id=%s",
+    decision.command_type.c_str(), decision.payload.dump().c_str(),
+    msg_id.c_str());
+  return true;
+}
+
+void CloudGatewayNode::handle_actions(ChatResult & res)
+{
+  if (!res.actions.is_array() || res.actions.empty()) {
+    return;
+  }
+  const PolicyContext ctx = policy_context();
+  MapInfo maps;
+  {
+    std::lock_guard<std::mutex> lock(ctx_mutex_);
+    maps = map_info_;
+  }
+
+  std::vector<ActionDecision> confirm_list;
+  std::vector<std::string> rejects;
+  int executed = 0;
+  for (const auto & action : res.actions) {
+    ActionDecision d = evaluate_action(
+      action, ctx, maps, params_.confirm_required, params_.confirm_distance_m);
+    if (!d.accepted) {
+      rejects.push_back(d.reject_reason);
+      continue;
+    }
+    if (d.need_confirm) {
+      confirm_list.push_back(std::move(d));
+    } else {
+      execute_action(d);
+      ++executed;
+    }
+  }
+
+  if (!confirm_list.empty()) {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    confirm_actions_ = confirm_list;
+    confirm_active_ = true;
+    confirm_deadline_ = mono_s() + params_.confirm_timeout_s;
+    const std::string prompt =
+      "需要你确认后再执行，说“确认”继续，说“取消”就算了。";
+    if (res.reply.empty()) {
+      res.reply = prompt;
+    } else {
+      res.reply += " " + prompt;
+    }
+    if (res.speak.empty()) {
+      res.speak = res.reply;
+    } else {
+      res.speak += " " + prompt;
+    }
+  }
+
+  if (res.reply.empty() && res.speak.empty() && executed > 0) {
+    res.reply = "好的。";
+  }
+  if (!rejects.empty()) {
+    std::string joined;
+    for (const auto & r : rejects) {
+      if (!joined.empty()) {
+        joined += "；";
+      }
+      joined += r;
+    }
+    const std::string note = "（已忽略：" + joined + "）";
+    if (res.reply.empty()) {
+      res.reply = note;
+    } else {
+      res.reply += " " + note;
+    }
+    if (res.speak.empty()) {
+      res.speak = res.reply;
+    } else {
+      res.speak += " " + note;
+    }
+  }
+}
+
+void CloudGatewayNode::flush_confirmed()
+{
+  std::vector<ActionDecision> actions;
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    actions.swap(confirm_actions_);
+    confirm_active_ = false;
+  }
+  for (const auto & d : actions) {
+    execute_action(d);
+  }
+}
+
+void CloudGatewayNode::clear_pending_confirm()
+{
+  std::lock_guard<std::mutex> lock(state_mutex_);
+  confirm_actions_.clear();
+  confirm_active_ = false;
 }
 
 // ------------------------------------------------------------------ 咨询 worker
@@ -229,8 +623,95 @@ void CloudGatewayNode::consult_worker()
       question.swap(pending_);
       has_pending_ = false;
     }
+
+    // 二次确认 / 取消在本地处理，不再发云端
+    bool do_confirm = false;
+    bool do_cancel = false;
+    {
+      std::lock_guard<std::mutex> lock(state_mutex_);
+      const double now = mono_s();
+      if (confirm_active_ && now > confirm_deadline_) {
+        confirm_active_ = false;
+        confirm_actions_.clear();
+      }
+      if (confirm_active_) {
+        if (is_cancel_text(question)) {
+          confirm_active_ = false;
+          confirm_actions_.clear();
+          do_cancel = true;
+        } else if (is_confirm_text(question)) {
+          do_confirm = true;
+        } else {
+          // 用户说了别的，丢弃过期确认继续走云端
+          confirm_active_ = false;
+          confirm_actions_.clear();
+        }
+      }
+    }
+    if (do_cancel) {
+      const std::string text = "好的，已取消。";
+      publish_gateway_state("speaking", text);
+      bool played = false;
+      try {
+        played = audio_->say(text);
+      } catch (const std::exception & exc) {
+        RCLCPP_WARN(get_logger(), "取消播报失败：%s", exc.what());
+      }
+      publish_reply(text, "cloud", played);
+      continue;
+    }
+    if (do_confirm) {
+      flush_confirmed();
+      const std::string text = "好的，开始执行。";
+      publish_gateway_state("speaking", text);
+      bool played = false;
+      try {
+        played = audio_->say(text);
+      } catch (const std::exception & exc) {
+        RCLCPP_WARN(get_logger(), "确认播报失败：%s", exc.what());
+      }
+      publish_reply(text, "cloud", played);
+      continue;
+    }
+
     try {
-      ask_cloud(question);
+      publish_gateway_state("thinking", question);
+      ChatResult res = ask_cloud(question, question);
+      if (!res.ok) {
+        RCLCPP_WARN(get_logger(), "云端询问失败：%s", res.error.c_str());
+        fallback();
+        continue;
+      }
+      handle_actions(res);
+      std::string reply = trim(res.reply);
+      std::string speak = trim(res.speak);
+      if (reply.empty()) {
+        reply = speak;
+      }
+      if (speak.empty()) {
+        speak = reply;
+      }
+      if (reply.empty()) {
+        fallback();
+        continue;
+      }
+
+      bool played = false;
+      publish_gateway_state("speaking", speak);
+      if (!res.audio_b64.empty()) {
+        try {
+          played = audio_->play_base64(res.audio_b64, res.audio_fmt);
+        } catch (const std::exception & exc) {
+          RCLCPP_WARN(get_logger(), "云端音频播放失败：%s", exc.what());
+        }
+      } else {
+        try {
+          played = audio_->say(speak);
+        } catch (const std::exception & exc) {
+          RCLCPP_WARN(get_logger(), "云端 TTS 播报失败：%s", exc.what());
+        }
+      }
+      publish_reply(reply, "cloud", played, res.end_session);
     } catch (const std::exception & exc) {
       // 任何异常都走兜底：客人至少要听到一句「网络开小差了」
       RCLCPP_WARN(get_logger(), "云端询问失败：%s", exc.what());
@@ -239,93 +720,111 @@ void CloudGatewayNode::consult_worker()
   }
 }
 
-void CloudGatewayNode::ask_cloud(const std::string & question)
+CloudGatewayNode::ChatResult CloudGatewayNode::ask_cloud(
+  const std::string & question, const std::string & /*text*/)
 {
+  ChatResult res;
+  update_map_info();
   std::string session;
   {
     std::lock_guard<std::mutex> lock(state_mutex_);
     session = session_;
   }
-  const std::string body = json{
+
+  // 先试 /chat（带 context 和 actions）
+  if (params_.chat_enabled) {
+    const json body = {
+      {"robot_id", params_.robot_id},
+      {"session", session},
+      {"text", question},
+      {"context", build_context(question)},
+    };
+    const std::string body_path = "/tmp/cloud_chat_body.json";
+    if (write_file(body_path, body.dump())) {
+      std::string out;
+      std::string code;
+      const std::string url = join_url(params_.cloud_url, params_.chat_path);
+      const int rc = curl_post(url, body_path, params_.timeout_s, out, code);
+      if (rc != 0) {
+        char msg[128];
+        std::snprintf(msg, sizeof(msg), "云端请求失败（curl 退出码 %d）", rc);
+        res.error = msg;
+        return res;   // 网络失败不再重复请求 /ask，避免双倍超时
+      }
+      if (code == "200") {
+        try {
+          json data = json::parse(out);
+          if (data.is_object() &&
+            (data.contains("actions") || data.contains("reply") ||
+            data.contains("speak")))
+          {
+            res.ok = true;
+            res.used_chat = true;
+            res.reply = data.value("reply", "");
+            res.speak = data.value("speak", "");
+            res.audio_b64 = data.value("audio", "");
+            res.audio_fmt = data.value("audio_fmt", "wav");
+            res.end_session = data.value("end_session", false);
+            if (data.contains("actions") && data["actions"].is_array()) {
+              res.actions = data["actions"];
+            }
+            return res;
+          }
+        } catch (const std::exception &) {
+          // 不是合法 /chat 响应，回退到老 /ask
+        }
+      } else if (code != "404" && code != "405" && code != "501" &&
+        !code.empty())
+      {
+        res.error = "云端 /chat 返回 HTTP " + code + "：" +
+          out.substr(0, 120);
+        return res;
+      }
+    }
+  }
+
+  // 回退：老的 /ask 纯问答协议
+  const json ask_body = {
     {"robot_id", params_.robot_id},
     {"session", session},
-    {"text", question}}.dump();
-
-  // 请求体走临时文件：用双管道同时喂 stdin + 读 stdout 容易在
-  // 「云端不读完就返回」时死锁，落盘最简单也最容易排查（失败时能直接看）。
+    {"text", question},
+  };
   const std::string body_path = "/tmp/cloud_ask_body.json";
-  {
-    std::ofstream f(body_path, std::ios::binary);
-    if (!f) {
-      throw std::runtime_error("写请求体失败");
-    }
-    f << body;
+  if (!write_file(body_path, ask_body.dump())) {
+    res.error = "写请求失败";
+    return res;
   }
-
-  // 用 curl 而不是引 HTTP 客户端库：这台机器上 curl 一定有，超时语义
-  // 清楚（--max-time），失败原因也直接可读。
-  char cmd[1024];
-  std::snprintf(
-    cmd, sizeof(cmd),
-    "curl -sS --max-time %.1f -X POST -H 'Content-Type: application/json' "
-    "--data-binary @%s '%s/ask'",
-    params_.timeout_s, body_path.c_str(), params_.cloud_url.c_str());
-
   std::string out;
-  FILE * pipe = popen(cmd, "r");
-  if (pipe == nullptr) {
-    throw std::runtime_error("popen 失败");
-  }
-  char buf[1024];
-  size_t n = 0;
-  while ((n = std::fread(buf, 1, sizeof(buf), pipe)) > 0) {
-    out.append(buf, n);
-  }
-  const int rc = pclose(pipe);
+  std::string code;
+  const std::string url = join_url(params_.cloud_url, params_.ask_path);
+  const int rc = curl_post(url, body_path, params_.timeout_s, out, code);
   if (rc != 0) {
     char msg[128];
     std::snprintf(msg, sizeof(msg), "云端请求失败（curl 退出码 %d）", rc);
-    throw std::runtime_error(msg);
+    res.error = msg;
+    return res;
   }
-
-  json data;
   try {
-    data = json::parse(out);
-  } catch (const std::exception &) {
-    throw std::runtime_error(
-            "云端返回不是合法 JSON：" + out.substr(0, 120));
-  }
-  if (!data.is_object()) {
-    throw std::runtime_error("云端返回不是 JSON 对象");
-  }
-
-  std::string reply = data.value("reply", "");
-  const auto b = reply.find_first_not_of(" \t\r\n");
-  reply = (b == std::string::npos) ? std::string() :
-    reply.substr(b, reply.find_last_not_of(" \t\r\n") - b + 1);
-  if (reply.empty()) {
-    fallback();
-    return;
-  }
-
-  bool played = false;
-  const std::string audio_b64 = data.value("audio", "");
-  if (!audio_b64.empty()) {
-    // 与网页人工播报共用同一把播放锁（在 AudioPlayer 里），
-    // 两条线程同时开 ALSA 放音流会互相抢 I2S 时钟。
-    try {
-      played = audio_->play_base64(
-        audio_b64, data.value("audio_fmt", "wav"));
-    } catch (const std::exception & exc) {
-      RCLCPP_WARN(get_logger(), "云端音频播放失败：%s", exc.what());
+    json data = json::parse(out);
+    if (!data.is_object()) {
+      res.error = "云端返回不是 JSON 对象";
+      return res;
     }
+    res.ok = true;
+    res.reply = data.value("reply", "");
+    res.audio_b64 = data.value("audio", "");
+    res.audio_fmt = data.value("audio_fmt", "wav");
+    return res;
+  } catch (const std::exception &) {
+    res.error = "云端返回不是合法 JSON：" + out.substr(0, 120);
+    return res;
   }
-  publish_reply(reply, "cloud", played);
 }
 
 void CloudGatewayNode::fallback()
 {
   bool played = false;
+  publish_gateway_state("speaking", "网络开小差了");
   try {
     played = audio_->play_offline();
   } catch (const std::exception & exc) {
@@ -334,13 +833,31 @@ void CloudGatewayNode::fallback()
   publish_reply("网络开小差了，稍后再问一次吧", "offline", played);
 }
 
+void CloudGatewayNode::publish_gateway_state(
+  const std::string & state, const std::string & text)
+{
+  if (!state_pub_) {
+    return;
+  }
+  const json payload = {
+    {"state", state},
+    {"text", text},
+    {"ts", std::chrono::duration<double>(
+        std::chrono::system_clock::now().time_since_epoch()).count()}};
+  std_msgs::msg::String msg;
+  msg.data = payload.dump();
+  state_pub_->publish(msg);
+}
+
 void CloudGatewayNode::publish_reply(
-  const std::string & text, const std::string & source, bool played)
+  const std::string & text, const std::string & source, bool played,
+  bool end_session)
 {
   const json payload = {
     {"text", text},
     {"source", source},
     {"audio", played},
+    {"end_session", end_session},
     {"ts", std::chrono::duration<double>(
         std::chrono::system_clock::now().time_since_epoch()).count()}};
 

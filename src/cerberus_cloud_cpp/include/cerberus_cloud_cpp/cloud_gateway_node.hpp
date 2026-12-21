@@ -28,7 +28,11 @@
 #include <rclcpp/rclcpp.hpp>
 
 #include <std_msgs/msg/string.hpp>
+#include <diagnostic_msgs/msg/diagnostic_array.hpp>
+#include <nav_msgs/msg/odometry.hpp>
+#include <sensor_msgs/msg/battery_state.hpp>
 
+#include "cerberus_cloud_cpp/action_policy.hpp"
 #include "cerberus_cloud_cpp/audio_player.hpp"
 #include "cerberus_cloud_cpp/cloud_params.hpp"
 
@@ -41,9 +45,26 @@ public:
   ~CloudGatewayNode() override;
 
 private:
+  struct ChatResult
+  {
+    bool ok = false;
+    std::string reply;
+    std::string speak;
+    std::string audio_b64;
+    std::string audio_fmt = "wav";
+    bool end_session = false;
+    bool used_chat = false;
+    nlohmann::json actions = nlohmann::json::array();
+    std::string error;
+  };
+
   // ---- 输入 ----
   void on_status(const std_msgs::msg::String & msg);
   void on_say(const std_msgs::msg::String & msg);
+  void on_mode_state(const std_msgs::msg::String & msg);
+  void on_odom(const nav_msgs::msg::Odometry & msg);
+  void on_battery(const sensor_msgs::msg::BatteryState & msg);
+  void on_diagnostics(const diagnostic_msgs::msg::DiagnosticArray & msg);
 
   // ---- 定时 ----
   void watchdog();
@@ -51,10 +72,21 @@ private:
   // ---- worker ----
   void consult_worker();
   void say_worker();
-  void ask_cloud(const std::string & question);
+  ChatResult ask_cloud(const std::string & question, const std::string & text);
   void fallback();
   void publish_reply(
-    const std::string & text, const std::string & source, bool played);
+    const std::string & text, const std::string & source, bool played,
+    bool end_session = false);
+  void publish_gateway_state(const std::string & state, const std::string & text);
+
+  // ---- 工具调用 ----
+  nlohmann::json build_context(const std::string & text);
+  PolicyContext policy_context();
+  bool execute_action(const ActionDecision & decision);
+  void handle_actions(ChatResult & result);
+  void flush_confirmed();
+  void clear_pending_confirm();
+  void update_map_info();
 
   static double mono_s();
 
@@ -67,6 +99,9 @@ private:
   double window_deadline_ = 0.0;
   std::string session_;
   double session_last_ = 0.0;
+  double confirm_deadline_ = 0.0;
+  bool confirm_active_ = false;
+  std::vector<ActionDecision> confirm_actions_;
 
   // ---- 咨询 worker ----
   // 槽位覆盖语义：只保留最新一句待处理问题，旧的直接丢弃
@@ -82,9 +117,32 @@ private:
   std::deque<std::string> say_queue_;
   std::thread say_thread_;
 
+  // ---- 上下文缓存（ROS 回调写入，worker 读取）----
+  std::mutex ctx_mutex_;
+  std::string mode_;
+  bool estop_ = false;
+  bool have_pose_ = false;
+  double pose_x_ = 0.0;
+  double pose_y_ = 0.0;
+  std::string last_poi_;
+  bool have_battery_ = false;
+  double battery_pct_ = 0.0;
+  double battery_v_ = 0.0;
+  MapInfo map_info_;
+  double map_info_at_ = 0.0;
+
+  std::atomic<unsigned long> local_seq_{0};
+
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr status_sub_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr say_sub_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr mode_sub_;
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_sub_;
+  rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_fallback_sub_;
+  rclcpp::Subscription<sensor_msgs::msg::BatteryState>::SharedPtr battery_sub_;
+  rclcpp::Subscription<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr diag_sub_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr reply_pub_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr state_pub_;
+  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr cmd_pub_;
   rclcpp::TimerBase::SharedPtr watchdog_timer_;
 };
 

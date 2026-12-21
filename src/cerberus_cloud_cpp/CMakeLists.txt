@@ -14,6 +14,9 @@ find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(nlohmann_json REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(diagnostic_msgs REQUIRED)
 
 # 按职责拆分：
 #   cloud_params      参数与默认值
@@ -22,6 +25,7 @@ find_package(nlohmann_json REQUIRED)
 #   main              入口
 add_executable(cloud_gateway_node
   src/cloud_params.cpp
+  src/action_policy.cpp
   src/audio_player.cpp
   src/cloud_gateway_node.cpp
   src/main.cpp
@@ -31,6 +35,7 @@ target_include_directories(cloud_gateway_node PRIVATE
 )
 ament_target_dependencies(cloud_gateway_node
   ament_index_cpp rclcpp std_msgs std_srvs nlohmann_json
+  nav_msgs sensor_msgs diagnostic_msgs
 )
 
 install(TARGETS cloud_gateway_node
@@ -45,6 +50,12 @@ install(DIRECTORY media/
   OPTIONAL)
 
 if(BUILD_TESTING)
+  add_executable(action_policy_test
+    test/action_policy_test.cpp
+    src/action_policy.cpp
+  )
+  target_include_directories(action_policy_test PRIVATE include)
+  target_link_libraries(action_policy_test PRIVATE nlohmann_json::nlohmann_json)
   find_package(ament_lint_auto REQUIRED)
   set(ament_cmake_copyright_FOUND TRUE)
   set(ament_cmake_cpplint_FOUND TRUE)

@@ -37,6 +37,27 @@ struct CloudParams
   // 半双工借麦克风：播报前调 voice 节点的 SetBool 服务让它释放录音设备。
   // 置空 = 不协调。
   std::string release_mic_service = "/cerberus/voice/release_mic";
+
+  // ---- /chat 工具调用（P1）----
+  // 优先 POST {cloud_url}/{chat_path}，失败/非 JSON 时回退到老的 {ask_path}。
+  std::string chat_path = "/chat";
+  std::string ask_path = "/ask";
+  bool chat_enabled = true;
+
+  // 本地策略层配置
+  std::string maps_dir;                 // 默认 $HOME/ros2_ws/src/cerberus_mapping/maps
+  bool confirm_required = true;         // 长距离导航/Poi 前二次确认
+  double confirm_distance_m = 3.0;
+  double confirm_timeout_s = 20.0;
+
+  // 本地命令出口（remote_bridge 的安全入口）
+  std::string local_cmd_topic = "/cerberus/local_command";
+  // 上下文话题
+  std::string mode_topic = "/cerberus/mode/state";
+  std::string odom_topic = "/odometry/filtered";
+  std::string odom_fallback_topic = "odom";
+  std::string battery_topic = "/battery_state";
+  std::string diagnostics_topic = "/diagnostics";
 };
 
 CloudParams load_cloud_params(rclcpp::Node & node);

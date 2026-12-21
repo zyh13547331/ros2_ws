@@ -95,8 +95,11 @@ voice_control_node:
     # 另按同音补齐 小柯/小科/小可/晓克/肖克/消克/小嗑/小颗/小刻/筱克。
     # 「乐」系列全部保留：喊旧的「乐哥」「乐乐」一样能唤醒，不丢功能。
     wake_aliases: 小课;小哥;小客;他的小客;小康小康;小康;小柯;小科;小可;晓克;肖克;消克;小克克;小嗑;小颗;小刻;筱克;乐哥;乐歌;乐各;乐格;乐克;乐可;乐乐;了了;勒勒;乐哥哥
-    # 唤醒后听指令的窗口（秒）
+    # 唤醒后听指令的窗口（秒）。保留旧键兼容；session_window 是新的会话窗口。
     wake_window: 6.0
+    # 一次唤醒聊一会儿：默认 30 秒无语音退出，连续两次没听懂主动收尾。
+    session_window: 30.0
+    session_max_misses: 2
     # 应答提示音（相对路径按包 share 目录解析）。置空=不出声
     reply_wav: media/xiaoke_16k.wav
 
@@ -106,11 +109,24 @@ voice_control_node:
     # 模式必须与 mode_manager 的 MODES 一致：idle/follow/waypoint/teleop/estop。
     # 注意：语音永远不能解除急停，也不发速度命令。
     command_map: >-
-      跟随=follow;
+      急停=estop;
+      紧急停车=estop;
+      停止跟随=idle;
+      取消跟随=idle;
+      别跟了=idle;
+      取消导航=cancel;
+      停止导航=cancel;
       停止=idle;
       停下=idle;
+      停一下=idle;
+      别动=idle;
+      刹车=idle;
+      停=idle;
       空闲=idle;
-      急停=estop;
+      待机=idle;
+      跟随=follow;
+      跟着我=follow;
+      跟着=follow;
       接管=teleop;
       遥控=teleop;
       导航=waypoint;
@@ -129,6 +145,8 @@ voice_control_node:
     # ===== 接口 =====
     mode_service: /cerberus/mode/set_mode
     text_topic: /cerberus/voice/text
+    gateway_state_topic: /cerberus/voice/gateway_state
+    reply_topic: /cerberus/voice/reply
 
     # ===== 离线自检 =====
     # 填一个 16k/mono/S16 wav 路径：节点把整段喂进同一条 VAD+识别+意图链路

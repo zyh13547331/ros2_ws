@@ -1087,6 +1087,12 @@
           pill.className = 'pill warn'; pill.textContent = '聆听中';
           voiceCdEnd = Date.now() + (vs.window || 6) * 1000;
           startVoiceCd();
+        } else if (vs.state === 'thinking') {
+          pill.className = 'pill acc'; pill.textContent = '思考中';
+          stopVoiceCd();
+        } else if (vs.state === 'speaking') {
+          pill.className = 'pill warn'; pill.textContent = '播报中';
+          stopVoiceCd();
         } else if (vs.state === 'cmd') {
           pill.className = 'pill ok';
           pill.textContent = '已执行 ' + (MODE_LABEL2[vs.mode] || vs.mode || '');

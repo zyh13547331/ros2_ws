@@ -48,6 +48,7 @@
 #include "cerberus_voice_cpp/audio_capture.hpp"
 #include "cerberus_voice_cpp/command_map.hpp"
 #include "cerberus_voice_cpp/wav_reader.hpp"
+#include "nlohmann/json.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "std_msgs/msg/string.hpp"
 #include "std_srvs/srv/set_bool.hpp"
@@ -169,6 +170,16 @@ public:
           "level_topic", "/cerberus/voice/level"), 10);
     }
     mode_client_ = create_client<cerberus_msgs::srv::SetMode>(mode_service_);
+    if (!gateway_state_topic_.empty()) {
+      gateway_state_sub_ = create_subscription<std_msgs::msg::String>(
+        gateway_state_topic_, 10,
+        [this](std_msgs::msg::String::ConstSharedPtr msg) {on_gateway_state(*msg);});
+    }
+    if (!reply_topic_.empty()) {
+      reply_sub_ = create_subscription<std_msgs::msg::String>(
+        reply_topic_, 10,
+        [this](std_msgs::msg::String::ConstSharedPtr msg) {on_voice_reply(*msg);});
+    }
     drain_timer_ = create_wall_timer(
       std::chrono::milliseconds(50), std::bind(&VoiceControlNode::drain_results, this));
 
@@ -268,8 +279,12 @@ private:
     // 只配一个词唤醒率会低。命中任意一个都算唤醒。
     wake_aliases_ = split_semi(declare_parameter<std::string>(
           "wake_aliases", "了了;勒勒;乐乐乐;落落;洛洛"));
-    // 唤醒后听指令的窗口。太短来不及说、太长容易把后续闲聊当指令。
+    // 唤醒后听指令的窗口。保留 wake_window 兼容旧配置；
+    // session_window 是“一次唤醒聊一会儿”的会话窗口，唤醒后默认聊 30s。
     wake_window_ = static_cast<float>(declare_parameter<double>("wake_window", 6.0));
+    session_window_ = static_cast<float>(declare_parameter<double>("session_window", 30.0));
+    session_max_misses_ = static_cast<int>(
+      declare_parameter<int64_t>("session_max_misses", 2));
     // 应答提示音（唤醒后播「在的」）。置空=不出声；相对路径按包 share 目录解析。
     reply_wav_ = declare_parameter<std::string>("reply_wav", "media/zaide_16k.wav");
     // 放音设备：置空=复用 alsa_device。同样走 plughw 避开 pulse 冲突。
@@ -301,10 +316,16 @@ private:
       "intent_topic", "/cerberus/voice/intent");
     command_map_ = declare_parameter<std::string>(
       "command_map",
-      "跟随=follow;停止=idle;停下=idle;空闲=idle;急停=estop;接管=teleop;"
-      "遥控=teleop;导航=waypoint;目标点=waypoint");
+      "急停=estop;紧急停车=estop;停止跟随=idle;取消跟随=idle;别跟了=idle;"
+      "取消导航=cancel;停止导航=cancel;停止=idle;停下=idle;停一下=idle;"
+      "别动=idle;刹车=idle;停=idle;空闲=idle;待机=idle;跟随=follow;"
+      "跟着我=follow;跟着=follow;接管=teleop;遥控=teleop;导航=waypoint;目标点=waypoint");
     poi_prefixes_ = split_list(
       declare_parameter<std::string>("poi_prefixes", "导航到;导航去;带我去;去;到"));
+    gateway_state_topic_ = declare_parameter<std::string>(
+      "gateway_state_topic", "/cerberus/voice/gateway_state");
+    reply_topic_ = declare_parameter<std::string>(
+      "reply_topic", "/cerberus/voice/reply");
     test_wav_ = declare_parameter<std::string>("test_wav", "");
     rules_ = cerberus_voice_cpp::parse_command_map(command_map_);
   }
@@ -630,9 +651,63 @@ private:
     }
   }
 
+  // 网关状态（thinking/speaking）：云端处理/播报期间通过 status 上报，
+  // 但不覆盖唤醒窗口状态，也不重置语音节点自己的会话超时。
+  void on_gateway_state(const std_msgs::msg::String & msg)
+  {
+    try {
+      const auto j = nlohmann::json::parse(msg.data);
+      const std::string state = j.value("state", "");
+      if (state == "thinking") {
+        publish_status("thinking", j.value("text", ""), "", 0.0f);
+      } else if (state == "speaking") {
+        publish_status("speaking", j.value("text", ""), "", 0.0f);
+      }
+    } catch (const std::exception &) {
+      // 坏 JSON 忽略，不影响主状态机
+    }
+  }
+
+  // 云端回复到达：说明这句话已经被处理，重置会话容错计数并延长会话窗口。
+  void on_voice_reply(const std_msgs::msg::String & msg)
+  {
+    try {
+      const auto j = nlohmann::json::parse(msg.data);
+      if (!j.is_object()) {
+        return;
+      }
+      const std::string source = j.value("source", "cloud");
+      // 网页人工播报（source=web）不应延长/影响语音会话
+      if (source == "web") {
+        return;
+      }
+      session_misses_ = 0;
+      if (j.value("end_session", false)) {
+        window_open_ = false;
+        publish_status("idle", "", "", 0.0f);
+        return;
+      }
+      if (window_open_) {
+        const float win = effective_window_s();
+        window_until_ = std::chrono::steady_clock::now() +
+          std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+            std::chrono::duration<float>(win));
+        publish_status("awake", "", "", win);
+      }
+    } catch (const std::exception &) {
+      // 坏 JSON 忽略
+    }
+  }
+
+  float effective_window_s() const
+  {
+    return session_window_ > 0.0f ? session_window_ :
+           (wake_window_ > 0.0f ? wake_window_ : 6.0f);
+  }
+
   // 状态事件：awake（刚唤醒，带窗口秒数）/ cmd（执行了指令）/ consult（窗口内
-  // 说了非指令，转云端）/ idle（窗口关）。extra 是可选的附加 JSON 字段，
-  // 例如云端应答时带 "src":"cloud","ok":true。
+  // 说了非指令，转云端）/ thinking / speaking / idle（窗口关）。
+  // extra 是可选的附加 JSON 字段，例如云端应答时带 "src":"cloud","ok":true。
   void publish_status(const std::string & state, const std::string & text,
     const std::string & mode, float window, const std::string & extra = "")
   {
@@ -691,7 +766,8 @@ private:
     // 窗口超时：没人下指令就收回，避免后续闲聊被当指令
     if (window_open_ && std::chrono::steady_clock::now() > window_until_) {
       window_open_ = false;
-      RCLCPP_INFO(get_logger(), "唤醒窗口超时，回到待唤醒");
+        session_misses_ = 0;
+        RCLCPP_INFO(get_logger(), "会话窗口超时，回到待唤醒");
       publish_status("idle", "", "", 0.0f);
     }
 
@@ -732,14 +808,33 @@ private:
       if (window_open_) {
         if (!poi_target.empty()) {
           fire_goto_poi(text, poi_target);
-          window_open_ = false;
+          session_misses_ = 0;
+          window_until_ = std::chrono::steady_clock::now() +
+            std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+              std::chrono::duration<float>(effective_window_s()));
+          publish_status("awake", "", "", effective_window_s());
         } else if (!mode.empty()) {
           fire_intent(text, mode);
-          window_open_ = false;  // 一次唤醒只认一条指令
+          session_misses_ = 0;
+          window_until_ = std::chrono::steady_clock::now() +
+            std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+              std::chrono::duration<float>(effective_window_s()));
+          publish_status("awake", "", "", effective_window_s());
         } else {
-          // 窗口内说了不像指令的话：多半是商品咨询。上报 consult 给云端网关，
-          // 保持开窗（用户还能接着说）。
-          publish_status("consult", text, "", 0.0f);
+          // 窗口内说了不像指令的话：多半是咨询。上报 consult 给云端网关，
+          // 保持开窗（用户还能接着说）。连续多次都没结果则主动收尾。
+          ++session_misses_;
+          if (session_max_misses_ > 0 && session_misses_ >= session_max_misses_) {
+            session_misses_ = 0;
+            window_open_ = false;
+            RCLCPP_INFO(get_logger(), "连续未识别，结束本次会话");
+            publish_status("idle", "", "", 0.0f);
+          } else {
+            window_until_ = std::chrono::steady_clock::now() +
+              std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                std::chrono::duration<float>(effective_window_s()));
+            publish_status("consult", text, "", effective_window_s());
+          }
         }
       }
       // 窗口外且非唤醒：只转写，不动作
@@ -749,12 +844,14 @@ private:
   void open_window()
   {
     window_open_ = true;
+    session_misses_ = 0;
+    const float win = effective_window_s();
     window_until_ = std::chrono::steady_clock::now() +
       std::chrono::duration_cast<std::chrono::steady_clock::duration>(
-        std::chrono::duration<float>(wake_window_));
+        std::chrono::duration<float>(win));
     request_reply();
-    RCLCPP_INFO(get_logger(), "唤醒！开 %.1fs 命令窗口", wake_window_);
-    publish_status("awake", "", "", wake_window_);
+    RCLCPP_INFO(get_logger(), "唤醒！开会话窗口 %.1fs", win);
+    publish_status("awake", "", "", win);
   }
 
   // 语音导航到点位：把「去柜台」变成 nav.goto_poi 命令。
@@ -791,6 +888,24 @@ private:
     intent.data = "{\"text\":\"" + json_escape(text) + "\",\"mode\":\"" + mode + "\"}";
     intent_pub_->publish(intent);
     publish_status("cmd", text, mode, 0.0f);
+    if (mode == "cancel") {
+      // 本地取消导航：同样走 remote_bridge 的命令信封
+      if (cmd_pub_) {
+        const std::string msg_id = "voice-" + std::to_string(++poi_seq_);
+        const std::string env =
+          std::string("{\"msg_id\":\"") + msg_id + "\""
+          + ",\"ts\":" + std::to_string(get_clock()->now().seconds())
+          + ",\"ttl_ms\":5000,\"priority\":2"
+          + ",\"command_type\":\"nav.cancel\""
+          + ",\"task_id\":\"voice-cancel\""
+          + ",\"payload\":{}}";
+        std_msgs::msg::String msg;
+        msg.data = env;
+        cmd_pub_->publish(msg);
+        RCLCPP_INFO(get_logger(), "语音取消导航：%s", text.c_str());
+      }
+      return;
+    }
     request_mode(mode, text);  // 一句话只执行第一条命中，避免「停止跟随」双触发
   }
 
@@ -829,6 +944,7 @@ private:
   std::atomic<int> level_channel_{-1};
   std::string wake_word_, mode_service_, text_topic_, intent_topic_, status_topic_;
   std::string command_map_, test_wav_, reply_wav_, playback_device_;
+  std::string gateway_state_topic_, reply_topic_;
   std::vector<std::string> wake_aliases_;
   int num_threads_{1};
   float vad_threshold_{0.5f}, min_silence_{0.5f}, max_speech_{8.0f}, gain_{1.0f};
@@ -836,6 +952,9 @@ private:
   float level_rms_{0.0f}, level_peak_{0.0f}, level_dbfs_{-120.0f};
   double level_sent_at_{0.0};
   float wake_window_{6.0f};
+  float session_window_{30.0f};
+  int session_max_misses_{2};
+  int session_misses_{0};
   bool half_duplex_{true};
   int half_duplex_reopen_ms_{30};
   std::string release_service_;
@@ -879,6 +998,8 @@ private:
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr cmd_pub_;   // 本地命令（语音导航）
   std::atomic<unsigned long> poi_seq_{0};
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr level_pub_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr gateway_state_sub_;
+  rclcpp::Subscription<std_msgs::msg::String>::SharedPtr reply_sub_;
   rclcpp::Client<cerberus_msgs::srv::SetMode>::SharedPtr mode_client_;
   rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr release_srv_;
   rclcpp::TimerBase::SharedPtr drain_timer_;

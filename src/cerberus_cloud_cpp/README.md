@@ -22,7 +22,12 @@
         /cerberus/voice/say  --> 音频播放（TTS 或兜底 wav）
 ```
 
-- 唤醒窗口内把识别文本发去云端 `url`（`/consult`），拿到回复文本后播报。
+- 唤醒窗口内把识别文本发去云端：优先 `POST {url}/chat`（带 context、返回
+  reply/speak/actions），/chat 不存在（404/405/501）时回退老的 `/ask`。
+  收到回复后播报；若带 `actions`，经本地策略层校验后发 `/cerberus/local_command`。
+- 本地策略层拒绝白名单外命令、不存在的 POI/越界坐标；急停锁存时只放行
+  `nav.cancel`/`mode.set(idle)`/`voice.say`；长距离导航默认需要用户说“确认”
+  后才执行（20s 内有效，说“取消”丢弃）。
 - 云端不可达 / 超时（`timeout_s`）/ `enabled:=false` → 播 `offline_wav`
   兜底音频（默认 `media/offline.wav`，已随包装到
   `share/cerberus_cloud_cpp/media/`）。
@@ -38,7 +43,15 @@
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `url` | 云端地址 | `/consult` 接口；置 127.0.0.1:9 之类可强制走兜底测试 |
+| `cloud_url` | 云端地址 | `{url}/chat`（失败回退 `/ask`）；置 127.0.0.1:9 可强制走兜底测试 |
+| `chat_path` / `ask_path` | `/chat` / `/ask` | 工具调用 / 老纯问答路径 |
+| `chat_enabled` | true | false = 只走老 `/ask` |
+| `maps_dir` | `~/ros2_ws/src/cerberus_mapping/maps` | POI 与地图边界校验来源 |
+| `confirm_required` | true | 长距离导航是否二次确认 |
+| `confirm_distance_m` | 3.0 | 超过该距离需要确认 |
+| `confirm_timeout_s` | 20.0 | 确认等待超时 |
+| `local_cmd_topic` | `/cerberus/local_command` | 动作下发到 remote_bridge 的本地入口 |
+| `mode_topic` / `odom_topic` / `battery_topic` / `diagnostics_topic` | 见默认 | 组装 /chat context 的上下文来源 |
 | `timeout_s` | 6.0 | 单次 HTTP 超时 |
 | `robot_id` | cerberus_01 | 上报给云端的设备标识 |
 | `session_ttl` | 120.0 | 会话保持秒数 |
@@ -57,6 +70,31 @@
 - **兜底音频路径**：`fallback()` 传相对路径 `media/offline.wav` 找不到文件。
   改用已解析的绝对路径 `offline_path_`，并新增 `play_offline()`。
 - 依赖头文件 `httplib.h`、`nlohmann/json.hpp` 在系统 `/usr/include` 可用。
+
+## /chat 协议
+
+请求：
+
+```json
+{"robot_id":"cerberus_01","session":"a1b2c3",
+ "text":"带我去饮料区",
+ "context":{"mode":"idle","estop":false,
+            "pose":{"x":1.2,"y":-0.4},
+            "pois":["收银台","充电桩"],
+            "battery":86.0,"last_poi":"收银台"}}
+```
+
+响应：
+
+```json
+{"reply":"好，去饮料区。","speak":"好，带你去饮料区。",
+ "actions":[{"command_type":"nav.goto_poi","args":{"name":"饮料区"},"priority":2}],
+ "end_session":false}
+```
+
+`actions` 支持 `nav.goto_poi`、`nav.goto_indoor`、`nav.cancel`、
+`follow.start`/`follow.stop`、`mode.set`（仅 idle/follow/waypoint）、
+`mode.get`、`telemetry.get`、`voice.say`。模型永远不直接控制机器人。
 
 ## 按职责拆分的源文件
 
