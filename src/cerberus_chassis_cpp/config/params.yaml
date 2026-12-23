@@ -23,11 +23,21 @@ chassis_driver:
     # 【换 car_v3 注意】驱动齿盘分度圆 R=50.23mm（旧轮径 54mm 的一倍多），
     #   同样 PWM 死区对应约两倍的线速度，装车后必须用 chassis_check.py ramp
     #   重新实测本项与 wheel_deadband_floor_mmps，不能直接沿用旧值。
-    wheel_deadband_mmps: 110.0
+    # 【2026-12-23 换新电机后实测】台阶扫描（chassis_calib_sweep.py）：
+    #   0.04~0.07 m/s 轮速只有 13~26 mm/s（基本不转）；0.08 m/s 起能稳定
+    #   跟踪。故 deadband 从旧车的 110 下调到 85（= 实测起转门槛 + 余量），
+    #   floor 保持 20。改完顺带把原地转向的 CHASSIS_PIVOT_SCALE 50→100。
+    wheel_deadband_mmps: 85.0
     wheel_deadband_floor_mmps: 20.0
-    # 是否发布 odom->base_footprint。启用 EKF 时必须用 publish_tf:=false 关掉，
-    # 否则底盘和 EKF 会同时发布同一对 TF
-    publish_tf: true
+    # 死区抖振：0~deadband 的轮速改成满幅/0 交替，提高低速转角分辨率。
+    # 生产整机（bringup/system）默认启用；单独调试底盘可显式传
+    # wheel_dither_enabled:=false。三处默认值（本文件/launch/节点）必须一致。
+    wheel_dither_enabled: true
+    # 是否发布 odom->base_footprint。生产默认 false：由 EKF 唯一发布
+    # odom->base_footprint（bringup/mapping 在 use_ekf:=true 时也显式传 false）。
+    # 只有不用 EKF 时（use_ekf:=false）才由 launch 显式传 true。
+    # 禁止在 params.yaml / launch / 节点默认值之间不一致（CT-9）。
+    publish_tf: false
     seq_file: ~/.ros/cerberus_chassis_seq # 下行序号落盘文件。固件有跨会话重放保护，
                         # 重启后序号必须续上，否则底盘会有一段“不响应”盲区（见 down_seq.py）
 
