@@ -127,6 +127,7 @@ public:
     const double deadband = declare_parameter<double>("wheel_deadband_mmps", 110.0);
     const double deadband_floor =
       declare_parameter<double>("wheel_deadband_floor_mmps", 20.0);
+    deadband_floor_ = deadband_floor;
     // 【死区抖振】把「低于死区抬到满幅」改成「满幅/0 按占空比交替」，
     // 从而在不改固件的前提下提高可执行车速/转速的分辨率。
     //
@@ -193,6 +194,7 @@ public:
       c.deadband_mmps = deadband;
       c.min_mmps = declare_parameter<double>("deadband_min_mmps", 70.0);
       c.max_mmps = declare_parameter<double>("deadband_max_mmps", 200.0);
+      deadband_max_ = c.max_mmps;
       c.floor_mmps = deadband_floor;
       c.window_s = declare_parameter<double>("deadband_learn_window_s", 0.5);
       c.hold_s = declare_parameter<double>("deadband_hold_s", 10.0);
@@ -202,6 +204,7 @@ public:
         "deadband_persist_file", "");
       const bool online =
         declare_parameter<bool>("deadband_online_enabled", false);
+      deadband_online_ = online;
       const bool shadow =
         declare_parameter<bool>("deadband_online_shadow", true);
       // 影子阶段：只要 enabled 或 shadow 任一为真就创建（只算不生效）。
@@ -504,6 +507,21 @@ private:
       serial_->send_down(0, 0, flags);
       return;
     }
+    // 【步 9/M1】用在线死区估计值驱动死区/抖振幅值：
+    //   抖振时取偏高侧（避免估计偏小导致不动），非抖振时取中位；
+    //   置信度=0 回退配置值；夹在 [floor, max] 内。
+    if (deadband_online_ && deadband_est_ != nullptr) {
+      const auto ds = deadband_est_->snapshot();
+      if (ds.conf > 0.0) {
+        const bool dither_now = intent_->snapshot().dither_active;
+        double v = dither_now ? std::max(ds.left_mmps, ds.right_mmps)
+                              : 0.5 * (ds.left_mmps + ds.right_mmps);
+        v = std::max(deadband_floor_, std::min(v, deadband_max_));
+        intent_->set_deadband_mmps(v);
+      } else {
+        intent_->set_deadband_mmps(0.0);   // 回退配置值
+      }
+    }
     // 一次取出左右目标：分两次读会被 100Hz 的接收线程插进来改掉
     const auto targets = intent_->targets();
     if (thermal_ != nullptr) {
@@ -565,6 +583,10 @@ private:
   bool lidar_fault_latched_ = false;
   std::atomic<bool> stopping_{false};
   int spike_drops_seen_ = 0;
+  // 【步 9/M1】在线死区估计值接入
+  bool   deadband_online_ = false;
+  double deadband_floor_  = 20.0;
+  double deadband_max_    = 200.0;
 
   std::unique_ptr<SerialLink> serial_;
   std::unique_ptr<OdomIntegrator> odom_;

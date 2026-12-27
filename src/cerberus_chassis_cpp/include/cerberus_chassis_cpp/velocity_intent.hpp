@@ -40,6 +40,7 @@ public:
   : node_(node), track_mm_(track_mm), max_mmps_(max_mmps), timeout_s_(timeout_s),
     stall_grace_s_(stall_grace_s),
     deadband_mmps_(std::abs(deadband_mmps)),
+    deadband_configured_mmps_(std::abs(deadband_mmps)),
     deadband_floor_mmps_(std::abs(deadband_floor_mmps)),
     dither_enabled_(dither_enabled),
     dither_pulse_frames_(std::max(1, dither_pulse_frames)) {}
@@ -101,6 +102,12 @@ public:
   {
     std::lock_guard<std::mutex> lk(m_);
     return right_;
+  }
+  // 【步 9/M1】用在线估计值替换死区（<=0 回退配置值）。仅 tx_tick(50Hz) 调用。
+  void set_deadband_mmps(double v)
+  {
+    std::lock_guard<std::mutex> lk(m_);
+    deadband_mmps_ = (v > 0.0) ? v : deadband_configured_mmps_;
   }
   bool expired() const
   {
@@ -292,6 +299,7 @@ private:
   double timeout_s_;
   double stall_grace_s_;
   double deadband_mmps_;
+  double deadband_configured_mmps_ = 110.0;   // 配置值（在线估计回退用）
   double deadband_floor_mmps_;
   bool dither_enabled_ = false;
   int dither_pulse_frames_ = 1;   // 一个抖振脉冲连续满幅的帧数（1=旧行为）

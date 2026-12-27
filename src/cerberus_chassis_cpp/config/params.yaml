@@ -61,8 +61,8 @@ chassis_driver:
 
     # ---- 三项增强影子模块（默认关闭；shadow=true 只算不生效）----
     # M1 死区在线估计（步 6）：只写诊断，不反馈到 VelocityIntent。
-    deadband_online_enabled: false
-    deadband_online_shadow: true
+    deadband_online_enabled: true
+    deadband_online_shadow: false
     deadband_min_mmps: 70.0
     deadband_max_mmps: 200.0
     deadband_learn_window_s: 0.5
