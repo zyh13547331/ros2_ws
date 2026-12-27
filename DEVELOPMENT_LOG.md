@@ -137,6 +137,12 @@ git log --oneline v0.1-baseline..shopguide  # 之后做过的 76 个提交
 
 - 步 1 实车基线（ramp 死区 / 电压 / 起步响应 / 已知故障）：[TOOLS/check/BASELINE.md](TOOLS/check/BASELINE.md)
 
+## 待重建图记录（R6/CF-2）
+
+- `src/cerberus_mapping/maps/room_1127_1827.pgm` 只有 0 与 254 两个值（无 205），
+  未知区已被旧 `save_map.py` 写成自由。需用新版 `save_map.py`
+  （3 值 205/254/0 + `free_thresh 0.15`）重跑一次 slam_toolbox 建图。
+
 ## 参考
 
 - [工作区总览](README.md)
