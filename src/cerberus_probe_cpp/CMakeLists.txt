@@ -75,4 +75,10 @@ install(DIRECTORY launch config
   DESTINATION share/${PROJECT_NAME}
 )
 
+# R24：ProcessCtl::systemctl 超时逻辑单测（假 systemctl，无 ROS 依赖）
+if(BUILD_TESTING)
+  add_executable(test_process_ctl test/test_process_ctl.cpp src/process_ctl.cpp)
+  target_include_directories(test_process_ctl PRIVATE include)
+endif()
+
 ament_package()

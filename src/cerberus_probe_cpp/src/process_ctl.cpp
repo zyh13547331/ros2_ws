@@ -134,6 +134,7 @@ int ProcessCtl::systemctl(
   char buf[512];
   int status = 0;
   bool reaped = false;
+  bool eof = false;
   while (true) {
     const pid_t r = ::waitpid(pid, &status, WNOHANG);
     if (r == pid) {
@@ -142,6 +143,14 @@ int ProcessCtl::systemctl(
     }
     if (std::chrono::steady_clock::now() >= deadline) {
       break;
+    }
+    if (eof) {
+      // 【R24 单测发现的真 bug】管道 EOF 后不能直接当超时：
+      // systemctl is-active --quiet 不输出任何内容，
+      // 旧实现 EOF->break 使 reaped 恒为 false -> 误判超时(-2) ->
+      // stack_active() 永远 false。应继续等子进程退出。
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+      continue;
     }
     struct pollfd pfd;
     pfd.fd = pipefd[0];
@@ -153,7 +162,7 @@ int ProcessCtl::systemctl(
       if (n > 0 && out.size() < 8192) {
         out.append(buf, static_cast<size_t>(n));
       } else if (n <= 0) {
-        break;   // 管道 EOF，稍后 waitpid 收尾
+        eof = true;   // 管道 EOF：继续等 waitpid 收尾（不是超时）
       }
     }
   }
