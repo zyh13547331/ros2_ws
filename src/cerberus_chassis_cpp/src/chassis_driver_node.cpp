@@ -226,6 +226,7 @@ public:
       c.stall_eps_mmps =
         declare_parameter<double>("odom_dither_stall_eps_mmps", 5.0);
       c.prior_weight = declare_parameter<double>("odom_dither_prior_weight", 0.0);
+      odom_smooth_apply_ = c.enabled && !c.shadow;   // 【步 11】enabled && !shadow 才真正替换 odom 输入
       if (c.enabled || c.shadow) {
         odom_smoother_ = std::make_unique<OdomDitherSmoother>(c, track_mm);
         diag_->set_odom_smoother(odom_smoother_.get());
@@ -343,23 +344,7 @@ private:
         get_logger(), *get_clock(), 5000, "底盘持续不在受控运行状态，已撤销速度意图");
     }
 
-    // 里程计：speed_left/right 只在 RUN 时可积分（非 RUN 时固件会把这两个字段
-    // 冻结在最后一次 RUN 的值上，直接积分会让 /odom 在车静止时持续漂移）
-    std::pair<double, double> vw{0.0, 0.0};
-    if (f.motion_allowed()) {
-      vw = odom_->update(f.speed_left, f.speed_right);
-    } else {
-      vw = odom_->update(0, 0);
-    }
-    // 尖峰丢弃计数持续增长说明上行速度里有毛刺，用节流日志提示
-    if (odom_->spike_drops() != spike_drops_seen_) {
-      spike_drops_seen_ = odom_->spike_drops();
-      RCLCPP_WARN_THROTTLE(
-        get_logger(), *get_clock(), 5000,
-        "odom: 上行速度尖峰已丢弃 %d 次（限幅/中位数滤波）", spike_drops_seen_);
-    }
-
-    // ---- 三项增强影子模块：只算不生效，结果只进 /diagnostics ----
+    // ---- 增强模块：M1/M2a 只算不生效；M3 在 odom_smooth_apply_ 时替换 odom 输入 ----
     const double mono_now = mono();
     const bool motion_ok = f.motion_allowed();
     last_speed_zero_.store(
@@ -369,10 +354,34 @@ private:
         snap.raw_left, snap.raw_right, f.speed_left, f.speed_right,
         motion_ok, snap.dither_active, mono_now);
     }
+    // 【步 11/M3】抖振时间窗平滑：影子时只进诊断；
+    // enabled && !shadow 时用平滑值替换 odom 输入
+    int odom_l = f.speed_left;
+    int odom_r = f.speed_right;
     if (odom_smoother_ != nullptr) {
-      (void)odom_smoother_->update(
+      const auto sm = odom_smoother_->update(
         f.speed_left, f.speed_right, snap.effective_left, snap.effective_right,
         snap.dither_active, motion_ok, mono_now);
+      if (odom_smooth_apply_ && motion_ok) {
+        odom_l = static_cast<int>(std::lround(sm.smooth_left));
+        odom_r = static_cast<int>(std::lround(sm.smooth_right));
+      }
+    }
+
+    // 里程计：speed_left/right 只在 RUN 时可积分（非 RUN 时固件会把这两个字段
+    // 冻结在最后一次 RUN 的值上，直接积分会让 /odom 在车静止时持续漂移）
+    std::pair<double, double> vw{0.0, 0.0};
+    if (f.motion_allowed()) {
+      vw = odom_->update(odom_l, odom_r);
+    } else {
+      vw = odom_->update(0, 0);
+    }
+    // 尖峰丢弃计数持续增长说明上行速度里有毛刺，用节流日志提示
+    if (odom_->spike_drops() != spike_drops_seen_) {
+      spike_drops_seen_ = odom_->spike_drops();
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), 5000,
+        "odom: 上行速度尖峰已丢弃 %d 次（限幅/中位数滤波）", spike_drops_seen_);
     }
 
     auto odom_msg = odom_->to_odom(stamp);
@@ -599,6 +608,7 @@ private:
   // 三项增强影子模块（可空=未启用）
   std::unique_ptr<DeadbandEstimator> deadband_est_;
   std::unique_ptr<OdomDitherSmoother> odom_smoother_;
+  bool odom_smooth_apply_ = false;   // 【步 11】平滑输出是否真正替换 odom 输入
   std::unique_ptr<ThermalDitherScheduler> thermal_;
   std::atomic<bool> last_speed_zero_{true};
 

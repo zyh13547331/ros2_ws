@@ -70,8 +70,8 @@ chassis_driver:
     deadband_update_limit_mmps: 1.0
     deadband_persist_file: ""
     # M3 抖振感知里程计平滑（步 7）：只对比，不替换 /odom。
-    odom_dither_smoothing_enabled: false
-    odom_dither_shadow: true
+    odom_dither_smoothing_enabled: true
+    odom_dither_shadow: false
     odom_dither_window_s: 0.35
     odom_dither_stop_timeout_s: 0.4
     odom_dither_stall_timeout_s: 0.8
