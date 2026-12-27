@@ -60,7 +60,8 @@ public:
   bool should_restart(double now) const;
 
   bool active() const {return started_;}
-  void stop() {started_ = false; elapsed_ = 0.0; last_ = 0.0; dir_used_ = 0.0;}
+  void stop() {started_ = false; elapsed_ = 0.0; last_ = 0.0; dir_used_ = 0.0;
+    started_at_ = 0.0;}
   double dir_used() const {return dir_used_;}
 
 private:

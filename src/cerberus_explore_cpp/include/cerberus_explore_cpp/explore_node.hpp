@@ -73,6 +73,10 @@ private:
   std::string mode_ = "idle";
   bool goal_active_ = false;
   bool cancel_requested_ = false;
+  // 【CT-7】accept 前取消：响应返回后立刻撤销，不让 Nav2 遗留目标继续驱动车
+  bool cancel_on_accept_ = false;
+  bool has_goal_id_ = false;
+  rclcpp_action::GoalUUID goal_id_{};
   bool finished_ = false;
   GoalChoice goal_;
   double goal_sent_mono_ = 0.0;

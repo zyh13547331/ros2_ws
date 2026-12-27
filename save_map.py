@@ -107,8 +107,17 @@ def main():
                          if not fut.done() else '写文件失败'), flush=True)
 
     # Match map_saver thresholds and image orientation.
+    #
+    # 【CF-2】原写法 img[data <= 25] = 254 把未知格 (-1) 也写成了自由 (254)，
+    # 未探索区域在 Nav2 里变成可通行自由区（可能穿墙/规划到未探索区）。
+    # 正确三值映射：未知(-1) -> 205（三值图 "unknown"），
+    #                0..25   -> 254（free），>=65 -> 0（occupied）。
+    # 另：free_thresh 0.25 时，205/255=0.804 的占据概率在 trinary 模式下
+    # 会因 >free_thresh 被判 free（灰度 205 是常见 "unknown" 值），
+    # 因此 yaml 里 free_thresh 改为 0.15（0.804 仍远大于它 → 判 unknown/occupied），
+    # 与 occupied_thresh=0.65 配合使 205→未知、254→自由、0→占据三值正确。
     img = np.full((h, w), 205, dtype=np.uint8)
-    img[data <= 25] = 254
+    img[(data >= 0) & (data <= 25)] = 254
     img[data >= 65] = 0
     img = np.flipud(img)
 
@@ -122,7 +131,7 @@ def main():
         f.write('resolution: %f\n' % res)
         f.write('origin: [%f, %f, 0.000000]\n'
                 % (grid.info.origin.position.x, grid.info.origin.position.y))
-        f.write('negate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.25\n')
+        f.write('negate: 0\noccupied_thresh: 0.65\nfree_thresh: 0.15\n')
     print('[+] 栅格图 OK -> %s' % pgm_path, flush=True)
 
     rclpy.shutdown()

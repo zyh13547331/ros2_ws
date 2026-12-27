@@ -123,26 +123,36 @@ bool encode_jpeg(
 
   const size_t px = static_cast<size_t>(w) * static_cast<size_t>(h);
   auto * raw = const_cast<uint8_t *>(msg.data.data());
+  // 【P3】必须按 msg.step 建 cv::Mat：行尾 padding 时按 width*ch 会错行/越界
+  const size_t row = msg.step > 0 ? static_cast<size_t>(msg.step)
+    : static_cast<size_t>(w) * 3;
+  const int step = static_cast<int>(row);
+  // 每行最少字节数按编码通道数算
+  const size_t min_row_3 = static_cast<size_t>(w) * 3;
+  const size_t min_row_1 = static_cast<size_t>(w);
+  const size_t min_row_4 = static_cast<size_t>(w) * 4;
+  const size_t need_3 = row * static_cast<size_t>(h);
 
   cv::Mat src;
   int code = -1;   // <0 表示已经是 BGR，不用转
-  if (enc == "bgr8" && msg.data.size() >= px * 3) {
-    src = cv::Mat(h, w, CV_8UC3, raw);
-  } else if (enc == "rgb8" && msg.data.size() >= px * 3) {
-    src = cv::Mat(h, w, CV_8UC3, raw);
+  if (enc == "bgr8" && msg.data.size() >= need_3 && row >= min_row_3) {
+    src = cv::Mat(h, w, CV_8UC3, raw, step);
+  } else if (enc == "rgb8" && msg.data.size() >= need_3 && row >= min_row_3) {
+    src = cv::Mat(h, w, CV_8UC3, raw, step);
     code = cv::COLOR_RGB2BGR;
-  } else if (enc == "mono8" && msg.data.size() >= px) {
-    src = cv::Mat(h, w, CV_8UC1, raw);
+  } else if (enc == "mono8" && msg.data.size() >= need_3 && row >= min_row_1) {
+    src = cv::Mat(h, w, CV_8UC1, raw, step);
     code = cv::COLOR_GRAY2BGR;
-  } else if (enc == "bgra8" && msg.data.size() >= px * 4) {
-    src = cv::Mat(h, w, CV_8UC4, raw);
+  } else if (enc == "bgra8" && msg.data.size() >= need_3 && row >= min_row_4) {
+    src = cv::Mat(h, w, CV_8UC4, raw, step);
     code = cv::COLOR_BGRA2BGR;
-  } else if (enc == "rgba8" && msg.data.size() >= px * 4) {
-    src = cv::Mat(h, w, CV_8UC4, raw);
+  } else if (enc == "rgba8" && msg.data.size() >= need_3 && row >= min_row_4) {
+    src = cv::Mat(h, w, CV_8UC4, raw, step);
     code = cv::COLOR_RGBA2BGR;
   } else {
     return false;   // 不认识的编码直接跳过这一帧
   }
+  (void)px;
 
   // 只缩不放：放大没有信息增益，纯浪费 CPU
   const int tw = std::min(want_w > 0 ? want_w : w, w);

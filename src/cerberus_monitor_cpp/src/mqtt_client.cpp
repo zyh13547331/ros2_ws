@@ -1,5 +1,7 @@
 #include "cerberus_monitor_cpp/mqtt_client.hpp"
 
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 
@@ -64,18 +66,38 @@ void MqttClient::connect()
   }
   running_.store(true);
   net_thread_ = std::thread([this]() {
+    // 【SV-9】mosquitto_loop() 不做自动重连（只有 loop_forever/loop_start
+    // 才吃 reconnect_delay_set）。断线后必须自己调 mosquitto_reconnect_async，
+    // 否则会永久停在 MOSQ_ERR_NO_CONN。
+    auto next_reconnect = std::chrono::steady_clock::now();
+    int backoff_ms = 1000;
     while (running_.load()) {
-      int r = mosquitto_loop(mosq_, 1000, 1);
+      int r = mosquitto_loop(mosq_, 500, 1);
       if (r != MOSQ_ERR_SUCCESS && r != MOSQ_ERR_NO_CONN) {
         if (!stopping_.load()) {
           log(std::string("MQTT loop error: ") + mosquitto_strerror(r), true);
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
-      }
-      // loop 会自己处理重连；但连续失败时给一点退避，别空转烧 CPU
-      if (!connected_.load()) {
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
       }
+      if (connected_.load()) {
+        backoff_ms = 1000;   // 连上后重置退避
+        continue;
+      }
+      if (stopping_.load()) {
+        break;
+      }
+      const auto now = std::chrono::steady_clock::now();
+      if (now >= next_reconnect) {
+        const int rc = mosquitto_reconnect_async(mosq_);
+        if (rc != MOSQ_ERR_SUCCESS && rc != MOSQ_ERR_NO_CONN) {
+          log(std::string("MQTT reconnect failed: ") + mosquitto_strerror(rc),
+            true);
+        }
+        next_reconnect = now + std::chrono::milliseconds(backoff_ms);
+        backoff_ms = std::min(backoff_ms * 2, 30000);
+      }
+      // NO_CONN 时 loop 会立刻返回，这里睡一下避免空转烧 CPU
+      std::this_thread::sleep_for(std::chrono::milliseconds(200));
     }
   });
 }
@@ -83,12 +105,13 @@ void MqttClient::connect()
 void MqttClient::stop()
 {
   stopping_.store(true);
+  // 先发 DISCONNECT 再 join：否则网络线程还在 loop 里，disconnect 发不出去
+  if (mosq_) {
+    mosquitto_disconnect(mosq_);
+  }
   running_.store(false);
   if (net_thread_.joinable()) {
     net_thread_.join();
-  }
-  if (mosq_) {
-    mosquitto_disconnect(mosq_);
   }
   connected_.store(false);
 }

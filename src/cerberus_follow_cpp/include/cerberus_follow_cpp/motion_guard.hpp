@@ -52,9 +52,12 @@ public:
   //   转向方向 ±safety_arc      -> 硬停：人偏到侧前方时车头会转过去
   //   ±2.4*safety_arc(约 ±60°)  -> 侧方余量不足时按比例减速
   // 深度图的非地面点再补一道：雷达平面看不到的椅子/桌腿。
+  // 【CT-8】depth_fresh=false 时跳过深度障碍检测（深度流中断后不能用
+  // 最后一帧的旧数据永久 SafeStop）。
   GuardResult evaluate(
     const ScanView & scan, const DepthFrame & depth, const Intrinsics & intr,
-    const BoxPx * target, double bearing, double now, bool fresh);
+    const BoxPx * target, double bearing, double now, bool fresh,
+    bool depth_fresh = true);
 
   // 四周（前/左/右/后）最窄的激光余量，判断能否原地旋转。
   bool min_clearance(const ScanView & scan, double & out) const;

@@ -68,26 +68,26 @@ std::string match_poi_target(
       continue;
     }
     std::string rest = text.substr(pos + pre.size());
-    // 去掉尾部标点/空白（ASR 会补句号）
-    while (!rest.empty()) {
-      const unsigned char c = static_cast<unsigned char>(rest.back());
-      if (c == ' ' || c == '\t' || c == '.' || c == ',' || c == '!' || c == '?' ||
-        c == 0xE3 || c == 0x82 || c == 0x80)   // UTF-8 全角标点的残余字节
-      {
-        rest.pop_back();
-      } else {
-        break;
+    // 【P3】去掉尾部标点/空白（ASR 会补句号）。
+    // 不能按单字节 0xE3/0x82/0x80 删：会把中文 UTF-8 字符的字节误删
+    // （如「去」=E5 8E BB 不受影响，但「一」=E4 B8 80 会被削成非法序列）。
+    // 改为按完整 UTF-8 字符串匹配删除。
+    const std::string puncts[] = {
+      u8"。", u8"，", u8"！", u8"？", u8"、", u8"；", u8"：", u8".",
+      u8",", u8"!", u8"?", u8" ", u8"\t"};
+    bool changed = true;
+    while (changed && !rest.empty()) {
+      changed = false;
+      for (const auto & pc : puncts) {
+        if (rest.size() >= pc.size() &&
+          rest.compare(rest.size() - pc.size(), pc.size(), pc) == 0)
+        {
+          rest.erase(rest.size() - pc.size());
+          changed = true;
+        }
       }
     }
     // 再去掉开头的空白
-    rest = strip(rest);
-    // 去掉完整的全角标点（"。"=E3 80 82 已被上面拆散，这里兜底）
-    const std::string puncts[] = {u8"。", u8"，", u8"！", u8"？", u8"、", u8" "};
-    for (const auto & pc : puncts) {
-      while (rest.size() >= pc.size() && rest.compare(rest.size() - pc.size(), pc.size(), pc) == 0) {
-        rest.erase(rest.size() - pc.size());
-      }
-    }
     rest = strip(rest);
     if (!rest.empty()) {
       return rest;

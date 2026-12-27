@@ -170,6 +170,8 @@ struct DownCmd
 {
   uint16_t seq = 0;
   uint8_t flags = 0;
+  // 【CT-5 勘误】下行 ttl_10ms 恒传 0 不是 bug：固件 chassis.c:433 明确
+  // ttl==0 → 采用默认 20 ticks（200ms）。CMD_TTL_* 仅作为协议文档/上限参考。
   uint8_t ttl_10ms = 0;
   int32_t target_left = 0;
   int32_t target_right = 0;

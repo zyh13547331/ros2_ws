@@ -23,9 +23,15 @@ CPU：Python 版每条消息都要序列化 + DDS 拷贝，上行 100Hz 时底�
   `battery_state`、`diagnostics`、TF `odom -> base_footprint`
 - 服务 `chassis/estop` (SetBool)、`chassis/clear_fault` (Trigger)
 - 参数：`port baud track_mm cmd_timeout wheel_deadband_mmps
+  wheel_deadband_floor_mmps wheel_dither_enabled
   lidar_watchdog_enabled lidar_scan_topic lidar_scan_timeout lidar_startup_grace
-  wheel_deadband_floor_mmps seq_file publish_tf imu_invert_yaw
+  seq_file publish_tf imu_invert_yaw
   odom_rate imu_rate gps_rate ultrasonic_rate battery_rate`
+
+默认值口径（params.yaml / launch / 节点三处必须一致，见 CT-9）：
+`publish_tf` 默认 `false`（由 EKF 唯一发布 `odom->base_footprint`；不用 EKF 时
+由 launch 显式传 `true`）；`wheel_dither_enabled` 默认 `true`（生产整机默认启用，
+单独调试可传 `false` 关闭）。
 
 整机 launch 会在 `use_lidar:=true` 时启用底盘侧 `/scan` 看门狗：连续 3 秒无有效
 LaserScan 即锁存急停；雷达恢复后仍需人工调用 `chassis/estop` 并传 `data:=false`

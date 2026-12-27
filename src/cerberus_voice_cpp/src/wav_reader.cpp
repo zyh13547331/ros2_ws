@@ -84,6 +84,10 @@ WavPcm read_wav_pcm(const std::string & path)
   if (avail > 0 && static_cast<std::streamoff>(data_bytes) > avail) {
     data_bytes = static_cast<uint32_t>(avail);
   }
+  // 【P3】奇数 data_bytes 时 samples 只分配了 data_bytes/2 个 int16
+  // （= data_bytes 字节向下取整），直接 read data_bytes 会越界写 1 字节。
+  // 按偶数截断读取。
+  data_bytes &= ~1u;
   out.samples.resize(data_bytes / 2);
   f.seekg(data_start);
   f.read(reinterpret_cast<char *>(out.samples.data()), data_bytes);

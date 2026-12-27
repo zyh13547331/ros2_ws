@@ -69,6 +69,13 @@ void AsrEngine::flush()
   segment_cv_.notify_all();
 }
 
+void AsrEngine::stop()
+{
+  // 【PV-2】只唤醒等待者，不碰 VAD/recognizer 句柄（它们由各自线程独占）。
+  std::lock_guard<std::mutex> lock(segment_mutex_);
+  segment_cv_.notify_all();
+}
+
 void AsrEngine::drain_vad_locked()
 {
   // VAD 内部缓冲有限（60s），已完成的段必须及时搬走

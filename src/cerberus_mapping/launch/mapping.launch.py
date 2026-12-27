@@ -9,8 +9,8 @@
   6. RViz        —— 可选（无屏幕时默认 false）
 
 用法：
-  ros2 launch cerberus_mapping mapping.launch.py                 # 默认 cartographer
-  ros2 launch cerberus_mapping mapping.launch.py backend:=slam_toolbox
+  ros2 launch cerberus_mapping mapping.launch.py                 # 默认 slam_toolbox
+  ros2 launch cerberus_mapping mapping.launch.py backend:=cartographer
   ros2 launch cerberus_mapping mapping.launch.py stagger:=false       # 同时启动
   ros2 launch cerberus_mapping mapping.launch.py chassis_delay:=8.0   # 加长等待
   ros2 launch cerberus_mapping mapping.launch.py use_ekf:=false       # 底盘自己发 TF
@@ -25,8 +25,8 @@
   slam 的 /map 给 Nav2 的 global_costmap 用。
 
 建图后端（一个参数就切，不用改 yaml / 不用重编驱动）：
-  ros2 launch cerberus_mapping mapping.launch.py                       # 默认 cartographer
-  ros2 launch cerberus_mapping mapping.launch.py backend:=slam_toolbox  # 切回 slam_toolbox
+  ros2 launch cerberus_mapping mapping.launch.py                       # 默认 slam_toolbox
+  ros2 launch cerberus_mapping mapping.launch.py backend:=cartographer  # 需已安装 cartographer_ros
 
   backend 会连带自动设置两个「后端配对参数」：
     fixed_resolution : slam_toolbox=true，cartographer=false
@@ -462,8 +462,8 @@ def generate_launch_description():
             'use_ekf', default_value='true',
             description='用 robot_localization 融合轮速+IMU 产生 odom TF'),
         DeclareLaunchArgument(
-            'backend', default_value='cartographer',
-            description='建图后端：cartographer（默认，带去运动畸变）或 slam_toolbox'),
+            'backend', default_value='slam_toolbox',
+            description='建图后端：slam_toolbox（默认，本机已安装）或 cartographer（需已安装 cartographer_ros）'),
         DeclareLaunchArgument(
             'rviz', default_value='false',
             description='是否同时启动 RViz（需要可用的 GLX 显示）'),

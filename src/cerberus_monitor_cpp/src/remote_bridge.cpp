@@ -450,6 +450,7 @@ void RemoteBridge::on_mqtt_message(const std::string & payload)
     cmd["msg_id"] = msg_id;
   }
 
+  bool busy = false;
   {
     std::lock_guard<std::mutex> lock(queue_mutex_);
     for (const auto & kv : seen_) {
@@ -460,10 +461,15 @@ void RemoteBridge::on_mqtt_message(const std::string & payload)
     }
     remember(msg_id);
     if (queue_.size() >= queue_size_) {
-      ack(msg_id, false, "BUSY", "命令队列已满，请稍后重试");
-      return;
+      // 【P3】ack 走 I/O（MQTT 发布），不能在持 queue_mutex_ 时调用
+      busy = true;
+    } else {
+      queue_.push_back(std::move(cmd));
     }
-    queue_.push_back(std::move(cmd));
+  }
+  if (busy) {
+    ack(msg_id, false, "BUSY", "命令队列已满，请稍后重试");
+    return;
   }
 }
 
@@ -525,8 +531,16 @@ void RemoteBridge::dispatch(const json & cmd)
       priority = it->second;
     }
   }
-  if (cmd.contains("priority") && cmd["priority"].is_number()) {
-    priority = as_int(cmd["priority"], priority);
+  // 【SV-1】仲裁优先级只能由本节点 kPriority 表决定，忽略外部报文里的
+  // priority 字段（否则任意调用者发 priority:0 即可绕过人工接管拦截）。
+  // 若 payload/命令本体携带 priority，仅记录告警，不采用。
+  if (cmd.contains("priority") && cmd["priority"].is_number() &&
+    as_int(cmd["priority"], priority) != priority)
+  {
+    RCLCPP_WARN_THROTTLE(
+      get_logger(), *get_clock(), 5000,
+      "忽略外部 priority 字段（command_type=%s）；仲裁优先级只取自内置表",
+      ctype.c_str());
   }
 
   if ((estop_ || hardware_estop_) && kEstopAllowed.count(ctype) == 0) {
@@ -1402,9 +1416,18 @@ void RemoteBridge::cmd_config_set(
     if (!payload.contains(key)) {
       continue;
     }
-    const double value = std::abs(as_float(payload[key],
-        std::string(key) == "teleop_max_v" ? teleop_max_v_ : teleop_max_w_));
-    if (std::string(key) == "teleop_max_v") {
+    const bool is_v = std::string(key) == "teleop_max_v";
+    // 【SV-2】远程只能收紧、不能放大：钳到硬配置上限（与 cmd_teleop_enable
+    // 的 min(value, cfg) 口径一致）。
+    const double raw = std::abs(as_float(payload[key], is_v ? teleop_max_v_ : teleop_max_w_));
+    const double value = std::min(raw, is_v ? teleop_max_v_cfg_ : teleop_max_w_cfg_);
+    if (value < raw) {
+      RCLCPP_WARN(
+        get_logger(),
+        "config.set %s=%.3f 超过硬上限 %.3f，已钳制", key, raw,
+        is_v ? teleop_max_v_cfg_ : teleop_max_w_cfg_);
+    }
+    if (is_v) {
       teleop_max_v_ = value;
     } else {
       teleop_max_w_ = value;

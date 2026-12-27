@@ -1,7 +1,9 @@
 #include "cerberus_voice_cpp/audio_capture.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <thread>
 
 namespace cerberus_voice_cpp
 {
@@ -329,6 +331,7 @@ bool AlsaPlayback::play(const int16_t * samples, uint32_t n)
     return false;
   }
   uint32_t off = 0;
+  int zero_streak = 0;
   while (off < n) {
     // snd_pcm_writei 可能只接受部分帧，按实际写入量推进，直到整段音频都入队。
     const snd_pcm_sframes_t w = snd_pcm_writei(pcm_, samples + off, n - off);
@@ -341,9 +344,35 @@ bool AlsaPlayback::play(const int16_t * samples, uint32_t n)
       snd_pcm_prepare(pcm_);
       return false;
     }
+    if (w == 0) {
+      // 【PV-6】writei 返回 0 不能 busy-loop（设备异常时会忙等卡死），
+      // 等一小会儿重试，连续多次仍 0 则判失败退出。
+      if (++zero_streak > 100) {
+        last_error_ = "snd_pcm_writei 持续返回 0";
+        return false;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(2));
+      continue;
+    }
+    zero_streak = 0;
     off += static_cast<uint32_t>(w);
   }
-  snd_pcm_drain(pcm_);  // 把驱动缓冲里剩下的样本放完再返回
+  // 【PV-6】drain 无超时：设备异常时放音线程会永久阻塞、麦克风被占用。
+  // 改为非阻塞 drain 轮询，超时直接放弃剩余缓冲。
+  {
+    const auto deadline = std::chrono::steady_clock::now() +
+      std::chrono::seconds(2);
+    while (std::chrono::steady_clock::now() < deadline) {
+      const int r = snd_pcm_drain(pcm_);
+      if (r == 0) {
+        break;
+      }
+      if (r != -EAGAIN) {
+        break;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+  }
   return true;
 }
 

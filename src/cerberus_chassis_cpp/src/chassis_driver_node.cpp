@@ -63,6 +63,10 @@
 #include "cerberus_chassis_cpp/serial_link.hpp"
 #include "cerberus_chassis_cpp/util.hpp"
 #include "cerberus_chassis_cpp/velocity_intent.hpp"
+// 三项增强的影子模块（默认只算不生效，见各自文件头注释）
+#include "cerberus_chassis_cpp/deadband_estimator.hpp"
+#include "cerberus_chassis_cpp/odom_dither_smoother.hpp"
+#include "cerberus_chassis_cpp/thermal_dither_scheduler.hpp"
 
 #include "diagnostic_msgs/msg/diagnostic_array.hpp"
 #include "diagnostic_msgs/msg/diagnostic_status.hpp"
@@ -136,11 +140,21 @@ public:
     //
     // 默认【关闭】：抖振会让轮子一顿一顿地走，属于行为改变，
     // 必须在明确需要的场景下才开。
-    const bool wheel_dither = declare_parameter<bool>("wheel_dither_enabled", false);
+    // 默认值与 params.yaml / chassis_driver.launch.py 保持一致（生产整机启用）。
+    const bool wheel_dither = declare_parameter<bool>("wheel_dither_enabled", true);
+    // 抖振脉冲宽度（帧，1 帧 = 20ms @50Hz）。
+    // 【2026-12-27】默认 1 保持旧行为；固件加了 PWM 上升压摆（软启动）后，
+    // 20ms 脉冲升不到有效 PWM（低速几乎不动），调大后脉冲能到满幅，
+    // 同时开关次数降到 1/N（减少电流冲击 → 避免 20V→12V 降压被拉低导致 MCU POR）。
+    const int64_t dither_pulse_frames_raw =
+      declare_parameter<int64_t>("wheel_dither_pulse_frames", 1);
+    const int dither_pulse_frames =
+      static_cast<int>(std::max<int64_t>(1, dither_pulse_frames_raw));
     // 下行序号落盘文件。固件有跨会话重放保护，序号必须续上（见 down_seq.py）
     seq_file_ = declare_parameter<std::string>("seq_file", "~/.ros/cerberus_chassis_seq");
-    // 启用 EKF 时必须置 false：同一对 TF 不能有两个发布者
-    publish_tf_ = declare_parameter<bool>("publish_tf", true);
+    // 生产默认 false：由 EKF 唯一发布 odom->base_footprint；不用 EKF 时由
+    // launch 显式传 publish_tf:=true。三处默认值必须一致（CT-9）。
+    publish_tf_ = declare_parameter<bool>("publish_tf", false);
     // 固件 IMU 的 yaw 方向与 ROS 相反，默认取反
     const bool imu_invert_yaw = declare_parameter<bool>("imu_invert_yaw", true);
 
@@ -168,9 +182,77 @@ public:
     safety_ = std::make_unique<SafetyManager>();
     intent_ = std::make_unique<VelocityIntent>(
       this, track_mm, CHASSIS_MAX_WHEEL_MMPS, cmd_timeout,
-      0.3, deadband, deadband_floor, wheel_dither);
+      0.3, deadband, deadband_floor, wheel_dither, dither_pulse_frames);
     diag_ = std::make_unique<Diagnostics>(this, *serial_, *safety_, *intent_);
     seq_recovery_ = std::make_unique<StaleSeqRecovery>(serial_->seq(), this);
+
+    // ---- 三项增强影子模块（默认关闭；shadow=true 时只算不生效）----
+    // M1 死区在线估计（步 6）
+    {
+      DeadbandEstimator::Config c;
+      c.deadband_mmps = deadband;
+      c.min_mmps = declare_parameter<double>("deadband_min_mmps", 70.0);
+      c.max_mmps = declare_parameter<double>("deadband_max_mmps", 200.0);
+      c.floor_mmps = deadband_floor;
+      c.window_s = declare_parameter<double>("deadband_learn_window_s", 0.5);
+      c.hold_s = declare_parameter<double>("deadband_hold_s", 10.0);
+      c.update_limit_mmps =
+        declare_parameter<double>("deadband_update_limit_mmps", 1.0);
+      c.persist_file = declare_parameter<std::string>(
+        "deadband_persist_file", "");
+      const bool online =
+        declare_parameter<bool>("deadband_online_enabled", false);
+      const bool shadow =
+        declare_parameter<bool>("deadband_online_shadow", true);
+      // 影子阶段：只要 enabled 或 shadow 任一为真就创建（只算不生效）。
+      if (online || shadow) {
+        deadband_est_ = std::make_unique<DeadbandEstimator>(c);
+        diag_->set_deadband_estimator(deadband_est_.get());
+      }
+    }
+    // M3 抖振感知里程计平滑（步 7）
+    {
+      OdomDitherSmoother::Config c;
+      c.enabled = declare_parameter<bool>("odom_dither_smoothing_enabled", false);
+      c.shadow = declare_parameter<bool>("odom_dither_shadow", true);
+      c.window_s = declare_parameter<double>("odom_dither_window_s", 0.35);
+      c.stop_timeout_s =
+        declare_parameter<double>("odom_dither_stop_timeout_s", 0.4);
+      c.stall_timeout_s =
+        declare_parameter<double>("odom_dither_stall_timeout_s", 0.8);
+      c.stall_eps_mmps =
+        declare_parameter<double>("odom_dither_stall_eps_mmps", 5.0);
+      c.prior_weight = declare_parameter<double>("odom_dither_prior_weight", 0.0);
+      if (c.enabled || c.shadow) {
+        odom_smoother_ = std::make_unique<OdomDitherSmoother>(c, track_mm);
+        diag_->set_odom_smoother(odom_smoother_.get());
+      }
+    }
+    // M2a 热模型/降额（步 8）
+    {
+      ThermalDitherScheduler::Config c;
+      c.enabled = declare_parameter<bool>("dither_thermal_enabled", false);
+      c.shadow = declare_parameter<bool>("dither_thermal_shadow", true);
+      c.cool_tau_s = declare_parameter<double>("dither_thermal_cool_tau_s", 120.0);
+      c.pulse_energy = declare_parameter<double>("dither_thermal_pulse_energy", 1.0);
+      c.continuous_loss =
+        declare_parameter<double>("dither_thermal_continuous_loss", 0.15);
+      c.warn_threshold =
+        declare_parameter<double>("dither_thermal_warn", 30.0);
+      c.derate_threshold =
+        declare_parameter<double>("dither_thermal_derate", 40.0);
+      c.limit_threshold =
+        declare_parameter<double>("dither_thermal_limit", 50.0);
+      c.min_pulse_interval_frames = static_cast<int>(
+        declare_parameter<int64_t>("dither_thermal_min_pulse_interval_frames", 0));
+      c.stall_timeout_s =
+        declare_parameter<double>("dither_thermal_stall_timeout_s", 0.8);
+      c.battery_vref = declare_parameter<double>("dither_thermal_battery_vref", 12.3);
+      if (c.enabled || c.shadow) {
+        thermal_ = std::make_unique<ThermalDitherScheduler>(c);
+        diag_->set_thermal_scheduler(thermal_.get());
+      }
+    }
 
     // 不发布 TF 时干脆不创建广播者：否则 /tf 上会多出一个空发布者，
     // Foxglove/tf2_monitor 里看起来像“有两个节点抢 odom”
@@ -241,11 +323,16 @@ private:
     // 检查“下行序号被判旧命令丢弃”，必要时前跳下行序号。
     // 固件在“收到合法帧但不采纳命令”时仍会报 RUN + MOTION_EN，所以必须把
     // 目标轮速与实际轮速一起交给它判断（见 seq_recovery.py）。
-    const auto targets = intent_->targets();
+    //
+    // 【CT-1】接收线程不得调用 intent_->targets()：它会推进抖振 carry，
+    // 抖振只能在 tx_tick（50Hz）推进。这里用只读 snapshot()，且取 raw 目标
+    // （不用 effective：抖振下 effective 多数帧是 0，会让 seq_recovery
+    //  误判“没在下发非零目标”）。
+    const IntentSnapshot snap = intent_->snapshot();
     seq_recovery_->observe(
       safety_->is_enabled(), f.state,
       (f.flags & FLAG_MOTION_EN) != 0,
-      std::max(std::abs(targets.first), std::abs(targets.second)),
+      std::max(std::abs(snap.raw_left), std::abs(snap.raw_right)),
       std::max(std::abs(f.speed_left), std::abs(f.speed_right)));
 
     if (intent_->observe_motion_allowed(f.motion_allowed())) {
@@ -269,12 +356,31 @@ private:
         "odom: 上行速度尖峰已丢弃 %d 次（限幅/中位数滤波）", spike_drops_seen_);
     }
 
+    // ---- 三项增强影子模块：只算不生效，结果只进 /diagnostics ----
+    const double mono_now = mono();
+    const bool motion_ok = f.motion_allowed();
+    last_speed_zero_.store(
+      std::abs(f.speed_left) <= 5 && std::abs(f.speed_right) <= 5);
+    if (deadband_est_ != nullptr) {
+      deadband_est_->observe(
+        snap.raw_left, snap.raw_right, f.speed_left, f.speed_right,
+        motion_ok, snap.dither_active, mono_now);
+    }
+    if (odom_smoother_ != nullptr) {
+      (void)odom_smoother_->update(
+        f.speed_left, f.speed_right, snap.effective_left, snap.effective_right,
+        snap.dither_active, motion_ok, mono_now);
+    }
+
     auto odom_msg = odom_->to_odom(stamp);
     odom_msg.twist.twist.linear.x = vw.first;
     odom_msg.twist.twist.angular.z = vw.second;
 
     // 积分仍按每帧做，只有“发布”降频：状态一直在最新
-    const double now_s = stamp.seconds();
+    // 【P3】降频判断必须用单调时钟（mono()），不能用 ROS 时间 stamp.seconds()：
+    // 系统时钟跳变（NTP/手动改时）时 ROS 时间回归会让 rate_due 长期返回 false
+    // （话题停更）或突然全发。消息 header.stamp 仍用 ROS 时间。
+    const double now_s = mono();
     if (rate_due(g_odom_, now_s)) {
       pub_odom_->publish(odom_msg);
       if (tf_broadcaster_) {
@@ -400,6 +506,17 @@ private:
     }
     // 一次取出左右目标：分两次读会被 100Hz 的接收线程插进来改掉
     const auto targets = intent_->targets();
+    if (thermal_ != nullptr) {
+      // M2a 影子：只算热状态/降额，不改实际下发（shadow 阶段）
+      const IntentSnapshot snap = intent_->snapshot();
+      const auto f_last = diag_->last_frame_copy();
+      const double batt_v =
+        f_last.has_value() ? f_last->batt_voltage_v().value_or(0.0) : 0.0;
+      const bool meas_zero = last_speed_zero_.load();
+      (void)thermal_->step(
+        snap.raw_left, snap.raw_right, targets.first, targets.second,
+        snap.dither_active, batt_v, meas_zero, mono());
+    }
     serial_->send_down(targets.first, targets.second, flags);
   }
 
@@ -457,6 +574,11 @@ private:
   std::unique_ptr<Diagnostics> diag_;
   std::unique_ptr<StaleSeqRecovery> seq_recovery_;
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
+  // 三项增强影子模块（可空=未启用）
+  std::unique_ptr<DeadbandEstimator> deadband_est_;
+  std::unique_ptr<OdomDitherSmoother> odom_smoother_;
+  std::unique_ptr<ThermalDitherScheduler> thermal_;
+  std::atomic<bool> last_speed_zero_{true};
 
   RateGate g_odom_, g_imu_, g_gps_, g_us_, g_batt_;
 

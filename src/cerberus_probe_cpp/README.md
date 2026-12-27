@@ -11,6 +11,12 @@ ros2 run cerberus_probe_cpp ros_probe_cpp --host 127.0.0.1 --port 8095
 # 加 --read-only 则禁用起停建图/保存/删除，只读
 ```
 
+【SV-4】绑定非回环地址（`--host 0.0.0.0` 或其他网卡 IP）时，所有 POST
+控制路由必须带共享 token：启动时用 `--token <tok>` 或环境变量
+`CERBERUS_PROBE_TOKEN` 配置，请求带 `X-Probe-Token: <tok>` 或
+`Authorization: Bearer <tok>`。未配置 token 时控制路由一律返回 403（只读退化为
+可继续做只读查询）。本机调试仍用 `--host 127.0.0.1`（无需 token，配合 panel Basic Auth 使用）。
+
 由 `cerberus-probe.service` 常驻（见 `TOOLS/migrate_x5/install_autostart.sh`）。
 
 ## HTTP 接口
@@ -50,4 +56,5 @@ ros2 run cerberus_probe_cpp ros_probe_cpp --host 127.0.0.1 --port 8095
 - `/map.png` 渲染一次实测吃 ~26% CPU，panel 已多处节制（缓存、低分辨率档）。
 - 判「建图在跑」不能用 `pgrep -f mapping.launch.py`：popen 起的 shell 自身
   命令行含该串会自匹配。已改为遍历 /proc 自查并排除自身。
-- 探针只监听本机，别暴露到公网；对外走 panel 的 Basic Auth 或 VPN。
+- 探针默认只监听本机，别直接暴露到公网；对外走 panel 的 Basic Auth 或 VPN。
+  如确需 `--host 0.0.0.0`，务必同时配置 `--token`/`CERBERUS_PROBE_TOKEN`，否则控制路由会拒绝执行。

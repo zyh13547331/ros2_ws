@@ -90,6 +90,9 @@ if(BUILD_TESTING)
     rclcpp
     geometry_msgs
   )
+  # 三项增强影子模块（步 6/7/8）纯逻辑测试：不依赖 ROS 运行时可跑
+  add_executable(test_shadow_modules test/test_shadow_modules.cpp)
+  target_include_directories(test_shadow_modules PRIVATE include)
 endif()
 
 ament_package()

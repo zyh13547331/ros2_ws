@@ -67,6 +67,7 @@ private:
     std::string task_id;
     std::string command_type;
     std::string poi_name;
+    double created_at = 0.0;   // 【SV-7】mono_s() 时间戳，用于 TTL 清理
   };
 
   struct ActionFeedback
@@ -148,6 +149,7 @@ private:
 
   // ---- 网页播报 worker ----
   std::mutex say_mutex_;
+  std::condition_variable say_cv_;   // 【SV-8】与 wake_cv_ 分开，各配各的锁
   std::deque<SayItem> say_queue_;
   std::thread say_thread_;
 

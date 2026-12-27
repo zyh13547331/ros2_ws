@@ -135,17 +135,19 @@ ros2 launch cerberus_bringup_cpp bringup.launch.py \
   map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1029.yaml
 ```
 
-SSH/远程桌面需要自动选择图形显示时，可用 `mapping.sh` 包装器：
+SSH/远程桌面需要自动选择图形显示时，可用 `mapping.sh` 包装器（自动挑 GLX 显示，
+默认建图用 `slam_toolbox`，与网页「开始建图」走同一个 `mapping.launch.py`）：
 
 ```bash
 cd ~/ros2_ws
-./mapping.sh localization:=slam_toolbox \
-  slam_map:=$HOME/ros2_ws/src/cerberus_mapping/maps/room_1029 rviz:=true
+./mapping.sh rviz:=true
 ```
 
-注意：尽管脚本名叫 `mapping.sh`，它实际启动的是 `cerberus_bringup_cpp` 整机定位/
-导航入口，不会启动建图。真正启动建图请使用第 3 节的
-`ros2 launch cerberus_mapping mapping.launch.py`。
+注意：`mapping.sh` 是**建图**入口，和常驻的 `cerberus-stack.service` 互斥
+（会抢雷达串口和 `odom->base_footprint` TF）。整机栈在跑时脚本会直接拒绝启动，
+请先 `sudo systemctl stop cerberus-stack`，建图完成后再
+`sudo systemctl start cerberus-stack`；网页「开始建图」会自动做这套互斥。
+整机定位导航入口请用 `ros2 launch cerberus_bringup_cpp bringup.launch.py`（见下）。
 
 只启动底盘、雷达、传感器等而不启动 Nav2：
 
@@ -412,13 +414,13 @@ GPS 电源（PA15 GPSON_OFF）由固件 `Power_Init()` 固定使能，协议里�
 > 恢复；雷达会被两个进程同时打开。网页"开始建图"按钮会自动做这套互斥
 > （见 3.1），推荐优先用网页。
 
-默认 Cartographer 建图：
+默认用 SLAM Toolbox 建图（`cartographer_ros` 本机未安装）：
 
 ```bash
 ros2 launch cerberus_mapping mapping.launch.py rviz:=true
 ```
 
-切换 SLAM Toolbox：
+若要显式指定后端：
 
 ```bash
 ros2 launch cerberus_mapping mapping.launch.py \
@@ -429,7 +431,7 @@ ros2 launch cerberus_mapping mapping.launch.py \
 
 | 参数 | 默认值 | 用途 |
 |---|---|---|
-| `backend` | `cartographer` | `cartographer` 或 `slam_toolbox` |
+| `backend` | `slam_toolbox` | `slam_toolbox` 或 `cartographer`（需已安装 cartographer_ros） |
 | `use_ekf` | `true` | 融合轮速和 IMU；关闭时底盘发布里程计 TF |
 | `use_task` | `false` | 启动任务层 `mode_manager`；网页「人工接管」建图需 `true`（底盘改订 `cmd_vel_mux`） |
 | `task_mode` | `idle` | 任务层初始模式；网页遥控建图用 `teleop` |

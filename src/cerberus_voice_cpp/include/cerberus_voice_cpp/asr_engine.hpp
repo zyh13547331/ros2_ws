@@ -57,6 +57,11 @@ public:
   // 输入结束：把 VAD 里悬着的尾句挤进队列。
   void flush();
 
+  // 【PV-2】关停用：唤醒阻塞在 wait_segment() 的识别线程。
+  // 调用方应先置 running=false，再调用本函数，最后 join 识别线程，
+  // 否则 wait_segment 可能永久阻塞在 segment_cv_.wait()。
+  void stop();
+
   // ---- 消费者侧（识别线程调用）----
   // 阻塞等一句完整语音；running 变 false 且队列空时返回 false。
   // 取出即计入 busy（解码中），需在处理完后调 segment_done()。

@@ -123,6 +123,18 @@ Nv12Frame preprocess_image(const sensor_msgs::msg::Image & message, int size)
     return frame;
   }
 
+  // 【PV-7】用消息数据直接构造 cv::Mat 前必须校验尺寸与 step 一致，
+  // 畸形/截断帧会让 cvtColor/resize 越界读。
+  const size_t min_row_bytes = static_cast<size_t>(message.width) *
+    sensor_msgs::image_encodings::numChannels(message.encoding) *
+    sensor_msgs::image_encodings::bitDepth(message.encoding) / 8;
+  if (message.height == 0 || message.width == 0 ||
+    message.step < min_row_bytes ||
+    message.data.size() < static_cast<size_t>(message.step) * message.height)
+  {
+    throw std::runtime_error("image size/step mismatch for encoding: " +
+      message.encoding);
+  }
   cv::Mat bgr;
   if (message.encoding == sensor_msgs::image_encodings::RGB8) {
     const cv::Mat rgb(

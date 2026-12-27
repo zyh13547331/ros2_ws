@@ -657,7 +657,9 @@ std::string ProbeNode::health_json() const
     std::string s = "ok", msg;
     if (!voice_node_present) {
       // 关键提示：告诉人「为什么没有」以及「怎么弄」
-      s = stack ? "down" : "down";
+      // 【P3】原为 s = stack ? "down" : "down"（两分支相同，疑似笔误）；
+      // 栈在跑但语音节点不在 → down；栈没跑 → 同样 down，但文案用 stack_down_msg。
+      s = "down";
       msg = stack
         ? "点右侧「开启语音」即可使用（不用重启整机）"
         : stack_down_msg;
@@ -676,6 +678,13 @@ std::string ProbeNode::health_json() const
         {"level_age", age(h_voice)}});
   }
 
+  // 【P3】mode_state_ 由 on_mode 在订阅线程写、这里在 HTTP 线程读，
+  // 必须持同一把 health_mutex_ 拷贝，否则 std::string 跨线程读属 UB。
+  std::string mode_state_copy;
+  {
+    std::lock_guard<std::mutex> lk(health_mutex_);
+    mode_state_copy = mode_state_;
+  }
   // 汇总：只要有一个 down/stale 就整体不健康，前端顶栏据此变色。
   int n_down = 0, n_stale = 0, n_idle = 0;
   for (const auto & m : sensors) {
@@ -696,7 +705,7 @@ std::string ProbeNode::health_json() const
         {"total", static_cast<int>(sensors.size())},
       }},
     {"modules", sensors},
-    {"mode", mode_state_},
+    {"mode", mode_state_copy},
     {"now", std::round(now * 10.0) / 10.0},
   }.dump();
 }

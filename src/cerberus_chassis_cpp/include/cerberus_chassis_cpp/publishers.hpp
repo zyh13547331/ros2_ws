@@ -99,7 +99,8 @@ public:
     // 固件 batt_mv=0 表示采样未就绪，此时只发 present=False
     sensor_msgs::msg::BatteryState msg;
     msg.header.stamp = stamp;
-    msg.header.frame_id = "base_link";
+    // 【P3】与整车其他消息统一用 base_footprint（URDF 根 link）
+    msg.header.frame_id = "base_footprint";
     const auto voltage = f.batt_voltage_v();
     const auto percent = f.batt_percent();
     msg.present = voltage.has_value();

@@ -78,6 +78,74 @@ int main(int argc, char ** argv)
     double a = std::abs(avg_left(0.1, true));   // 16.2 < floor 20
     check("w=0.1 (10.5 < floor) 恒 0", a < 0.01, a, 0);
   }
+  std::printf("=== CT-1：snapshot() 不推进抖振 ===\n");
+  {
+    auto node = std::make_shared<rclcpp::Node>("snapshot_test");
+    cerberus_chassis_cpp::VelocityIntent vi(
+      node.get(), 324.0, 500, 1.0, 0.3, 110.0, 20.0, true);
+    geometry_msgs::msg::Twist msg;
+    msg.angular.z = 0.4;   // 左轮 ≈ -64.8mm/s
+    vi.update_from_twist(msg);
+    // 模拟接收线程每帧都调 snapshot()（旧代码这里是 targets()）
+    double sum = 0.0;
+    for (int i = 0; i < 1000; ++i) {
+      (void)vi.snapshot();
+      sum += vi.targets().first;
+    }
+    double avg = sum / 1000.0;
+    check("snapshot 不改变平均速度", std::abs(avg + 64.8) < 3.0, avg, -64.8);
+    // snapshot 的 effective 应与最近一次 targets() 一致
+    auto snap = vi.snapshot();
+    check("snapshot.tx_seq == 1000", snap.tx_seq == 1000, snap.tx_seq, 1000);
+    check("snapshot.raw_left == -64", snap.raw_left == -64, snap.raw_left, -64);
+    check("snapshot.dither_active", snap.dither_active, snap.dither_active, 1);
+  }
+  std::printf("=== clear() 后无残留脉冲 ===\n");
+  {
+    auto node = std::make_shared<rclcpp::Node>("clear_test");
+    cerberus_chassis_cpp::VelocityIntent vi(
+      node.get(), 324.0, 500, 1.0, 0.3, 110.0, 20.0, true);
+    geometry_msgs::msg::Twist msg;
+    msg.linear.x = 0.05;   // 50mm/s，抖振会先累积
+    vi.update_from_twist(msg);
+    (void)vi.targets();    // 可能仍为 0（carry < 110）
+    vi.clear();
+    auto snap = vi.snapshot();
+    check("clear 后 raw 为 0", snap.raw_left == 0 && snap.raw_right == 0,
+      snap.raw_left + snap.raw_right, 0);
+    check("clear 后 last_pulse 为 0",
+      snap.last_pulse_left == 0 && snap.last_pulse_right == 0,
+      snap.last_pulse_left + snap.last_pulse_right, 0);
+    // 停稳后第一帧不应因残留 carry 直接发脉冲
+    int first = vi.targets().first;
+    check("clear 后首帧不发脉冲", first == 0, first, 0);
+  }
+  std::printf("=== dither_pulse_frames=4：脉冲宽 4 帧，平均仍等于目标 ===\n");
+  {
+    auto node = std::make_shared<rclcpp::Node>("pulse_frames_test");
+    cerberus_chassis_cpp::VelocityIntent vi(
+      node.get(), 324.0, 500, 1.0, 0.3, 110.0, 20.0, true, 4);
+    geometry_msgs::msg::Twist msg;
+    msg.linear.x = 0.04;   // 左右轮 40mm/s
+    vi.update_from_twist(msg);
+    double sum = 0.0;
+    int pulse_run = 0, max_run = 0;
+    int prev = 0;
+    for (int i = 0; i < 2000; ++i) {
+      int v = vi.targets().first;
+      sum += v;
+      if (v != 0) {
+        if (++pulse_run > max_run) max_run = pulse_run;
+      } else {
+        pulse_run = 0;
+      }
+      prev = v;
+    }
+    (void)prev;
+    double avg = sum / 2000.0;
+    check("pulse=4 平均 = 40", std::abs(avg - 40.0) < 3.0, avg, 40);
+    check("脉冲宽度 = 4 帧", max_run == 4, max_run, 4);
+  }
 
   rclcpp::shutdown();
   std::printf("\n%s\n", g_fail == 0 ? "全部通过" : "有失败项");

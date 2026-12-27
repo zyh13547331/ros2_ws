@@ -858,8 +858,13 @@ void FollowPersonNode::direct_follow(
   // 横向靠方位误差转向，纵向靠距离误差前进；任何一项不安全就发 0。
   const double now = mono_s();
   const bool fresh = scan_.fresh(now, scan_.stamp(), p_.scan_timeout);
+  // 【CT-8】深度守卫必须校验深度帧时效（与测距路径一致）：
+  // 深度流中断后若最后一帧有近障，旧实现会永久 SafeStop 不恢复。
+  const bool depth_fresh =
+    p_.use_depth && !depth_.empty() && depth_stamp_ > 0.0 &&
+    (now - depth_stamp_ <= p_.depth_timeout);
   const GuardResult guard = guard_.evaluate(
-    scan_, depth_, intr_, last_det, bearing, now, fresh);
+    scan_, depth_, intr_, last_det, bearing, now, fresh, depth_fresh);
 
   if (guard.blocked) {
     publish_velocity(0.0, 0.0);

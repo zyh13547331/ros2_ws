@@ -248,6 +248,10 @@ public:
   {
     running_ = false;
     reply_cv_.notify_all();
+    if (engine_) {
+      // 【PV-2】唤醒可能阻塞在 wait_segment() 的识别线程，否则 join 会挂死
+      engine_->stop();
+    }
     if (feeder_thread_.joinable()) {
       feeder_thread_.join();
     }
@@ -374,6 +378,8 @@ private:
           {
             external_hold_ = false;
             RCLCPP_WARN(get_logger(), "外部放音占用超时，已自动恢复录音");
+            // 【PV-4】外部占用解除，唤醒在 capture_cv_ 上等的放音线程
+            capture_cv_.notify_all();
           }
           if (capture_hold_count_ == 0 && !external_hold_) {
             break;
@@ -685,10 +691,13 @@ private:
           std::unique_lock<std::mutex> lock(capture_mutex_);
           ++capture_hold_count_;
           capture_cv_.notify_all();
-          // 等录音真的关掉（capture_paused_）。不等 external_hold_：
-          // 外部（云端 TTS）持有时，本节点这个请求会排在它的释放之后
-          // ——因为两边都要抢 capture_hold_count_/external_hold_ 归零。
-          capture_cv_.wait(lock, [this] {return !running_ || capture_paused_; });
+          // 【PV-4】等录音真的关掉（capture_paused_），且等外部占用（云端 TTS）
+          // 释放。只查 capture_paused_ 不够：采集线程在 external_hold_ 时也会
+          // 置 capture_paused_=true，导致两边同时开 I2S 放音互相踩（爆音/截断）。
+          // 外部占用有 30s 兜底超时，不会永久阻塞。
+          capture_cv_.wait(lock, [this] {
+            return !running_ || (capture_paused_ && !external_hold_);
+          });
           if (!running_) {
             if (capture_hold_count_ > 0) {
               --capture_hold_count_;

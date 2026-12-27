@@ -123,7 +123,10 @@ std::array<double, 4> STrack::tlwh_to_xyah(const std::array<double, 4> & b)
   std::array<double, 4> ret = b;
   ret[0] += ret[2] / 2.0;
   ret[1] += ret[3] / 2.0;
-  ret[2] /= ret[3];
+  // 【PV-5】退化框（h<=0）不能让高度做除数产生 NaN（会污染整条卡尔曼轨迹
+  // 与匹配），按 1 像素兜底。
+  const double h = (ret[3] > 1e-6) ? ret[3] : 1.0;
+  ret[2] /= h;
   return ret;
 }
 

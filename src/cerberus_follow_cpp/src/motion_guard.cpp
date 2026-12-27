@@ -49,7 +49,8 @@ void MotionGuard::reset_cache()
 
 GuardResult MotionGuard::evaluate(
   const ScanView & scan, const DepthFrame & depth, const Intrinsics & intr,
-  const BoxPx * target, double bearing, double now, bool fresh)
+  const BoxPx * target, double bearing, double now, bool fresh,
+  bool depth_fresh)
 {
   GuardResult g;
 
@@ -84,9 +85,11 @@ GuardResult MotionGuard::evaluate(
   }
 
   // ---- 深度非地面障碍（带缓存）----
+  // 【CT-8】深度流中断（depth_fresh=false）时跳过深度检测并清缓存：
+  // 旧实现直接吃最后一帧 depth_，一次近障会让 SafeStop 永久卡住不恢复。
   bool has_near = false;
   double near = 0.0;
-  if (cfg_.obstacle_check) {
+  if (cfg_.obstacle_check && depth_fresh) {
     if (now - obstacle_at_ >= cfg_.obstacle_interval || obstacle_at_ == 0.0) {
       obstacle_at_ = now;
       obstacle_valid_ = nearest_obstacle(
@@ -94,6 +97,9 @@ GuardResult MotionGuard::evaluate(
     }
     has_near = obstacle_valid_;
     near = obstacle_value_;
+  } else if (!depth_fresh) {
+    obstacle_at_ = 0.0;
+    obstacle_valid_ = false;
   }
   if (has_near && near < cfg_.obstacle_stop) {
     g.blocked = true;

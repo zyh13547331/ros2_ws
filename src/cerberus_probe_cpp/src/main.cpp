@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <set>
 #include <string>
 #include <thread>
 
@@ -29,6 +30,16 @@ namespace
 {
 std::atomic<bool> g_allow_control{true};
 std::atomic<bool> g_running{true};
+// 【SV-4】控制路由鉴权：监听回环地址时沿用「panel 反代 + 本机信任」模型，
+// 不要求 token（保持本机调试与网页面板兼容）；一旦 --host 绑定非回环地址，
+// 所有 POST 控制路由必须携带共享 token（--token 或 CERBERUS_PROBE_TOKEN）。
+std::string g_control_token;
+std::atomic<bool> g_require_token{false};
+
+bool host_is_loopback(const std::string & h)
+{
+  return h == "127.0.0.1" || h == "localhost" || h == "::1" || h == "[::1]";
+}
 
 void on_sig(int) {g_running.store(false);}
 
@@ -73,7 +84,22 @@ int main(int argc, char ** argv)
       modules_file = next("/etc/default/cerberus-modules");
     } else if (a == "--no-restore-stack") {
       restore_stack = false;
+    } else if (a == "--token") {
+      g_control_token = next("");
     }
+  }
+  if (g_control_token.empty()) {
+    const char * tok = std::getenv("CERBERUS_PROBE_TOKEN");
+    if (tok) {
+      g_control_token = tok;
+    }
+  }
+  g_require_token.store(!host_is_loopback(host));
+  if (g_require_token.load() && g_control_token.empty()) {
+    std::fprintf(stderr,
+      "[SV-4] 警告：probe 绑定非回环地址 %s 但未配置 --token / "
+      "CERBERUS_PROBE_TOKEN，所有控制路由将拒绝执行（返回 403）。\n",
+      host.c_str());
   }
   g_allow_control.store(!read_only);
 
@@ -104,7 +130,7 @@ int main(int argc, char ** argv)
   httplib::Server srv;
 
   // ---------------- GET ----------------
-  srv.Get("/status", [&](const httplib::Request &, httplib::Response & res) {
+  srv.Get("/status", [&](const httplib::Request & req, httplib::Response & res) {
       try {
         res.status = 200;
         res.set_content(node->status_json(), "application/json; charset=utf-8");
@@ -114,7 +140,7 @@ int main(int argc, char ** argv)
       }
     });
 
-  srv.Get("/pose", [&](const httplib::Request &, httplib::Response & res) {
+  srv.Get("/pose", [&](const httplib::Request & req, httplib::Response & res) {
       try {
         res.status = 200;
         res.set_content(node->pose_json(), "application/json; charset=utf-8");
@@ -141,7 +167,7 @@ int main(int argc, char ** argv)
       }
     });
 
-  srv.Get("/system", [&](const httplib::Request &, httplib::Response & res) {
+  srv.Get("/system", [&](const httplib::Request & req, httplib::Response & res) {
       try {
         res.status = 200;
         res.set_content(node->system_json(), "application/json; charset=utf-8");
@@ -151,7 +177,7 @@ int main(int argc, char ** argv)
       }
     });
 
-  srv.Get("/modules", [&](const httplib::Request &, httplib::Response & res) {
+  srv.Get("/modules", [&](const httplib::Request & req, httplib::Response & res) {
       try {
         res.status = 200;
         res.set_content(node->modules_json(), "application/json; charset=utf-8");
@@ -165,7 +191,7 @@ int main(int argc, char ** argv)
   // 与 /status 的区别：/status 只说「整机栈 / 建图」这种进程级状态，
   // 而这里会告诉你「语音节点根本没启动」「相机 3 秒没出图」这种
   // 以前只能翻日志才发现的事。
-  srv.Get("/health", [&](const httplib::Request &, httplib::Response & res) {
+  srv.Get("/health", [&](const httplib::Request & req, httplib::Response & res) {
       try {
         res.status = 200;
         res.set_content(node->health_json(), "application/json; charset=utf-8");
@@ -175,7 +201,7 @@ int main(int argc, char ** argv)
       }
     });
 
-  srv.Get("/map/meta", [&](const httplib::Request &, httplib::Response & res) {
+  srv.Get("/map/meta", [&](const httplib::Request & req, httplib::Response & res) {
       try {
         res.status = 200;
         res.set_content(node->map_meta_json(), "application/json; charset=utf-8");
@@ -244,16 +270,34 @@ int main(int argc, char ** argv)
     });
 
   // ---------------- POST ----------------
-  auto guard = [](httplib::Response & res) -> bool {
+  auto guard = [](const httplib::Request & req, httplib::Response & res) -> bool {
       if (!g_allow_control.load()) {
         reply_json(res, json{{"ok", false}, {"message", "控制已禁用（只读模式）"}}, 403);
         return false;
+      }
+      if (g_require_token.load()) {
+        // 支持 Authorization: Bearer <token> 或 X-Probe-Token: <token>
+        std::string presented;
+        if (req.has_header("X-Probe-Token")) {
+          presented = req.get_header_value("X-Probe-Token");
+        } else if (req.has_header("Authorization")) {
+          const std::string auth = req.get_header_value("Authorization");
+          const std::string prefix = "Bearer ";
+          if (auth.rfind(prefix, 0) == 0) {
+            presented = auth.substr(prefix.size());
+          }
+        }
+        if (g_control_token.empty() || presented != g_control_token) {
+          reply_json(res, json{{"ok", false},
+              {"message", "probe 绑定非回环地址，控制接口需要有效 token"}}, 403);
+          return false;
+        }
       }
       return true;
     };
 
   srv.Post("/mapping/start", [&](const httplib::Request & req, httplib::Response & res) {
-      if (!guard(res)) {
+      if (!guard(req, res)) {
         return;
       }
       json body;
@@ -267,16 +311,26 @@ int main(int argc, char ** argv)
         reply_json(res, json{{"ok", false}, {"message", "不支持的后端 " + backend}}, 400);
         return;
       }
+      // 【P3】task_mode 白名单：原样透传到 launch 参数，非法值可能导致
+      // mode_manager 起不来或落到意外模式。
+      const std::string task_mode = body.value("task_mode", "idle");
+      static const std::set<std::string> kTaskModes = {
+        "idle", "teleop", "waypoint", "follow"};
+      if (kTaskModes.count(task_mode) == 0) {
+        reply_json(res, json{{"ok", false},
+            {"message", "不支持的 task_mode: " + task_mode}}, 400);
+        return;
+      }
       std::string msg;
       const bool ok = node->processes().start_mapping(
-        backend, body.value("use_task", false), body.value("task_mode", "idle"),
+        backend, body.value("use_task", false), task_mode,
         body.value("rviz", false), body.value("explore", false),
         body.value("restore_stack", true), msg);
       reply_json(res, json{{"ok", ok}, {"message", msg}}, ok ? 200 : 409);
     });
 
   srv.Post("/mapping/stop", [&](const httplib::Request & req, httplib::Response & res) {
-      if (!guard(res)) {
+      if (!guard(req, res)) {
         return;
       }
       json body;
@@ -295,7 +349,7 @@ int main(int argc, char ** argv)
     });
 
   srv.Post("/map/save", [&](const httplib::Request & req, httplib::Response & res) {
-      if (!guard(res)) {
+      if (!guard(req, res)) {
         return;
       }
       json body;
@@ -316,7 +370,7 @@ int main(int argc, char ** argv)
     });
 
   srv.Post("/map/delete", [&](const httplib::Request & req, httplib::Response & res) {
-      if (!guard(res)) {
+      if (!guard(req, res)) {
         return;
       }
       json body;
@@ -349,7 +403,7 @@ int main(int argc, char ** argv)
 
   // 新增/修改一个点位。同名（含别名冲突）就覆盖，网页侧不用区分新增和编辑。
   srv.Post("/poi/save", [&](const httplib::Request & req, httplib::Response & res) {
-      if (!guard(res)) {
+      if (!guard(req, res)) {
         return;
       }
       json body;
@@ -426,7 +480,7 @@ int main(int argc, char ** argv)
     });
 
   srv.Post("/poi/delete", [&](const httplib::Request & req, httplib::Response & res) {
-      if (!guard(res)) {
+      if (!guard(req, res)) {
         return;
       }
       json body;
@@ -465,7 +519,7 @@ int main(int argc, char ** argv)
     });
 
   srv.Post("/modules", [&](const httplib::Request & req, httplib::Response & res) {
-      if (!guard(res)) {
+      if (!guard(req, res)) {
         return;
       }
       json body;
@@ -484,8 +538,8 @@ int main(int argc, char ** argv)
       reply_json(res, json{{"ok", ok}, {"message", msg}}, ok ? 200 : 409);
     });
 
-  srv.Post("/stack/start", [&](const httplib::Request &, httplib::Response & res) {
-      if (!guard(res)) {
+  srv.Post("/stack/start", [&](const httplib::Request & req, httplib::Response & res) {
+      if (!guard(req, res)) {
         return;
       }
       std::string msg;
@@ -502,9 +556,9 @@ int main(int argc, char ** argv)
   // 启动会阻塞约 4s（等它确认没秒退），因为「fork 成功」不等于
   // 「节点起来了」—— 麦克风被占用或模型缺失都会立刻退出，
   // 让用户在网页上直接看到原因，比让他们自己翻日志好。
-  srv.Post("/voice/start", [&](const httplib::Request &,
+  srv.Post("/voice/start", [&](const httplib::Request & req,
       httplib::Response & res) {
-      if (!guard(res)) {
+      if (!guard(req, res)) {
         return;
       }
       std::string msg;
@@ -512,8 +566,8 @@ int main(int argc, char ** argv)
       reply_json(res, json{{"ok", ok}, {"message", msg}}, ok ? 200 : 409);
     });
 
-  srv.Post("/voice/stop", [&](const httplib::Request &, httplib::Response & res) {
-      if (!guard(res)) {
+  srv.Post("/voice/stop", [&](const httplib::Request & req, httplib::Response & res) {
+      if (!guard(req, res)) {
         return;
       }
       std::string msg;
@@ -521,8 +575,8 @@ int main(int argc, char ** argv)
       reply_json(res, json{{"ok", ok}, {"message", msg}}, ok ? 200 : 409);
     });
 
-  srv.Post("/stack/stop", [&](const httplib::Request &, httplib::Response & res) {
-      if (!guard(res)) {
+  srv.Post("/stack/stop", [&](const httplib::Request & req, httplib::Response & res) {
+      if (!guard(req, res)) {
         return;
       }
       std::string msg;
@@ -533,7 +587,7 @@ int main(int argc, char ** argv)
   // cpp-httplib 0.10.3 会在「响应 status >= 400」时调用 error_handler，
   // 这会把业务层有意返回的 403/409 一并覆盖成 404。error_handler 只在
   // 真正没匹配到路由（body 仍为空）时才该接管，所以这里先看 body。
-  srv.set_error_handler([](const httplib::Request &, httplib::Response & res) {
+  srv.set_error_handler([](const httplib::Request & req, httplib::Response & res) {
       if (!res.body.empty()) {
         return;
       }

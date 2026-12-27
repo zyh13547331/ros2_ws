@@ -14,7 +14,7 @@ RDK X5 <-> GD32F407VET6 协议编解码（与 SYSTEM/comm/comm_protocol.c 严格
           范围 = frame[2 : len-3]（len/type + payload）
   多字节一律小端
 
-上行 0x01 (STM32 -> X5, 100Hz, 57 字节)
+上行 0x01 (STM32 -> X5, 100Hz, 60 字节)
    off size field          说明
     4   2  seq            帧序号，每帧 +1，回绕
     6   4  t_ms           系统运行时间(ms)
@@ -40,8 +40,10 @@ RDK X5 <-> GD32F407VET6 协议编解码（与 SYSTEM/comm/comm_protocol.c 严格
    49   1  imu_age         IMU 数据年龄 ×10ms，0xFF=从未更新
    50   2  rx_err_cnt      下行解析错误累计（低 16 位）
    52   2  tx_drop_cnt     上行整帧被丢弃数（低 16 位）
-   54   2  crc16
-   56   1  tail = 0xBB
+   54   2  batt_mv        电池电压 mV (u16)，0=采样未就绪
+   56   1  batt_pct       电量百分比 (u8)，0xFF=未知
+   57   2  crc16
+   59   1  tail = 0xBB
 
 下行 0x02 (X5 -> STM32, 19 字节)
    off size field          说明

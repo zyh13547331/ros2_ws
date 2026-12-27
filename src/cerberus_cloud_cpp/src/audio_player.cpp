@@ -10,6 +10,7 @@
 #include <chrono>
 #include <csignal>
 #include <future>
+#include <poll.h>
 
 #include <array>
 #include <cstdio>
@@ -65,41 +66,111 @@ int run_command(
 
   close(out_pipe[1]);
   close(err_pipe[1]);
+
+  // 【SV-3】用 poll 同时读 stdout/stderr，并在同一循环里 waitpid(WNOHANG)
+  // 判存活，超时到 deadline 就 kill。旧实现先阻塞 read(stderr) 到 EOF，
+  // 子进程一旦卡住（如 ALSA 被占）stderr 不 EOF，超时永远不生效；
+  // 且 stdout 不读会被写满 64KB 缓冲导致子进程阻塞。
   std::string err;
   char buf[512];
-  // 简化处理：先读 stderr（量小），stdout 直接丢弃避免管道写满阻塞
-  ssize_t n = 0;
-  while ((n = read(err_pipe[0], buf, sizeof(buf))) > 0) {
-    if (err.size() < 2048) {
-      err.append(buf, static_cast<size_t>(n));
-    }
-  }
-  close(err_pipe[0]);
-  close(out_pipe[0]);
-
-  // 带超时等子进程
+  bool out_open = true;
+  bool err_open = true;
+  const auto deadline =
+    std::chrono::steady_clock::now() + std::chrono::seconds(timeout_s);
   int status = 0;
-  const int sleep_ms = 25;
-  const int max_iter = timeout_s * 1000 / sleep_ms;
-  for (int i = 0; i < max_iter; ++i) {
+  bool reaped = false;
+
+  while (true) {
+    // 先检查子进程是否已退出
     const pid_t r = waitpid(pid, &status, WNOHANG);
     if (r == pid) {
-      if (stderr_out) {
-        *stderr_out = err;
-      }
-      if (WIFEXITED(status)) {
-        return WEXITSTATUS(status);
-      }
-      return -1;
+      reaped = true;
+      break;
     }
-    usleep(sleep_ms * 1000);
+    if (std::chrono::steady_clock::now() >= deadline) {
+      break;
+    }
+    if (!out_open && !err_open) {
+      // 两路管道都关闭但子进程还没退出：短睡避免忙等（deadline 兜底）
+      usleep(10 * 1000);
+      continue;
+    }
+    struct pollfd fds[2];
+    int nfds = 0;
+    int out_idx = -1;
+    int err_idx = -1;
+    if (out_open) {
+      out_idx = nfds;
+      fds[nfds].fd = out_pipe[0];
+      fds[nfds].events = POLLIN | POLLHUP;
+      ++nfds;
+    }
+    if (err_open) {
+      err_idx = nfds;
+      fds[nfds].fd = err_pipe[0];
+      fds[nfds].events = POLLIN | POLLHUP;
+      ++nfds;
+    }
+    const int pr = poll(fds, nfds, 50);
+    if (pr <= 0) {
+      continue;
+    }
+    if (out_idx >= 0 && (fds[out_idx].revents & (POLLIN | POLLHUP | POLLERR))) {
+      const ssize_t n = read(out_pipe[0], buf, sizeof(buf));
+      if (n > 0) {
+        // stdout 直接丢弃（避免管道写满阻塞），但不关闭直到 EOF
+      } else {
+        out_open = false;
+        close(out_pipe[0]);
+        out_pipe[0] = -1;
+      }
+    }
+    if (err_idx >= 0 && (fds[err_idx].revents & (POLLIN | POLLHUP | POLLERR))) {
+      const ssize_t n = read(err_pipe[0], buf, sizeof(buf));
+      if (n > 0) {
+        if (err.size() < 2048) {
+          err.append(buf, static_cast<size_t>(n));
+        }
+      } else {
+        err_open = false;
+        close(err_pipe[0]);
+        err_pipe[0] = -1;
+      }
+    }
   }
-  kill(pid, SIGKILL);
-  waitpid(pid, &status, 0);
+
+  if (!reaped) {
+    // 超时：强制结束并回收，避免僵尸
+    kill(pid, SIGKILL);
+    waitpid(pid, &status, 0);
+    if (stderr_out) {
+      *stderr_out = err;
+    }
+    return -2;
+  }
+
+  // 回收后再把剩余管道读干净（防止子进程已退出但数据还在管道里）
+  if (out_open) {
+    while (read(out_pipe[0], buf, sizeof(buf)) > 0) {}
+    close(out_pipe[0]);
+  }
+  if (err_open) {
+    ssize_t n = 0;
+    while ((n = read(err_pipe[0], buf, sizeof(buf))) > 0) {
+      if (err.size() < 2048) {
+        err.append(buf, static_cast<size_t>(n));
+      }
+    }
+    close(err_pipe[0]);
+  }
+
   if (stderr_out) {
     *stderr_out = err;
   }
-  return -2;
+  if (WIFEXITED(status)) {
+    return WEXITSTATUS(status);
+  }
+  return -1;
 }
 
 bool file_exists_nonempty(const std::string & path)

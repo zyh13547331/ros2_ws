@@ -112,7 +112,15 @@ def generate_launch_description():
         vision_dir = ''
     vision_available = bool(vision_dir)
     navigation_dir = get_package_share_directory('cerberus_navigation')
-    astra_dir = get_package_share_directory('astra_camera')
+    # 【P3】astra_camera 不能顶层无条件取：缺包时即使 use_camera:=false
+    # 整机也在 generate_launch_description 阶段直接抛 PackageNotFoundError。
+    # 缺失时用空串占位并在 camera 节点处用 use_camera 条件门控（见 camera_ready_）。
+    try:
+        astra_dir = get_package_share_directory('astra_camera')
+    except PackageNotFoundError:
+        astra_dir = ''
+    camera_available = bool(astra_dir) and os.path.exists(
+        os.path.join(astra_dir, 'launch', 'astro_pro_plus.launch.xml'))
 
     # 默认地图。map_saver 默认写进源码树，而 colcon 会把 maps 一起装到 share，
     # 两处都可能比对方新，所以按「安装目录优先、源码目录兜底」选一个真实存在的。
@@ -448,7 +456,12 @@ def generate_launch_description():
             # 用 TRANSIENT_LOCAL 只发一次，后加入的节点照样拿得到。
             ('tf_publish_rate', '0.0'),
         ],
-        condition=IfCondition(use_camera),
+        # 【P3】astra_camera 未安装时即使 use_camera:=true 也不硬 include，
+        # 避免缺包直接抛异常；由 camera_available 与 use_camera 双重门控。
+        condition=IfCondition(PythonExpression([
+            "'", use_camera, "'.lower() in ('true','1','yes')",
+            " and '", 'true' if camera_available else 'false', "' == 'true'",
+        ])),
     )
 
     # 排在雷达之后、EKF 之前：USB 设备枚举比电机上电轻，但要留出 4s 左右

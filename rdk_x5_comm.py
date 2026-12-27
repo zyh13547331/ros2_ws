@@ -332,9 +332,10 @@ if __name__ == "__main__":
                          target_right=cmd.target_right,
                          flags=cmd.flags, ttl_10ms=cmd.ttl_10ms)
         assert raw.hex().upper() == "AA55130207000114FA00000006FFFFFFE3E9BB", raw.hex()
+        # 上行黄金帧（60 字节，与固件 comm_protocol.c s_up_golden 一致）
         assert parse_up(bytes.fromhex(
-            "AA5539010100E80300000203640000009CFFFFFF7B0038FE15030A001400FFFF030109"
-            "0000E3420000BA410000484100010200000000BDF5BB")) is not None
+            "AA553C010100E80300000203640000009CFFFFFF7B0038FE15030A001400FFFF030109"
+            "0000E3420000BA410000484100010200000000E02E4B65ADBB")) is not None
         print("离线自检通过：CRC / 下行黄金帧 / 上行黄金帧")
         sys.exit(0)
 

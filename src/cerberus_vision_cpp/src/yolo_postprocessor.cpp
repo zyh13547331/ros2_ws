@@ -253,9 +253,18 @@ std::vector<cerberus_msgs::msg::Detection> decode_yolo_dfl(
 
 cv::Mat make_debug_image(const sensor_msgs::msg::Image & message)
 {
+  // 【PV-7】用消息数据直接构造 cv::Mat 前校验尺寸与 step 一致，
+  // 畸形/截断帧会让 cvtColor 越界读。
   if (message.encoding == sensor_msgs::image_encodings::RGB8 ||
     message.encoding == sensor_msgs::image_encodings::BGR8)
   {
+    const size_t min_row = static_cast<size_t>(message.width) * 3;
+    if (message.height == 0 || message.width == 0 ||
+      message.step < min_row ||
+      message.data.size() < static_cast<size_t>(message.step) * message.height)
+    {
+      throw std::runtime_error("debug image size/step mismatch");
+    }
     cv::Mat source(
       static_cast<int>(message.height),
       static_cast<int>(message.width),

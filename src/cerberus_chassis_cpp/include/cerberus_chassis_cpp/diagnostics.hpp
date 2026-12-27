@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdint>
+#include <mutex>
 #include <string>
 #include "rclcpp/rclcpp.hpp"
 #include "diagnostic_msgs/msg/diagnostic_array.hpp"
@@ -12,6 +13,9 @@
 #include "cerberus_chassis_cpp/serial_link.hpp"
 #include "cerberus_chassis_cpp/safety_manager.hpp"
 #include "cerberus_chassis_cpp/velocity_intent.hpp"
+#include "cerberus_chassis_cpp/deadband_estimator.hpp"
+#include "cerberus_chassis_cpp/odom_dither_smoother.hpp"
+#include "cerberus_chassis_cpp/thermal_dither_scheduler.hpp"
 
 namespace cerberus_chassis_cpp
 {
@@ -27,30 +31,53 @@ public:
     pub_ = node_->create_publisher<diagnostic_msgs::msg::DiagnosticArray>("diagnostics", 10);
   }
 
+  // 影子模块接入（都可空：不在影子/未启用时传 nullptr）
+  void set_deadband_estimator(const DeadbandEstimator * e) {deadband_est_ = e;}
+  void set_odom_smoother(const OdomDitherSmoother * s) {odom_smooth_ = s;}
+  void set_thermal_scheduler(const ThermalDitherScheduler * t) {thermal_ = t;}
+
   // 每帧上行帧到达时调用：缓存最新帧，并在状态/故障码变化时留日志
+  //
+  // 【CT-2】on_frame() 在串口接收线程、publish() 在 executor 线程，
+  // 跨线程读写 UpFrame（60 字节）必须用同一把锁保护。
   void on_frame(const UpFrame & f)
   {
-    last_frame_ = f;
-    if (f.state != last_state_) {
+    int prev_state = 0;
+    int prev_flags = 0;
+    int prev_fault = 0;
+    {
+      std::lock_guard<std::mutex> lk(m_);
+      prev_state = last_state_;
+      prev_flags = last_flags_;
+      prev_fault = last_fault_code_;
+      last_frame_ = f;
+      last_state_ = f.state;
+      last_flags_ = f.flags;
+      last_fault_code_ = f.fault_code;
+    }
+    // 日志放在锁外，避免持锁做 I/O
+    if (f.state != prev_state) {
       RCLCPP_INFO(
         node_->get_logger(), "chassis state -> %s (flags=%s)",
         f.state_name().c_str(), or_dash(f.flag_names()).c_str());
-      last_state_ = f.state;
     }
-    if (f.flags != last_flags_) {
+    if (f.flags != prev_flags) {
       RCLCPP_INFO(
         node_->get_logger(), "chassis flags -> %s (state=%s)",
         or_dash(f.flag_names()).c_str(), f.state_name().c_str());
-      last_flags_ = f.flags;
     }
-    if (f.fault_code != last_fault_code_) {
-      last_fault_code_ = f.fault_code;
-      if (f.fault_code != 0) {
-        RCLCPP_ERROR(
-          node_->get_logger(), "chassis fault: %s (reset_reason=%s)",
-          fault_name(f.fault_code).c_str(), reset_name(f.reset_reason).c_str());
-      }
+    if (f.fault_code != prev_fault && f.fault_code != 0) {
+      RCLCPP_ERROR(
+        node_->get_logger(), "chassis fault: %s (reset_reason=%s)",
+        fault_name(f.fault_code).c_str(), reset_name(f.reset_reason).c_str());
     }
+  }
+
+  // 最近一帧上行（线程安全拷贝）：供影子模块在定时器里取电池电压等。
+  std::optional<UpFrame> last_frame_copy() const
+  {
+    std::lock_guard<std::mutex> lk(m_);
+    return last_frame_;
   }
 
   // 定时调用（1Hz）：汇总并发布一帧诊断
@@ -66,17 +93,54 @@ public:
     values.emplace_back("cmd_timeout_active", fmt_bool(intent_.expired()));
     values.emplace_back("enabled", fmt_bool(safety_.is_enabled()));
     values.emplace_back("estop_latched", fmt_bool(safety_.is_estop_latched()));
-    values.emplace_back("target_left_mmps", std::to_string(intent_.left()));
-    values.emplace_back("target_right_mmps", std::to_string(intent_.right()));
+    const IntentSnapshot snap = intent_.snapshot();
+    values.emplace_back("target_left_mmps", std::to_string(snap.raw_left));
+    values.emplace_back("target_right_mmps", std::to_string(snap.raw_right));
+    values.emplace_back("effective_left_mmps", std::to_string(snap.effective_left));
+    values.emplace_back("effective_right_mmps", std::to_string(snap.effective_right));
+    values.emplace_back("dither_active", fmt_bool(snap.dither_active));
+    values.emplace_back("tx_seq", std::to_string(snap.tx_seq));
     // 下行序号，可判断 20ms 定时器是否还在跑
     values.emplace_back("down_seq", std::to_string(serial_.seq().value()));
 
+    // ---- 影子模块（M1/M2a/M3）：只读快照，不改变任何行为 ----
+    if (deadband_est_ != nullptr) {
+      const auto s = deadband_est_->snapshot();
+      values.emplace_back("deadband_est_left_mmps", fmt_double(s.left_mmps, 1));
+      values.emplace_back("deadband_est_right_mmps", fmt_double(s.right_mmps, 1));
+      values.emplace_back("deadband_conf", fmt_double(s.conf, 2));
+      values.emplace_back("possible_stall", fmt_bool(s.possible_stall));
+    }
+    if (odom_smooth_ != nullptr) {
+      const auto s = odom_smooth_->snapshot();
+      values.emplace_back("odom_raw_left", fmt_double(s.raw_left, 1));
+      values.emplace_back("odom_raw_right", fmt_double(s.raw_right, 1));
+      values.emplace_back("odom_smooth_left", fmt_double(s.smooth_left, 1));
+      values.emplace_back("odom_smooth_right", fmt_double(s.smooth_right, 1));
+      values.emplace_back("odom_dither_active", fmt_bool(s.dither_active));
+      values.emplace_back("odom_stall", fmt_bool(s.stall));
+    }
+    if (thermal_ != nullptr) {
+      const auto s = thermal_->snapshot();
+      values.emplace_back("thermal_state", s.thermal_state);
+      values.emplace_back("thermal_est", fmt_double(s.thermal_est, 2));
+      values.emplace_back("derate_ratio", fmt_double(s.derate_ratio, 2));
+      values.emplace_back("stall_proxy", fmt_double(s.stall_proxy, 2));
+    }
+
+    // 【CT-2】在锁内拷一份快照再解锁组消息，避免持锁做序列化/发布
+    std::optional<UpFrame> frame_copy;
+    {
+      std::lock_guard<std::mutex> lk(m_);
+      frame_copy = last_frame_;
+    }
+
     int level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
     std::string message;
-    if (!last_frame_) {
+    if (!frame_copy) {
       message = "no uplink frame received yet";   // 一帧上行都没收到：查串口/波特率/接线
     } else {
-      const UpFrame & f = *last_frame_;
+      const UpFrame & f = *frame_copy;
       values.emplace_back("seq", std::to_string(f.seq));
       values.emplace_back("t_ms", std::to_string(f.t_ms));
       values.emplace_back("state", f.state_name());
@@ -163,7 +227,11 @@ private:
   SerialLink & serial_;
   SafetyManager & safety_;
   VelocityIntent & intent_;
+  const DeadbandEstimator * deadband_est_ = nullptr;
+  const OdomDitherSmoother * odom_smooth_ = nullptr;
+  const ThermalDitherScheduler * thermal_ = nullptr;
   rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr pub_;
+  mutable std::mutex m_;
   std::optional<UpFrame> last_frame_;
   int last_state_ = -1;
   int last_fault_code_ = -1;

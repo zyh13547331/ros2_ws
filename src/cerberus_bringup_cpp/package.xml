@@ -18,11 +18,18 @@
     <exec_depend>cerberus_navigation</exec_depend>
     <exec_depend>cerberus_vision_cpp</exec_depend>
     <exec_depend>cerberus_voice_cpp</exec_depend>
+    <exec_depend>cerberus_monitor_cpp</exec_depend>
+    <exec_depend>cerberus_video_cpp</exec_depend>
+    <exec_depend>cerberus_cloud_cpp</exec_depend>
+    <exec_depend>cerberus_task_cpp</exec_depend>
+    <exec_depend>cerberus_msgs</exec_depend>
     <exec_depend>astra_camera</exec_depend>
     <exec_depend>ydlidar_ros2_driver</exec_depend>
     <exec_depend>rviz2</exec_depend>
-    <!-- scripts/set_initial_pose.py 依赖 -->
-    <exec_depend>rclpy</exec_depend>
+    <exec_depend>nav2_map_server</exec_depend>
+    <exec_depend>nav2_lifecycle_manager</exec_depend>
+    <exec_depend>slam_toolbox</exec_depend>
+    <!-- launch 中通过 launch_ros.actions.Node 起 set_initial_pose(C++) -->
     <exec_depend>geometry_msgs</exec_depend>
 
     <test_depend>ament_lint_auto</test_depend>

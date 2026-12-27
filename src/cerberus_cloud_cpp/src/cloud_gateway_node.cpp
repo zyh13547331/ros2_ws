@@ -3,6 +3,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <vector>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -71,32 +74,67 @@ bool write_file(const std::string & path, const std::string & data)
 int curl_post(const std::string & url, const std::string & body_path,
   double timeout_s, std::string & out, std::string & http_code)
 {
-  // 用 curl 而不是引 HTTP 客户端库：这台机器上 curl 一定有，超时语义
-  // 清楚（--max-time），失败原因也直接可读。响应体落临时文件，stdout 只取
-  // HTTP 状态码，方便区分“服务端没有 /chat（404/405，回退 /ask）”与网络失败。
+  // 【SV-10】旧实现用 popen 拼 shell 命令：cloud_url 一旦含引号/'$()'/超长
+  // 会被 shell 解释或 cmd[2048] 静默截断 → 命令注入/畸形命令。
+  // 改为 fork/execvp 参数数组，完全绕过 shell，并对 URL 长度做校验。
   const std::string resp_path = "/tmp/cloud_http_resp.json";
   std::remove(resp_path.c_str());
-  char cmd[2048];
-  std::snprintf(
-    cmd, sizeof(cmd),
-    "curl -sS --max-time %.1f -o '%s' -w '%%{http_code}' "
-    "-X POST -H 'Content-Type: application/json' "
-    "--data-binary @%s '%s'",
-    timeout_s, resp_path.c_str(), body_path.c_str(), url.c_str());
-  out.clear();
-  http_code.clear();
-  FILE * pipe = popen(cmd, "r");
-  if (pipe == nullptr) {
+  if (url.empty() || url.size() > 1024) {
     return -1;
   }
-  char buf[1024];
-  size_t n = 0;
-  while ((n = std::fread(buf, 1, sizeof(buf), pipe)) > 0) {
-    http_code.append(buf, n);
+  char max_time_arg[32];
+  std::snprintf(max_time_arg, sizeof(max_time_arg), "%.1f", timeout_s);
+  char write_out_arg[64];
+  std::snprintf(write_out_arg, sizeof(write_out_arg), "%%{http_code}");
+
+  std::vector<std::string> argv = {
+    "curl", "-sS",
+    "--max-time", max_time_arg,
+    "-o", resp_path,
+    "-w", write_out_arg,
+    "-X", "POST",
+    "-H", "Content-Type: application/json",
+    "--data-binary", "@" + body_path,
+    url,
+  };
+
+  int pipefd[2];
+  if (::pipe(pipefd) != 0) {
+    return -1;
   }
-  const int rc = pclose(pipe);
-  if (rc != 0) {
-    return rc;
+  const pid_t pid = ::fork();
+  if (pid < 0) {
+    ::close(pipefd[0]);
+    ::close(pipefd[1]);
+    return -1;
+  }
+  if (pid == 0) {
+    ::close(pipefd[0]);
+    ::dup2(pipefd[1], STDOUT_FILENO);
+    ::dup2(pipefd[1], STDERR_FILENO);
+    ::close(pipefd[1]);
+    std::vector<char *> cargv;
+    cargv.reserve(argv.size() + 1);
+    for (auto & a : argv) {
+      cargv.push_back(const_cast<char *>(a.c_str()));
+    }
+    cargv.push_back(nullptr);
+    ::execvp("curl", cargv.data());
+    _exit(127);
+  }
+  ::close(pipefd[1]);
+  out.clear();
+  http_code.clear();
+  char buf[1024];
+  ssize_t n = 0;
+  while ((n = ::read(pipefd[0], buf, sizeof(buf))) > 0) {
+    http_code.append(buf, static_cast<size_t>(n));
+  }
+  ::close(pipefd[0]);
+  int status = 0;
+  ::waitpid(pid, &status, 0);
+  if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
   }
   http_code = trim(http_code);
   std::ifstream in(resp_path, std::ios::binary);
@@ -225,7 +263,7 @@ CloudGatewayNode::~CloudGatewayNode()
     say_queue_.clear();
     say_queue_.push_back(SayItem{});
   }
-  wake_cv_.notify_all();
+  say_cv_.notify_all();
   if (say_thread_.joinable()) {
     say_thread_.join();
   }
@@ -441,14 +479,36 @@ void CloudGatewayNode::on_status(const std_msgs::msg::String & msg)
 void CloudGatewayNode::watchdog()
 {
   // 节点侧超时发 idle 之前，这里先按 deadline 兜底关窗（节点挂了也不悬着）
-  std::lock_guard<std::mutex> lock(state_mutex_);
-  const double now = mono_s();
-  if (window_open_ && now > window_deadline_) {
-    window_open_ = false;
+  double now = mono_s();
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    if (window_open_ && now > window_deadline_) {
+      window_open_ = false;
+    }
+    if (confirm_active_ && now > confirm_deadline_) {
+      confirm_active_ = false;
+      confirm_actions_.clear();
+    }
   }
-  if (confirm_active_ && now > confirm_deadline_) {
-    confirm_active_ = false;
-    confirm_actions_.clear();
+  // 【SV-7】pending 表加 TTL（300s）：回执丢了不能永久泄漏
+  {
+    constexpr double kPendingTtlS = 300.0;
+    std::lock_guard<std::mutex> lock(feedback_mutex_);
+    for (auto it = pending_by_msg_.begin(); it != pending_by_msg_.end();) {
+      if (now - it->second.created_at > kPendingTtlS) {
+        pending_by_task_.erase(it->second.task_id);
+        it = pending_by_msg_.erase(it);
+      } else {
+        ++it;
+      }
+    }
+    for (auto it = pending_by_task_.begin(); it != pending_by_task_.end();) {
+      if (now - it->second.created_at > kPendingTtlS) {
+        it = pending_by_task_.erase(it);
+      } else {
+        ++it;
+      }
+    }
   }
 }
 
@@ -467,7 +527,7 @@ void CloudGatewayNode::on_say(const std_msgs::msg::String & msg)
     say_queue_.pop_front();
   }
   say_queue_.push_back(SayItem{text, "web"});
-  wake_cv_.notify_all();
+  say_cv_.notify_all();
 }
 
 void CloudGatewayNode::say_worker()
@@ -477,8 +537,9 @@ void CloudGatewayNode::say_worker()
     std::string source;
     {
       std::unique_lock<std::mutex> lock(say_mutex_);
-      // 用一个短超时轮询，避免 running_ 变化时还要额外维护条件变量
-      wake_cv_.wait_for(lock, std::chrono::milliseconds(200), [this]() {
+      // 【SV-8】say_worker 用 say_cv_（配 say_mutex_），不再与 consult_worker
+      // 共用 wake_cv_（那是配 wake_mutex_ 的）；同一 cv 配两把锁是 UB。
+      say_cv_.wait_for(lock, std::chrono::milliseconds(200), [this]() {
           return !running_ || !say_queue_.empty();
         });
       if (!say_queue_.empty()) {
@@ -530,6 +591,7 @@ bool CloudGatewayNode::execute_action(const ActionDecision & decision)
     p.task_id = task_id;
     p.command_type = decision.command_type;
     p.poi_name = decision.poi_name;
+    p.created_at = mono_s();
     std::lock_guard<std::mutex> lock(feedback_mutex_);
     pending_by_msg_[msg_id] = p;
     pending_by_task_[task_id] = p;
@@ -680,7 +742,7 @@ void CloudGatewayNode::announce_feedback(const std::string & text)
     say_queue_.pop_front();
   }
   say_queue_.push_back(SayItem{text, "cloud"});
-  wake_cv_.notify_all();
+  say_cv_.notify_all();
 }
 
 void CloudGatewayNode::on_feedback(const std_msgs::msg::String & msg)

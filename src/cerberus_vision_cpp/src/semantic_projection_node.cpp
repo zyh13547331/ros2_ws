@@ -439,10 +439,26 @@ private:
     if (!from_tracks) {
       return;
     }
+    const double now_s = get_clock()->now().seconds();
     for (const auto & detection : msg->detections) {
       const uint32_t track_id = detection.track_id;
       if (track_id) {
         ++track_hits_[track_id];
+        track_hits_at_[track_id] = now_s;   // 【PV-3】记录最近一次命中时间
+      }
+    }
+    // 【PV-3】track_hits_ 必须独立回收：静态类/低置信/too-close 目标从不进
+    // track_motion_，只靠 prune_tracks() 的 size>=32 条件时这些键永不回收，
+    // 长时运行内存持续增长。这里按 3s 无命中限幅清理。
+    if (track_hits_.size() > 64) {
+      for (auto it = track_hits_.begin(); it != track_hits_.end();) {
+        const auto at = track_hits_at_.find(it->first);
+        if (at == track_hits_at_.end() || now_s - at->second > 3.0) {
+          track_hits_at_.erase(it->first);
+          it = track_hits_.erase(it);
+        } else {
+          ++it;
+        }
       }
     }
   }
@@ -718,7 +734,9 @@ private:
     const int width = img.cols;
     const int height = img.rows;
     // 先换算成原始整数单位再比较，避免整幅 ROI 转 float 的开销
-    const auto lo = static_cast<uint16_t>(std::max(0.0, std::floor(min_range_ / depth_units_)));
+    // 【P3】lo 也要夹到 65535 上界，否则 min_range_ 异常大时 uint16_t 截断回绕
+    const auto lo = static_cast<uint16_t>(
+      std::min(65535.0, std::max(0.0, std::floor(min_range_ / depth_units_))));
     const auto hi = static_cast<uint16_t>(std::min(65535.0, std::floor(max_range_ / depth_units_)));
 
     std::vector<Eigen::Vector3f> points;
@@ -1026,6 +1044,7 @@ private:
     for (auto it = track_motion_.begin(); it != track_motion_.end();) {
       if (stamp_s - it->second.stamp > 3.0) {
         track_hits_.erase(it->first);
+        track_hits_at_.erase(it->first);
         it = track_motion_.erase(it);
       } else {
         ++it;
@@ -1208,20 +1227,31 @@ private:
       out.clear();
       return true;
     }
+    // 【PV-1】组织化点云（height>1）必须按行寻址：原实现把
+    // height>1 && row_step==row_bytes 判为 contiguous，结果所有行都从 base
+    // 读第 0 行，整帧点云几何完全失真（安全相关）。统一按
+    // base + r*row_step + c*point_step 寻址即可（height<=1 时 r==0 等价）。
+    // 同时校验 data 大小，避免畸形/截断帧越界读。
+    const size_t row_bytes = static_cast<size_t>(message.width) * message.point_step;
+    const size_t needed = static_cast<size_t>(message.row_step) * message.height;
+    if (message.row_step < row_bytes ||
+      needed > message.data.size() ||
+      message.point_step < static_cast<uint32_t>(std::max({off_x, off_y, off_z}) + 4))
+    {
+      out.clear();
+      return false;
+    }
     out.resize(total);
     const uint8_t * base = message.data.data();
-    const uint32_t row_bytes = message.width * message.point_step;
-    const bool contiguous = (message.height <= 1) || (message.row_step == row_bytes);
     for (uint32_t r = 0; r < message.height; ++r) {
-      const uint8_t * row = base + (contiguous ? 0 : static_cast<size_t>(r) * message.row_step);
+      const uint8_t * row = base + static_cast<size_t>(r) * message.row_step;
       for (uint32_t c = 0; c < message.width; ++c) {
         const uint8_t * p = row + static_cast<size_t>(c) * message.point_step;
         float x, y, z;
         std::memcpy(&x, p + off_x, sizeof(float));
         std::memcpy(&y, p + off_y, sizeof(float));
         std::memcpy(&z, p + off_z, sizeof(float));
-        out[contiguous ? (r * message.width + c) : (static_cast<size_t>(r) * message.width + c)]
-          = Eigen::Vector3f(x, y, z);
+        out[static_cast<size_t>(r) * message.width + c] = Eigen::Vector3f(x, y, z);
       }
     }
     return true;
@@ -1299,8 +1329,9 @@ private:
     const cv::Mat & img = depth_view_->image;   // 16UC1，可能带行尾 padding
     const int width = img.cols;
     const int height = img.rows;
+    // 【P3】lo 也要夹到 65535 上界，否则截断回绕
     const auto lo = static_cast<uint16_t>(
-      std::max(0.0, std::floor(low_min_range_ / depth_units_)));
+      std::min(65535.0, std::max(0.0, std::floor(low_min_range_ / depth_units_))));
     const auto hi = static_cast<uint16_t>(
       std::min(65535.0, std::floor(low_max_range_ / depth_units_)));
 
@@ -1556,6 +1587,7 @@ private:
   std::map<std::tuple<long, long, int>, std::vector<Eigen::Vector2d>> ellipse_cache_;
   std::unordered_map<uint32_t, TrackMotion> track_motion_;
   std::unordered_map<uint32_t, int> track_hits_;
+  std::unordered_map<uint32_t, double> track_hits_at_;
 
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::unique_ptr<tf2_ros::TransformListener> tf_listener_;

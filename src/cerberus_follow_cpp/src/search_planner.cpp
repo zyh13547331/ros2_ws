@@ -42,6 +42,7 @@ double SearchPlanner::begin(
   started_ = true;
   elapsed_ = 0.0;
   last_ = 0.0;
+  started_at_ = 0.0;   // 【P3】每次 begin 重置起始时间，让冷却每轮都生效
   dir_used_ = pick_direction(bearing_rate, has_last_bearing, last_bearing);
   return dir_used_;
 }

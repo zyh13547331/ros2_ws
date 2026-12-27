@@ -54,15 +54,16 @@ def generate_launch_description():
             description='首次 /scan 到达前的启动宽限期 s；必须覆盖雷达自身'
                         '启动耗时（实测 4.6s）+ 分步延迟，7s 会误杀'),
         DeclareLaunchArgument(
-            'wheel_dither_enabled', default_value='false',
+            'wheel_dither_enabled', default_value='true',
             description='死区抖振：低于 110mm/s 的轮速改成满幅/0 交替，'
                         '提高转角分辨率（目标在侧方/后方时不会画大弧）。'
-                        '会让轮子一顿一顿地走，仅在需要精确到点时开'),
-        # 启用 EKF 时必须传 publish_tf:=false，否则底盘和 EKF 会同时发布
-        # odom->base_footprint，TF 来回覆盖，表现为地图/点云持续抖动
+                        '生产整机默认启用；单独调试底盘可传 false 关闭'),
+        # 生产默认 false：由 EKF 唯一发布 odom->base_footprint；
+        # 不用 EKF 时必须显式传 publish_tf:=true（否则没有 odom->base_footprint）。
+        # 禁止与 params.yaml / 节点默认值不一致（CT-9）。
         DeclareLaunchArgument(
             'publish_tf', default_value='false',
-            description='是否发布 odom->base_footprint（启用 EKF 时置 false）'),
+            description='是否发布 odom->base_footprint（默认 false，由 EKF 发布；不用 EKF 时传 true）'),
         DeclareLaunchArgument(
             'imu_invert_yaw', default_value='true',
             description='固件 IMU 的 yaw 方向与 ROS 相反，默认取反'),

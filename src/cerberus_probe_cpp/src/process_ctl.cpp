@@ -1,6 +1,7 @@
 #include "cerberus_probe_cpp/process_ctl.hpp"
 
 #include <fcntl.h>
+#include <poll.h>
 #include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -85,34 +86,90 @@ ProcessCtl::ProcessCtl(
 int ProcessCtl::systemctl(
   const std::vector<std::string> & args, int timeout_s, std::string * out_err) const
 {
-  // 用 popen 跑 "systemctl <args>"，超时用轮询 waitpid 实现。
-  // 不引 systemd 库：这里只需要退出码，不关心 D-Bus。
-  std::string cmd = "systemctl";
-  for (const auto & a : args) {
-    cmd += " ";
-    cmd += a;
-  }
-  cmd += " 2>&1";
-
-  FILE * p = ::popen(cmd.c_str(), "r");
-  if (!p) {
+  // 【SV-5】旧实现用 popen + fgets 全阻塞、timeout_s 被 (void) 忽略，且在
+  // HTTP 处理线程里调用：systemd 卡住时 HTTP 线程无限阻塞（restart 还是
+  // stop+start 两次 90s）。这里改为 fork/exec + poll 读输出 + 轮询
+  // waitpid(WNOHANG)，到 deadline 强制 kill，超时返回 -2。
+  int pipefd[2];
+  if (::pipe(pipefd) != 0) {
     if (out_err) {
       *out_err = std::strerror(errno);
     }
     return -1;
   }
+  std::vector<std::string> argv;
+  argv.push_back("systemctl");
+  for (const auto & a : args) {
+    argv.push_back(a);
+  }
+
+  const pid_t pid = ::fork();
+  if (pid < 0) {
+    ::close(pipefd[0]);
+    ::close(pipefd[1]);
+    if (out_err) {
+      *out_err = std::strerror(errno);
+    }
+    return -1;
+  }
+  if (pid == 0) {
+    ::close(pipefd[0]);
+    ::dup2(pipefd[1], STDOUT_FILENO);
+    ::dup2(pipefd[1], STDERR_FILENO);
+    ::close(pipefd[1]);
+    std::vector<char *> cargv;
+    cargv.reserve(argv.size() + 1);
+    for (auto & a : argv) {
+      cargv.push_back(const_cast<char *>(a.c_str()));
+    }
+    cargv.push_back(nullptr);
+    ::execvp("systemctl", cargv.data());
+    _exit(127);
+  }
+
+  ::close(pipefd[1]);
+  const auto deadline = std::chrono::steady_clock::now() +
+    std::chrono::seconds(timeout_s > 0 ? timeout_s : 90);
   std::string out;
   char buf[512];
-  while (::fgets(buf, sizeof(buf), p)) {
-    out += buf;
+  int status = 0;
+  bool reaped = false;
+  while (true) {
+    const pid_t r = ::waitpid(pid, &status, WNOHANG);
+    if (r == pid) {
+      reaped = true;
+      break;
+    }
+    if (std::chrono::steady_clock::now() >= deadline) {
+      break;
+    }
+    struct pollfd pfd;
+    pfd.fd = pipefd[0];
+    pfd.events = POLLIN | POLLHUP;
+    pfd.revents = 0;
+    const int pr = ::poll(&pfd, 1, 50);
+    if (pr > 0 && (pfd.revents & (POLLIN | POLLHUP | POLLERR))) {
+      const ssize_t n = ::read(pipefd[0], buf, sizeof(buf));
+      if (n > 0 && out.size() < 8192) {
+        out.append(buf, static_cast<size_t>(n));
+      } else if (n <= 0) {
+        break;   // 管道 EOF，稍后 waitpid 收尾
+      }
+    }
   }
-  const int rc = ::pclose(p);
+  ::close(pipefd[0]);
+  if (!reaped) {
+    ::kill(pid, SIGKILL);
+    ::waitpid(pid, &status, 0);
+    if (out_err) {
+      *out_err = out;
+    }
+    return -2;
+  }
   if (out_err) {
     *out_err = out;
   }
-  (void)timeout_s;
-  // pclose 返回的是 wait status
-  return WIFEXITED(rc) ? WEXITSTATUS(rc) : -1;
+  return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
 bool ProcessCtl::stack_active() const
@@ -307,6 +364,16 @@ bool ProcessCtl::start_mapping(
   if (pid == 0) {
     // 子进程：新会话（等价 Python 的 start_new_session）
     ::setsid();
+    // 【SV-6】双 fork 避免僵尸：中间进程 fork 出孙进程后立刻退出，
+    // 由这里的中间进程被父进程 waitpid 回收，孙进程过继给 init 由它回收。
+    const pid_t mid = ::fork();
+    if (mid != 0) {
+      // 中间进程（或 fork 失败）：fork 失败时 mid<0，同样直接退出
+      if (mid < 0) {
+        _exit(127);
+      }
+      _exit(0);
+    }
     const int fd = ::open(log_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd >= 0) {
       ::dup2(fd, STDOUT_FILENO);
@@ -324,6 +391,12 @@ bool ProcessCtl::start_mapping(
     cargv.push_back(nullptr);
     ::execvp("ros2", cargv.data());
     _exit(127);
+  }
+
+  // 【SV-6】回收中间子进程，避免残留僵尸（孙进程已过继给 init）
+  {
+    int st = 0;
+    ::waitpid(pid, &st, 0);
   }
 
   {
@@ -594,6 +667,15 @@ bool ProcessCtl::start_voice(std::string & message)
   }
   if (pid == 0) {
     ::setsid();
+    // 【SV-6】双 fork 避免僵尸：中间进程退出，孙进程继承同一进程组(pgid=pid)，
+    // 父进程 waitpid 回收中间进程，孙进程过继给 init 回收。
+    const pid_t mid = ::fork();
+    if (mid != 0) {
+      if (mid < 0) {
+        _exit(127);
+      }
+      _exit(0);
+    }
     const int fd = ::open(log_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd >= 0) {
       ::dup2(fd, STDOUT_FILENO);
@@ -611,6 +693,12 @@ bool ProcessCtl::start_voice(std::string & message)
     cargv.push_back(nullptr);
     ::execvp("ros2", cargv.data());
     _exit(127);
+  }
+
+  // 【SV-6】回收中间子进程（孙进程已过继给 init）
+  {
+    int st = 0;
+    ::waitpid(pid, &st, 0);
   }
 
   {

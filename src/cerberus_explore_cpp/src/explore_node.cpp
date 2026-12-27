@@ -313,7 +313,13 @@ void ExploreNode::sendGoal(const GoalChoice & goal)
 {
   NavigateToPose::Goal msg;
   msg.pose.header.frame_id = map_frame_;
-  msg.pose.header.stamp = now();
+  // 【CT-6】stamp 必须留 0（未定义），不能填 now()。
+  // Nav2 planner 用 goal.header.stamp 查 map->odom 的 TF；探索目标存活可达
+  // 120s，填 now() 后这个时间会落出 tf buffer，planner 每个 BT tick 报
+  // Extrapolation into the past 并 abort，表现为「有目标但车不动」。
+  // 与 follow 包 nav2_goal_client.cpp 的固定约定一致。
+  msg.pose.header.stamp.sec = 0;
+  msg.pose.header.stamp.nanosec = 0;
   msg.pose.pose.position.x = goal.x;
   msg.pose.pose.position.y = goal.y;
   msg.pose.pose.orientation.z = std::sin(goal.yaw * 0.5);
@@ -356,7 +362,19 @@ void ExploreNode::sendGoal(const GoalChoice & goal)
         return;
       }
       reject_streak_ = 0;
+      // 【CT-7】记录本次目标 id，onResult 只处理当前目标的结果；
+      // 若在 accept 前已经请求取消，立刻撤销（避免残留目标驱动车）。
       goal_handle_ = handle;
+      goal_id_ = handle->get_goal_id();
+      has_goal_id_ = true;
+      if (cancel_on_accept_) {
+        cancel_on_accept_ = false;
+        cancel_requested_ = true;
+        goal_client_->async_cancel_goal(handle);
+        goal_active_ = false;
+        goal_handle_.reset();
+        has_goal_id_ = false;
+      }
     };
   options.result_callback =
     [this](const GoalHandle::WrappedResult & result) {onResult(result);};
@@ -364,6 +382,8 @@ void ExploreNode::sendGoal(const GoalChoice & goal)
   goal_ = goal;
   goal_active_ = true;
   cancel_requested_ = false;
+  cancel_on_accept_ = false;
+  has_goal_id_ = false;
   goal_sent_mono_ = monoSeconds();
   last_progress_mono_ = goal_sent_mono_;
   goal_best_dist_ = std::hypot(goal.x - robot_x_, goal.y - robot_y_);
@@ -383,9 +403,13 @@ void ExploreNode::cancelActive(const std::string & why)
   cancel_requested_ = true;
   if (goal_handle_) {
     goal_client_->async_cancel_goal(goal_handle_);
+  } else if (goal_active_) {
+    // 【CT-7】accept 响应还没回来：记下来，响应一到立刻撤销
+    cancel_on_accept_ = true;
   }
   goal_active_ = false;
   goal_handle_.reset();
+  has_goal_id_ = false;
 }
 
 void ExploreNode::blacklistActive(const std::string & why)
@@ -402,8 +426,15 @@ void ExploreNode::blacklistActive(const std::string & why)
 
 void ExploreNode::onResult(const GoalHandle::WrappedResult & result)
 {
+  // 【CT-7】只处理当前目标的结果：抢占/撤销后旧目标的结果也会回调到这里，
+  // 若不比对 goal id 会把新目标当失败并拉黑其位置。
+  if (has_goal_id_ && result.goal_id != goal_id_) {
+    return;
+  }
   const bool cancelled_by_us = cancel_requested_;
   cancel_requested_ = false;
+  cancel_on_accept_ = false;
+  has_goal_id_ = false;
   goal_active_ = false;
   goal_handle_.reset();
   if (cancelled_by_us) {
