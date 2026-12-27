@@ -133,6 +133,10 @@ git show archive/outdoor-ai                 # 室外尝试停在哪里
 git log --oneline v0.1-baseline..shopguide  # 之后做过的 76 个提交
 ```
 
+## 基线数据
+
+- 步 1 实车基线（ramp 死区 / 电压 / 起步响应 / 已知故障）：[TOOLS/check/BASELINE.md](TOOLS/check/BASELINE.md)
+
 ## 参考
 
 - [工作区总览](README.md)
