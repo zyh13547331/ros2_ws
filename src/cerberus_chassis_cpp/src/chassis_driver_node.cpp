@@ -252,6 +252,7 @@ public:
       c.stall_timeout_s =
         declare_parameter<double>("dither_thermal_stall_timeout_s", 0.8);
       c.battery_vref = declare_parameter<double>("dither_thermal_battery_vref", 12.3);
+      thermal_apply_ = c.enabled && !c.shadow;   // 【步 10】enabled && !shadow 才真正按 derate 限幅下发
       if (c.enabled || c.shadow) {
         thermal_ = std::make_unique<ThermalDitherScheduler>(c);
         diag_->set_thermal_scheduler(thermal_.get());
@@ -533,18 +534,25 @@ private:
     }
     // 一次取出左右目标：分两次读会被 100Hz 的接收线程插进来改掉
     const auto targets = intent_->targets();
+    int out_l = targets.first;
+    int out_r = targets.second;
     if (thermal_ != nullptr) {
-      // M2a 影子：只算热状态/降额，不改实际下发（shadow 阶段）
       const IntentSnapshot snap = intent_->snapshot();
       const auto f_last = diag_->last_frame_copy();
       const double batt_v =
         f_last.has_value() ? f_last->batt_voltage_v().value_or(0.0) : 0.0;
       const bool meas_zero = last_speed_zero_.load();
-      (void)thermal_->step(
+      const auto th = thermal_->step(
         snap.raw_left, snap.raw_right, targets.first, targets.second,
         snap.dither_active, batt_v, meas_zero, mono());
+      // 【步 10/M2a】derate<1（WARN/DERATE/LIMIT）时按比例限幅下发；
+      // OK 状态 derate=1.0，未限幅时下发与旧行为完全一致
+      if (thermal_apply_ && th.derate_ratio < 1.0) {
+        out_l = static_cast<int>(std::lround(out_l * th.derate_ratio));
+        out_r = static_cast<int>(std::lround(out_r * th.derate_ratio));
+      }
     }
-    serial_->send_down(targets.first, targets.second, flags);
+    serial_->send_down(out_l, out_r, flags);
   }
 
   // 急停：data=true 锁存并撤销速度意图；data=false 解除锁存（不会自动使能）
@@ -608,7 +616,8 @@ private:
   // 三项增强影子模块（可空=未启用）
   std::unique_ptr<DeadbandEstimator> deadband_est_;
   std::unique_ptr<OdomDitherSmoother> odom_smoother_;
-  bool odom_smooth_apply_ = false;   // 【步 11】平滑输出是否真正替换 odom 输入
+  bool odom_smooth_apply_ = false;
+  bool thermal_apply_ = false;   // 【步 10】热降额是否真正作用于下发   // 【步 11】平滑输出是否真正替换 odom 输入
   std::unique_ptr<ThermalDitherScheduler> thermal_;
   std::atomic<bool> last_speed_zero_{true};
 

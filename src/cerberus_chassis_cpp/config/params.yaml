@@ -78,8 +78,8 @@ chassis_driver:
     odom_dither_stall_eps_mmps: 5.0
     odom_dither_prior_weight: 0.0
     # M2a 热模型/降额（步 8）：只算，不改变下发。
-    dither_thermal_enabled: false
-    dither_thermal_shadow: true
+    dither_thermal_enabled: true
+    dither_thermal_shadow: false
     dither_thermal_cool_tau_s: 120.0
     dither_thermal_pulse_energy: 1.0
     dither_thermal_continuous_loss: 0.15
