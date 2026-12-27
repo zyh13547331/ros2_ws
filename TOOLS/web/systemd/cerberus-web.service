@@ -1,0 +1,25 @@
+[Unit]
+Description=Cerberus web stack (broker + lidar + camera + video + bridge + panel)
+Documentation=file:///home/HwHiAiUser/ros2_ws/TOOLS/web/start_all.sh
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=HwHiAiUser
+Group=HwHiAiUser
+Environment=HOME=/home/HwHiAiUser
+WorkingDirectory=/home/HwHiAiUser/ros2_ws
+# setup.bash 里有未定义变量，start_all.sh 自己处理了 set -u
+ExecStart=/bin/bash /home/HwHiAiUser/ros2_ws/TOOLS/web/start_all.sh
+ExecStop=/bin/bash /home/HwHiAiUser/ros2_ws/TOOLS/web/stop_all.sh
+TimeoutStartSec=600
+TimeoutStopSec=60
+# 子进程（ros2 launch / python）由 stop_all.sh 统一清理，不让 systemd 提前杀
+KillMode=none
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
