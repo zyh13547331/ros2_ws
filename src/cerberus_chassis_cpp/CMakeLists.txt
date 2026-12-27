@@ -93,6 +93,9 @@ if(BUILD_TESTING)
   # 三项增强影子模块（步 6/7/8）纯逻辑测试：不依赖 ROS 运行时可跑
   add_executable(test_shadow_modules test/test_shadow_modules.cpp)
   target_include_directories(test_shadow_modules PRIVATE include)
+  # R24：协议增量解析单测（纯逻辑）
+  add_executable(test_frame_parser test/test_frame_parser.cpp)
+  target_include_directories(test_frame_parser PRIVATE include)
 endif()
 
 ament_package()
