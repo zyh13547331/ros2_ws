@@ -71,3 +71,50 @@ ROS 侧：`wheel_deadband_mmps=110`、`wheel_deadband_floor_mmps=20`、`wheel_di
 - 兜底：固件「堵转自恢复」——`|setpoint| ≥ EPS` 且 `|speed| < EPS` 连续 1.5 s →
   断功率 → 反向 400 PWM × 100 ms → 正向前静默 70 ms → 重试（无限次）。
 - 落地 0.18 m/s 20 s：0 复位，但外壳干涉时会走走停停（外壳问题，非软件）。
+
+---
+
+## 5. 步 9 / M1 在线死区估计（2026-12-27 实测）
+
+架空 0.08 m/s 连续 20 s（dither 区），诊断 1 Hz：
+
+| 时间 | deadband_est | conf | 说明 |
+|---|---|---|---|
+| t=0 | 110.0 | 0.00 | 配置值（初始） |
+| t=4 | 109.0 | 0.10 | 首次窗口更新 |
+| t=14 | 108.0 | 0.20 | 再次下调 |
+
+平均轮速 **L=75 / R=78**（目标 80 → 误差 −6.3% / −2.5%）。
+
+## 6. 步 11 / M3 抖振时间窗平滑 A/B（2026-12-27 实测）
+
+架空 0.08 m/s 15 s（dither 区），取 `/odom` twist.linear.x（325 样本）：
+
+| 组 | mean | std |
+|---|---|---|
+| 平滑关（`odom_dither_smoothing_enabled=false`） | 0.079 | 0.0237 |
+| 平滑开（`true` / `shadow=false`） | 0.082 | 0.0118 |
+
+→ **std −50%**（验收 ≥30% 通过），均值 +3.8%（验收 ≤5% 通过）。
+
+## 7. 步 10 / M2a 热调度 5 分钟温升实验（2026-12-27 实测，架空 0.08 m/s 连续 dither 300 s）
+
+| t (s) | state | thermal_est | derate | 速度 L/R |
+|---|---|---|---|---|
+| 0 | OK | 4.2 | 1.00 | 0/0 |
+| 15 | OK | 16.7 | 1.00 | 91/91 |
+| 30 | OK | 28.4 | 1.00 | 80/70 |
+| 45 | WARN | 38.5 | 0.85 | 70/80 |
+| 60 | DERATE | 47.4 | 0.60 | 0/10 |
+| 75 | LIMIT | 55.3 | 0.35 | 0/0 |
+| 300 | LIMIT | 109.1 | 0.35 | 0/10 |
+
+结论：**当前阈值在 dither 工况下 45 s 就 WARN / 75 s 就 LIMIT**；derate 0.35 把目标 80 砍到 28
+落入死区不转，堵转因子又推高模型 → 卡死 LIMIT。
+→ 阈值需按 E4 重标；`dither_thermal_enabled=false` 已回退（接线保留）。
+
+## 8. R24 单测发现的真 bug（2026-12-27）
+
+`cerberus_probe_cpp ProcessCtl::systemctl()`：管道 EOF 时 `break` 使 `reaped` 恒为 false，
+被误判为超时返回 -2 → `stack_active()` 对 `systemctl is-active --quiet`（无输出）**永远 false**。
+已修：EOF 后继续等 `waitpid` 收尾。单测：`test_process_ctl`（8s 超时强制结束实测 8.03 s）。
