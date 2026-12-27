@@ -99,6 +99,50 @@ int main()
     }
     check("堵转标记 stall", o3.stall, o3.stall, 1.0);
     check("堵转时平滑为 0", o3.smooth_left == 0.0, o3.smooth_left, 0.0);
+
+    // 【步 12】有界指令先验：weight=0 不变；一致时向先验靠近；不一致时不混合
+    {
+      OdomDitherSmoother::Config cp;
+      cp.enabled = true;
+      cp.window_s = 0.35;
+      cp.prior_weight = 0.0;
+      OdomDitherSmoother smp(cp, 324.0);
+      double tp = 30.0;
+      OdomDitherSmoother::Output op;
+      for (int i = 0; i < 30; ++i) {
+        const int meas = (i % 2 == 0) ? 110 : 0;
+        op = smp.update(meas, meas, 80, 80, true, true, tp);
+        tp += 0.02;
+      }
+      check("先验 weight=0 不变", std::abs(op.smooth_left - 55.0) < 10.0,
+        op.smooth_left, 55.0);
+
+      OdomDitherSmoother::Config cp2 = cp;
+      cp2.prior_weight = 0.1;
+      OdomDitherSmoother smp2(cp2, 324.0);
+      tp = 30.0;
+      OdomDitherSmoother::Output op2;
+      for (int i = 0; i < 30; ++i) {
+        const int meas = (i % 2 == 0) ? 110 : 0;
+        op2 = smp2.update(meas, meas, 80, 80, true, true, tp);
+        tp += 0.02;
+      }
+      check("先验一致时向先验靠近", op2.smooth_left > op.smooth_left,
+        op2.smooth_left, op.smooth_left);
+
+      OdomDitherSmoother::Config cp3 = cp;
+      cp3.prior_weight = 0.1;
+      OdomDitherSmoother smp3(cp3, 324.0);
+      tp = 30.0;
+      OdomDitherSmoother::Output op3;
+      for (int i = 0; i < 30; ++i) {
+        const int meas = (i % 2 == 0) ? 110 : 0;
+        op3 = smp3.update(meas, meas, 400, 400, true, true, tp);   // 先验偏离大
+        tp += 0.02;
+      }
+      check("先验不一致时不混合", std::abs(op3.smooth_left - op.smooth_left) < 1e-6,
+        op3.smooth_left, op.smooth_left);
+    }
   }
 
   std::printf("=== M2a ThermalDitherScheduler ===\n");

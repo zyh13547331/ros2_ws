@@ -113,18 +113,38 @@ public:
     }
 
     // 时间窗滑动平均
-    buf_.push_back(Sample{now_s, ml, mr});
+    buf_.push_back(Sample{now_s, ml, mr, static_cast<double>(eff_left), static_cast<double>(eff_right)});
     while (!buf_.empty() && now_s - buf_.front().t > cfg_.window_s) {
       buf_.pop_front();
     }
-    double sl = 0.0, sr = 0.0;
+    double sl = 0.0, sr = 0.0, el = 0.0, er = 0.0;
     for (const auto & s : buf_) {
       sl += s.l;
       sr += s.r;
+      el += s.el;
+      er += s.er;
     }
     const double n = static_cast<double>(buf_.size());
     sl /= n;
     sr /= n;
+    el /= n;
+    er /= n;
+
+    // 【步 12/M3-B2】有界指令先验：prior_weight>0 时，仅当实测均值与
+    // 同窗下发值一致（同向且 ±50%，或先验幅值 <30mm/s）时才小权重混合；
+    // 堵转 / 偏离大时不混合（权重归 0），避免伪造运动。默认 weight=0 无行为变化。
+    if (cfg_.prior_weight > 0.0) {
+      const double w = std::min(0.5, cfg_.prior_weight);
+      const auto consistent = [](double meas, double prior) -> bool {
+          if (std::abs(prior) < 30.0) return true;
+          if ((meas > 0.0) != (prior > 0.0)) return false;
+          return std::abs(meas - prior) <= 0.5 * std::abs(prior);
+        };
+      if (consistent(sl, el) && consistent(sr, er)) {
+        sl = (1.0 - w) * sl + w * el;
+        sr = (1.0 - w) * sr + w * er;
+      }
+    }
     out.smooth_left = sl;
     out.smooth_right = sr;
     out.smooth_v = (sl + sr) / 2000.0;
@@ -153,6 +173,8 @@ private:
     double t;
     double l;
     double r;
+    double el;   // 【步 12】同窗内的下发值（先验用）
+    double er;
   };
 
   Config cfg_;
