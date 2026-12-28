@@ -158,7 +158,9 @@
       <plugin name="sim_camera_plugin" filename="libgazebo_ros_camera.so">
         <ros>
           <remapping>sim_camera/image_raw:=camera/rgb/image_raw</remapping>
-          <remapping>sim_camera/depth/image_raw:=camera/depth/image_raw</remapping>
+          <!-- 原始 32FC1 深度另走 /sim/camera/depth_raw，由 sim_camera_bridge 转成
+               16UC1 后再发 /camera/depth/image_raw（避免同话题自订阅回环） -->
+          <remapping>sim_camera/depth/image_raw:=sim/camera/depth_raw</remapping>
           <remapping>sim_camera/camera_info:=camera/rgb/camera_info</remapping>
           <remapping>sim_camera/depth/camera_info:=camera/depth/camera_info</remapping>
           <remapping>sim_camera/points:=camera/depth/points</remapping>
