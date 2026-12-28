@@ -68,6 +68,7 @@ def _launch(context):
         share = SIM_ROOT
 
     use_sim_time = _s(context, 'use_sim_time')
+    sim_time_flag = _b(context, 'use_sim_time')
     world = _s(context, 'world') or os.path.join(share, 'world', 'cerberus_sim_room.world')
     gui = _s(context, 'gui')
     z = _s(context, 'z')
@@ -78,6 +79,13 @@ def _launch(context):
     task_params = _s(context, 'task_params')
     follow_force_nav2 = _s(context, 'follow_force_nav2')
     use_chassis_driver = _b(context, 'use_chassis_driver')
+    use_vision = _b(context, 'use_vision')
+    use_person = _b(context, 'use_person')
+    person_x = _s(context, 'person_x')
+    person_y = _s(context, 'person_y')
+    person_ghost = _b(context, 'person_ghost')
+
+    gt_odom_topic = '/ground_truth/odom' if use_chassis_driver else '/odom'
 
     if use_chassis_driver:
         odom_topic = '/ground_truth/odom'
@@ -113,9 +121,47 @@ def _launch(context):
 
     camera_bridge = Node(
         package='cerberus_sim', executable='sim_camera_bridge', name='sim_camera_bridge',
-        parameters=[{'use_sim_time': use_sim_time}], output='screen',
+        parameters=[{'use_sim_time': sim_time_flag}], output='screen',
     )
     actions.append(TimerAction(period=1.0, actions=[camera_bridge]))
+
+    if use_person:
+        model_dir = 'person_ghost' if person_ghost else 'person_sim'
+        sdf_path = os.path.join(share, 'models', model_dir, 'model.sdf')
+        spawn_person = Node(
+            package='gazebo_ros', executable='spawn_entity.py',
+            name='spawn_person_sim',
+            arguments=['-entity', 'person_sim', '-file', sdf_path,
+                       '-x', person_x, '-y', person_y, '-z', '0.8'],
+            output='screen',
+        )
+        target_driver = Node(
+            package='cerberus_sim', executable='sim_target_driver', name='sim_target_driver',
+            parameters=[{'use_sim_time': sim_time_flag}],
+            output='screen',
+        )
+        actions.append(TimerAction(period=3.0, actions=[spawn_person, target_driver]))
+
+    if use_vision:
+        detector = Node(
+            package='cerberus_sim', executable='sim_detector', name='sim_detector',
+            parameters=[{'use_sim_time': sim_time_flag,
+                         'ground_truth_odom_topic': gt_odom_topic}],
+            output='screen',
+        )
+        tracker = Node(
+            package='cerberus_sim_vision_ext', executable='byte_tracker_node', name='byte_tracker',
+            parameters=[{'use_sim_time': sim_time_flag}],
+            output='screen',
+        )
+        semantic = Node(
+            package='cerberus_sim_vision_ext', executable='semantic_projection_node',
+            name='semantic_projection',
+            parameters=[{'use_sim_time': sim_time_flag}],
+            output='screen',
+        )
+        actions.append(TimerAction(period=2.0, actions=[detector]))
+        actions.append(TimerAction(period=3.0, actions=[tracker, semantic]))
 
     if use_task:
         if not task_params:
@@ -139,7 +185,7 @@ def _launch(context):
             parameters=[os.path.join(
                 get_package_share_directory('cerberus_mapping'),
                 'config', 'slam_params.yaml'),
-                {'use_sim_time': use_sim_time, 'transform_publish_period': 0.05}],
+                {'use_sim_time': sim_time_flag, 'transform_publish_period': 0.05}],
             output='screen',
         )
         actions.append(TimerAction(period=8.0, actions=[slam]))

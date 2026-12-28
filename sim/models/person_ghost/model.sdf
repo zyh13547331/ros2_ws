@@ -1,0 +1,22 @@
+<?xml version="1.0" ?>
+<sdf version="1.6">
+  <model name="person_sim">
+    <static>true</static>
+    <link name="link">
+      <!-- ghost 版：只有 visual，不参与碰撞、不反射激光，用于纯视觉链路测试 -->
+      <visual name="visual">
+        <geometry>
+          <cylinder>
+            <radius>0.18</radius>
+            <length>1.6</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <script>
+            <name>Gazebo/Orange</name>
+          </script>
+        </material>
+      </visual>
+    </link>
+  </model>
+</sdf>

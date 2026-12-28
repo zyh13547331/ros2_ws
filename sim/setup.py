@@ -24,6 +24,12 @@ setup(
             'urdf/cerberus_sim.xacro',
             'urdf/cerberus_sim_plugins.xacro',
         ]),
+        ('share/' + package_name + '/models/person_sim', [
+            'models/person_sim/model.sdf',
+        ]),
+        ('share/' + package_name + '/models/person_ghost', [
+            'models/person_ghost/model.sdf',
+        ]),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -35,6 +41,8 @@ setup(
         'console_scripts': [
             'odom_tf = cerberus_sim.scripts.odom_tf:main',
             'sim_camera_bridge = cerberus_sim.scripts.sim_camera_bridge:main',
+            'sim_target_driver = cerberus_sim.scripts.sim_target_driver:main',
+            'sim_detector = cerberus_sim.scripts.sim_detector:main',
         ],
     },
 )
