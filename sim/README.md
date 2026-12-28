@@ -12,9 +12,10 @@
 ```
 sim/
 ├── README.md            # 本文件
-├── world/               # 场地 .world / .sdf（含墙、地面、障碍物）
+├── world/               # 场地 .world（默认公寓 cerberus_sim_apartment.world；旧空场保留）
 ├── models/              # 仿真专用模型（person_sim/person_ghost 等）
-├── urdf/                # 仿真插件片段（gazebo 标签），xacro 引用原 URDF，不改原文件
+├── urdf/                # 仿真插件片段（gazebo 标签）+ 纯 visual 外观装饰，xacro 引用原 URDF，不改原文件
+├── vendor/              # 仿真专用 paho-mqtt 最小兼容层（给 TOOLS/web/panel.py 用）
 ├── config/              # mock_cloud_rules.yaml、firmware.yaml 等仿真配置
 ├── cerberus_sim/        # ament_python 包：相机桥/目标/检测/语音/固件/odom_tf 等节点
 ├── vision_ext/          # ament_cmake 包：编译真实 byte_tracker / semantic_projection
@@ -114,16 +115,39 @@ ros2 launch cerberus_sim full.launch.py
 | `firmware_model` | `ideal` | `ideal` / `physical` |
 | `driver_compensation` | `''` | 空=自动（ideal→false，physical→true）；也可显式 true/false |
 | `firmware_stall` | `''` | `''` / `left` / `right` / `both`（堵转注入：编码器上报 0） |
-| `gui` / `world` / `z` / `use_sim_time` | `false` / 默认房间 / `0.02` / `true` | 与第一阶段一致 |
+| `gui` / `world` / `z` / `use_sim_time` | `false` / 默认公寓 / `0.02` / `true` | `world:=.../cerberus_sim_room.world` 可切回旧空场地 |
 | `log_dir` | `/home/yuhao9/cerberus/sim/logs` | mock/MQTT 日志目录 |
 
 单独跑某些子链路时把对应开关设 `false`（例如仅第一阶段建图导航用
 `sim.launch.py`；验证导航不受底盘影响时 `use_chassis_driver:=false`）。
 
+### 默认公寓场景（10m × 7m）
+
+`sim/world/cerberus_sim_apartment.world` 由 `sim/scripts/gen_apartment_world.py`
+生成（纯标准库，改布局后重跑并跑 `test_apartment_world.py` 校验净空），
+`robot.launch.py` / `sim.launch.py` / `full.launch.py` 默认都加载它：
+
+- 外框 x∈[-5,5]、y∈[-3.5,3.5]，外墙厚 0.12 高 2.2 **不封顶**（便于 Gazebo 俯视）；
+  原点在客厅↔厨房门洞中心，车出生点 `(0,0)` 朝 `+x`。
+- 四个房间：客厅（西南）、厨房/餐厅（东南）、卧室（西北）、卫生间（东北）。
+- 门洞：客厅↔厨房 x=0.9、y∈[-0.6,0.6]（宽 1.2m）；卧室门 y=1.3、
+  x∈[-2.5,-1.5]（宽 1.0m）；卫生间门 y=1.3、x∈[2.3,3.3]（宽 1.0m）。
+- 家具/电器全部 static（沙发、茶几、电视柜、餐桌椅、橱柜、冰箱、床、衣柜、
+  马桶、洗手台、淋浴间、洗衣机等）；地板与地毯仅 visual 无碰撞；两盏无阴影
+  点光源，避免 WSL 软件渲染更慢。
+- 仿真车外观：`sim/urdf/cerberus_sim_appearance.xacro` 往 `base_link` 挂 fixed
+  纯 visual 装饰（侧裙/保险杠/顶盖饰条/雷达底座罩/相机框/灯条），无 collision、
+  不改原 URDF 的惯性/碰撞/传感器位姿。
+- 切回旧空场地：任意启动命令加
+  `world:=$PWD/sim/world/cerberus_sim_room.world`（旧 world 仍随包安装、
+  未删除）。
+
 ### 端口与日志
 
 | 组件 | 地址/文件 | 说明 |
 |---|---|---|
+| 板端 Web 控制台（原样复用） | `http://127.0.0.1:8080/`（`/m` 手机版） | `sim/scripts/sim_panel.py` 包装只读的 `TOOLS/web/panel.py` + `TOOLS/web/ui`；默认无登录/无 Basic Auth |
+| 新手网页控制台 | `http://127.0.0.1:8765/` | `sim_console.py`（语音/一键演示，标准库+rclpy） |
 | mock 云端 | `http://127.0.0.1:8300`（`/health`、`/chat`、`/ask`） | 日志 `sim/logs/mock_cloud_requests.jsonl`；规则在 `sim/config/mock_cloud_rules.yaml` |
 | MQTT broker | `127.0.0.1:1883` | 匿名，QoS0/1，`+`/`#` 通配；日志 `sim/logs/mqtt_broker.jsonl` |
 | 视频 relay | `http://127.0.0.1:8090`（`/health`、`/snapshot`、`/stream`） | 输入 `/camera/color/image_raw` |
@@ -132,17 +156,40 @@ ros2 launch cerberus_sim full.launch.py
 
 ### 可视化演示 / 一键启动（不敲 ROS 命令）
 
-一键启动 Gazebo GUI + 全链路节点 + 网页控制台，并尝试自动打开浏览器：
+一键启动 Gazebo GUI + 全链路节点 + **板端 Web 控制台（8080，原样复用）**
++ 新手网页控制台（8765），并自动打开浏览器到 8080：
 
 ```bash
 cd /home/yuhao9/cerberus
 bash sim/scripts/run_demo.sh          # 加 --no-gui 可不开 Gazebo 窗口
 ```
 
-按 `Ctrl+C` 自动停止并清理全部仿真进程；日志写 `sim/logs/demo_launch.log`
-与 `sim/logs/sim_console.log`。
+按 `Ctrl+C` 自动停止并清理全部仿真进程；日志写 `sim/logs/demo_launch.log`、
+`sim/logs/sim_panel.log` 与 `sim/logs/sim_console.log`。
 
-也可以只单独起控制台（仿真已启动时）：
+板端控制台也可在仿真已启动时单独起（`TOOLS/` 一字不改，靠
+`sim/vendor/paho` 兼容层提供 `paho-mqtt`，默认参数
+`--broker 127.0.0.1 --broker-port 1883 --device cerberus_01 --prefix cerberus
+--probe http://127.0.0.1:8095 --port 8080`，额外参数追加在后覆盖）：
+
+```bash
+source /opt/ros/humble/setup.bash
+source build/native/install/setup.bash
+source build/sim/install/setup.bash
+export ROS_DOMAIN_ID=0
+/usr/bin/python3 sim/scripts/sim_panel.py
+```
+
+浏览器打开 `http://127.0.0.1:8080/`（手机版 `/m`）：
+
+- 实时摄像头视频、SLAM 地图、模式切换（待机/遥控/跟随/航点）、急停/解除、
+  方向遥控、输入坐标或点地图下发 `nav.goto_indoor` 导航（走 `remote_bridge`→Nav2）。
+- 默认关闭 Basic Auth、无登录页；探针/视频暂时不可用时代理返回 502，页面仍可开。
+- 仿真不可用（页面仍显示但功能不可用，属预期）：OTA 入口（**切勿在仿真里点 OTA**）、
+  4G/信号与 systemd 栈健康、配置写入、POI 管理、地图保存/加载、建图启停。
+  导航只用实时 SLAM 建出的地图，不预置地图/POI。
+
+新手控制台单独起（仿真已启动时）：
 
 ```bash
 source /opt/ros/humble/setup.bash
@@ -190,7 +237,7 @@ mock 云端规则：`进入跟随` → `mode.set follow`；`停下` → `mode.se
 
 ```bash
 ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \
-  "{pose: {header: {frame_id: map}, pose: {position: {x: 1.2, y: 0.0}, orientation: {w: 1.0}}}}"
+  "{pose: {header: {frame_id: map}, pose: {position: {x: 2.2, y: 0.3}, orientation: {w: 1.0}}}}"
 ```
 
 停掉全部仿真进程（WSL 上 gzserver 偶尔不退，测试前先跑）：
@@ -214,15 +261,19 @@ python3 sim/scripts/sim_nav_test.py   # 全链路：SLAM + Nav2 依次跑 3 个�
 
 - `sim_smoke.py`：PASS，`/odom` 约 28Hz（p3d 配 30Hz，由 `odom_tf` 补 TF），
   cmd_vel=0.20m/s 发 2s 车前进约 0.39m，`odom` 位姿与 `gz model --pose` 一致。
-- `sim_nav_test.py`：PASS，3 个目标点全部 SUCCEEDED，
-  到位误差约 0.03~0.15m / 航向误差约 0.08~0.15rad（多次运行 4~26s/点）；
+- `sim_nav_test.py`（公寓场景目标 `(2.2,0.3)` → `(-1.6,-0.4)` → `(-2.0,2.3)`，
+  穿过 1.2m 客厅↔厨房门洞与 1.0m 卧室门洞）：3/3 PASS，到位误差
+  ≤0.15m / 航向误差约 0.10~0.13rad（多次运行 17~90s/点）；
   结果 JSON 在 `sim/logs/nav_test_result.json`，启动日志在 `sim/logs/nav_test_launch.log`。
+  （旧 6×6 空场地目标点已替换，切回旧 world 时如需旧目标需自行改 `GOALS`。）
 
 ### 第二阶段用例清单（`sim/scripts/`）
 
 | 用例 | 验证内容 |
 |---|---|
-| `test_robot_launch_args.py` | 参数化 robot.launch 的 odom/cmd_vel/IMU/TF 开关 |
+| `test_robot_launch_args.py` | 参数化 robot.launch 的 odom/cmd_vel/IMU/TF 开关（默认 case 在公寓出生点直行） |
+| `test_apartment_world.py` | 公寓 world 生成脚本与磁盘一致、墙体/家具/门洞宽度、出生点/通道/目标点净空、三个 launch 默认世界 |
+| `test_robot_appearance.py` | 外观装饰 xacro 仅 visual/fixed 挂 base_link，xacro 展开后碰撞 link 集合不变 |
 | `test_camera_bridge.py` | Gazebo 深度 32FC1 → bridge 16UC1 `/camera/depth/image_raw`、`camera_optical_frame` |
 | `test_full_task_smoke.py` | full.launch 骨架、任务模式服务、`/cmd_vel` 经 mode_manager 转发 |
 | `test_vision_ext.py` | 编译的真实 `byte_tracker_node` / `semantic_projection_node` |
@@ -233,6 +284,8 @@ python3 sim/scripts/sim_nav_test.py   # 全链路：SLAM + Nav2 依次跑 3 个�
 | `test_video_relay.py` | 真实 `mjpeg_relay` HTTP `/health` `/snapshot` 与端口释放 |
 | `test_mini_mqtt_broker.py` | 最小 MQTT 3.1.1 broker 分片 CONNECT/订阅/通配/日志/SIGTERM |
 | `test_remote_mqtt.py` | 真实 monitor/remote_bridge 经 broker 遥测、模式、teleop 位移、畸形 JSON 容错 |
+| `test_paho_shim.py` | `sim/vendor/paho` 兼容层：连接/订阅/发布/QoS1 分片+PUBACK/PING/断线回调/daemon 线程 |
+| `test_sim_panel.py` | 板端 8080 包装：首页/静态/状态/视频/地图/模式/遥控/急停锁存/导航到点/探针不可用降级 |
 | `test_probe_http.py` | 真实 `ros_probe_cpp --read-only` 所有 GET 接口与 POST 403、地图 PNG |
 | `test_firmware_model.py` | 固件模型单测（斜坡/限幅/转向/TTL/急停/死区/反向/比例/堵转/CRC）+ pty 进程冒烟 |
 | `test_chassis_closed_loop.py` | 真实 `chassis_driver` + 虚拟固件 + Gazebo 四子用例（ideal/原地转向里程计一致/死区/里程计误差/堵转） |
@@ -255,10 +308,16 @@ ROS_DOMAIN_ID=0 /usr/bin/python3 sim/scripts/full_regression.py \
 
 第二阶段实测（2026-12-28）：
 
-- `full_regression.py --skip-nav`：15/15 PASS（约 438s），结果在
-  `sim/logs/full_regression_result.json`。
-- `sim_nav_test.py` 单独运行：3 个目标点全部 PASS，结果在
-  `sim/logs/nav_test_result.json`。
+- `full_regression.py --skip-nav`（公寓场景 + 板端 UI）：19/19 PASS（约 486s），
+  含新增 `test_apartment_world.py`、`test_robot_appearance.py`、`test_paho_shim.py`、
+  `test_sim_panel.py`；结果在 `sim/logs/full_regression_result.json`。
+- `sim_nav_test.py` 单独运行（公寓场景）：3 个目标点全部 PASS，
+  结果在 `sim/logs/nav_test_result.json`。
+- `run_demo.sh`（Gazebo GUI）实测：8080 首页/`/m`/静态资源 200、MQTT 遥测、
+  `/probe/map/meta` `has_map`、`/cam` `multipart/x-mixed-replace`、模式切 teleop、
+  遥控位移 0.17m、急停锁存后遥控位移 0、解除急停、`nav.goto_indoor (-1.6,-0.4)`
+  到点（`d=0.313`）；8765 首页正常、语音发“你好”收到“收到”回复；
+  Ctrl+C/终止后 8080/8765/8090/8095/1883/8300 全部释放，无残留进程。
 - `test_chassis_closed_loop.py`：ideal 闭环 odom/imu 约 10Hz、GT 约 28Hz，
   0.2m/s×2s 位移约 0.36m（odom 与 GT 位置差 <0.01m）；原地转向 0.7rad/s×1.5s
   航向误差约 0.01rad、位置误差约 0.07m；physical 死区
@@ -286,6 +345,10 @@ ROS_DOMAIN_ID=0 /usr/bin/python3 sim/scripts/full_regression.py \
 | 转完弯后 `/odom` 位移/位置和真值偏差大 | `gazebo_ros_p3d` 的 `twist` 是世界系速度，固件直接当车体前向速度算编码器 | `sim_chassis_firmware` 用航向把世界速度投到车体前向；新增 A 子用例原地转向断言（航向误差 <0.15rad、位置误差 <0.25m） |
 | 本机无 mosquitto / paho / ffmpeg / aplay / edge-tts / supervision | 不依赖 root/apt，这些组件未安装 | 用 `mini_mqtt_broker`、`mock_cloud_server`、`sim_voice_text`（`tts_engine:=none`）、真实 `mjpeg_relay` 替代；不要引入外部依赖 |
 | probe 只读接口在仿真里 `overall=down` | `ros_probe_cpp` 检查 systemd 栈 `cerberus-stack.service` 与真实硬件话题 | 仿真只验证 HTTP 路由/JSON/PNG/只读拒绝；不要据此判断实车健康看板 |
+| 板端 8080 页面打不开视频/状态，或 panel 内部请求被代理劫持 | 本机有 `http_proxy/https_proxy`，`panel.py` 内部 `urllib` 直连 127.0.0.1 会被代理接管 | `sim_panel.py` 已把 `127.0.0.1,localhost` 追加进 `no_proxy/NO_PROXY`；手动单独跑 panel 或测试时也带 `NO_PROXY=* no_proxy=*` |
+| 板端 UI 显示缺 4G/systemd、POI/地图保存/建图启停/配置写入不可用，或页面有 OTA 按钮 | 原样复用 `TOOLS/web`，仿真没有对应业务/硬件接口 | 这些按“仿真不可用”记录，不改 `TOOLS/`；**不要在仿真里点 OTA** |
+| `sim_panel.py` 起不来 `ModuleNotFoundError: paho` | 未把 `sim/vendor` 加到 `sys.path` | 用 `sim/scripts/sim_panel.py`（已内置）；单独 import 时 `sys.path.insert(0, 'sim/vendor')` |
+| 新公寓家具挡住旧测试路径 | 旧 `sim_nav_test.py` 目标点是按 6×6 空场地写的 | 目标点已改为公寓三点；改布局后先跑 `test_apartment_world.py` 验净空与折线 |
 
 ## 已知局限（写死在这，避免以后误判）
 
@@ -305,6 +368,10 @@ ROS_DOMAIN_ID=0 /usr/bin/python3 sim/scripts/full_regression.py \
 - `use_chassis_driver:=true` 且 `use_task:=false` 时 `chassis_driver` 直接订阅
   `/cmd_vel`；开启任务层时则经 `mode_manager` 的 `cmd_vel_mux`，此时
   teleop/云端下发的模式切换也依赖任务层。
-- `cerberus_mapping` 的地图文件（`maps/*.yaml/.posegraph`）可复用，
-  但仿真场地尺寸要和地图匹配，否则全局代价地图对不上。
+- 板端 Web UI（`TOOLS/web/panel.py` + `TOOLS/web/ui`）在仿真里只验证了
+  首页/静态资源、MQTT 遥测、模式/遥控/急停、视频代理、地图/位姿探针、导航下发与到点；
+  登录（默认关闭 Basic Auth）、OTA、4G、systemd、POI、地图保存/加载、配置写入、
+  建图启停等在仿真中不可用或未纳入验收，不修改 `TOOLS/`。
+- 场景新 `cerberus_sim_apartment.world` 中地板/地毯仅作视觉示意，车辆物理仍只由
+  原 URDF 履带/轮碰撞盒与墙体/家具静态碰撞体决定；旧空场地保留为可选。
 - `~/.gazebo/log` 会累积，脚本里关掉或定时清。
