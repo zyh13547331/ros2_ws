@@ -121,6 +121,7 @@ class FirmwareModel:
         self._last_cmd_time = None
         self._cmd_expire_time = None
         self._last_cmd = None
+        self._clear_estop_pending = False
         self._seq = 0
         self._t0 = None
         self._rng = random.Random(seed)
@@ -136,11 +137,18 @@ class FirmwareModel:
 
         if cmd.flags & CMD_ESTOP_LATCH:
             self.estop_latched = True
+            self._clear_estop_pending = False
         if cmd.flags & CMD_CLEAR_FAULT:
             self.fault_code = 0
-        if cmd.flags & CMD_CLEAR_ESTOP:
-            if (cmd.flags & CMD_ENABLE) and not self._link_expired(now):
+        if (cmd.flags & CMD_CLEAR_ESTOP) and self.estop_latched:
+            # 上层驱动常把 CLEAR_ESTOP 单独发一帧（此时尚未使能），
+            # 记录待解除并在随后带 ENABLE 的合法帧生效：
+            # 即真正解除必须同时满足 CMD_ENABLE|CMD_CLEAR_ESTOP 且链路有效。
+            self._clear_estop_pending = True
+        if (cmd.flags & CMD_ENABLE) and self._clear_estop_pending:
+            if not self._link_expired(now):
                 self.estop_latched = False
+                self._clear_estop_pending = False
 
         if cmd.flags & CMD_ENABLE:
             self.target_left = int(cmd.target_left)
@@ -252,8 +260,9 @@ class FirmwareModel:
             seq=self._seq, t_ms=t_ms, state=self.state, flags=self.flags,
             speed_left=sp_l, speed_right=sp_r,
             yaw=float(yaw_deg), pitch=0.0, roll=0.0,
-            us_left=0xFFFF, us_center=0xFFFF, us_right=0xFFFF,
-            us_age_10ms=0xFF, gps_fix=0, gps_sat=0,
+            # 虚拟固件无真实超声传感器，给固定有效读数使驱动照常发布三路 Range
+            us_left=120, us_center=100, us_right=120,
+            us_age_10ms=0, gps_fix=0, gps_sat=0,
             longitude=0.0, latitude=0.0, altitude=0.0,
             fault_code=self.fault_code, reset_reason=1,
             imu_age_10ms=0, rx_err_cnt=self._rx_err_cnt, tx_drop_cnt=0,

@@ -94,6 +94,9 @@ def _launch(context):
     use_mqtt_broker = _b(context, 'use_mqtt_broker')
     use_probe = _b(context, 'use_probe')
     log_dir = _s(context, 'log_dir')
+    firmware_model = _s(context, 'firmware_model').strip() or 'ideal'
+    driver_compensation = _s(context, 'driver_compensation').strip().lower()
+    firmware_stall = _s(context, 'firmware_stall').strip().lower()
 
     gt_odom_topic = '/ground_truth/odom' if use_chassis_driver else '/odom'
 
@@ -134,6 +137,60 @@ def _launch(context):
         parameters=[{'use_sim_time': sim_time_flag}], output='screen',
     )
     actions.append(TimerAction(period=1.0, actions=[camera_bridge]))
+
+    if use_chassis_driver:
+        if driver_compensation in ('true', '1', 'yes'):
+            comp = True
+        elif driver_compensation in ('false', '0', 'no'):
+            comp = False
+        else:
+            comp = (firmware_model != 'ideal')
+        stall_left = firmware_stall in ('left', 'both')
+        stall_right = firmware_stall in ('right', 'both')
+        firmware = Node(
+            package='cerberus_sim', executable='sim_chassis_firmware',
+            name='sim_chassis_firmware',
+            parameters=[{
+                'use_sim_time': sim_time_flag,
+                'pty_link': '/tmp/cerberus_chassis_pty',
+                'firmware_model': firmware_model,
+                'config_file': os.path.join(share, 'config', 'firmware.yaml'),
+                'ground_truth_odom_topic': '/ground_truth/odom',
+                'sim_cmd_topic': '/cmd_vel_sim',
+                'track_mm': 324.0,
+                'stall_left': stall_left,
+                'stall_right': stall_right,
+            }],
+            output='screen',
+        )
+        actions.append(TimerAction(period=0.0, actions=[firmware]))
+
+        chassis_params_file = os.path.join(
+            get_package_share_directory('cerberus_chassis_cpp'),
+            'config', 'params.yaml')
+        driver_overrides = {
+            'use_sim_time': sim_time_flag,
+            'port': '/tmp/cerberus_chassis_pty',
+            'publish_tf': True,
+            'lidar_watchdog_enabled': False,
+        }
+        if not comp:
+            driver_overrides.update({
+                'wheel_deadband_mmps': 0.0,
+                'wheel_deadband_floor_mmps': 0.0,
+                'wheel_dither_enabled': False,
+                'deadband_online_enabled': False,
+            })
+        chassis_driver = Node(
+            package='cerberus_chassis_cpp', executable='chassis_driver',
+            name='chassis_driver',
+            parameters=[chassis_params_file, driver_overrides],
+            remappings=[('cmd_vel', 'cmd_vel_mux')],
+            output='screen',
+            respawn=True,
+            respawn_delay=2.0,
+        )
+        actions.append(TimerAction(period=2.0, actions=[chassis_driver]))
 
     if use_person:
         model_dir = 'person_ghost' if person_ghost else 'person_sim'
