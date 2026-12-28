@@ -282,9 +282,18 @@ controller_server:
       # activate_mode(indoor_mode)，而 indoor_mode 默认就是 waypoint。
       min_vel_x: 0.0
       min_vel_y: 0.0
-      # 底盘固件单轮上限 CHASSIS_MAX_WHEEL_MMPS=500mm/s -> 整车 0.50m/s，
-      # DWB 放到物理上限，留待上层（跟随限速斜坡/仲裁器）再限。
-      max_vel_x: 0.50
+      # 【2026-12-28 撞墙/蹭墙根因修复】DWB 轨迹按 (v,w) 独立采样，
+      # 但底盘真值是左右轮各自限幅 ±500mm/s（track=324mm）：
+      #   w_left = v - w*0.162, w_right = v + w*0.162
+      # max_vel_x=0.50 时只剩 0 的转向余量：DWB 以为自己在走 (0.5,1.05)
+      # 半径 0.48m 的弧线，实际单轮被削到 0.5m/s，轮差变小，车走出
+      # 更宽、更慢的弧线（实测 w 只有 0.52rad/s），于是 DWB 预测会避开的
+      # 轨迹实际撞向墙，接着被挤进 253 内切区、规划全败。
+      # 约束：v_max + |w_max|*0.162 <= 0.5，取 margin：
+      #   0.28 + 1.05*0.162 = 0.45 <= 0.50
+      # 这样整个采样空间内四轮（两轮）都不会被固件限幅，DWB 预测=实际。
+      # 注意：改 max_vel_theta 时必须同步复核这个不等式。
+      max_vel_x: 0.28
       max_vel_y: 0.0
       # 【2026-12-11】0.9 -> 1.05。原推导按旧车 track=211mm（w < 1.0427
       # 被死区抬速）。【CF-8 注释修正】实车 track=324mm：死区边界为
@@ -293,7 +302,8 @@ controller_server:
       # 维持 1.05，与 velocity_smoother / mode_manager 三处对齐即可。
       max_vel_theta: 1.05
       min_speed_xy: 0.10
-      max_speed_xy: 0.50
+      # 与 max_vel_x 同步，避免 DWB 采样空间里出现单轮超限的速度
+      max_speed_xy: 0.28
       # 纯转向时轮速 = wz*track/2：实车 track=324mm 下
       # 0.679 rad/s 即 110mm/s 死区边界，1.05 rad/s 对应 170mm/s。
       # 低于死区的值都会被死区补偿抬上来，所以这里不设下限（没有意义）。

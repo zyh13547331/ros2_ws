@@ -214,14 +214,18 @@ controller_server:
       debug_trajectory_details: False
       min_vel_x: 0.0
       min_vel_y: 0.0
-      # 底盘固件单轮上限 CHASSIS_MAX_WHEEL_MMPS=500mm/s -> 整车 0.50m/s，
-      # DWB 放到物理上限，留待上层（跟随限速斜坡/仲裁器）再限。
-      max_vel_x: 0.50
+      # 【2026-12-28 同 nav2_params.yaml】DWB 轨迹按 (v,w) 独立采样，而底盘
+      # 固件是左右轮各自限幅 ±500mm/s（track=324mm）：w_left = v - w*0.162,
+      # w_right = v + w*0.162。必须保证 v_max + |w_max|*0.162 <= 0.50，
+      # 否则 DWB 预测的弧线实际被单轮限幅削平，车会撞墙/蹭墙。
+      # 这里 max_vel_theta=0.9：0.34 + 0.9*0.162 = 0.486 <= 0.50。
+      max_vel_x: 0.34
       max_vel_y: 0.0
       # 0.8 -> 0.9：跟随目标横向移动时角速度是瓶颈，放宽到 0.9rad/s(51°/s)
       max_vel_theta: 0.9
       min_speed_xy: 0.0
-      max_speed_xy: 0.50
+      # 与 max_vel_x 同步，避免 DWB 采样空间里出现单轮超限的速度
+      max_speed_xy: 0.34
       min_speed_theta: 0.0
       # Add high threshold velocity for turtlebot 3 issue.
       # https://github.com/ROBOTIS-GIT/turtlebot3_simulations/issues/75
