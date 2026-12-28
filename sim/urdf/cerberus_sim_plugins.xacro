@@ -1,0 +1,215 @@
+<?xml version="1.0"?>
+<!--
+  cerberus_sim_plugins.xacro —— 仿真专用 Gazebo 插件片段
+
+  用途：给原 URDF（src/cerberus_description/urdf/cerberus.urdf.xacro）装上
+  Gazebo 传感器/驱动插件，用 xacro 引用组合，**原 URDF 一字不改**。
+
+  用法：在 sim/urdf/cerberus_sim.xacro 里先 <xacro:include> 原 URDF，
+  再 <xacro:include> 本文件。配合 `xacro cerberus_sim.xacro > model.urdf`。
+
+  注意：原 URDF 所有关节都是 fixed（实车无轮关节状态），但 gazebo_ros_diff_drive
+  需要两个「可转动的连续关节」当左右轮。做法：本片段里**追加两个新 link**
+  (sim_left_wheel_link / sim_right_wheel_link) 和两个 continuous joint
+  (sim_left_wheel_joint / sim_right_wheel_joint)，挂在 base_link 下，
+  用隐藏的薄圆柱当轮子；原履带几何保持不动。
+
+  插件：
+    - diff_drive  : /cmd_vel -> 差速运动，发 /odom（可选 odom TF）
+    - ray_sensor  : 2D 激光 -> /scan（frame: laser_frame）
+    - imu         : /imu（frame: imu_link）
+    - depth 相机  : 彩色+深度 -> /camera/... （frame: camera_link）
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ===== 仿真轮：diff_drive 的两个受控关节 ===== -->
+  <xacro:property name="sim_wheel_r" value="0.0462"/>
+  <xacro:property name="sim_wheel_w" value="0.020"/>
+
+  <xacro:macro name="sim_wheel" params="side sign">
+    <link name="sim_${side}_wheel_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+        <geometry>
+          <cylinder radius="${sim_wheel_r}" length="${sim_wheel_w}"/>
+        </geometry>
+        <material name="yellow"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+        <geometry>
+          <cylinder radius="${sim_wheel_r}" length="${sim_wheel_w}"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <mass value="0.10"/>
+        <inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/>
+      </inertial>
+    </link>
+    <joint name="sim_${side}_wheel_joint" type="continuous">
+      <origin xyz="0.140 ${sign * 0.162} 0.0462" rpy="0 0 0"/>
+      <parent link="base_link"/>
+      <child link="sim_${side}_wheel_link"/>
+      <axis xyz="0 1 0"/>
+      <dynamics damping="0.01" friction="0.5"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:sim_wheel side="left"  sign="1"/>
+  <xacro:sim_wheel side="right" sign="-1"/>
+
+  <!-- 原 URDF 的履带盒底边正好在 z=0，与仿真轮同高、一起接地。
+       若履带摩擦照旧（默认 mu=1），车体会被履带死死「蹭」在地上，
+       diff_drive 的轮子再转也推不动（实测 /odom 不动、姿态纹丝不动）。
+       处理：履带碰撞摩擦≈0（只承重、不打滑阻力），两个 sim 轮给足摩擦。
+       履带外形与几何不变；实车履带是滚动接触，靠轮子摩擦驱动也更接近。 -->
+  <gazebo reference="left_track_link">
+    <mu1>0.01</mu1>
+    <mu2>0.01</mu2>
+    <kp>1e6</kp>
+    <kd>100.0</kd>
+  </gazebo>
+  <gazebo reference="right_track_link">
+    <mu1>0.01</mu1>
+    <mu2>0.01</mu2>
+    <kp>1e6</kp>
+    <kd>100.0</kd>
+  </gazebo>
+  <gazebo reference="sim_left_wheel_link">
+    <mu1>1.5</mu1>
+    <mu2>1.5</mu2>
+    <kp>1e6</kp>
+    <kd>100.0</kd>
+  </gazebo>
+  <gazebo reference="sim_right_wheel_link">
+    <mu1>1.5</mu1>
+    <mu2>1.5</mu2>
+    <kp>1e6</kp>
+    <kd>100.0</kd>
+  </gazebo>
+
+  <!-- ===== 激光雷达：/scan，frame=laser_frame（与 slam/Nav2 配置一致）===== -->
+  <gazebo reference="laser_frame">
+    <sensor name="sim_lidar" type="ray">
+      <always_on>true</always_on>
+      <update_rate>10.0</update_rate>
+      <ray>
+        <scan>
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1.0</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.10</min>
+          <max>12.0</max>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </ray>
+      <plugin name="sim_lidar_plugin" filename="libgazebo_ros_ray_sensor.so">
+        <ros>
+          <remapping>~/out:=scan</remapping>
+        </ros>
+        <output_type>sensor_msgs/LaserScan</output_type>
+        <frame_name>laser_frame</frame_name>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+  <!-- ===== IMU：/imu，frame=imu_link ===== -->
+  <xacro:if value="${enable_imu}">
+    <gazebo reference="imu_link">
+      <sensor name="sim_imu" type="imu">
+        <always_on>true</always_on>
+        <update_rate>100.0</update_rate>
+        <plugin name="sim_imu_plugin" filename="libgazebo_ros_imu_sensor.so">
+          <ros>
+            <remapping>~/out:=imu</remapping>
+          </ros>
+          <frame_name>imu_link</frame_name>
+        </plugin>
+      </sensor>
+    </gazebo>
+  </xacro:if>
+
+  <!-- ===== 深度相机：彩色+深度，frame=camera_link ===== -->
+  <gazebo reference="camera_link">
+    <sensor name="sim_camera" type="depth">
+      <always_on>true</always_on>
+      <update_rate>15.0</update_rate>
+      <camera name="camera">
+        <horizontal_fov>1.047</horizontal_fov>
+        <image>
+          <width>320</width>
+          <height>240</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.05</near>
+          <far>8.0</far>
+        </clip>
+      </camera>
+      <plugin name="sim_camera_plugin" filename="libgazebo_ros_camera.so">
+        <ros>
+          <remapping>sim_camera/image_raw:=camera/rgb/image_raw</remapping>
+          <remapping>sim_camera/depth/image_raw:=camera/depth/image_raw</remapping>
+          <remapping>sim_camera/camera_info:=camera/rgb/camera_info</remapping>
+          <remapping>sim_camera/depth/camera_info:=camera/depth/camera_info</remapping>
+          <remapping>sim_camera/points:=camera/depth/points</remapping>
+        </ros>
+        <frame_name>camera_link</frame_name>
+        <min_depth>0.05</min_depth>
+        <max_depth>8.0</max_depth>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+  <!-- ===== 差速驱动：/cmd_vel -> 轮关节 =====
+       wheel_separation = 0.324（=track_mm/324，与原车一致）
+       wheel_diameter   = 2*0.0462 = 0.0924
+       本机 libgazebo_ros_diff_drive.so 自带的 odom 不可信（不管 odometry_source
+       写 0/1，车体被卡住不动时 /odom 也照涨，对不上真实位姿），所以它这里
+       只负责 /cmd_vel→轮关节；/odom 与 odom→base_footprint 改由 p3d 插件读
+       Gazebo 真实位姿来发（见下面 sim_p3d）。 -->
+  <gazebo>
+    <plugin name="sim_diff_drive" filename="libgazebo_ros_diff_drive.so">
+      <ros>
+        <remapping>cmd_vel:=${cmd_vel_topic}</remapping>
+        <remapping>odom:=odom</remapping>
+      </ros>
+      <left_joint>sim_left_wheel_joint</left_joint>
+      <right_joint>sim_right_wheel_joint</right_joint>
+      <wheel_separation>0.324</wheel_separation>
+      <wheel_diameter>0.0924</wheel_diameter>
+      <max_wheel_torque>20.0</max_wheel_torque>
+      <max_wheel_acceleration>2.0</max_wheel_acceleration>
+      <!-- 本机 diff_drive 的 odom 不可信（见上），关掉它的 odom 输出；
+           /odom + odom→base_footprint 由 sim_p3d + odom_tf 节点负责。 -->
+      <publish_odom>false</publish_odom>
+      <publish_odom_tf>false</publish_odom_tf>
+      <publish_wheel_tf>false</publish_wheel_tf>
+      <odometry_frame>odom</odometry_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+    </plugin>
+
+    <!-- ===== 真实位姿→/odom：p3d 读 Gazebo 里 base_footprint 的位姿 =====
+         frame_name=odom，body_name=base_footprint；本机 p3d 二进制不解析
+         <topic_name>（硬编码发布 odom），必须靠 `<ros><remapping>` 改话题；
+         odom→base_footprint 的 TF 由 odom_tf 节点补发（p3d 不发 TF）。 -->
+    <plugin name="sim_p3d" filename="libgazebo_ros_p3d.so">
+      <ros>
+        <remapping>odom:=${odom_topic}</remapping>
+      </ros>
+      <body_name>base_footprint</body_name>
+      <frame_name>odom</frame_name>
+      <update_rate>30.0</update_rate>
+    </plugin>
+  </gazebo>
+
+</robot>

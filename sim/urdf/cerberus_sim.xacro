@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!--
+  cerberus_sim.xacro —— 仿真整机模型入口
+
+  组合：原 URDF（只读复用）+ 仿真插件片段。
+  原 URDF 通过 ament 包索引定位：`$(find cerberus_description)/urdf/cerberus.urdf.xacro`，
+  这样不管是源码树还是安装后的 share/cerberus_sim 都能解析到同一份原模型。
+
+  用法：
+    xacro .../cerberus_sim.xacro > /tmp/cerberus_sim.urdf
+  （xacro 需在已 source 的 ROS 环境中运行；sim.launch.py 用 Command 调用）
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="cerberus">
+
+  <!-- 仿真可配置项：默认值与第一阶段完全一致 -->
+  <xacro:arg name="odom_topic" default="/odom"/>
+  <xacro:arg name="cmd_vel_topic" default="cmd_vel"/>
+  <xacro:arg name="enable_imu" default="true"/>
+  <xacro:property name="odom_topic" value="$(arg odom_topic)"/>
+  <xacro:property name="cmd_vel_topic" value="$(arg cmd_vel_topic)"/>
+  <xacro:property name="enable_imu" value="$(arg enable_imu)"/>
+
+  <xacro:include filename="$(find cerberus_description)/urdf/cerberus.urdf.xacro"/>
+
+  <!-- 仿真插件（diff_drive / ray_sensor / imu / depth camera），同目录相对引用 -->
+  <xacro:include filename="cerberus_sim_plugins.xacro"/>
+
+</robot>

@@ -1,0 +1,110 @@
+<?xml version="1.0" ?>
+<!--
+  cerberus_sim_room.world —— 最小室内场地（6m × 6m，四面墙）
+
+  坐标：x 前、y 左、z 上，原点在场地中心。墙高 1.0m，车可完整在里面掉头。
+  不要依赖外部模型库（~/.gazebo 可能有 1.2G 缓存但不可移植），本文件自包含。
+-->
+<sdf version="1.6">
+  <world name="cerberus_sim_room">
+
+    <gravity>0 0 -9.8</gravity>
+    <physics name="default_physics" default="true" type="ode">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+    </physics>
+
+    <!-- 光照 -->
+    <include><uri>model://sun</uri></include>
+    <include><uri>model://ground_plane</uri></include>
+
+    <!-- ===== 四面墙：长 6m，厚 0.1m，高 1.0m ===== -->
+    <model name="wall_north">
+      <static>true</static>
+      <pose>0 3.0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c">
+          <geometry><box><size>6.2 0.1 1.0</size></box></geometry>
+        </collision>
+        <visual name="v">
+          <geometry><box><size>6.2 0.1 1.0</size></box></geometry>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wall_south">
+      <static>true</static>
+      <pose>0 -3.0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c">
+          <geometry><box><size>6.2 0.1 1.0</size></box></geometry>
+        </collision>
+        <visual name="v">
+          <geometry><box><size>6.2 0.1 1.0</size></box></geometry>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wall_east">
+      <static>true</static>
+      <pose>3.0 0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c">
+          <geometry><box><size>0.1 6.2 1.0</size></box></geometry>
+        </collision>
+        <visual name="v">
+          <geometry><box><size>0.1 6.2 1.0</size></box></geometry>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wall_west">
+      <static>true</static>
+      <pose>-3.0 0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c">
+          <geometry><box><size>0.1 6.2 1.0</size></box></geometry>
+        </collision>
+        <visual name="v">
+          <geometry><box><size>0.1 6.2 1.0</size></box></geometry>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===== 场内障碍：两块立柱（0.4×0.4，高 0.8m），供 Nav2/避障/建图用 ===== -->
+    <model name="pillar_a">
+      <static>true</static>
+      <pose>1.0 1.0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="c">
+          <geometry><box><size>0.4 0.4 0.8</size></box></geometry>
+        </collision>
+        <visual name="v">
+          <geometry><box><size>0.4 0.4 0.8</size></box></geometry>
+        </visual>
+      </link>
+    </model>
+
+    <model name="pillar_b">
+      <static>true</static>
+      <pose>-1.0 -1.0 0.4 0 0 0</pose>
+      <link name="link">
+        <collision name="c">
+          <geometry><box><size>0.4 0.4 0.8</size></box></geometry>
+        </collision>
+        <visual name="v">
+          <geometry><box><size>0.4 0.4 0.8</size></box></geometry>
+        </visual>
+      </link>
+    </model>
+
+    <!-- 供 sim_target_driver / 测试调用：/get_entity_state /set_entity_state -->
+    <plugin name="gazebo_ros_state" filename="libgazebo_ros_state.so">
+      <ros>
+        <namespace>/</namespace>
+      </ros>
+      <update_rate>30.0</update_rate>
+    </plugin>
+  </world>
+</sdf>
