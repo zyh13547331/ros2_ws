@@ -33,7 +33,7 @@ def generate_launch_description():
         share = get_package_share_directory('cerberus_sim')
     except Exception:
         share = SIM_ROOT
-    world_default = os.path.join(share, 'world', 'cerberus_sim_room.world')
+    world_default = os.path.join(share, 'world', 'cerberus_sim_apartment.world')
     sim_xacro = os.path.join(share, 'urdf', 'cerberus_sim.xacro')
 
     world = LaunchConfiguration('world')

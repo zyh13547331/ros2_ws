@@ -18,6 +18,7 @@ setup(
             'launch/full.launch.py',
         ]),
         ('share/' + package_name + '/world', [
+            'world/cerberus_sim_apartment.world',
             'world/cerberus_sim_room.world',
         ]),
         ('share/' + package_name + '/urdf', [

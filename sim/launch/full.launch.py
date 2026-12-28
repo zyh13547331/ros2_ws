@@ -71,7 +71,7 @@ def _launch(context):
 
     use_sim_time = _s(context, 'use_sim_time')
     sim_time_flag = _b(context, 'use_sim_time')
-    world = _s(context, 'world') or os.path.join(share, 'world', 'cerberus_sim_room.world')
+    world = _s(context, 'world') or os.path.join(share, 'world', 'cerberus_sim_apartment.world')
     gui = _s(context, 'gui')
     z = _s(context, 'z')
     use_slam = _b(context, 'use_slam')
