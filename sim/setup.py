@@ -48,6 +48,7 @@ setup(
             'sim_detector = cerberus_sim.scripts.sim_detector:main',
             'mock_cloud_server = cerberus_sim.scripts.mock_cloud_server:main',
             'sim_voice_text = cerberus_sim.scripts.sim_voice_text:main',
+            'mini_mqtt_broker = cerberus_sim.scripts.mini_mqtt_broker:main',
         ],
     },
 )
