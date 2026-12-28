@@ -47,6 +47,7 @@ setup(
             'sim_target_driver = cerberus_sim.scripts.sim_target_driver:main',
             'sim_detector = cerberus_sim.scripts.sim_detector:main',
             'mock_cloud_server = cerberus_sim.scripts.mock_cloud_server:main',
+            'sim_voice_text = cerberus_sim.scripts.sim_voice_text:main',
         ],
     },
 )

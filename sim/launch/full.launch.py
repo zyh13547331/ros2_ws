@@ -7,10 +7,11 @@
 
 import os
 
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
+    ExecuteProcess,
     IncludeLaunchDescription,
     LogInfo,
     OpaqueFunction,
@@ -47,6 +48,7 @@ ARG_DEFAULTS = [
     ('use_mqtt_broker', 'false'),
     ('use_probe', 'false'),
     ('use_chassis_driver', 'false'),
+    ('log_dir', '/home/yuhao9/cerberus/sim/logs'),
     ('firmware_model', 'ideal'),
     ('driver_compensation', ''),
     ('firmware_stall', ''),
@@ -84,6 +86,11 @@ def _launch(context):
     person_x = _s(context, 'person_x')
     person_y = _s(context, 'person_y')
     person_ghost = _b(context, 'person_ghost')
+    use_voice_sim = _b(context, 'use_voice_sim')
+    use_cloud = _b(context, 'use_cloud')
+    use_mock_cloud = _b(context, 'use_mock_cloud')
+    use_monitor = _b(context, 'use_monitor')
+    log_dir = _s(context, 'log_dir')
 
     gt_odom_topic = '/ground_truth/odom' if use_chassis_driver else '/odom'
 
@@ -162,6 +169,67 @@ def _launch(context):
         )
         actions.append(TimerAction(period=2.0, actions=[detector]))
         actions.append(TimerAction(period=3.0, actions=[tracker, semantic]))
+
+    if use_mock_cloud:
+        try:
+            sim_prefix = get_package_prefix('cerberus_sim')
+        except Exception:
+            sim_prefix = os.path.join(SIM_ROOT, '..', 'build', 'sim', 'install')
+        mock_exe = os.path.join(sim_prefix, 'lib', 'cerberus_sim', 'mock_cloud_server')
+        mock_cloud = ExecuteProcess(
+            cmd=[mock_exe, '--host', '127.0.0.1', '--port', '8300',
+                 '--rules', os.path.join(share, 'config', 'mock_cloud_rules.yaml'),
+                 '--log', os.path.join(log_dir, 'mock_cloud_requests.jsonl')],
+            output='screen',
+        )
+        actions.append(mock_cloud)
+
+    if use_voice_sim:
+        voice_sim = Node(
+            package='cerberus_sim', executable='sim_voice_text', name='sim_voice_text',
+            parameters=[{'use_sim_time': sim_time_flag}],
+            output='screen',
+        )
+        actions.append(TimerAction(period=1.0, actions=[voice_sim]))
+
+    if use_cloud:
+        cloud = Node(
+            package='cerberus_cloud_cpp', executable='cloud_gateway_node', name='cloud_gateway',
+            parameters=[{
+                'use_sim_time': sim_time_flag,
+                'cloud_url': 'http://127.0.0.1:8300',
+                'tts_engine': 'none',
+                'enabled': True,
+                'chat_enabled': True,
+                'confirm_required': False,
+                'maps_dir': '',
+                'odom_topic': '/odometry/filtered',
+                'odom_fallback_topic': '/odom',
+            }],
+            output='screen',
+        )
+        actions.append(TimerAction(period=4.0, actions=[cloud]))
+
+    if use_cloud or use_monitor:
+        remote_bridge = Node(
+            package='cerberus_monitor_cpp', executable='remote_bridge', name='remote_bridge',
+            parameters=[{
+                'use_sim_time': sim_time_flag,
+                'broker_host': '127.0.0.1',
+                'broker_port': 1883,
+                'device_id': 'cerberus_01',
+                'mqtt_topic_prefix': 'cerberus',
+                'qos': 1,
+                'keepalive': 30,
+                'teleop_topic': 'cmd_vel_teleop',
+                'teleop_mode': 'teleop',
+                'indoor_mode': 'waypoint',
+                'telemetry_interval': 1.0,
+                'odom_topic': 'odom',
+            }],
+            output='screen',
+        )
+        actions.append(TimerAction(period=2.0, actions=[remote_bridge]))
 
     if use_task:
         if not task_params:
