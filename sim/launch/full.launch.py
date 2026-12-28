@@ -92,6 +92,7 @@ def _launch(context):
     use_video = _b(context, 'use_video')
     use_monitor = _b(context, 'use_monitor')
     use_mqtt_broker = _b(context, 'use_mqtt_broker')
+    use_probe = _b(context, 'use_probe')
     log_dir = _s(context, 'log_dir')
 
     gt_odom_topic = '/ground_truth/odom' if use_chassis_driver else '/odom'
@@ -318,6 +319,14 @@ def _launch(context):
             launch_arguments={'use_sim_time': use_sim_time}.items(),
         )
         actions.append(TimerAction(period=12.0, actions=[navigation]))
+
+    if use_probe:
+        probe = Node(
+            package='cerberus_probe_cpp', executable='ros_probe_cpp', name='ros_probe',
+            arguments=['--host', '127.0.0.1', '--port', '8095', '--read-only'],
+            output='screen',
+        )
+        actions.append(TimerAction(period=5.0, actions=[probe]))
 
     return actions
 
