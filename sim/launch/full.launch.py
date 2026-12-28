@@ -35,19 +35,19 @@ ARG_DEFAULTS = [
     ('task_mode', 'idle'),
     ('task_params', ''),
     ('follow_force_nav2', 'false'),
-    ('use_vision', 'false'),
+    ('use_vision', 'true'),
     ('use_person', 'false'),
     ('person_x', '1.5'),
     ('person_y', '0.0'),
     ('person_ghost', 'false'),
-    ('use_voice_sim', 'false'),
-    ('use_cloud', 'false'),
-    ('use_mock_cloud', 'false'),
+    ('use_voice_sim', 'true'),
+    ('use_cloud', 'true'),
+    ('use_mock_cloud', 'true'),
     ('use_video', 'true'),
-    ('use_monitor', 'false'),
-    ('use_mqtt_broker', 'false'),
-    ('use_probe', 'false'),
-    ('use_chassis_driver', 'false'),
+    ('use_monitor', 'true'),
+    ('use_mqtt_broker', 'true'),
+    ('use_probe', 'true'),
+    ('use_chassis_driver', 'true'),
     ('log_dir', '/home/yuhao9/cerberus/sim/logs'),
     ('firmware_model', 'ideal'),
     ('driver_compensation', ''),
@@ -95,8 +95,14 @@ def _launch(context):
     use_probe = _b(context, 'use_probe')
     log_dir = _s(context, 'log_dir')
     firmware_model = _s(context, 'firmware_model').strip() or 'ideal'
+    if firmware_model not in ('ideal', 'physical'):
+        raise RuntimeError(
+            f"firmware_model 非法: '{firmware_model}'（可选 ideal / physical）")
     driver_compensation = _s(context, 'driver_compensation').strip().lower()
     firmware_stall = _s(context, 'firmware_stall').strip().lower()
+    if firmware_stall not in ('', 'left', 'right', 'both'):
+        raise RuntimeError(
+            f"firmware_stall 非法: '{firmware_stall}'（可选 '' / left / right / both）")
 
     gt_odom_topic = '/ground_truth/odom' if use_chassis_driver else '/odom'
 
@@ -185,7 +191,9 @@ def _launch(context):
             package='cerberus_chassis_cpp', executable='chassis_driver',
             name='chassis_driver',
             parameters=[chassis_params_file, driver_overrides],
-            remappings=[('cmd_vel', 'cmd_vel_mux')],
+            # 与 bringup.launch.py 一致：有任务层时走 mode_manager 的 mux，
+            # 否则直接订阅 /cmd_vel（Nav2/teleop/云端指令需经此通路）
+            remappings=[('cmd_vel', 'cmd_vel_mux' if use_task else 'cmd_vel')],
             output='screen',
             respawn=True,
             respawn_delay=2.0,
@@ -204,7 +212,9 @@ def _launch(context):
         )
         target_driver = Node(
             package='cerberus_sim', executable='sim_target_driver', name='sim_target_driver',
-            parameters=[{'use_sim_time': sim_time_flag}],
+            parameters=[{'use_sim_time': sim_time_flag,
+                         'initial_x': float(person_x),
+                         'initial_y': float(person_y)}],
             output='screen',
         )
         actions.append(TimerAction(period=3.0, actions=[spawn_person, target_driver]))
