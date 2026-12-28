@@ -112,6 +112,7 @@ ros2 launch cerberus_sim full.launch.py
 | `use_monitor` / `use_mqtt_broker` | `true` | 真实 `monitor_node` / `remote_bridge` / 本地 `mini_mqtt_broker` |
 | `use_probe` | `true` | 真实 `ros_probe_cpp --read-only`（`127.0.0.1:8095`） |
 | `use_chassis_driver` | `true` | 虚拟固件 + 真实 `chassis_driver` 闭环 |
+| `odom_source` | `ground_truth` | `ground_truth`：p3d 真值发 `/odom` + `odom_tf`，SLAM/Nav2/遥测都用它，`chassis_driver` 只把轮式里程计发到 `/wheel_odom`（不发 TF）；`wheel`：旧行为，`chassis_driver` 的 `/odom` + TF 给 SLAM/Nav2 用（验证底盘里程计链路） |
 | `firmware_model` | `ideal` | `ideal` / `physical` |
 | `driver_compensation` | `''` | 空=自动（ideal→false，physical→true）；也可显式 true/false |
 | `firmware_stall` | `''` | `''` / `left` / `right` / `both`（堵转注入：编码器上报 0） |
@@ -349,6 +350,7 @@ ROS_DOMAIN_ID=0 /usr/bin/python3 sim/scripts/full_regression.py \
 | 板端 UI 显示缺 4G/systemd、POI/地图保存/建图启停/配置写入不可用，或页面有 OTA 按钮 | 原样复用 `TOOLS/web`，仿真没有对应业务/硬件接口 | 这些按“仿真不可用”记录，不改 `TOOLS/`；**不要在仿真里点 OTA** |
 | `sim_panel.py` 起不来 `ModuleNotFoundError: paho` | 未把 `sim/vendor` 加到 `sys.path` | 用 `sim/scripts/sim_panel.py`（已内置）；单独 import 时 `sys.path.insert(0, 'sim/vendor')` |
 | 新公寓家具挡住旧测试路径 | 旧 `sim_nav_test.py` 目标点是按 6×6 空场地写的 | 目标点已改为公寓三点；改布局后先跑 `test_apartment_world.py` 验净空与折线 |
+| GUI 下 SLAM 地图重叠/发散，`/odom` 比 Gazebo 实际位置多走 | 全链路默认曾用 `chassis_driver` 轮式里程计发 `odom→base_footprint`；它按墙上时钟积分，GUI 软件渲染实时率 <1 时积分偏大，且 `slam_toolbox` 会丢时间戳过期的 scan | 默认 `odom_source=ground_truth` 改用 p3d 真值；要验证轮式里程计链路时传 `odom_source:=wheel`（`test_chassis_closed_loop.py` 已显式选 wheel） |
 
 ## 已知局限（写死在这，避免以后误判）
 

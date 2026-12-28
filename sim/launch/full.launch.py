@@ -48,6 +48,7 @@ ARG_DEFAULTS = [
     ('use_mqtt_broker', 'true'),
     ('use_probe', 'true'),
     ('use_chassis_driver', 'true'),
+    ('odom_source', 'ground_truth'),
     ('log_dir', '/home/yuhao9/cerberus/sim/logs'),
     ('firmware_model', 'ideal'),
     ('driver_compensation', ''),
@@ -81,6 +82,10 @@ def _launch(context):
     task_params = _s(context, 'task_params')
     follow_force_nav2 = _s(context, 'follow_force_nav2')
     use_chassis_driver = _b(context, 'use_chassis_driver')
+    odom_source = _s(context, 'odom_source').strip().lower() or 'ground_truth'
+    if odom_source not in ('ground_truth', 'wheel'):
+        raise RuntimeError(
+            f"odom_source 非法: '{odom_source}'（可选 ground_truth / wheel）")
     use_vision = _b(context, 'use_vision')
     use_person = _b(context, 'use_person')
     person_x = _s(context, 'person_x')
@@ -104,24 +109,39 @@ def _launch(context):
         raise RuntimeError(
             f"firmware_stall 非法: '{firmware_stall}'（可选 '' / left / right / both）")
 
-    gt_odom_topic = '/ground_truth/odom' if use_chassis_driver else '/odom'
-
-    if use_chassis_driver:
+    # 里程计来源二选一（CF 的 odom->base_footprint 只能有一个发布者）：
+    #   ground_truth（默认）：p3d 真值直接发 /odom + odom_tf 发 TF，SLAM/Nav2/
+    #     遥测都用它；chassis_driver 照常跑闭环，但轮式里程计改发 /wheel_odom
+    #     且不发布 TF，避免 GUI 低实时率下按墙上时钟积分导致地图叠影。
+    #   wheel：旧行为，p3d 发 /ground_truth/odom，chassis_driver 的 /odom + TF
+    #     给 SLAM/Nav2 用（用于验证真实底盘里程计链路）。
+    if use_chassis_driver and odom_source == 'ground_truth':
+        gt_odom_topic = '/odom'
+        odom_topic = '/odom'
+        use_odom_tf = 'true'
+        enable_imu = 'false'
+        cmd_vel_topic = 'cmd_vel_sim'
+        driver_publish_tf = False
+    elif use_chassis_driver:
+        gt_odom_topic = '/ground_truth/odom'
         odom_topic = '/ground_truth/odom'
         use_odom_tf = 'false'
         enable_imu = 'false'
         cmd_vel_topic = 'cmd_vel_sim'
+        driver_publish_tf = True
     else:
+        gt_odom_topic = '/odom'
         odom_topic = '/odom'
         use_odom_tf = 'true'
         enable_imu = 'true'
         cmd_vel_topic = 'cmd_vel_mux' if use_task else 'cmd_vel'
+        driver_publish_tf = True
 
     actions = []
     actions.append(LogInfo(msg=(
         f'[full] slam={use_slam} nav={use_nav} task={use_task}({task_mode}) '
-        f'chassis_driver={use_chassis_driver} odom_topic={odom_topic} '
-        f'cmd_vel_topic={cmd_vel_topic}')))
+        f'chassis_driver={use_chassis_driver} odom_source={odom_source} '
+        f'odom_topic={odom_topic} cmd_vel_topic={cmd_vel_topic}')))
 
     robot = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'robot.launch.py')),
@@ -161,7 +181,7 @@ def _launch(context):
                 'pty_link': '/tmp/cerberus_chassis_pty',
                 'firmware_model': firmware_model,
                 'config_file': os.path.join(share, 'config', 'firmware.yaml'),
-                'ground_truth_odom_topic': '/ground_truth/odom',
+                'ground_truth_odom_topic': gt_odom_topic,
                 'sim_cmd_topic': '/cmd_vel_sim',
                 'track_mm': 324.0,
                 'stall_left': stall_left,
@@ -177,7 +197,7 @@ def _launch(context):
         driver_overrides = {
             'use_sim_time': sim_time_flag,
             'port': '/tmp/cerberus_chassis_pty',
-            'publish_tf': True,
+            'publish_tf': driver_publish_tf,
             'lidar_watchdog_enabled': False,
         }
         if not comp:
@@ -193,7 +213,11 @@ def _launch(context):
             parameters=[chassis_params_file, driver_overrides],
             # 与 bringup.launch.py 一致：有任务层时走 mode_manager 的 mux，
             # 否则直接订阅 /cmd_vel（Nav2/teleop/云端指令需经此通路）
-            remappings=[('cmd_vel', 'cmd_vel_mux' if use_task else 'cmd_vel')],
+            remappings=(
+                [('cmd_vel', 'cmd_vel_mux' if use_task else 'cmd_vel')]
+                + ([('odom', '/wheel_odom')]
+                   if use_chassis_driver and odom_source == 'ground_truth' else [])
+            ),
             output='screen',
             respawn=True,
             respawn_delay=2.0,

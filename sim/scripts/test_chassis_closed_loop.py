@@ -36,6 +36,8 @@ CLEANUP = os.path.join(SIM_ROOT, 'scripts', 'cleanup_sim.sh')
 
 BASE_ARGS = [
     'use_chassis_driver:=true',
+    # 该用例验证真实底盘轮式里程计链路，显式选回 wheel（/odom 来自 chassis_driver）
+    'odom_source:=wheel',
     'use_slam:=false', 'use_nav:=false', 'use_task:=true', 'task_mode:=idle',
     'follow_force_nav2:=false',
     'use_vision:=false', 'use_person:=false', 'use_voice_sim:=false',
