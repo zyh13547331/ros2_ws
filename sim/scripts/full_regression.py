@@ -21,6 +21,7 @@ CLEANUP = os.path.join(SIM_ROOT, 'scripts', 'cleanup_sim.sh')
 TESTS = [
     'test_robot_launch_args.py',
     'test_apartment_world.py',
+    'test_robot_appearance.py',
     'test_camera_bridge.py',
     'test_full_task_smoke.py',
     'test_vision_ext.py',

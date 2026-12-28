@@ -24,6 +24,7 @@ setup(
         ('share/' + package_name + '/urdf', [
             'urdf/cerberus_sim.xacro',
             'urdf/cerberus_sim_plugins.xacro',
+            'urdf/cerberus_sim_appearance.xacro',
         ]),
         ('share/' + package_name + '/config', [
             'config/mock_cloud_rules.yaml',

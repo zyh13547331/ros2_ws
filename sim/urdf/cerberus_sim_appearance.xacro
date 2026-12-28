@@ -1,0 +1,131 @@
+<?xml version="1.0"?>
+<!--
+  cerberus_sim_appearance.xacro —— 仿真专用轻量外观装饰（sim-only）
+
+  只往 base_link 挂 fixed 的纯 visual link（无 collision / 无 inertial），
+  不改变原车 URDF（src/cerberus_description）的尺寸、碰撞、惯性与传感器位姿，
+  也不影响 /scan、/camera 与底盘物理。
+  装饰全部收在原车包络附近：车身侧裙、前保险杠薄条、顶盖饰条、雷达底座罩、
+  摄像头环、状态灯条。
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <material name="sim_teal"><color rgba="0.00 0.55 0.65 1"/></material>
+  <material name="sim_blue"><color rgba="0.10 0.35 0.72 1"/></material>
+  <material name="sim_orange"><color rgba="0.95 0.42 0.05 1"/></material>
+  <material name="sim_dark"><color rgba="0.16 0.17 0.20 1"/></material>
+  <material name="sim_led"><color rgba="0.10 0.90 0.40 1"/></material>
+
+  <!-- 车身两侧裙（贴在车身外侧 y=±0.105 上，不超出原车宽） -->
+  <link name="appearance_skirt_left">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.30 0.004 0.030"/></geometry>
+      <material name="sim_teal"/>
+    </visual>
+  </link>
+  <joint name="appearance_skirt_left_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="appearance_skirt_left"/>
+    <origin xyz="0 0.1065 0.128" rpy="0 0 0"/>
+  </joint>
+
+  <link name="appearance_skirt_right">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.30 0.004 0.030"/></geometry>
+      <material name="sim_teal"/>
+    </visual>
+  </link>
+  <joint name="appearance_skirt_right_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="appearance_skirt_right"/>
+    <origin xyz="0 -0.1065 0.128" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 前保险杠薄条：位于超声波探头下方，不挡相机镜头 -->
+  <link name="appearance_front_bumper">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.006 0.17 0.016"/></geometry>
+      <material name="sim_orange"/>
+    </visual>
+  </link>
+  <joint name="appearance_front_bumper_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="appearance_front_bumper"/>
+    <origin xyz="0.204 0 0.052" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 顶盖后部装饰条 -->
+  <link name="appearance_top_stripe">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.14 0.06 0.002"/></geometry>
+      <material name="sim_teal"/>
+    </visual>
+  </link>
+  <joint name="appearance_top_stripe_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="appearance_top_stripe"/>
+    <origin xyz="-0.09 0 0.1755" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 雷达立柱底座罩：环在立柱外，低于雷达扫描平面 -->
+  <link name="appearance_lidar_base">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.024" length="0.014"/></geometry>
+      <material name="sim_dark"/>
+    </visual>
+  </link>
+  <joint name="appearance_lidar_base_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="appearance_lidar_base"/>
+    <origin xyz="0.05 0 0.179" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 摄像头前框：四条细边围出镜头开口，不遮镜头中心 -->
+  <link name="appearance_camera_ring">
+    <visual>
+      <origin xyz="0.019 0 0.028" rpy="0 0 0"/>
+      <geometry><box size="0.006 0.172 0.008"/></geometry>
+      <material name="sim_blue"/>
+    </visual>
+    <visual>
+      <origin xyz="0.019 0 -0.028" rpy="0 0 0"/>
+      <geometry><box size="0.006 0.172 0.008"/></geometry>
+      <material name="sim_blue"/>
+    </visual>
+    <visual>
+      <origin xyz="0.019 0.083 0" rpy="0 0 0"/>
+      <geometry><box size="0.006 0.008 0.048"/></geometry>
+      <material name="sim_blue"/>
+    </visual>
+    <visual>
+      <origin xyz="0.019 -0.083 0" rpy="0 0 0"/>
+      <geometry><box size="0.006 0.008 0.048"/></geometry>
+      <material name="sim_blue"/>
+    </visual>
+  </link>
+  <joint name="appearance_camera_ring_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="appearance_camera_ring"/>
+    <origin xyz="0.176 0 0.140" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 顶盖前沿状态灯条 -->
+  <link name="appearance_status_light">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.006 0.10 0.004"/></geometry>
+      <material name="sim_led"/>
+    </visual>
+  </link>
+  <joint name="appearance_status_light_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="appearance_status_light"/>
+    <origin xyz="0.196 0 0.176" rpy="0 0 0"/>
+  </joint>
+
+</robot>
