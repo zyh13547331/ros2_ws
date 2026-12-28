@@ -4,7 +4,7 @@
 内容：robot.launch.py（Gazebo + spawn + TF）→ slam_toolbox（可选）→ Nav2。
 
 只拉起仿真世界 + 机器人 + TF + 导航/建图链；**不**拉实机专用节点
-（底盘串口、雷达串口、Astra USB、BPU 视觉、语音、MQTT/云端/探针）。
+（底盘串口、雷达串口、Astra USB、BPU 视觉、语音、MQTT/云端、探针）。
 
 依赖（/opt/ros/humble 均已装好）：Gazebo Classic 11、gazebo_ros、
 gazebo_plugins、nav2_bringup、slam_toolbox、robot_state_publisher、xacro。
@@ -15,11 +15,13 @@ gazebo_plugins、nav2_bringup、slam_toolbox、robot_state_publisher、xacro。
   gui        true 开 gzclient（吃内存，默认 false 无头）
   use_slam   true 起 slam_toolbox（建图；默认 false 只跑 Nav2）
   use_nav    true 起 Nav2（默认 true）
+  rviz       true 同时起 rviz2 显示建图（默认 false）
   z          机器人 spawn 高度 m（默认 0.02）
 
 用法：
   source /home/yuhao9/cerberus/build/native/install/setup.bash
   ros2 launch cerberus_sim sim.launch.py
+  ros2 launch cerberus_sim sim.launch.py gui:=true use_slam:=true use_nav:=false rviz:=true
 """
 
 import os
@@ -53,6 +55,7 @@ def generate_launch_description():
     gui = LaunchConfiguration('gui')
     use_slam = LaunchConfiguration('use_slam')
     use_nav = LaunchConfiguration('use_nav')
+    rviz = LaunchConfiguration('rviz')
     use_sim_time = LaunchConfiguration('use_sim_time')
     z = LaunchConfiguration('z')
 
@@ -77,6 +80,18 @@ def generate_launch_description():
         condition=IfCondition(use_slam),
     )
 
+    rviz_node = Node(
+        package='rviz2',
+        executable='rviz2',
+        name='rviz2',
+        arguments=['-d', os.path.join(
+            get_package_share_directory('cerberus_mapping'),
+            'rviz', 'mapping.rviz')],
+        parameters=[{'use_sim_time': use_sim_time}],
+        output='screen',
+        condition=IfCondition(rviz),
+    )
+
     # Nav2：复用 cerberus_navigation 的 navigation.launch.py。
     # 它默认读 nav2_params.yaml；这里只传 use_sim_time。
     # 本机没装 robot_localization：odom→base_footprint 由 gazebo_ros_p3d
@@ -95,9 +110,11 @@ def generate_launch_description():
         DeclareLaunchArgument('gui', default_value='false'),
         DeclareLaunchArgument('use_slam', default_value='false'),
         DeclareLaunchArgument('use_nav', default_value='true'),
+        DeclareLaunchArgument('rviz', default_value='false'),
         DeclareLaunchArgument('z', default_value='0.02'),
-        LogInfo(msg='[sim] cerberus sim: robot + slam(optional) + nav2(optional)'),
+        LogInfo(msg='[sim] cerberus sim: robot + slam(optional) + nav2(optional) + rviz(optional)'),
         robot,
         TimerAction(period=8.0, actions=[slam]),
         TimerAction(period=12.0, actions=[navigation]),
+        TimerAction(period=6.0, actions=[rviz_node]),
     ])

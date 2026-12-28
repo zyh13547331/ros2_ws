@@ -11,6 +11,9 @@
   'use strict';
   const { $, $$, esc, api, bus, App, clamp } = Core;
 
+  // 车体占地（m），与 URDF 及 nav2 footprint 对齐：car_v3 0.400 × 0.384。
+  const ROBOT_FOOTPRINT = { length: 0.400, width: 0.384 };
+
   function imgDrawnRect(img) {
     const r = img.getBoundingClientRect();
     const bx = img.clientLeft, by = img.clientTop;
@@ -212,22 +215,30 @@
       const x = relX + p.fx * d.width;
       const y = relY + p.fy * d.height;
       if (!isFinite(x) || !isFinite(y)) return;
-      const r = clamp(Math.min(W, H) * 0.032, 5, 13);
+      // 按地图比例画真实车身 footprint，而不是固定像素箭头
+      const sx = d.width / (m.width * m.resolution);
+      const sy = d.height / (((m.height - 1) || 1) * m.resolution);
+      if (!(sx > 0) || !(sy > 0)) return;
+      const hl = (ROBOT_FOOTPRINT.length / 2) * sx;
+      const hw = (ROBOT_FOOTPRINT.width / 2) * sy;
       const yaw = (rb.yaw_deg || 0) * Math.PI / 180;
       g.save();
       g.translate(x, y);
       g.rotate(-yaw);
-      g.beginPath();
-      g.moveTo(r * 1.55, 0);
-      g.lineTo(-r * 0.9, r * 0.95);
-      g.lineTo(-r * 0.4, 0);
-      g.lineTo(-r * 0.9, -r * 0.95);
-      g.closePath();
-      g.fillStyle = 'rgba(87,190,255,.94)';
+      roundRect(g, -hl, -hw, hl * 2, hw * 2, Math.min(hl, hw) * 0.35);
+      g.fillStyle = 'rgba(87,190,255,.90)';
       g.fill();
-      g.lineWidth = Math.max(1, r * 0.22);
+      g.lineWidth = Math.max(1, Math.min(hl, hw) * 0.16);
       g.strokeStyle = 'rgba(6,10,18,.92)';
       g.stroke();
+      // 车头朝向三角（车身接近方形，靠它辨认朝向）
+      g.beginPath();
+      g.moveTo(hl * 0.82, 0);
+      g.lineTo(hl * 0.18, hw * 0.62);
+      g.lineTo(hl * 0.18, -hw * 0.62);
+      g.closePath();
+      g.fillStyle = 'rgba(6,10,18,.78)';
+      g.fill();
       g.restore();
     }
 

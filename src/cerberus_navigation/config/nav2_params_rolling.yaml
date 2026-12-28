@@ -204,8 +204,9 @@ controller_server:
     general_goal_checker:
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
-      xy_goal_tolerance: 0.15
-      yaw_goal_tolerance: 0.15
+      # 与 GoalCapture.goal_xy_tolerance 一致（见 nav2_params.yaml）
+      xy_goal_tolerance: 0.20
+      yaw_goal_tolerance: 0.20
     # DWB parameters
     FollowPath:
       plugin: "dwb_core::DWBLocalPlanner"
@@ -251,28 +252,16 @@ controller_server:
       linear_granularity: 0.06
       angular_granularity: 0.025
       transform_tolerance: 0.2
-      xy_goal_tolerance: 0.25
-      # 0.05 必须保持（低于底盘 0.11m/s 死区下限），否则「最慢爬行」
-      # 会被误判成「已停稳」→ 提前锁死纯旋转 → 到不了点。
-      trans_stopped_velocity: 0.05
       short_circuit_trajectory_evaluation: True
+      # critic 类名的命名空间搜索列表（GoalCapture 在 cerberus_navigation 包）
+      default_critic_namespaces: ["dwb_critics", "cerberus_navigation"]
       stateful: True
-      # 已知局限（暂时不动）：BaseObstacle 继承 MapGridCritic，默认
-      # aggregation_type: "last"，只取每条轨迹【终点】所在格子的代价，
-      # 中间位姿贴不贴墙不罚。所以“贴着障碍蹭过去”在评分上不吃亏。
-      # 想治得换 ObstacleFootprint（逐位姿检查完整 footprint），但它比
-      # BaseObstacle 贵 20~30 倍；这块 3 核板子 load 已经很高，
-      # 现在加它很可能重新触发 EKF/controller 的超时。等 CPU 有余量再说。
-      # 注意 nav2 的 aggregation_type 只认 "last" 和 "product"，
-      # 没有 "sum"（写了非法值会静默回退成 last）。
-      critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
-      # 【撞柱子的主因，已修正】BaseObstacle 的分数 = costmap 代价(0~254) × scale。
-      # 原值 0.02 时：贴着柱子走（255×0.02≈5 分）比偏离全局路径 0.15m
-      # （PathDist 0.15×32≈4.8 分）还便宜 → DWB 宁可蹭柱子也不绕，表现就是
-      # “路径贴着柱子、车头一偏就撞”。改成 0.10 后贴柱≈25 分，远高于绕行代价。
-      # 【2026-11-10】0.10 -> 0.12：语义足迹从圆盘换成椭圆后横向占位变窄，
-      # 贴着移动的人“掠过去”在评分上变便宜了，所以把贴障单价再抬一点。
+      # 与 nav2_params.yaml 同步：BaseObstacle 提供代价梯度，ObstacleFootprint
+      # 只做逐位姿完整 footprint 边框的硬碰撞检查（score=0），修掉四角碰撞。
+      # 与 nav2_params.yaml 同步：GoalCapture 替代 RotateToGoal，防到点绕圈。
+      critics: ["GoalCapture", "Oscillation", "BaseObstacle", "ObstacleFootprint", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
       BaseObstacle.scale: 0.12
+      ObstacleFootprint.scale: 0.0
       PathAlign.scale: 32.0
       PathAlign.forward_point_distance: 0.1
       GoalAlign.scale: 24.0
@@ -281,9 +270,11 @@ controller_server:
       # 降到 20，给绕障留出余地，同时仍能拉住车不跑偏。
       PathDist.scale: 20.0
       GoalDist.scale: 24.0
-      RotateToGoal.scale: 32.0
-      RotateToGoal.slowing_factor: 5.0
-      RotateToGoal.lookahead_time: -1.0
+      GoalCapture.goal_xy_tolerance: 0.20
+      GoalCapture.capture_radius: 0.40
+      GoalCapture.trans_stopped_velocity: 0.05
+      GoalCapture.creep_speed: 0.10
+      GoalCapture.rotate_weight: 100.0
 
 local_costmap:
   local_costmap:
@@ -313,13 +304,15 @@ local_costmap:
       height: 3
       resolution: 0.05
       footprint: "[[0.200, 0.192], [0.200, -0.192], [-0.200, -0.192], [-0.200, 0.192]]"
+      # 与 nav2_params.yaml 同步：0.01 -> 0.02（覆盖边框采样漏检）
+      footprint_padding: 0.03
       plugins: ["obstacle_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 3.0
+        cost_scaling_factor: 2.0
         # 不能小于 footprint 的内切半径。car_v3 footprint 半宽 0.192，加
-        # footprint_padding 0.01 后内切半径为 0.202。设成小于 0.202 时
-        # 内切半径以内的格子代价为 0，而 0.202m 内必然碰撞，
+        # footprint_padding 0.02 后内切半径为 0.222。设成小于 0.222 时
+        # 内切半径以内的格子代价为 0，而 0.222m 内必然碰撞，
         # 等于告诉 DWB “贴到 10cm 没问题” → 日志里刷
         # “Collision Ahead - Exiting Spin/DriveOnHeading”。
         # 之前为了过窄缝改成 0.10 是行不通的：降低膨胀半径不会把缝隙变宽，
@@ -328,7 +321,9 @@ local_costmap:
         # 0.20 → 0.26（旧车）；car_v3 内切半径 0.202，保持同量级余量取 0.34：
         # 柱子在“内切半径 0.202 + 跟踪误差”之外就开始有高代价，
         # 给 AMCL 定位误差和履带打滑留出余量。
-        inflation_radius: 0.34
+        # 【2026-12-28】与全局图同步加强代价：3.0→2.0、0.34→0.38，让 DWB 的
+        # BaseObstacle 评分更早抬升，减少贴墙擦边。
+        inflation_radius: 0.38
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
@@ -375,7 +370,7 @@ local_costmap:
           # 防止驱动卡住 / TF 断掉时代价地图还在用最后一帧旧数据盲开。
           expected_update_rate: 0.3
         # 深度相机 + YOLO 的语义障碍（cerberus_vision_cpp/semantic_projection_node）。
-        # 存在意义：激光平面离地 19cm，椅子底座/桌腿/人腿之间的空档全在平面
+        # 存在意义：激光平面离地 22.2cm，椅子底座/桌腿/人腿之间的空档全在平面
         # 以下，2D 雷达永远看不见；这里由相机把这块占地补上。
         # 相机没开时本源只是没有数据，不报错（expected_update_rate 不设 = 不检查）。
         semantic:
@@ -421,6 +416,8 @@ global_costmap:
       # 直接写字面值：rcl 的 YAML 解析器不支持别名(*anchor)，
       # 单独 --params-file 加载该文件时会报 "Will not support aliasing" 并 abort
       footprint: "[[0.200, 0.192], [0.200, -0.192], [-0.200, -0.192], [-0.200, 0.192]]"
+      # 与 local_costmap 对齐
+      footprint_padding: 0.03
       resolution: 0.05
       plugins: ["obstacle_layer", "inflation_layer"]
       obstacle_layer:
@@ -439,11 +436,12 @@ global_costmap:
           obstacle_min_range: 0.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 3.0
-        # 0.20 → 0.30（旧车）；car_v3 内切半径 0.202，取 0.38 维持相近余量：
-        # 全局路径由 NavFn 按代价图选路，膨胀太小会让它直接从柱子边上穿过去。
-        # 代价：宽度 < 0.76m 的通道会变成不可通行（大工作室里没有这种门）。
-        inflation_radius: 0.38
+        cost_scaling_factor: 2.0
+        # 【2026-12-28】3.0→2.0、0.38→0.50：仿真 SLAM 现场路径擦着椅子/桌角
+        # 走，SimpleSmoother 一直报 collision。Humble NavFn 没有 cost_penalty，
+        # 放大代价只能靠膨胀层：scaling 越小同距离代价越高，0.50 覆盖车体外
+        # 一整圈；253 致命区不变，1m 门洞中线仍可通行（cost<253）。
+        inflation_radius: 0.50
       always_send_full_costmap: True
 
 planner_server:
@@ -467,12 +465,10 @@ planner_server:
       # 必须跟 global_costmap.track_unknown_space: true 配对。
       # true 时未知区域可通行，等于允许“侦侦”着穿过没扫过的地方。
       allow_unknown: false
-      # 【全局路径贴着柱子的原因】NavFn 默认 cost_penalty=0.01，几乎无视
-      # 代价图的膨胀代价：253 的格子在潜在场里只值 2.5（基础代价是 50），
-      # 所以规划器只看“哪条最短路”，柱子边缘的格子照样走。
-      # 0.2 让膨胀代价与距离代价同量级，路径会主动从柱子外侧绕。
-      # 若发现路径绕得太夸张（该走直的地方也在兜圈子），往下调到 0.1。
-      cost_penalty: 0.2
+      # 注：ros-humble 的 nav2_navfn_planner 没有 cost_penalty 参数（那是
+      # SmacPlanner 的），原值 0.2 实际被忽略。NavFn 的代价权重固定
+      # COST_FACTOR=0.8，想让路径离开障碍只能靠上面 costmap 的
+      # inflation_layer.cost_scaling_factor（越小越陡）和 inflation_radius。
 
 smoother_server:
   ros__parameters:

@@ -158,7 +158,7 @@ How it decides an object is there:
    `margin_*` around the object's xy, which covers what the camera cannot see
    (chair base, the gap between a person's legs).
 
-The disc matters because the 2D laser plane sits 19 cm above the floor: chair
+The disc matters because the 2D laser plane sits 22.2 cm above the floor: chair
 bases and other low obstacles are simply invisible to it. Set
 `margin_person` / `margin_bicycle` / `margin_car` / `margin_default` to trade
 safety distance against the narrowest gap the robot still needs to pass.

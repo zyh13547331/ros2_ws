@@ -1023,7 +1023,7 @@ def generate_launch_description():
     vision_warn = LogInfo(
         msg='bringup: use_vision:=false，视觉未启动（/cerberus/detections 无输出）。'
             '语义障碍（椅子底座、人腿空档）将不会进局部代价地图，'
-            '只剩 19cm 高的激光平面在避障。要检测请去掉这个参数。',
+            '只剩 22.2cm 高的激光平面在避障。要检测请去掉这个参数。',
         condition=IfCondition(PythonExpression([
             "'true' if '", use_vision, "'.lower() not in ('true','1','yes') else 'false'",
         ])),

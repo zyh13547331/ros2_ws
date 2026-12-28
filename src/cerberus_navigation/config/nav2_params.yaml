@@ -206,7 +206,10 @@ controller_server:
     general_goal_checker:
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
-      xy_goal_tolerance: 0.15
+      # 【2026-12-28】0.15 -> 0.20。进入该 XY 半径后 GoalCapture critic
+      # 阻止继续前进，只允许原地转向到目标 yaw；GoalCapture 的
+      # goal_xy_tolerance 必须与这里一致（否则在两者之间停稳会卡死）。
+      xy_goal_tolerance: 0.20
       # 【2026-12-11】0.15 -> 0.20 rad。
       #
       # 这不是“放宽要求”，是修正一个【物理不可达】的容差：
@@ -253,8 +256,8 @@ controller_server:
       #    也就是说每条候选轨迹的初始速度都超出车能提供的加速度。
       #
       # 2) 失去 vx=0，DWB 永远无法原地旋转。每条轨迹至少前进
-      #    min_vel_x*sim_time = 0.10*1.6 = 0.16m。本车半长 0.1425，
-      #    而实测前方 0.24m 处就有致命格（车头余量仅 ~10cm），
+      #    min_vel_x*sim_time = 0.10*1.6 = 0.16m。本车半长 0.200（car_v3），
+      #    而实测前方 0.24m 处就有致命格（车头余量仅 ~4cm），
       #    于是 BaseObstacle 把【全部】轨迹判为碰撞 —— 156 条全废。
       #    想转身却转不了，想前进又必撞，死锁。
       #
@@ -330,40 +333,28 @@ controller_server:
       linear_granularity: 0.06
       angular_granularity: 0.025
       transform_tolerance: 0.2
-      # 【2026-12-13 血的教训：这个值不要往下调，必须是 0.25】
-      #
-      # 这是 RotateToGoal critic 的判定窗口（与 general_goal_checker 的
-      # 同名参数是两个独立东西）。文档写明该 critic 分三段：
-      #   1) 离目标 > 窗口        → 完全不干预
-      #   2) 已进窗口但仍在移动    → 只许更慢的轨迹，并已叠加朝向打分
-      #   3) 已进窗口且已停稳      → 【禁掉一切线速度】，纯旋转对准
-      # 第 3 段一旦进入就再也无法平移，所以窗口必须给「减速停车」留够余量。
-      #
-      # 刹车距离实测计算：巡航 0.2m/s、decel_lim_x=0.5
-      #   → 停车距离 0.2²/(2×0.5) = 0.04m
-      # 曾试过 0.20（想让它「晚点才转正」），结果：
-      #   从 0.20 处开始减速 → 停在约 0.16m
-      #   而 goal_checker 要 0.15m 才算到 → 差 1cm 到不了
-      #   此时已进 phase 3（禁线速度）→ 再也挪不过去 →
-      #   只能原地转，叠加 10° 拐角量化 → 【左右摇摆卡死】。
-      # 回到 0.25 后有 0.25→0.15 共 10cm 余量，减速后能滑进成功半径。
-      #
-      # 结论：到点「绕圈」的根因是目标朝向被默认钉死 0°（已改
-      # remote_bridge 用行进方向推断），不是这个窗口太大。
-      # 不要再用调小这个值的办法去处绕圈，那只会把绕圈变成卡死。
-      xy_goal_tolerance: 0.25
-      trans_stopped_velocity: 0.05
       short_circuit_trajectory_evaluation: True
+      # critic 类名的命名空间搜索列表（GoalCapture 在 cerberus_navigation 包）
+      default_critic_namespaces: ["dwb_critics", "cerberus_navigation"]
       stateful: True
-      # 已知局限（暂时不动）：BaseObstacle 继承 MapGridCritic，默认
-      # aggregation_type: "last"，只取每条轨迹【终点】所在格子的代价，
-      # 中间位姿贴不贴墙不罚。所以“贴着障碍蹭过去”在评分上不吃亏。
-      # 想治得换 ObstacleFootprint（逐位姿检查完整 footprint），但它比
-      # BaseObstacle 贵 20~30 倍；这块 3 核板子 load 已经很高，
-      # 现在加它很可能重新触发 EKF/controller 的超时。等 CPU 有余量再说。
-      # 注意 nav2 的 aggregation_type 只认 "last" 和 "product"，
-      # 没有 "sum"（写了非法值会静默回退成 last）。
-      critics: ["RotateToGoal", "Oscillation", "BaseObstacle", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
+      # 【2026-12-28 撞门框根因修复】BaseObstacle 只看轨迹中心点所在格的
+      # 代价，而膨胀层的致命区（253）半径按 footprint 内切半径 0.202 算，
+      # 小于 car_v3 外接圆半径 sqrt(0.200²+0.192²)=0.277。仿真里车从门洞
+      # 西侧斜着起步时，DWB 选的弧线轨迹中心点始终不致命，但车身四角会
+      # 切到门框：实测 (-2.36,1.53) 与墙角重叠 10mm，车被卡死在门框。
+      # 修复：保留 BaseObstacle（提供平滑的膨胀代价梯度，把车往门洞中心
+      # 推），再叠加 ObstacleFootprint 做硬碰撞检查——逐位姿采样完整
+      # footprint 边框，任何位姿边框碰到真实障碍格（254）即抛
+      # IllegalTrajectoryException 淘汰该轨迹（scoreTrajectory 会检查
+      # 全部中间位姿，避免转弯时四角扫墙）。
+      # 注意：不能用 ObstacleFootprint 单独替换 BaseObstacle（试过）——
+      # 它只有 0/非法两种反馈，没有膨胀梯度，且在 0.05m 栅格量化边界上
+      # 会与全局路径冲突，卡在门框旁时 83 条轨迹全非法、原地锁死。
+      # 【2026-12-28 到点绕圈修复】用自定义 GoalCapture 替换 RotateToGoal：
+      # RotateToGoal 在目标圈内仍允许带线速度，实测 0.35m/s 冲进 0.20m 圈后
+      # 被 GoalAlign/PathDist 拉出、在目标周围画圈。GoalCapture 在 0.40m
+      # 捕获圈内强制先减速停下，进入 0.20m 后只允许纯旋转到目标 yaw。
+      critics: ["GoalCapture", "Oscillation", "BaseObstacle", "ObstacleFootprint", "GoalAlign", "PathAlign", "PathDist", "GoalDist"]
       # 【撞柱子的主因，已修正】BaseObstacle 的分数 = costmap 代价(0~254) × scale。
       # 原值 0.02 时：贴着柱子走（255×0.02≈5 分）比偏离全局路径 0.15m
       # （PathDist 0.15×32≈4.8 分）还便宜 → DWB 宁可蹭柱子也不绕，表现就是
@@ -371,6 +362,10 @@ controller_server:
       # 【2026-11-10】0.10 -> 0.12：语义足迹从圆盘换成椭圆后横向占位变窄，
       # 贴着移动的人“掠过去”在评分上变便宜了，所以把贴障单价再抬一点。
       BaseObstacle.scale: 0.12
+      # ObstacleFootprint 只当硬约束用：score 权重置 0（getScale =
+      # 0.05 × 0 = 0），不参与打分，只保留“边框碰 254 即淘汰轨迹”。
+      # 代价梯度交给 BaseObstacle，避免重复计分把门洞判得过严。
+      ObstacleFootprint.scale: 0.0
       PathAlign.scale: 32.0
       PathAlign.forward_point_distance: 0.1
       GoalAlign.scale: 24.0
@@ -379,9 +374,12 @@ controller_server:
       # 降到 20，给绕障留出余地，同时仍能拉住车不跑偏。
       PathDist.scale: 20.0
       GoalDist.scale: 24.0
-      RotateToGoal.scale: 32.0
-      RotateToGoal.slowing_factor: 5.0
-      RotateToGoal.lookahead_time: -1.0
+      # 自定义 critic（src/cerberus_navigation/src/goal_capture_critic.cpp）
+      GoalCapture.goal_xy_tolerance: 0.20
+      GoalCapture.capture_radius: 0.40
+      GoalCapture.trans_stopped_velocity: 0.05
+      GoalCapture.creep_speed: 0.10
+      GoalCapture.rotate_weight: 100.0
 
 local_costmap:
   local_costmap:
@@ -414,13 +412,19 @@ local_costmap:
       height: 3
       resolution: 0.05
       footprint: &robot_footprint "[[0.200, 0.192], [0.200, -0.192], [-0.200, -0.192], [-0.200, 0.192]]"
+      # 【2026-12-28】0.01 -> 0.03：ObstacleFootprint 按 0.05m 栅格只采样
+      # footprint 边框线/顶点，角部最多漏检半格(2.5cm)；且障碍格中心可能
+      # 落在真实墙面外侧最多 2.5cm。padding 0.01 实测仍有 11.4mm 门框
+      # 穿插，0.02 仍有 5.7mm；0.03 后实测 0.0mm。1m 门洞仍有 0.456m
+      # 有效宽度（0.192+0.03 内切半径 0.222）。
+      footprint_padding: 0.03
       plugins: ["obstacle_layer", "cloud_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 3.0
+        cost_scaling_factor: 2.0
         # 不能小于 footprint 的内切半径。car_v3 footprint 半宽 0.192，加
-        # footprint_padding 0.01 后内切半径为 0.202。设成小于 0.202 时
-        # 内切半径以内的格子代价为 0，而 0.202m 内必然碰撞，
+        # footprint_padding 0.03 后内切半径为 0.222。设成小于 0.222 时
+        # 内切半径以内的格子代价为 0，而 0.222m 内必然碰撞，
         # 等于告诉 DWB “贴到 10cm 没问题” → 日志里刷
         # “Collision Ahead - Exiting Spin/DriveOnHeading”。
         # 之前为了过窄缝改成 0.10 是行不通的：降低膨胀半径不会把缝隙变宽，
@@ -429,7 +433,9 @@ local_costmap:
         # 0.20 → 0.26（旧车）；car_v3 内切半径 0.202，保持同量级余量取 0.34：
         # 柱子在“内切半径 0.202 + 跟踪误差”之外就开始有高代价，
         # 给 AMCL 定位误差和履带打滑留出余量。
-        inflation_radius: 0.34
+        # 【2026-12-28】与全局图同步加强代价：3.0→2.0、0.34→0.38，让 DWB 的
+        # BaseObstacle 评分更早抬升，减少贴墙擦边。
+        inflation_radius: 0.38
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
@@ -556,7 +562,7 @@ local_costmap:
         enabled: True
         observation_sources: semantic disc low_obs ultrasound
         # 深度相机 + YOLO 的语义障碍（cerberus_vision_cpp/semantic_projection_node）。
-        # 存在意义：激光平面离地 19cm，椅子底座/桌腿/人腿之间的空档全在平面
+        # 存在意义：激光平面离地 22.2cm，椅子底座/桌腿/人腿之间的空档全在平面
         # 以下，2D 雷达永远看不见；这里由相机把这块占地补上。
         # 相机没开时本源只是没有数据，不报错（expected_update_rate 不设 = 不检查）。
         #
@@ -584,7 +590,7 @@ local_costmap:
         #
         # 这一层是【占位片】不是真实回波：半径 0.5~1.0m（margin_person=1.0）
         # 的实心圆盘/椭圆，铺在识别到的目标脚下。它存在的意义是补
-        # 「雷达 19cm 平面看不见、YOLO 底下又有空档」的那块地。
+        # 「雷达 22.2cm 平面看不见、YOLO 底下又有空档」的那块地。
         #
         # 为什么必须单独拆出来（而不是留在 semantic 里）：
         #   它是合成点，不能拿来做射线清除 —— 否则「圆盘和相机之间」
@@ -601,7 +607,7 @@ local_costmap:
         #        marking 不会发生，但也不会清 —— 所以还需要 b；
         #     b) max_obstacle_height 只取低处一层，且本层排在
         #        obstacle_layer 之后，scan 源的射线清除（1.5m，
-        #        对 19cm 平面以下无效）管不到这里，
+        #        对 22.2cm 平面以下无效）管不到这里，
         #        因此【最终清理由行为树的 ClearEntireCostmap 兜底】：
         #        cerberus_navigate_to_pose.xml 里 FollowPath 失败与
         #        每轮恢复都会清局部图，实测清空后 12~60s 不反弹。
@@ -619,7 +625,7 @@ local_costmap:
           raytrace_min_range: 0.0
         # 【2026-12-09 新增】低处障碍层：不看类别、纯按高度裁剪的深度点云。
         #
-        # 为什么需要它：雷达扫描平面在 19cm 高，纸箱/地锁/门槛/鞋子全在
+        # 为什么需要它：雷达扫描平面在 22.2cm 高，纸箱/地锁/门槛/鞋子全在
         # 平面以下，2D 激光永远看不见；而上面的 semantic 层只有 YOLO
         # 认得出且置信度够的类别才有点，没认出来的东西等于不存在。
         # 实测症状：撞上了低矮障碍，摄像头开着但没有任何障碍点。
@@ -662,7 +668,7 @@ local_costmap:
         # 为什么需要：深度相机是结构光，近距 <0.45m 有中心盲区。
         # 实测把水杯放在 0.3m 处，深度图整幅最浅读到 939mm —— 完全看不到；
         # 而底盘超声波 center 读到 240mm。这一段近距盲区只有超声波能覆盖。
-        # 雷达平面在 19cm 高，也看不见贴地的低矮物。
+        # 雷达平面在 22.2cm 高，也看不见贴地的低矮物。
         #
         # 数据来源：ultrasonic_cloud_node 把 ultrasonic/{left,center,right}
         # 三个 Range 按各自 FOV(0.26rad) 展开成 5 点弧，转到 base_footprint。
@@ -727,6 +733,8 @@ global_costmap:
       # 改 true 后未知 = NO_INFORMATION，规划只走已知自由区。
       track_unknown_space: true
       footprint: *robot_footprint
+      # 与 local_costmap 对齐
+      footprint_padding: 0.03
       resolution: 0.05
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       static_layer:
@@ -737,7 +745,7 @@ global_costmap:
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        # 【2026-11-11】加了语义静态层：激光平面离地 19cm，椅子底座、桌腿、
+        # 【2026-11-11】加了语义静态层：激光平面离地 22.2cm，椅子底座、桌腿、
         # 矮箱这些「全局规划看得见就不会绕远路」的障碍它扫不到。
         # 只订静态子集：人不能进全局图（1Hz 全局更新 + 人一动就重规划，路径会抖）。
         observation_sources: scan semantic_static
@@ -775,11 +783,12 @@ global_costmap:
           raytrace_min_range: 0.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
-        cost_scaling_factor: 3.0
-        # 0.20 → 0.30（旧车）；car_v3 内切半径 0.202，取 0.38 维持相近余量：
-        # 全局路径由 NavFn 按代价图选路，膨胀太小会让它直接从柱子边上穿过去。
-        # 代价：宽度 < 0.76m 的通道会变成不可通行（大工作室里没有这种门）。
-        inflation_radius: 0.38
+        cost_scaling_factor: 2.0
+        # 【2026-12-28】3.0→2.0、0.38→0.50：仿真 SLAM 现场路径擦着椅子/桌角
+        # 走，SimpleSmoother 一直报 collision。Humble NavFn 没有 cost_penalty，
+        # 放大代价只能靠膨胀层：scaling 越小同距离代价越高，0.50 覆盖车体外
+        # 一整圈；253 致命区不变，1m 门洞中线仍可通行（cost<253）。
+        inflation_radius: 0.50
       always_send_full_costmap: True
 
 planner_server:
@@ -803,12 +812,10 @@ planner_server:
       # 必须跟 global_costmap.track_unknown_space: true 配对。
       # true 时未知区域可通行，等于允许“侦侦”着穿过没扫过的地方。
       allow_unknown: false
-      # 【全局路径贴着柱子的原因】NavFn 默认 cost_penalty=0.01，几乎无视
-      # 代价图的膨胀代价：253 的格子在潜在场里只值 2.5（基础代价是 50），
-      # 所以规划器只看“哪条最短路”，柱子边缘的格子照样走。
-      # 0.2 让膨胀代价与距离代价同量级，路径会主动从柱子外侧绕。
-      # 若发现路径绕得太夸张（该走直的地方也在兜圈子），往下调到 0.1。
-      cost_penalty: 0.2
+      # 注：ros-humble 的 nav2_navfn_planner 没有 cost_penalty 参数（那是
+      # SmacPlanner 的），原值 0.2 实际被忽略。NavFn 的代价权重固定
+      # COST_FACTOR=0.8，想让路径离开障碍只能靠上面 costmap 的
+      # inflation_layer.cost_scaling_factor（越小越陡）和 inflation_radius。
 
 smoother_server:
   ros__parameters:

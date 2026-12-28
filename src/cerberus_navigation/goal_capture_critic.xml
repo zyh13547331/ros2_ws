@@ -1,0 +1,7 @@
+<class_libraries>
+  <library path="goal_capture_critic">
+    <class type="cerberus_navigation::GoalCaptureCritic" base_class_type="dwb_core::TrajectoryCritic">
+      <description>Stop, rotate in place and creep safely to the goal without orbiting.</description>
+    </class>
+  </library>
+</class_libraries>

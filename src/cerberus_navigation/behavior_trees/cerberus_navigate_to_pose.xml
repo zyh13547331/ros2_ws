@@ -43,19 +43,14 @@
   <BehaviorTree ID="MainTree">
     <RecoveryNode number_of_retries="3" name="NavigateRecovery">
       <PipelineSequence name="NavigateWithReplanning">
-        <!-- 【2026-12-12】每次接到新目标先清一次局部代价地图。
-             PipelineSequence 会跳过此前已返回 SUCCESS 的子节点，
-             所以这一句只在本次导航开始时执行一次，不会每 tick 都清。
-
-             为什么需要它：cloud_layer 里的 disc 源（合成地面足迹）
-             是 clearing: False（合成点不能做射线清除，否则会把
-             「圆盘和相机之间」的真实障碍一起擦掉），因此它 mark
-             过的格子只能靠外力清除。实测清空前 local_costmap 有
-             1623 格致命(45.1%)、机器人脚下 cost=237，而激光最近回波
-             在 0.62m 外；清一次后机器人脚下立刻归零且长时间不反弹。
-             把这个动作固化进行为树，就不用指望人工点 RViz 的清图按钮。 -->
-        <ClearEntireCostmap name="ClearLocalCostmap-OnGoal"
-                            service_name="local_costmap/clear_entirely_local_costmap"/>
+        <!-- 【2026-12-28 删除 ClearLocalCostmap-OnGoal】
+             原以为 PipelineSequence 会跳过已 SUCCESS 的子节点、只在
+             目标开始时清一次；实际 BT 每 tick(20Hz) 都会重新执行它，
+             日志里 "Received request to clear entirely the local_costmap"
+             连续刷屏。local_costmap 以 3Hz 更新、被 20Hz 清空，控制器
+             6Hz 采样时多数周期只看到空地图 → DWB 认为没障碍，直线
+             撞墙/门框。局部图只在 FollowPath 失败恢复时清即可。
+             不要把 ClearEntireCostmap 直接放进 PipelineSequence 顶部。 -->
         <RateController hz="1.0">
           <RecoveryNode number_of_retries="1" name="ComputePathToPose">
             <Sequence name="PlanAndSmooth">

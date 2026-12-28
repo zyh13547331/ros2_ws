@@ -32,8 +32,8 @@ from rclpy.node import Node
 from std_msgs.msg import String
 from std_srvs.srv import SetBool, Trigger
 
-TRACK_MM = 211          # 与 params.yaml 一致
-MAX_WHEEL_MMPS = 300    # 固件单轮限幅
+TRACK_MM = 324          # 与 params.yaml / URDF 一致（car_v3）
+MAX_WHEEL_MMPS = 500    # 固件单轮限幅
 
 
 class FakeChassis(Node):

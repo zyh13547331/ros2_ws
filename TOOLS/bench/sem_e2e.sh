@@ -25,7 +25,7 @@ sleep 1
 
 # 静态 TF：camera_link -> base_footprint（与 launch 里 camera_* 一致）
 ros2 run tf2_ros static_transform_publisher \
-  --x 0.13 --y 0 --z 0.135 --roll 0 --pitch 0 --yaw 0 \
+  --x 0.176 --y 0 --z 0.140 --roll 0 --pitch 0 --yaw 0 \
   --frame-id base_footprint --child-frame-id camera_link >/tmp/tf.log 2>&1 &
 sleep 2
 

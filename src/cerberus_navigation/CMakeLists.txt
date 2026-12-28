@@ -6,14 +6,30 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 
 find_package(ament_cmake REQUIRED)
+find_package(dwb_core REQUIRED)
+find_package(dwb_msgs REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(nav_2d_msgs REQUIRED)
+find_package(pluginlib REQUIRED)
+find_package(rclcpp REQUIRED)
 
-# 本包是**纯配置包**：没有节点、没有编译产物，只承载 Nav2 / EKF 的
-# launch、参数与行为树。
-#
-# 2026-11 从 ament_python 改为 ament_cmake：原来的 ament_python 只是
-# 为了给 setup.py 提供 packages=find_packages()，而包里连一个 Python
-# 模块都没有（只有一个 __init__.py 空文件）。改成 cmake 后这个包不再
-# 需要 Python，也就不再是「没在用的 Python 包」。
+add_library(goal_capture_critic SHARED src/goal_capture_critic.cpp)
+target_include_directories(goal_capture_critic PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>
+)
+ament_target_dependencies(goal_capture_critic
+  dwb_core dwb_msgs geometry_msgs nav_2d_msgs pluginlib rclcpp
+)
+install(TARGETS goal_capture_critic
+  LIBRARY DESTINATION lib
+)
+install(FILES goal_capture_critic.xml
+  DESTINATION share/${PROJECT_NAME}
+)
+pluginlib_export_plugin_description_file(dwb_core goal_capture_critic.xml)
+
+# Nav2 / EKF 的 launch、参数与行为树，外加 GoalCapture DWB critic 插件。
 install(DIRECTORY launch config behavior_trees
   DESTINATION share/${PROJECT_NAME}
 )

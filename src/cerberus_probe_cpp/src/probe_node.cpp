@@ -82,7 +82,7 @@ ProbeNode::ProbeNode(
       tick("/scan");
     });
 
-  // 超声波三路：车头前脸左前45/正前/右前45。底盘没接时不会回调，
+  // 超声波三路：正前 center 朝 +x，左右两侧 left/right 朝 ±y 90°。底盘没接时不会回调，
   // /scan.json 里对应字段就是 null，前端据此隐藏那几条近距离指示。
   static const char * kUsTopics[3] = {
     "/ultrasonic/left", "/ultrasonic/center", "/ultrasonic/right"};

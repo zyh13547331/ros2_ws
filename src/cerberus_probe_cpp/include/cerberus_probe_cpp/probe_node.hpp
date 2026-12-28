@@ -155,7 +155,7 @@ private:
   sensor_msgs::msg::LaserScan::ConstSharedPtr scan_;
   double scan_at_ = 0.0;
 
-  // 三路超声波（底盘上报，装在车头前脸：左前45/正前/右前45）。
+  // 三路超声波（底盘上报：正前 center 朝 +x，左右两侧 left/right 朝 ±y 90°）。
   // range_min 0.02 远小于激光的 0.10，专门补正前贴脸距离。
   std::array<sensor_msgs::msg::Range, 3> us_;
   std::array<bool, 3> us_valid_{{false, false, false}};

@@ -31,6 +31,7 @@ ARG_DEFAULTS = [
     ('z', '0.02'),
     ('use_slam', 'true'),
     ('use_nav', 'true'),
+    ('rviz', 'false'),
     ('use_task', 'true'),
     ('task_mode', 'idle'),
     ('task_params', ''),
@@ -77,6 +78,7 @@ def _launch(context):
     z = _s(context, 'z')
     use_slam = _b(context, 'use_slam')
     use_nav = _b(context, 'use_nav')
+    use_rviz = _b(context, 'rviz')
     use_task = _b(context, 'use_task')
     task_mode = _s(context, 'task_mode')
     task_params = _s(context, 'task_params')
@@ -410,6 +412,17 @@ def _launch(context):
             launch_arguments={'use_sim_time': use_sim_time}.items(),
         )
         actions.append(TimerAction(period=12.0, actions=[navigation]))
+
+    if use_rviz:
+        rviz_node = Node(
+            package='rviz2', executable='rviz2', name='rviz2',
+            arguments=['-d', os.path.join(
+                get_package_share_directory('cerberus_mapping'),
+                'rviz', 'mapping.rviz')],
+            parameters=[{'use_sim_time': sim_time_flag}],
+            output='screen',
+        )
+        actions.append(TimerAction(period=14.0, actions=[rviz_node]))
 
     if use_probe:
         probe = Node(

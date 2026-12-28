@@ -103,8 +103,9 @@
           </horizontal>
         </scan>
         <range>
+          <!-- 与实机 ydlidar_ros2_driver/params/X4.yaml 的 range_min/range_max 对齐 -->
           <min>0.10</min>
-          <max>12.0</max>
+          <max>10.0</max>
         </range>
         <noise>
           <type>gaussian</type>
@@ -150,9 +151,10 @@
           <height>240</height>
           <format>R8G8B8</format>
         </image>
+        <!-- 与实机语义投影有效深度范围对齐（min_range 0.30 / max_range 6.0） -->
         <clip>
-          <near>0.05</near>
-          <far>8.0</far>
+          <near>0.30</near>
+          <far>6.0</far>
         </clip>
       </camera>
       <plugin name="sim_camera_plugin" filename="libgazebo_ros_camera.so">
@@ -166,15 +168,15 @@
           <remapping>sim_camera/points:=camera/depth/points</remapping>
         </ros>
         <frame_name>camera_link</frame_name>
-        <min_depth>0.05</min_depth>
-        <max_depth>8.0</max_depth>
+        <min_depth>0.30</min_depth>
+        <max_depth>6.0</max_depth>
       </plugin>
     </sensor>
   </gazebo>
 
   <!-- ===== 差速驱动：/cmd_vel -> 轮关节 =====
-       wheel_separation = 0.324（=track_mm/324，与原车一致）
-       wheel_diameter   = 2*0.0462 = 0.0924
+       wheel_separation 取 URDF 的 track_separation（0.324，与 chassis params track_mm=324 一致）
+       wheel_diameter   取 2*sprocket 半径（2*0.0462 = 0.0924）
        本机 libgazebo_ros_diff_drive.so 自带的 odom 不可信（不管 odometry_source
        写 0/1，车体被卡住不动时 /odom 也照涨，对不上真实位姿），所以它这里
        只负责 /cmd_vel→轮关节；/odom 与 odom→base_footprint 改由 p3d 插件读
@@ -187,8 +189,8 @@
       </ros>
       <left_joint>sim_left_wheel_joint</left_joint>
       <right_joint>sim_right_wheel_joint</right_joint>
-      <wheel_separation>0.324</wheel_separation>
-      <wheel_diameter>0.0924</wheel_diameter>
+      <wheel_separation>${track_separation}</wheel_separation>
+      <wheel_diameter>${2 * sim_wheel_r}</wheel_diameter>
       <max_wheel_torque>20.0</max_wheel_torque>
       <max_wheel_acceleration>2.0</max_wheel_acceleration>
       <!-- 本机 diff_drive 的 odom 不可信（见上），关掉它的 odom 输出；
