@@ -54,7 +54,12 @@
         <RateController hz="1.0">
           <RecoveryNode number_of_retries="1" name="ComputePathToPose">
             <Sequence name="PlanAndSmooth">
-              <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+              <!-- 先用 Smac（路径更平、离障碍更远）；起点/目标落在内切膨胀区
+                   时 Smac 拒绝规划，回退到容忍 253 的 NavFn -->
+              <Fallback name="Planner-Fallback">
+                <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+                <ComputePathToPose goal="{goal}" path="{path}" planner_id="NavFn"/>
+              </Fallback>
               <!-- 平滑失败也不能阻断导航：回退到原始折线路径 -->
               <Fallback name="Smoothing-Optional">
                 <SmoothPath unsmoothed_path="{path}" smoothed_path="{path}"

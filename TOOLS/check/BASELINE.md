@@ -97,6 +97,19 @@ ROS 侧：`wheel_deadband_mmps=110`、`wheel_deadband_floor_mmps=20`、`wheel_di
 
 → **std −50%**（验收 ≥30% 通过），均值 +3.8%（验收 ≤5% 通过）。
 
+### E1/E3 完整矩阵（2026-12-28 补 dither-off 组）
+
+同为架空 0.08 m/s 15 s、`/odom` twist.linear.x（325 样本）：
+
+| dither | 平滑 | mean | std |
+|---|---|---|---|
+| off | 关/开等价（直通） | 0.083 | 0.0126 |
+| on  | 关 | 0.079 | 0.0237 |
+| on  | 开 | 0.082 | 0.0118 |
+
+结论：方差主源是 dither（off→on 时 std 0.0126→0.0237）；平滑开把 dither-on 的
+std 压回 0.0118，与 dither-off 的 0.0126 相当（−50%），均值几乎不变（+3.8%）。
+
 ## 7. 步 10 / M2a 热调度 5 分钟温升实验（2026-12-27 实测，架空 0.08 m/s 连续 dither 300 s）
 
 | t (s) | state | thermal_est | derate | 速度 L/R |

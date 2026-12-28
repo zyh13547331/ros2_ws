@@ -795,27 +795,33 @@ planner_server:
   ros__parameters:
     expected_planner_frequency: 5.0
     use_sim_time: false
-    planner_plugins: ["GridBased"]
+    planner_plugins: ["GridBased", "NavFn"]
     GridBased:
+      # 【2026-12-28】NavFn → SmacPlanner2D（A*）。
+      # 同一张地图上 NavFn 的路径总转向量 20~29 rad（栅格折线抖动、贴障碍
+      # 更近、更长），Smac 只有 2~5 rad；cost_travel_multiplier 会真正按膨胀
+      # 代价选路（0.0 直接穿高代价区，20.0 时路径最短且离障碍最远）。
+      plugin: "nav2_smac_planner/SmacPlanner2D"
+      # 保持小容差让可达目标到点更准（0.25 会停在离目标 0.15m 处）。
+      # 贴墙内切膨胀区的目标/起点 Smac 会直接拒绝，由下面的 NavFn 兜底。
+      tolerance: 0.05
+      allow_unknown: false
+      downsample_costmap: false
+      max_iterations: 1000000
+      max_planning_time: 1.0
+      cost_travel_multiplier: 20.0
+      use_final_approach_orientation: false
+    NavFn:
+      # 兜底：起点/目标落在内切膨胀(≥253)格时 Smac 报 "Starting point in
+      # lethal space"；NavFn 能从 253 起点出发，并在 tolerance 内给贴墙
+      # 目标取最近空闲格。BT 里先试 GridBased，失败再试这个。
       plugin: "nav2_navfn_planner/NavfnPlanner"
       tolerance: 0.25
-      # 必须暂时改回 false（Dijkstra）。
-      # 用 true 时日志里反复出现：
-      #   Failed to create a plan from potential when a legal potential was
-      #   found. This shouldn't happen.
-      # 而且起点终点都在静态地图的空闲格子上、相距只有 0.76m，照样失败
-      # （9 个目标 0 个成功），所以不是目标点在障碍里，是 NavFn 的 A* 本身
-      # 在那个场景下算不出路径。
-      # 真正想要的 A* 应该换成 nav2_smac_planner/SmacPlanner2D（系统里已装），
-      # 但先把基线恢复到“能规划”再优化，不要两个变量一起动。
+      # 必须保持 false（Dijkstra）。A* 模式曾稳定报
+      # "Failed to create a plan from potential when a legal potential was
+      # found"，9 个目标 0 个成功。
       use_astar: false
-      # 必须跟 global_costmap.track_unknown_space: true 配对。
-      # true 时未知区域可通行，等于允许“侦侦”着穿过没扫过的地方。
       allow_unknown: false
-      # 注：ros-humble 的 nav2_navfn_planner 没有 cost_penalty 参数（那是
-      # SmacPlanner 的），原值 0.2 实际被忽略。NavFn 的代价权重固定
-      # COST_FACTOR=0.8，想让路径离开障碍只能靠上面 costmap 的
-      # inflation_layer.cost_scaling_factor（越小越陡）和 inflation_radius。
 
 smoother_server:
   ros__parameters:
