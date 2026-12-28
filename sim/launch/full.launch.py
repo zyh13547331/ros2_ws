@@ -91,6 +91,7 @@ def _launch(context):
     use_mock_cloud = _b(context, 'use_mock_cloud')
     use_video = _b(context, 'use_video')
     use_monitor = _b(context, 'use_monitor')
+    use_mqtt_broker = _b(context, 'use_mqtt_broker')
     log_dir = _s(context, 'log_dir')
 
     gt_odom_topic = '/ground_truth/odom' if use_chassis_driver else '/odom'
@@ -223,6 +224,43 @@ def _launch(context):
             output='screen',
         )
         actions.append(TimerAction(period=2.0, actions=[video]))
+
+    if use_mqtt_broker:
+        try:
+            sim_prefix = get_package_prefix('cerberus_sim')
+        except Exception:
+            sim_prefix = os.path.join(SIM_ROOT, '..', 'build', 'sim', 'install')
+        broker_exe = os.path.join(sim_prefix, 'lib', 'cerberus_sim', 'mini_mqtt_broker')
+        mqtt_broker = ExecuteProcess(
+            cmd=[broker_exe, '--host', '127.0.0.1', '--port', '1883',
+                 '--log', os.path.join(log_dir, 'mqtt_broker.jsonl')],
+            output='screen',
+        )
+        actions.append(mqtt_broker)
+
+    if use_monitor:
+        monitor = Node(
+            package='cerberus_monitor_cpp', executable='monitor_node', name='cerberus_monitor',
+            parameters=[{
+                'use_sim_time': sim_time_flag,
+                'broker_host': '127.0.0.1',
+                'broker_port': 1883,
+                'keepalive': 30,
+                'qos': 1,
+                'username': '',
+                'password': '',
+                'device_id': 'cerberus_01',
+                'mqtt_topic_prefix': 'cerberus',
+                'position_interval': 1.0,
+                'task_status_topic': '/cerberus/task/status',
+                'odom_topic': 'odom',
+                'task_command_topic': 'task_command',
+            }],
+            output='screen',
+            respawn=True,
+            respawn_delay=2.0,
+        )
+        actions.append(TimerAction(period=4.0, actions=[monitor]))
 
     if use_cloud or use_monitor:
         remote_bridge = Node(
