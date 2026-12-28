@@ -130,12 +130,21 @@ ros2 launch cerberus_sim full.launch.py
 | probe | `http://127.0.0.1:8095` | 只读：`POST /modules` 返回 403；`/health` `/status` `/pose` `/scan.json` `/system` `/modules` `/map/meta` `/map.png` `/poi.json` |
 | 底盘虚拟串口 | `/tmp/cerberus_chassis_pty` → pty 从端 | 由 `sim_chassis_firmware` 建/重建，`cleanup_sim.sh` 删除 |
 
-### 可视化演示控制台（不敲命令操作仿真）
+### 可视化演示 / 一键启动（不敲 ROS 命令）
 
-仿真启动后另开一个终端：
+一键启动 Gazebo GUI + 全链路节点 + 网页控制台，并尝试自动打开浏览器：
 
 ```bash
 cd /home/yuhao9/cerberus
+bash sim/scripts/run_demo.sh          # 加 --no-gui 可不开 Gazebo 窗口
+```
+
+按 `Ctrl+C` 自动停止并清理全部仿真进程；日志写 `sim/logs/demo_launch.log`
+与 `sim/logs/sim_console.log`。
+
+也可以只单独起控制台（仿真已启动时）：
+
+```bash
 source /opt/ros/humble/setup.bash
 source build/native/install/setup.bash
 source build/sim/install/setup.bash
@@ -143,10 +152,14 @@ export ROS_DOMAIN_ID=0
 /usr/bin/python3 sim/scripts/sim_console.py
 ```
 
-浏览器打开 `http://127.0.0.1:8765/`：页面上可点按钮前进/后退/左转/右转/
-停止（自动切 `teleop`）、切模式、急停/解除、发文字模拟语音指令并查看云端
-回复，右侧实时显示摄像头画面与 SLAM 地图，顶部显示模式/位姿/速度。
-只依赖标准库 + rclpy（不需要 paho），不修改 `src/`。
+浏览器打开 `http://127.0.0.1:8765/`：
+
+- 新手三步引导；按住方向按钮（或键盘方向键 / WASD）开车，松手即停，自动切 `teleop`；可调速度、点“自动走一圈”。
+- 一键切模式（待机/遥控/跟随/航点）、触发/解除急停，页面右下角常驻红色急停按钮。
+- 导航到目标点（x/y 输入或快捷目标；需等 Nav2 就绪，GUI 下导航较慢）。
+- 语音/云端对话气泡（发文字到 `/sim/voice_input`，显示 `/cerberus/voice/reply` 回复）。
+- 实时摄像头画面、SLAM 地图、视频/探针/mock 云端健康状态、模式/位姿/速度/急停状态。
+- 只依赖标准库 + rclpy（不需要 paho），不修改 `src/`；访问本机 HTTP 时绕过系统代理。
 
 mock 云端规则：`进入跟随` → `mode.set follow`；`停下` → `mode.set idle`；
 `触发回退` → `/chat` 返回 404 并回退 `/ask`；其余默认回“收到”。
@@ -222,7 +235,7 @@ python3 sim/scripts/sim_nav_test.py   # 全链路：SLAM + Nav2 依次跑 3 个�
 | `test_remote_mqtt.py` | 真实 monitor/remote_bridge 经 broker 遥测、模式、teleop 位移、畸形 JSON 容错 |
 | `test_probe_http.py` | 真实 `ros_probe_cpp --read-only` 所有 GET 接口与 POST 403、地图 PNG |
 | `test_firmware_model.py` | 固件模型单测（斜坡/限幅/转向/TTL/急停/死区/反向/比例/堵转/CRC）+ pty 进程冒烟 |
-| `test_chassis_closed_loop.py` | 真实 `chassis_driver` + 虚拟固件 + Gazebo 四子用例（ideal/死区/里程计误差/堵转） |
+| `test_chassis_closed_loop.py` | 真实 `chassis_driver` + 虚拟固件 + Gazebo 四子用例（ideal/原地转向里程计一致/死区/里程计误差/堵转） |
 
 统一回归入口（逐项前后调用 `cleanup_sim.sh`，结果写
 `sim/logs/full_regression_result.json`）：
@@ -247,7 +260,8 @@ ROS_DOMAIN_ID=0 /usr/bin/python3 sim/scripts/full_regression.py \
 - `sim_nav_test.py` 单独运行：3 个目标点全部 PASS，结果在
   `sim/logs/nav_test_result.json`。
 - `test_chassis_closed_loop.py`：ideal 闭环 odom/imu 约 10Hz、GT 约 28Hz，
-  0.2m/s×2s 位移约 0.36m（odom 与 GT 位置差 <0.01m）；physical 死区
+  0.2m/s×2s 位移约 0.36m（odom 与 GT 位置差 <0.01m）；原地转向 0.7rad/s×1.5s
+  航向误差约 0.01rad、位置误差约 0.07m；physical 死区
   0.025m/s 不补偿不动、补偿后 4s 位移 >0.04m；physical 里程计/真值位移比
   约 1.035；堵转 GT 位移 >0.25m 而 `/odom` 位移 0。
 
@@ -269,6 +283,7 @@ ROS_DOMAIN_ID=0 /usr/bin/python3 sim/scripts/full_regression.py \
 | 相机深度点云/深度图在 RViz 里不显示或 frame 报错 | Gazebo 原始深度是 32FC1 且 frame 为 `camera_link` | `sim_camera_bridge` 转 16UC1 并统一发 `camera_optical_frame`（静态 TF rpy=(-π/2,0,-π/2)） |
 | 虚拟底盘 `/tmp/cerberus_chassis_pty` 不存在或读不到帧 | 固件未起/残留 pty / 从端关闭后 master 写入 EIO | 固件自动重建 pty+symlink 且不退出；测试/清理用 `cleanup_sim.sh` 删除软链；启动顺序为固件先起、driver 延迟 2s |
 | `driver_compensation=true` 低速仍不动 | 驱动死区补偿（110mm/s 抖动）与固件 `physical` 死区（80mm/s）两档同时作用 | 用 `test_chassis_closed_loop.py` B 子用例对照；仅仿真验证，实车须按车重标定 |
+| 转完弯后 `/odom` 位移/位置和真值偏差大 | `gazebo_ros_p3d` 的 `twist` 是世界系速度，固件直接当车体前向速度算编码器 | `sim_chassis_firmware` 用航向把世界速度投到车体前向；新增 A 子用例原地转向断言（航向误差 <0.15rad、位置误差 <0.25m） |
 | 本机无 mosquitto / paho / ffmpeg / aplay / edge-tts / supervision | 不依赖 root/apt，这些组件未安装 | 用 `mini_mqtt_broker`、`mock_cloud_server`、`sim_voice_text`（`tts_engine:=none`）、真实 `mjpeg_relay` 替代；不要引入外部依赖 |
 | probe 只读接口在仿真里 `overall=down` | `ros_probe_cpp` 检查 systemd 栈 `cerberus-stack.service` 与真实硬件话题 | 仿真只验证 HTTP 路由/JSON/PNG/只读拒绝；不要据此判断实车健康看板 |
 

@@ -149,9 +149,22 @@ class Probe(Node):
                 last_err = repr(exc)
         return False, last_err
 
-    def drive(self, v, duration, rate=10.0):
+    @staticmethod
+    def _yaw_of(msg):
+        q = msg.pose.pose.orientation
+        return math.atan2(2.0 * (q.w * q.z + q.x * q.y),
+                          1.0 - 2.0 * (q.y * q.y + q.z * q.z))
+
+    def odom_yaw(self):
+        return None if self.odom is None else self._yaw_of(self.odom)
+
+    def gt_yaw(self):
+        return None if self.gt is None else self._yaw_of(self.gt)
+
+    def drive(self, v, duration, rate=10.0, w=0.0):
         tw = Twist()
         tw.linear.x = float(v)
+        tw.angular.z = float(w)
         t0 = time.monotonic()
         end = t0 + duration
         nxt = t0
@@ -286,6 +299,25 @@ def case_a(node, metrics):
     metrics['A_estop'] = {'blocked_dx': d_estop, 'recover_dx': d_recover}
     check('A_estop_blocks_lt_0.04', d_estop < 0.04, round(d_estop, 4))
     check('A_estop_recover_gt_0.08', d_recover > 0.08, round(d_recover, 4))
+
+    # 原地转向时 odom 与真值航向需一致（p3d twist 是世界系，需转车体系）
+    gy0, oy0 = node.gt_yaw(), node.odom_yaw()
+    xg0, yg0 = node.gt.pose.pose.position.x, node.gt.pose.pose.position.y
+    node.drive(0.0, 1.5, w=0.7)
+    gy1, oy1 = node.gt_yaw(), node.odom_yaw()
+    xg1, yg1 = node.gt.pose.pose.position.x, node.gt.pose.pose.position.y
+    d_gyaw = math.atan2(math.sin(gy1 - gy0), math.cos(gy1 - gy0))
+    d_oyaw = math.atan2(math.sin(oy1 - oy0), math.cos(oy1 - oy0))
+    yaw_err = abs(math.atan2(math.sin(gy1 - oy1), math.cos(gy1 - oy1)))
+    turn_drift = math.hypot(xg1 - xg0, yg1 - yg0)
+    pos_err = math.hypot(node.odom_x() - xg1,
+                         node.odom.pose.pose.position.y - yg1)
+    metrics['A_turn'] = {'gt_dyaw': d_gyaw, 'odom_dyaw': d_oyaw,
+                         'yaw_err': yaw_err, 'turn_pos_dx': turn_drift,
+                         'pos_err': pos_err}
+    check('A_turn_gt_yaw_gt_0.2', abs(d_gyaw) > 0.2, round(d_gyaw, 4))
+    check('A_turn_odom_yaw_err_lt_0.15', yaw_err < 0.15, round(yaw_err, 4))
+    check('A_turn_pos_err_lt_0.25', pos_err < 0.25, round(pos_err, 4))
 
 
 def case_b_false(node, metrics):

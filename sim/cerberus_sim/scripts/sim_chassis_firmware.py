@@ -134,15 +134,20 @@ class SimChassisFirmware(Node):
 
     # ------------------------------------------------------------------ 回调
     def _on_odom(self, msg: Odometry):
-        v = float(msg.twist.twist.linear.x)
+        q = msg.pose.pose.orientation
+        siny = 2.0 * (q.w * q.z + q.x * q.y)
+        cosy = 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
+        yaw = math.atan2(siny, cosy)
+        # gazebo_ros_p3d 的 twist 是世界坐标系速度：转成车体前向速度，
+        # 否则车头不朝 +x 时编码器轮速会算错，真实 odom 在转弯时漂移。
+        vx_w = float(msg.twist.twist.linear.x)
+        vy_w = float(msg.twist.twist.linear.y)
+        v = vx_w * math.cos(yaw) + vy_w * math.sin(yaw)
         w = float(msg.twist.twist.angular.z)
         half = (self.track_mm / 1000.0) * 0.5
         self._enc_left = (v - w * half) * 1000.0
         self._enc_right = (v + w * half) * 1000.0
-        q = msg.pose.pose.orientation
-        siny = 2.0 * (q.w * q.z + q.x * q.y)
-        cosy = 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
-        self._yaw_deg = math.degrees(math.atan2(siny, cosy))
+        self._yaw_deg = math.degrees(yaw)
 
     def _io_tick(self):
         now = time.monotonic()
