@@ -15,6 +15,7 @@ setup(
         ('share/' + package_name + '/launch', [
             'launch/robot.launch.py',
             'launch/sim.launch.py',
+            'launch/full.launch.py',
         ]),
         ('share/' + package_name + '/world', [
             'world/cerberus_sim_room.world',
