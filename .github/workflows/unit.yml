@@ -1,0 +1,42 @@
+name: Unit
+
+# 纯逻辑单测（R24）：不需要 ROS / sysroot，ubuntu-22.04 自带 g++ 即可跑。
+# 覆盖：
+#   - test_frame_parser     协议增量解析（逐字节/粘包/再同步/坏 CRC/长度错/下行帧）
+#   - test_shadow_modules   M1 死区估计 / M3 抖动平滑 / M2a 热调度 / 步12 先验
+#   - test_process_ctl      ProcessCtl::systemctl 超时逻辑（假 systemctl）
+#
+# 不含 test_wheel_dither：它依赖 rclcpp（VelocityIntent 需要 ROS 运行时），
+# 需本地 colcon --cmake-args -DBUILD_TESTING=ON 编译后手动跑。
+on:
+  push:
+    branches: [shopguide]
+  pull_request:
+    branches: [shopguide]
+  workflow_dispatch:
+
+jobs:
+  unit:
+    name: 纯逻辑单测
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译并运行
+        run: |
+          set -e
+          echo "== test_frame_parser =="
+          g++ -std=c++17 -O2 -I src/cerberus_chassis_cpp/include \
+            src/cerberus_chassis_cpp/test/test_frame_parser.cpp -o /tmp/test_frame_parser
+          /tmp/test_frame_parser
+
+          echo "== test_shadow_modules =="
+          g++ -std=c++17 -O2 -I src/cerberus_chassis_cpp/include \
+            src/cerberus_chassis_cpp/test/test_shadow_modules.cpp -o /tmp/test_shadow_modules
+          /tmp/test_shadow_modules
+
+          echo "== test_process_ctl =="
+          g++ -std=c++17 -O2 -I src/cerberus_probe_cpp/include \
+            src/cerberus_probe_cpp/src/process_ctl.cpp \
+            src/cerberus_probe_cpp/test/test_process_ctl.cpp -o /tmp/test_process_ctl
+          /tmp/test_process_ctl
