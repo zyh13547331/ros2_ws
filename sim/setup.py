@@ -24,6 +24,9 @@ setup(
             'urdf/cerberus_sim.xacro',
             'urdf/cerberus_sim_plugins.xacro',
         ]),
+        ('share/' + package_name + '/config', [
+            'config/mock_cloud_rules.yaml',
+        ]),
         ('share/' + package_name + '/models/person_sim', [
             'models/person_sim/model.sdf',
         ]),
@@ -43,6 +46,7 @@ setup(
             'sim_camera_bridge = cerberus_sim.scripts.sim_camera_bridge:main',
             'sim_target_driver = cerberus_sim.scripts.sim_target_driver:main',
             'sim_detector = cerberus_sim.scripts.sim_detector:main',
+            'mock_cloud_server = cerberus_sim.scripts.mock_cloud_server:main',
         ],
     },
 )

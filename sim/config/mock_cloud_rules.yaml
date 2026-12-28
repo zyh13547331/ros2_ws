@@ -1,0 +1,41 @@
+# mock_cloud_server 规则配置（second-stage sim only）
+# 匹配顺序：第一条 `match in text` 的规则生效；都不匹配用 default。
+# 规则可选字段：
+#   status:  HTTP 状态码（默认 200），例如 404 迫使 cloud_gateway 回退 /ask
+#   body:    /chat 返回的 JSON 对象
+#   ask_body: /ask 对该文本返回的 JSON 对象（缺省用 ask_default）
+rules:
+  - match: 进入跟随
+    body:
+      reply: "好的"
+      speak: "好的"
+      actions:
+        - command_type: "mode.set"
+          args:
+            mode: "follow"
+          priority: 2
+      end_session: false
+  - match: 停下
+    body:
+      reply: "好的，已停下"
+      speak: "好的，已停下"
+      actions:
+        - command_type: "mode.set"
+          args:
+            mode: "idle"
+          priority: 2
+      end_session: false
+  - match: 触发回退
+    status: 404
+    body:
+      error: "not found"
+    ask_body:
+      reply: "已回退到问答接口"
+ask_default:
+  reply: "本地回退回答"
+default:
+  body:
+    reply: "收到"
+    speak: "收到"
+    actions: []
+    end_session: false
