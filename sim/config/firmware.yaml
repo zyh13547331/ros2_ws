@@ -1,0 +1,27 @@
+# 虚拟底盘固件的两档行为配置（仅仿真使用，不得用于实车调参）
+# 字段含义见 sim/cerberus_sim/firmware_model.py FirmwareConfig。
+ideal:
+  deadband_mmps: 0
+  accel_mmps2: 500
+  decel_mmps2: 1000
+  pivot_scale: 0.5
+  max_wheel_mmps: 500
+  link_timeout_ms: 500
+  default_ttl_10ms: 20
+  noise_mmps: 0
+  odom_scale: 1.0
+  stall_left: false
+  stall_right: false
+
+physical:
+  deadband_mmps: 80
+  accel_mmps2: 500
+  decel_mmps2: 1000
+  pivot_scale: 0.5
+  max_wheel_mmps: 500
+  link_timeout_ms: 500
+  default_ttl_10ms: 20
+  noise_mmps: 15
+  odom_scale: 1.04
+  stall_left: false
+  stall_right: false

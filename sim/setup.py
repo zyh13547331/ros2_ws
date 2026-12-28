@@ -26,6 +26,7 @@ setup(
         ]),
         ('share/' + package_name + '/config', [
             'config/mock_cloud_rules.yaml',
+            'config/firmware.yaml',
         ]),
         ('share/' + package_name + '/models/person_sim', [
             'models/person_sim/model.sdf',
@@ -49,6 +50,7 @@ setup(
             'mock_cloud_server = cerberus_sim.scripts.mock_cloud_server:main',
             'sim_voice_text = cerberus_sim.scripts.sim_voice_text:main',
             'mini_mqtt_broker = cerberus_sim.scripts.mini_mqtt_broker:main',
+            'sim_chassis_firmware = cerberus_sim.scripts.sim_chassis_firmware:main',
         ],
     },
 )
