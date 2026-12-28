@@ -305,7 +305,9 @@ def case_b_true(node, metrics):
     check('B_true_mode_waypoint', r is not None and r.success)
     node.spin_for(0.4)
     x0 = node.gt_x()
-    node.drive(0.025, 2.0)
+    # 抖振周期约 0.72s（8 帧满幅 + 28 帧零），2s 窗口内相位随机；拉长到 4s
+    # 让位移稳定超过阈值（仍远高于 false 档的 0）。
+    node.drive(0.025, 4.0)
     x1 = node.gt_x()
     dx = x1 - x0
     metrics['gt_dx'] = dx
