@@ -28,14 +28,18 @@ bash "$SIM/scripts/cleanup_sim.sh" >/dev/null 2>&1
 
 LAUNCH_LOG="$SIM/logs/demo_launch.log"
 CONSOLE_LOG="$SIM/logs/sim_console.log"
+PANEL_LOG="$SIM/logs/sim_panel.log"
 : >"$LAUNCH_LOG"
 : >"$CONSOLE_LOG"
+: >"$PANEL_LOG"
 
 LAUNCH_PID=""
 CONSOLE_PID=""
+PANEL_PID=""
 cleanup() {
   echo ""
   echo "[run_demo] 正在停止仿真并清理…"
+  if [ -n "$PANEL_PID" ]; then kill "$PANEL_PID" 2>/dev/null; fi
   if [ -n "$CONSOLE_PID" ]; then kill "$CONSOLE_PID" 2>/dev/null; fi
   if [ -n "$LAUNCH_PID" ]; then kill "$LAUNCH_PID" 2>/dev/null; fi
   bash "$SIM/scripts/cleanup_sim.sh" >/dev/null 2>&1
@@ -47,13 +51,24 @@ echo "[run_demo] 启动 Gazebo + 全链路（gui=$GUI），日志：$LAUNCH_LOG"
 ros2 launch cerberus_sim full.launch.py gui:="$GUI" >"$LAUNCH_LOG" 2>&1 &
 LAUNCH_PID=$!
 
-echo "[run_demo] 启动网页控制台，日志：$CONSOLE_LOG"
+echo "[run_demo] 启动板端 Web 控制台（8080），日志：$PANEL_LOG"
+/usr/bin/python3 "$SIM/scripts/sim_panel.py" >"$PANEL_LOG" 2>&1 &
+PANEL_PID=$!
+
+echo "[run_demo] 启动新手网页控制台（8765），日志：$CONSOLE_LOG"
 /usr/bin/python3 "$SIM/scripts/sim_console.py" >"$CONSOLE_LOG" 2>&1 &
 CONSOLE_PID=$!
 
-URL="http://127.0.0.1:8765/"
+URL="http://127.0.0.1:8080/"
+CONSOLE_URL="http://127.0.0.1:8765/"
 for _ in $(seq 1 40); do
-  if /usr/bin/python3 -c "import urllib.request; urllib.request.build_opener(urllib.request.ProxyHandler({})).open('${URL}api/state', timeout=0.5).read()" >/dev/null 2>&1; then
+  if /usr/bin/python3 -c "import urllib.request; urllib.request.build_opener(urllib.request.ProxyHandler({})).open('${URL}', timeout=0.5).read()" >/dev/null 2>&1; then
+    break
+  fi
+  sleep 0.5
+done
+for _ in $(seq 1 20); do
+  if /usr/bin/python3 -c "import urllib.request; urllib.request.build_opener(urllib.request.ProxyHandler({})).open('${CONSOLE_URL}api/state', timeout=0.5).read()" >/dev/null 2>&1; then
     break
   fi
   sleep 0.5
@@ -67,9 +82,11 @@ fi
 
 echo ""
 echo "=============================================================="
-echo "  浏览器打开：$URL"
-echo "  （没自动弹出就把地址复制到浏览器；页面 2 秒刷新一次状态）"
-echo "  等 20~40 秒全链路就绪后：按住方向键开车、发语音、导航"
+echo "  板端控制台（自动打开）：$URL"
+echo "  新手控制台（语音/一键演示）：$CONSOLE_URL"
+echo "  （没自动弹出就把地址复制到浏览器）"
+echo "  等 20~40 秒全链路就绪后：板端页可视频/遥控/模式/急停/导航"
+echo "  新手页可按住方向键开车、发语音、自动走一圈"
 echo "  随时可按页面右下角红色“急停”按钮"
 echo "  按 Ctrl+C 停止仿真并自动清理"
 echo "=============================================================="

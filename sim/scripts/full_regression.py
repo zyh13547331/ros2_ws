@@ -30,6 +30,8 @@ TESTS = [
     'test_video_relay.py',
     'test_mini_mqtt_broker.py',
     'test_remote_mqtt.py',
+    'test_paho_shim.py',
+    'test_sim_panel.py',
     'test_probe_http.py',
     'test_firmware_model.py',
     'test_chassis_closed_loop.py',
