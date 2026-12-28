@@ -130,6 +130,24 @@ ros2 launch cerberus_sim full.launch.py
 | probe | `http://127.0.0.1:8095` | 只读：`POST /modules` 返回 403；`/health` `/status` `/pose` `/scan.json` `/system` `/modules` `/map/meta` `/map.png` `/poi.json` |
 | 底盘虚拟串口 | `/tmp/cerberus_chassis_pty` → pty 从端 | 由 `sim_chassis_firmware` 建/重建，`cleanup_sim.sh` 删除 |
 
+### 可视化演示控制台（不敲命令操作仿真）
+
+仿真启动后另开一个终端：
+
+```bash
+cd /home/yuhao9/cerberus
+source /opt/ros/humble/setup.bash
+source build/native/install/setup.bash
+source build/sim/install/setup.bash
+export ROS_DOMAIN_ID=0
+/usr/bin/python3 sim/scripts/sim_console.py
+```
+
+浏览器打开 `http://127.0.0.1:8765/`：页面上可点按钮前进/后退/左转/右转/
+停止（自动切 `teleop`）、切模式、急停/解除、发文字模拟语音指令并查看云端
+回复，右侧实时显示摄像头画面与 SLAM 地图，顶部显示模式/位姿/速度。
+只依赖标准库 + rclpy（不需要 paho），不修改 `src/`。
+
 mock 云端规则：`进入跟随` → `mode.set follow`；`停下` → `mode.set idle`；
 `触发回退` → `/chat` 返回 404 并回退 `/ask`；其余默认回“收到”。
 `cloud_gateway` 用 `tts_engine:=none`（无 TTS 引擎只发文本 reply）。
