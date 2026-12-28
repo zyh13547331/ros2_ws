@@ -43,7 +43,7 @@ ARG_DEFAULTS = [
     ('use_voice_sim', 'false'),
     ('use_cloud', 'false'),
     ('use_mock_cloud', 'false'),
-    ('use_video', 'false'),
+    ('use_video', 'true'),
     ('use_monitor', 'false'),
     ('use_mqtt_broker', 'false'),
     ('use_probe', 'false'),
@@ -89,6 +89,7 @@ def _launch(context):
     use_voice_sim = _b(context, 'use_voice_sim')
     use_cloud = _b(context, 'use_cloud')
     use_mock_cloud = _b(context, 'use_mock_cloud')
+    use_video = _b(context, 'use_video')
     use_monitor = _b(context, 'use_monitor')
     log_dir = _s(context, 'log_dir')
 
@@ -209,6 +210,19 @@ def _launch(context):
             output='screen',
         )
         actions.append(TimerAction(period=4.0, actions=[cloud]))
+
+    if use_video:
+        video = Node(
+            package='cerberus_video_cpp', executable='mjpeg_relay', name='mjpeg_relay',
+            parameters=[{
+                'use_sim_time': sim_time_flag,
+                'host': '127.0.0.1',
+                'port': 8090,
+                'topic': '/camera/color/image_raw',
+            }],
+            output='screen',
+        )
+        actions.append(TimerAction(period=2.0, actions=[video]))
 
     if use_cloud or use_monitor:
         remote_bridge = Node(
