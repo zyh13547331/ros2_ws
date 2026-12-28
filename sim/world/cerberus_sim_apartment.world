@@ -18,40 +18,14 @@
     </physics>
 
     <scene>
-      <ambient>0.55 0.55 0.55 1</ambient>
+      <ambient>0.40 0.40 0.40 1</ambient>
       <background>0.72 0.78 0.85 1</background>
       <shadows>true</shadows>
     </scene>
 
-    <!-- 光照 -->
+    <!-- 光照：只用全局 sun，不加室内点光源（避免画面过白/软件渲染更慢） -->
     <include><uri>model://sun</uri></include>
     <include><uri>model://ground_plane</uri></include>
-
-    <!-- 室内点光源（无阴影，避免软件渲染太慢） -->
-    <light type="point" name="light_living">
-      <pose>-2 -1 2.0 0 0 0</pose>
-      <diffuse>1 0.95 0.85 1</diffuse>
-      <specular>0.1 0.1 0.1 1</specular>
-      <attenuation>
-        <range>8</range>
-        <constant>0.5</constant>
-        <linear>0.0</linear>
-        <quadratic>0.0</quadratic>
-      </attenuation>
-      <cast_shadows>false</cast_shadows>
-    </light>
-    <light type="point" name="light_kitchen">
-      <pose>2.8 -1.2 2.0 0 0 0</pose>
-      <diffuse>1 0.95 0.85 1</diffuse>
-      <specular>0.1 0.1 0.1 1</specular>
-      <attenuation>
-        <range>8</range>
-        <constant>0.5</constant>
-        <linear>0.0</linear>
-        <quadratic>0.0</quadratic>
-      </attenuation>
-      <cast_shadows>false</cast_shadows>
-    </light>
 
     <!-- ===== 地板（仅 visual，分色示意客卧木地板/厨卫瓷砖） ===== -->
     <model name="floor_living">
