@@ -153,6 +153,12 @@ std 压回 0.0118，与 dither-off 的 0.0126 相当（−50%），均值几乎�
 **仍未做（需实车）**：E4 温升 + 红外测温复核（判据 M9 ≤ 直发组 +5°C）；
 确认后把 `dither_thermal_enabled: true` + `dither_thermal_shadow: false`。
 
+采集口径：`dither_ab.py` 已含 E4（诊断新增 `thermal_gap`，CSV 增 `thermal_state/
+thermal_est/derate_ratio/stall_proxy/thermal_gap`，汇总里 `metrics.thermal =
+{first_seen_s, state_counts, peak_est, max_gap_frames, batt_mv_min}`）。架空跑：
+`python3 TOOLS/bench/dither_ab.py drive --out /tmp/e4_shadow.csv --vx 0.08 --seconds 300`
+预期 `first_seen_s` ≈ WARN 95s / DERATE 166s / LIMIT 276s。
+
 ## 8. R24 单测发现的真 bug（2026-12-27）
 
 `cerberus_probe_cpp ProcessCtl::systemctl()`：管道 EOF 时 `break` 使 `reaped` 恒为 false，

@@ -1,0 +1,30 @@
+Cerberus Robot Workspace
+Copyright 2026 The Cerberus Authors
+
+本仓库主体（`src/cerberus_*` 各包、`TOOLS/`、固件侧配套脚本）采用
+Apache License 2.0，全文见根目录 `LICENSE`。
+
+----------------------------------------------------------------------
+第三方组件（原样收录，按各自许可证使用）
+----------------------------------------------------------------------
+
+1. `src/frontier_exploration_ros2`
+   - 来源：https://github.com/mertgulerx/frontier_exploration_ros2
+   - 版本：v1.6.1（commit b8999d7，2026-11-21）
+   - 许可证：Apache-2.0（见 `src/frontier_exploration_ros2/LICENSE`）
+   - 差异说明：`src/frontier_exploration_ros2/UPSTREAM.md`
+   - Cerberus 的集成参数、状态桥接与 launch 在 `src/cerberus_explore_cpp/`
+
+2. `src/cerberus_voice_cpp`
+   - 内含独立 `LICENSE`（Apache-2.0），保留原样
+
+3. `src/ydlidar_ros2_driver`
+   - 上游 ydlidar_ros2_driver 驱动；本仓库内 `LICENSE.txt` 为空文件，
+     许可证以上游仓库发布为准（待补齐）
+
+4. `src/ros2_astra_camera`
+   - 上游 ros2_astra_camera 驱动；本仓库内未附 LICENSE 文件，
+     许可证以上游仓库发布为准（待补齐）
+
+说明：上面第 3、4 项的文件缺失只影响许可证文本的完整性，不改变
+「本仓库主体代码按 Apache-2.0 授权」这一事实。

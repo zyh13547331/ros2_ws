@@ -13,6 +13,12 @@
       --wz 0.25 --seconds 15 --send-topic /cmd_vel
   # 2) 离线把多份 CSV 汇总/对比：
   python3 TOOLS/bench/dither_ab.py analyze /tmp/e1_a.csv /tmp/e1_b.csv
+  # 3) E4（步 10 温升/热调度影子）：架空连续 dither 5 分钟，看 thermal 时间线
+  #    （重标后应约 95s WARN / 166s DERATE / 276s LIMIT；红线：不得低于死区掉转）
+  python3 TOOLS/bench/dither_ab.py drive --out /tmp/e4_shadow.csv \
+      --vx 0.08 --seconds 300
+  # 结果 JSON 里 metrics.thermal = {first_seen_s, state_counts, peak_est,
+  #                                  max_gap_frames, batt_mv_min}
 
 说明：
   * 只发 /cmd_vel（默认）或 --send-topic 指定话题；不调用任何安全服务。
@@ -47,6 +53,8 @@ FIELDS = [
     'left_raw', 'right_raw',
     'state', 'flags', 'batt_mv', 'batt_pct',
     'deadband', 'dither_enabled',
+    # 【2026-12-29 步 10/E4】热调度时间线（影子阶段也照写，便于重标）
+    'thermal_state', 'thermal_est', 'derate_ratio', 'stall_proxy', 'thermal_gap',
 ]
 
 
@@ -128,6 +136,11 @@ class Recorder(Node):
                                       self.diag.get('batt_pct', '')),
             'deadband': '',
             'dither_enabled': self.diag.get('dither_active', ''),
+            'thermal_state': self.diag.get('thermal_state', ''),
+            'thermal_est': self.diag.get('thermal_est', ''),
+            'derate_ratio': self.diag.get('derate_ratio', ''),
+            'stall_proxy': self.diag.get('stall_proxy', ''),
+            'thermal_gap': self.diag.get('thermal_gap', ''),
         })
 
     # ---- 驱动 ----
@@ -173,6 +186,48 @@ def _stats(vals):
     }
 
 
+def _thermal_block(rows):
+    """E4（M2a 热调度）时间线：各档首次到达时刻 / 温升峰值 / 脉冲间隔 / 最低电压。
+
+    步 10 重标后各档对应的"连续满幅 dither 时长"约为
+    WARN 95s / DERATE 166s / LIMIT 276s（见 TOOLS/check/BASELINE.md §7.1）。
+    """
+    if not rows or not any(r.get('thermal_state') for r in rows):
+        return None
+    t0 = float(rows[0]['t'])
+    first, counts = {}, {}
+    peak, max_gap, min_mv = 0.0, 0, None
+    for r in rows:
+        st = r.get('thermal_state') or ''
+        if st and st not in first:
+            first[st] = round(float(r['t']) - t0, 2)
+        if st:
+            counts[st] = counts.get(st, 0) + 1
+        for key, cast, agg in (('thermal_est', float, 'max'),
+                               ('thermal_gap', int, 'max')):
+            try:
+                v = cast(float(r.get(key) or 0))
+            except ValueError:
+                continue
+            if agg == 'max' and key == 'thermal_est':
+                peak = max(peak, v)
+            elif agg == 'max':
+                max_gap = max(max_gap, v)
+        try:
+            mv = int(float(r.get('batt_mv') or 0))
+        except ValueError:
+            mv = 0
+        if mv > 0:
+            min_mv = mv if min_mv is None else min(min_mv, mv)
+    return {
+        'first_seen_s': first,
+        'state_counts': counts,
+        'peak_est': round(peak, 2),
+        'max_gap_frames': max_gap,
+        'batt_mv_min': min_mv,
+    }
+
+
 def _metric_block(rows):
     """M1/M2/M3 子集 + 纹波（全部由 CSV 可复算）。"""
     out = {}
@@ -213,6 +268,9 @@ def _metric_block(rows):
     }
     out['batt_mv'] = win[len(win) // 2].get('batt_mv', '')
     out['dither_enabled'] = win[len(win) // 2].get('dither_enabled', '')
+    tb = _thermal_block(rows)
+    if tb:
+        out['thermal'] = tb
     return out
 
 

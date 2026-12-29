@@ -126,6 +126,8 @@ public:
       values.emplace_back("thermal_est", fmt_double(s.thermal_est, 2));
       values.emplace_back("derate_ratio", fmt_double(s.derate_ratio, 2));
       values.emplace_back("stall_proxy", fmt_double(s.stall_proxy, 2));
+      // 【2026-12-29】降额改为拉长脉冲间隔后的建议帧数（E4 观测用）
+      values.emplace_back("thermal_gap", std::to_string(s.pulse_gap_frames));
     }
 
     // 【CT-2】在锁内拷一份快照再解锁组消息，避免持锁做序列化/发布
