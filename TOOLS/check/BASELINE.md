@@ -189,6 +189,14 @@ DERATE(90) 约 6 分钟；LIMIT(108) 需要 `T_ss>108`，也就是**幅值≈110
 「≤ 直发组 +5°C」）才能拍板；在没有测温数据前建议**保持 66/90/108**（不误伤正常
 低速行驶，最坏工况下仍能 2.5~3 分钟触发 LIMIT）。
 
+**2026-12-29 决定（用户）**：本轮**没有测温工具**，M9 无法实测 → **步 10 保持影子**
+（`dither_thermal_enabled: false` / `dither_thermal_shadow: true`，阈值保留 66/90/108）。
+附带的安全证据：这 5 分钟内 `/var/log/cerberus/stack.log` 无 `chassis state -> BOOT`
+（MCU 复位）、无 `LINK_LOST`、无 fault，电池 10.66~10.69 V 平稳 —— 12-27 的失效机
+理（dither 电流尖峰 → 20V→12V 跌落 → MCU POR）在这组参数下未复现。
+启用条件：等有测温（或 M2b 的电流/温度反馈）后做 M9 对照，再改
+`enabled: true` / `shadow: false`。
+
 ## 8. R24 单测发现的真 bug（2026-12-27）
 
 `cerberus_probe_cpp ProcessCtl::systemctl()`：管道 EOF 时 `break` 使 `reaped` 恒为 false，
