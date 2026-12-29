@@ -159,6 +159,36 @@ thermal_est/derate_ratio/stall_proxy/thermal_gap`，汇总里 `metrics.thermal =
 `python3 TOOLS/bench/dither_ab.py drive --out /tmp/e4_shadow.csv --vx 0.08 --seconds 300`
 预期 `first_seen_s` ≈ WARN 95s / DERATE 166s / LIMIT 276s。
 
+## 7.2 步 10 重标后 E4 实跑（2026-12-29，架空 300 s @0.08 m/s，仍为影子）
+
+采集：`dither_ab.py drive --vx 0.08 --seconds 300 --send-topic /cmd_vel_teleop`
+（**坑**：栈在 `idle` 时 mux 不转发 `/cmd_vel` → 车不动且 `thermal_est` 恒 0；
+要先 `ros2 service call /cerberus/mode/set_mode cerberus_msgs/srv/SetMode
+"{mode: teleop, vision_enabled: false}"` 并改发 `/cmd_vel_teleop`。）
+原始数据在板端 `/root/bench_20261229/e4_shadow.{csv,json,log}`。
+
+| 量 | 值 |
+|---|---|
+| 电池 | 10.66~10.69 V（v_scale ≈ 1.33） |
+| 脉冲占空比 duty | 0.894（raw=80，脉冲幅值=步9 估计死区） |
+| 脉冲幅值均值 | **91.9 mm/s**（12-27 那轮是固定 110） |
+| `thermal_state` 首次 WARN | **107.27 s**（无 DERATE / LIMIT） |
+| `thermal_est` @300 s | 86.7（`max_gap_frames` = 1） |
+| `/odom` vx 均值 | 86.3 mm/s（指令 80，+8%） |
+
+**模型自洽性核对**：`p_mag = duty·(amp/110)²·(12.3/V)² = 0.894·0.698·1.327 = 0.828`
+→ `T_ss = p_mag·120 = 99.3`；由 est@300 反推 `T_ss = 86.7/(1−e^{−2.5}) = 94.4`
+（差 5%，在幅值漂移/量化内）。所以 12-27 的 109 与本轮 87 的差异**完全由
+「脉冲幅值 110→92（步 9 在线死区）+ 占空比/电压」解释，模型参数不用改**。
+
+**结论**：当前阈值 66/90/108 在 `0.08 m/s` 这种工况（amp≈92）下 5 分钟只到 WARN，
+DERATE(90) 约 6 分钟；LIMIT(108) 需要 `T_ss>108`，也就是**幅值≈110 且低电压**
+（p_mag≈1.0~1.33 → T_ss 120~160）时才到，约 2.5~3 分钟。
+→ 是否把阈值再下调（让本工况 5 分钟内也能到 DERATE/LIMIT）**待定**，取决于
+「0.08 m/s 连续 5 min dither」算不算需要保护的热工况 —— 需要红外测温（M9 判据
+「≤ 直发组 +5°C」）才能拍板；在没有测温数据前建议**保持 66/90/108**（不误伤正常
+低速行驶，最坏工况下仍能 2.5~3 分钟触发 LIMIT）。
+
 ## 8. R24 单测发现的真 bug（2026-12-27）
 
 `cerberus_probe_cpp ProcessCtl::systemctl()`：管道 EOF 时 `break` 使 `reaped` 恒为 false，
