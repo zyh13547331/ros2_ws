@@ -848,7 +848,7 @@ bool ProcessCtl::start_voice(std::string & message)
   char buf[256];
   std::snprintf(buf, sizeof(buf),
     "语音已启动（约 3~5s 后可喊唤醒词），日志 %s%s",
-    log_path, stack ? "" : "；注意整机栈未运行，切换模式的指令会失败");
+    log_path.c_str(), stack ? "" : "；注意整机栈未运行，切换模式的指令会失败");
   message = buf;
   return true;
 }
