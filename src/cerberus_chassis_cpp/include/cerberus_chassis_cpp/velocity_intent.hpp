@@ -61,15 +61,17 @@ public:
     // （cmd_vel 约 6Hz）上做 —— 否则一个脉冲0.17s，车身会一顿一顿。
     // targets() 正是 tx_tick 每 20ms 调用一次的地方，时机正确。
     auto step = [this](
-      int raw, double & carry, int & last_pulse, int & remain) -> int {
-        const int out = dither_step(raw, carry, remain);
+      int raw, double & carry, int & last_pulse, int & remain, int & gap) -> int {
+        const int out = dither_step(raw, carry, remain, gap);
         if (out != 0) {
           last_pulse = out;
         }
         return out;
       };
-    const int l = step(left_, carry_left_, last_pulse_left_, pulse_remain_left_);
-    const int r = step(right_, carry_right_, last_pulse_right_, pulse_remain_right_);
+    const int l = step(
+      left_, carry_left_, last_pulse_left_, pulse_remain_left_, gap_remain_left_);
+    const int r = step(
+      right_, carry_right_, last_pulse_right_, pulse_remain_right_, gap_remain_right_);
     last_tx_left_ = l;
     last_tx_right_ = r;
     ++tx_seq_;
@@ -108,6 +110,13 @@ public:
   {
     std::lock_guard<std::mutex> lk(m_);
     deadband_mmps_ = (v > 0.0) ? v : deadband_configured_mmps_;
+  }
+  // 【步 10/M2a】热降额：拉长脉冲间隔（帧）。0 = 不限制。
+  // 降额不改脉冲幅值 —— 幅值掉到死区以下轮子就不转了（见 thermal 调度器注释）。
+  void set_dither_gap_frames(int n)
+  {
+    std::lock_guard<std::mutex> lk(m_);
+    dither_gap_frames_ = std::max(0, std::min(n, 100));
   }
   bool expired() const
   {
@@ -209,6 +218,7 @@ private:
     last_tx_left_ = last_tx_right_ = 0;
     last_pulse_left_ = last_pulse_right_ = 0;
     pulse_remain_left_ = pulse_remain_right_ = 0;
+    gap_remain_left_ = gap_remain_right_ = 0;
   }
 
   // 轮速死区补偿（在 update_from_twist 锁内调用，只做「抬升」不做抖振）。
@@ -260,7 +270,7 @@ private:
   // 脉冲间隔也随之拉长到 N 倍，长期平均仍等于 |raw|，但开关次数降到 1/N：
   // 固件 PWM 软启动（MOTOR_PWM_SLEW_UP）下 20ms 脉冲升不到有效 PWM，
   // 加长后脉冲才真的能使上力（同时减少电流冲击次数）。
-  int dither_step(int raw, double & carry, int & remain) const
+  int dither_step(int raw, double & carry, int & remain, int & gap) const
   {
     if (deadband_mmps_ <= 0.0) {
       return raw;
@@ -278,22 +288,32 @@ private:
     }
     const double area = deadband_mmps_ * static_cast<double>(dither_pulse_frames_);
     carry += mag;
-    if (remain <= 0 && carry >= area) {
+    // 【步 10/M2a】dither_gap_frames_ > 0 时，一次脉冲之后要静默若干帧才允许
+    // 下一次脉冲：平均占空比 = pulse/(pulse+gap)，即热降额。carry 的 above-area
+    // 截断保证间隔期间累积的余量不会在解除间隔时连发（无 burst）。
+    if (remain <= 0 && gap <= 0 && carry >= area) {
       carry -= area;
       // 防止长时间累积导致连发（例如 raw 极小时）
       if (carry > area) {
         carry = area;
       }
       remain = dither_pulse_frames_;
+      gap = dither_gap_frames_;
     }
     if (remain > 0) {
       --remain;
       return static_cast<int>(deadband_mmps_) * (raw > 0 ? 1 : -1);
     }
+    if (gap > 0) {
+      --gap;   // 静默帧：仍按 0 下发，carry 继续累积（上限被上面的截断限制）
+    }
     return 0;
   }
 
   rclcpp::Node * node_;
+  mutable int dither_gap_frames_ = 0;      // 【步 10】热降额：脉冲后静默帧数
+  mutable int gap_remain_left_ = 0;
+  mutable int gap_remain_right_ = 0;
   double track_mm_;
   int max_mmps_;
   double timeout_s_;

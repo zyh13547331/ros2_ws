@@ -182,6 +182,41 @@ int main()
     check("停止后冷却下降", cooled < peak, cooled, peak);
   }
 
+  std::printf("=== M2a 步 10 重标（稳态归一 + 降额不动幅值 + 脉冲间隔）===\n");
+  {
+    ThermalDitherScheduler::Config c;   // 默认阈值 66/90/108，tau=120 → T_ss=120
+    c.enabled = true;
+    c.shadow = false;
+    c.pulse_frames = 8;
+    ThermalDitherScheduler th(c);
+    ThermalDitherScheduler::Output o45, o150, o200, o300;
+    for (int i = 1; i <= 300 * 50; ++i) {
+      const double t = i * 0.02;
+      const auto o = th.step(80, 80, 110, 110, true, 12.3, false, t);
+      if (i == 45 * 50) {o45 = o;}
+      if (i == 150 * 50) {o150 = o;}
+      if (i == 200 * 50) {o200 = o;}
+      o300 = o;
+    }
+    check("45s 仍 OK（旧阈值此时已 WARN）", o45.thermal_state == "OK",
+      o45.thermal_est, 66.0);
+    check("150s 进 WARN", o150.thermal_state == "WARN", o150.thermal_est, 66.0);
+    check("200s 进 DERATE", o200.thermal_state == "DERATE", o200.thermal_est, 90.0);
+    check("300s 温升≈实测 109", std::abs(o300.thermal_est - 109.0) < 8.0,
+      o300.thermal_est, 109.0);
+    check("300s 才到 LIMIT", o300.thermal_state == "LIMIT", o300.thermal_est, 108.0);
+    check("LIMIT 下建议 gap≈15 帧（拉长间隔）",
+      o300.pulse_gap_frames >= 12 && o300.pulse_gap_frames <= 18,
+      o300.pulse_gap_frames, 15.0);
+    // 抖振区间内的目标（|raw| < 死区）不降额：砍幅值会掉进死区 → 轮不转
+    const auto o_lo = th.step(80, 80, 80, 80, true, 12.3, false, 300.02);
+    check("抖振目标 80 不被降额", o_lo.effective_left == 80, o_lo.effective_left, 80.0);
+    // 高速目标按比例降额，但有下限（>= 死区）
+    const auto o_hi = th.step(300, 300, 300, 300, false, 12.3, false, 300.04);
+    check("300mm/s 降额后不低于死区", o_hi.effective_left >= 110,
+      o_hi.effective_left, 110.0);
+  }
+
   std::printf("\n%s\n", g_fail == 0 ? "全部通过" : "有失败项");
   return g_fail == 0 ? 0 : 1;
 }

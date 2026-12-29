@@ -77,15 +77,24 @@ chassis_driver:
     odom_dither_stall_timeout_s: 0.8
     odom_dither_stall_eps_mmps: 5.0
     odom_dither_prior_weight: 0.0
-    # M2a 热模型/降额（步 8）：只算，不改变下发。
+    # M2a 热模型/降额（步 8/步 10）：当前仍是影子（只算，不改变下发）。
+    # 【2026-12-29 步 10 重标】阈值单位 = 模型温升，稳态 T_ss = pulse_energy *
+    #   cool_tau_s = 1.0*120 = 120（与 BASELINE §7 的 5min 实测曲线
+    #   120*(1-exp(-t/120)) 一致，300s 到 109）。阈值按稳态比例取
+    #   0.55/0.75/0.90 → 连续满幅 dither 约 95s/148s/276s 才升级。
+    #   旧值 30/40/50 只有稳态的 1/4~1/2 → 实车 45s 就 WARN、75s 就 LIMIT。
     dither_thermal_enabled: false
     dither_thermal_shadow: true
     dither_thermal_cool_tau_s: 120.0
     dither_thermal_pulse_energy: 1.0
     dither_thermal_continuous_loss: 0.15
-    dither_thermal_warn: 30.0
-    dither_thermal_derate: 40.0
-    dither_thermal_limit: 50.0
+    dither_thermal_warn: 66.0
+    dither_thermal_derate: 90.0
+    dither_thermal_limit: 108.0
     dither_thermal_min_pulse_interval_frames: 0
     dither_thermal_stall_timeout_s: 0.8
     dither_thermal_battery_vref: 12.3
+    # 归一化用的死区（应等于 wheel_deadband_mmps）与降额下限 = 死区*该系数。
+    # 降额只拉长脉冲间隔，不砍幅值；砍到死区以下轮子就不转了（会死锁在 LIMIT）。
+    dither_thermal_deadband_mmps: 110.0
+    dither_thermal_derate_floor_ratio: 1.0

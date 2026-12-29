@@ -241,17 +241,26 @@ public:
       c.pulse_energy = declare_parameter<double>("dither_thermal_pulse_energy", 1.0);
       c.continuous_loss =
         declare_parameter<double>("dither_thermal_continuous_loss", 0.15);
+      // 【2026-12-29 步 10 重标】阈值单位是模型温升（稳态 T_ss = pulse_energy*tau
+      //   = 120）。默认按稳态 0.55/0.75/0.90 定 → 连续满幅 dither 约 95s/148s/276s
+      //   才升级（旧值 30/40/50 只有稳态的 1/4~1/2，实车 45s 就 WARN）。
       c.warn_threshold =
-        declare_parameter<double>("dither_thermal_warn", 30.0);
+        declare_parameter<double>("dither_thermal_warn", 66.0);
       c.derate_threshold =
-        declare_parameter<double>("dither_thermal_derate", 40.0);
+        declare_parameter<double>("dither_thermal_derate", 90.0);
       c.limit_threshold =
-        declare_parameter<double>("dither_thermal_limit", 50.0);
+        declare_parameter<double>("dither_thermal_limit", 108.0);
       c.min_pulse_interval_frames = static_cast<int>(
         declare_parameter<int64_t>("dither_thermal_min_pulse_interval_frames", 0));
       c.stall_timeout_s =
         declare_parameter<double>("dither_thermal_stall_timeout_s", 0.8);
       c.battery_vref = declare_parameter<double>("dither_thermal_battery_vref", 12.3);
+      // 归一化用死区与脉冲宽度必须与抖振本身一致，否则模型与降额都算错
+      c.deadband_mmps =
+        declare_parameter<double>("dither_thermal_deadband_mmps", deadband);
+      c.pulse_frames = dither_pulse_frames;
+      c.derate_floor_ratio =
+        declare_parameter<double>("dither_thermal_derate_floor_ratio", 1.0);
       thermal_apply_ = c.enabled && !c.shadow;   // 【步 10】enabled && !shadow 才真正按 derate 限幅下发
       if (c.enabled || c.shadow) {
         thermal_ = std::make_unique<ThermalDitherScheduler>(c);
@@ -545,11 +554,12 @@ private:
       const auto th = thermal_->step(
         snap.raw_left, snap.raw_right, targets.first, targets.second,
         snap.dither_active, batt_v, meas_zero, mono());
-      // 【步 10/M2a】derate<1（WARN/DERATE/LIMIT）时按比例限幅下发；
-      // OK 状态 derate=1.0，未限幅时下发与旧行为完全一致
-      if (thermal_apply_ && th.derate_ratio < 1.0) {
-        out_l = static_cast<int>(std::lround(out_l * th.derate_ratio));
-        out_r = static_cast<int>(std::lround(out_r * th.derate_ratio));
+      // 【步 10/M2a】限幅方式 = 拉长脉冲间隔（不是砍幅值）。
+      // 2026-12-27 实测：把幅值按 derate=0.35 砍成 28mm/s 会掉进死区 → 轮不转 →
+      // 堵转因子再把模型推高 → 死锁在 LIMIT。脉冲间隔降额保证每个脉冲仍是
+      // 满幅死区值（轮子真的动），只是发得更稀 → 平均速度按 derate 下降。
+      if (thermal_apply_) {
+        intent_->set_dither_gap_frames(th.pulse_gap_frames);
       }
     }
     serial_->send_down(out_l, out_r, flags);

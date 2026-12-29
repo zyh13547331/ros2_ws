@@ -147,6 +147,46 @@ int main(int argc, char ** argv)
     check("脉冲宽度 = 4 帧", max_run == 4, max_run, 4);
   }
 
+  std::printf("=== 步 10 热降额：拉长脉冲间隔（gap），幅值不变、无连发 ===\n");
+  {
+    auto node = std::make_shared<rclcpp::Node>("thermal_gap_test");
+    cerberus_chassis_cpp::VelocityIntent vi(
+      node.get(), 324.0, 500, 1.0, 0.3, 110.0, 20.0, true, 4);
+    geometry_msgs::msg::Twist msg;
+    msg.linear.x = 0.08;   // 左右轮 80mm/s（抖振区间）
+    vi.update_from_twist(msg);
+    // 先跑稳态（无 gap）：平均应≈80
+    double sum0 = 0.0;
+    for (int i = 0; i < 2000; ++i) {sum0 += vi.targets().first;}
+    const double avg0 = sum0 / 2000.0;
+    // 打开 gap=6 帧（等价 derate≈0.4）：平均应明显下降，但脉冲幅值仍是死区值
+    vi.set_dither_gap_frames(6);
+    int max_run = 0, run = 0;
+    double sum = 0.0;
+    int amp = 0;
+    for (int i = 0; i < 4000; ++i) {
+      const int v = vi.targets().first;
+      sum += v;
+      if (v != 0) {
+        amp = std::abs(v);
+        if (++run > max_run) {max_run = run;}
+      } else {
+        run = 0;
+      }
+    }
+    const double avg = sum / 4000.0;
+    check("无 gap 时平均≈80", std::abs(avg0 - 80.0) < 6.0, avg0, 80);
+    check("开 gap 后平均下降（≤0.6*80）", avg < 48.0, avg, 48);
+    check("脉冲幅值仍为死区值 110", amp == 110, amp, 110);
+    check("脉冲宽度仍为 4 帧（无 burst）", max_run == 4, max_run, 4);
+    // 关掉 gap 后能回到原平均
+    vi.set_dither_gap_frames(0);
+    double sum2 = 0.0;
+    for (int i = 0; i < 2000; ++i) {sum2 += vi.targets().first;}
+    const double avg2 = sum2 / 2000.0;
+    check("gap 归零后平均恢复≈80", std::abs(avg2 - 80.0) < 8.0, avg2, 80);
+  }
+
   rclcpp::shutdown();
   std::printf("\n%s\n", g_fail == 0 ? "全部通过" : "有失败项");
   return g_fail == 0 ? 0 : 1;

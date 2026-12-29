@@ -126,6 +126,33 @@ std 压回 0.0118，与 dither-off 的 0.0126 相当（−50%），均值几乎�
 落入死区不转，堵转因子又推高模型 → 卡死 LIMIT。
 → 阈值需按 E4 重标；`dither_thermal_enabled=false` 已回退（接线保留）。
 
+## 7.1 步 10 重标（2026-12-29，仍为影子：`enabled=false` / `shadow=true`）
+
+实测曲线与模型完全吻合：`T(t) = T_ss·(1-e^{-t/120})`，`T_ss = pulse_energy·tau = 120`
+（300 s 算得 110，实测 109）。所以问题不在模型，而在**阈值按归一化单位随手定的**
+（20/30/40/50 = 稳态的 1/6~1/2）以及**降额砍幅值**。
+
+两处改法：
+1. **阈值按稳态比例**：`warn/derate/limit = 0.55/0.75/0.90 × T_ss` → 66/90/108
+   （连续满幅 dither 约 95 s / 166 s / 276 s 才升级；5 min 连续 dither 只到 LIMIT 边缘）。
+   迟滞从写死的 2.0 改成 `2%·T_ss`。归一化用的死区从写死的 `110.0` 改成参数
+   `dither_thermal_deadband_mmps`（须等于 `wheel_deadband_mmps`），脉冲宽度用
+   `wheel_dither_pulse_frames`。
+2. **降额不再砍幅值 → 拉长脉冲间隔**（`VelocityIntent::set_dither_gap_frames`）：
+   `gap = round(pulse_frames·(1/derate − 1))`，0.85/0.6/0.35 → 1/5/15 帧（pulse=8）。
+   每个脉冲仍是满幅死区值（轮子真的动），只是发得更稀 → 平均速度按 derate 下降。
+   `|raw| < 死区` 的抖振目标一律不降额（砍了就掉进死区 → 轮不转 → 堵转因子把模型
+   推高 → 死锁在 LIMIT，正是 12-27 观测到的现象）；`|raw| ≥ 死区` 时降额后下限
+   钳到 `deadband · derate_floor_ratio`（默认 1.0 = 死区）。
+
+单测：`test_shadow_modules` 新增 8 条（45 s 仍 OK / 150 s WARN / 200 s DERATE /
+300 s LIMIT / 300 s 温升≈109 / LIMIT 下 gap≈15 / 80mm/s 不降额 / 300mm/s 降额后≥110）；
+`test_wheel_dither` 新增 5 条（无 gap 平均≈80 / 开 gap 后平均 44=110·4/(4+6) /
+幅值仍 110 / 脉宽仍 4 帧无 burst / gap 归零后恢复 80）。
+
+**仍未做（需实车）**：E4 温升 + 红外测温复核（判据 M9 ≤ 直发组 +5°C）；
+确认后把 `dither_thermal_enabled: true` + `dither_thermal_shadow: false`。
+
 ## 8. R24 单测发现的真 bug（2026-12-27）
 
 `cerberus_probe_cpp ProcessCtl::systemctl()`：管道 EOF 时 `break` 使 `reaped` 恒为 false，
