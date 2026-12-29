@@ -5,8 +5,8 @@
 #pragma once
 
 #include <array>
-#include <array>
 #include <atomic>
+#include <cstdint>
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -40,6 +40,8 @@ struct Snapshot
 {
   nav_msgs::msg::OccupancyGrid::ConstSharedPtr map;
   double map_at = 0.0;
+  // 每收到一帧 /map 自增；前端据此判断地图是否真的变了（可替代 mapping_running）
+  std::uint64_t map_seq = 0;
   nav_msgs::msg::Odometry::ConstSharedPtr odom;
   double odom_at = 0.0;
   sensor_msgs::msg::BatteryState::ConstSharedPtr batt;
@@ -52,7 +54,7 @@ class ProbeNode : public rclcpp::Node
 public:
   ProbeNode(std::string stack_unit, std::string modules_file,
     bool restore_stack, std::string ws_dir, std::string maps_dir,
-    std::string save_script);
+    std::string save_script, bool sim_mode = false);
 
   // ---- HTTP 层用的查询接口 ----
   Snapshot snapshot() const;
@@ -114,6 +116,7 @@ private:
   mutable std::mutex mutex_;
   nav_msgs::msg::OccupancyGrid::ConstSharedPtr map_;
   double map_at_ = 0.0;
+  std::uint64_t map_seq_ = 0;
 
   // /map.png 渲染结果缓存。
   //

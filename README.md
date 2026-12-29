@@ -17,7 +17,7 @@
 | `cerberus_chassis_cpp` | 底盘串口驱动（STM32 协议）、安全管理、里程计/IMU/超声/电池发布 |
 | `cerberus_navigation` | robot_localization EKF + Nav2 的启动与参数（纯配置） |
 | `cerberus_mapping` | SLAM Toolbox / Cartographer 建图、地图文件、RViz（纯配置） |
-| `cerberus_explore_cpp` | 自主建图：frontier 探索节点，只发 Nav2 目标 |
+| `cerberus_explore_cpp` | 自主建图集成层：上游 `frontier_exploration_ros2` 探索 + 状态桥接，只发 Nav2 目标 |
 | `cerberus_vision_cpp` | RDK X5 BPU（hbDNN）YOLO11 检测 + ByteTrack + 语义投影 |
 | `cerberus_follow_cpp` | 视觉跟随节点 `follow_person` |
 | `cerberus_task_cpp` | 模式管理与速度仲裁 `mode_manager`（idle/follow/waypoint/teleop/estop） |
@@ -35,7 +35,7 @@
 
 1. **底盘与传感器**：`cerberus_chassis_cpp` 通过串口与 STM32 双向通信，把速度指令换算为左右履带速度，并接收轮速、姿态、GPS、超声波、电池和底盘状态。它发布里程计、传感器话题及诊断信息，提供速度超时停车、软急停和故障清除接口。
 2. **机器人模型与坐标系**：`cerberus_description` 提供履带底盘、相机、雷达、IMU、GPS 和超声波的 URDF/Xacro 模型及 TF。`cerberus_navigation` 用 EKF 融合轮速与 IMU；Nav2 负责全局路径规划、局部 DWB 避障和速度平滑。
-3. **室内建图与定位**：`cerberus_mapping` 可选择 Cartographer 2D 或 SLAM Toolbox 建图。整机 bringup 可使用 SLAM Toolbox 定位或 AMCL 定位，并加载预先保存的室内地图；地图和 SLAM posegraph 是不同格式，不能互换。建图也能由 `cerberus_explore_cpp` 的 frontier 探索节点自主完成（`mapping.launch.py explore:=true`，网页「自主探索」勾选）：它在 `/map` 上找未探索边界，用 Nav2 逐个目标点探索，探完原地停车等保存。
+3. **室内建图与定位**：`cerberus_mapping` 可选择 Cartographer 2D 或 SLAM Toolbox 建图。整机 bringup 可使用 SLAM Toolbox 定位或 AMCL 定位，并加载预先保存的室内地图；地图和 SLAM posegraph 是不同格式，不能互换。建图也能由 `cerberus_explore_cpp` 驱动的 `frontier_exploration_ros2`（上游成熟 frontier 探索算法）自主完成（`mapping.launch.py explore:=true`，网页「自主探索」勾选）：它在 `/map` 上找未探索边界、用 Nav2 逐个目标点探索，探完原地停车等保存。
 4. **视觉感知与语义避障**：Astra RGB-D 提供彩色图和深度数据；C++ 视觉节点在 RDK X5 BPU 上运行 YOLO11n 模型，ByteTrack 为检测目标分配轨迹 ID。语义投影把检测框内的深度转换为 3D 障碍物，供 Nav2 代价地图使用，补充二维雷达看不到的低矮物体区域。
 5. **视觉跟随**：`follow_person` 选择并锁定 person 目标，优先使用检测框内深度测距，深度不可用时可按相机几何和地面约束估距；在目标后方生成 Nav2 导航目标，并结合雷达新鲜度、近障和目标丢失状态停止跟随。默认目标跟随距离约 1 m。
 6. **任务模式与速度仲裁**：启用任务层后，`mode_manager` 在 idle、follow、waypoint、teleop、estop 等模式间切换，只转发当前模式的速度源，并做限幅、切换静默和源超时停车。默认整机 `bringup.launch.py` 不启用任务层；`system.launch.py` 默认以 follow 模式启动。`waypoint` 只转发 Nav2 速度，目标点由语音/远程（`remote_bridge`）下发。离开移动模式时 `mode_manager` 广播 `/cerberus/nav/cancel`，由目标持有者自行取消，避免旧目标残留。
@@ -50,7 +50,7 @@
   断电重启 5/5 自启成功等），记录在 [TOOLS/migrate_x5/README.md](TOOLS/migrate_x5/README.md)；
   原 Orange AI Pro 8 TOP 的旧数据已作废，不得混用。统计样本量和效果局限见各包 README。
 - 预测式时变椭圆障碍占位已经实现并接入代价地图，但现有实测不足以证明它比固定圆盘有更好的通行效果；跟踪 ID 跳变会使速度估计退化。
-- 自主建图（frontier 探索）已经实现并通过算法自检（`explore_node --selftest` 9 组用例）与假地图/假 Nav2 联调，**尚未实车跑完整探索**：门坎、玻璃、家具底下这类"到了也探不出来"的地方靠黑名单（半径 0.8 m / 180 s）跳过，不保证全覆盖；履带里程计漂移会随距离累积，单次建议限定单房间尺度。
+- 自主建图（frontier 探索）已改用上游 `frontier_exploration_ros2` v1.6.1 并在仿真公寓验证四房间完整探索（231s，边界耗尽后自动结束），**尚未实车跑完整探索**：门坎、玻璃、家具底下这类"到了也探不出来"的地方靠 frontier suppression 临时跳过；履带里程计漂移会随距离累积，单次建议限定单房间/单层尺度。
 - 室外 GPS/RTK 融合与经纬度导航未实现；远程室外导航命令会返回不支持。没有 Gazebo/Isaac 仿真，也没有相机标定流程。
 - 网页面板默认只监听本机；若配置为 `0.0.0.0`，必须限制在可信局域网或 VPN 内。面板当前没有身份认证，不应直接暴露到公网。
 

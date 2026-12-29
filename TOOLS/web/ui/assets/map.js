@@ -127,6 +127,25 @@
       if (!force) this.imgKey = 'static';
     }
 
+    /** /map/meta 的 map_seq 变化时才重拉 PNG；返回是否重新加载。
+     *  兼容旧探针（无 map_seq）：退化为比较宽高与原点。 */
+    reloadIfMapChanged(meta) {
+      if (!meta || !meta.has_map) {
+        this._mapSeq = null;
+        return false;
+      }
+      let key;
+      if (meta.map_seq != null) {
+        key = String(meta.map_seq);
+      } else {
+        key = [meta.width, meta.height, meta.origin_x, meta.origin_y].join(',');
+      }
+      if (this._mapSeq === key) return false;
+      this._mapSeq = key;
+      this.loadImage(true);
+      return true;
+    }
+
     _clearOverlays() {
       [this.robotCv, this.poiCv, this.ipCv, this.pickCv].forEach((cv) => {
         if (!cv) return;
@@ -135,18 +154,15 @@
       });
     }
 
-    /** 建图中地图会增长，需要按间隔刷新 */
+    /** 建图中地图会增长，需要按间隔刷新（以 map_seq 判断是否真有新帧） */
     autoRefresh(intervalMs) {
       const tick = async () => {
         if (!this.isVisible()) return;
-        await this.refreshMeta(0);
-        const st = await api.probe('/status').catch(() => null);
-        if (st && st.mapping_running) {
-          this.loadImage(true);
-        }
+        const m = await this.refreshMeta(0);
+        this.reloadIfMapChanged(m);
         this._paintRobot();
       };
-      setInterval(tick, intervalMs || 3000);
+      setInterval(tick, intervalMs || 1000);
     }
 
     isVisible() {

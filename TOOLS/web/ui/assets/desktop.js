@@ -431,7 +431,7 @@
       const ex = st.explore;
       if (run && ex && ex.state) {
         const label = {
-          wait_map: '等 /map', stale_map: '地图超时', no_tf: '等 TF', wait_nav: '等 Nav2',
+          wait_map: '等 /map', wait_map_ready: '等地图就绪', stale_map: '地图超时', no_tf: '等 TF', wait_nav: '等 Nav2',
           robot_off_map: '车不在地图上', paused_mode: '已暂停（非 waypoint）',
           exploring: '探索中', goal_sent: '已下目标', retry_wait: '等导航就绪',
           no_frontier: '暂无边界', finished: '探索完成',
@@ -476,21 +476,21 @@
   }
 
   // 地图页定时刷新（建图中地图会增长）
+  // 是否重拉 PNG 只看 /map/meta 的 map_seq，不看 mapping_running——
+  // 仿真 full.launch / 整机栈是直接起 slam_toolbox，进程里没有
+  // mapping.launch.py，老的判断会导致地图和车标永远不刷新。
   let mapTimer = null;
   function startMapTimer() {
     if (mapTimer) return;
     mapTimer = setInterval(async () => {
       const panel = $('.panel[data-panel=map]');
       if (!panel || !panel.classList.contains('on')) return;
-      const { status } = await refreshMapData();
-      if (status && status.mapping_running) {
-        mapMain.loadImage(true);
-        mapFull.loadImage(true);
-      }
-      if (fullmapOpen) {
-        mapFull.loadImage(true);
-      }
-    }, 3000);
+      const { meta } = await refreshMapData();
+      const changed = mapMain.reloadIfMapChanged(meta);
+      if (changed && fullmapOpen) mapFull.loadImage(true);
+      mapMain._paintRobot();
+      if (fullmapOpen) mapFull._paintRobot();
+    }, 1000);
   }
 
   /* ------------------------------------------------ 地图按钮接线 */

@@ -304,7 +304,8 @@ ROS_DOMAIN_ID=0 /usr/bin/python3 sim/scripts/full_regression.py \
 > `--only` 传入未列出的用例名会报错并返回非零，不会出现 `0/0 PASS`。
 > `cleanup_sim.sh` 的 `pkill -f` 已排除自身及祖先进程，避免
 > `--only test_mock_cloud_server,...` 时匹配到调用它的 shell/runner 命令行。
-> `explore_node` 本阶段未纳入自动验收；如需探索功能仍复用真实 launch
+> 自主探索（`cerberus_explore_cpp/explore.launch.py`：frontier_explorer + explore_bridge）
+> 本阶段未纳入自动验收；如需探索功能仍复用真实 launch
 > 参数/节点单独开启，但不作为本阶段 PASS/FAIL 门槛。
 
 第二阶段实测（2026-12-28）：
@@ -362,7 +363,8 @@ ROS_DOMAIN_ID=0 /usr/bin/python3 sim/scripts/full_regression.py \
   云端走本机 mock 服务，MQTT 走最小匿名 broker（不支持 QoS2/TLS/认证）。
 - probe 的健康看板/systemd 栈/真实硬件状态在仿真中不代表实机；
   自动验收只覆盖 HTTP 路由结构与只读拒绝。
-- `explore_node` 未纳入本阶段自动验收；仅保留真实 launch 参数可选开启。
+- 自主探索（`cerberus_explore_cpp/explore.launch.py`）未纳入本阶段自动验收；仅保留真实 launch
+  参数可选开启。
 - 固件模型的斜坡/TTL/失联超时按墙上时钟（`time.monotonic()`）步进，仿真
   实时率明显低于 1 时与 Gazebo 仿真时间会有偏差；只影响近似模型定性验证。
 - `physical` 死区只作用于目标轮速；从 0 斜坡到 >80mm/s 的过渡段仍会输出

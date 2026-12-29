@@ -168,18 +168,28 @@ def main():
         code, poi = http_json('/poi.json')
         check('poi_200_json', code == 200 and isinstance(poi, dict), (code, poi))
 
-        # 只读模式拒绝 POST /modules，且进程存活
+        # 仿真探针与实车一致可写：POST /modules 保存配置（仿真需重启生效），
+        # 不能再 403；非法请求才被拒。
         code, ctype, body = http_req(
             'POST', '/modules',
-            data=json.dumps({'name': 'x', 'action': 'start'}).encode('utf-8'),
+            data=json.dumps({'modules': {'use_lidar': True}}).encode('utf-8'),
             timeout=5.0)
         try:
             pj = json.loads(body.decode('utf-8'))
         except Exception:
             pj = None
-        rejected = code is not None and (code >= 400 or (isinstance(pj, dict) and pj.get('ok') is False))
-        check('post_modules_rejected_readonly', rejected, (code, pj))
-        check('post_modules_status_403', code == 403, code)
+        check('post_modules_saved', code == 200 and isinstance(pj, dict) and pj.get('ok') is True,
+              (code, pj))
+        code, ctype, body = http_req(
+            'POST', '/modules',
+            data=b'{}', timeout=5.0)
+        try:
+            pj2 = json.loads(body.decode('utf-8'))
+        except Exception:
+            pj2 = None
+        check('post_modules_invalid_rejected',
+              code is not None and code >= 400 and isinstance(pj2, dict) and not pj2.get('ok', True),
+              (code, pj2))
         node.spin_for(0.5)
         code2, health2 = http_json('/health')
         check('health_after_post_200', code2 == 200 and isinstance(health2, dict),

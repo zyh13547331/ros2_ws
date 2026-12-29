@@ -33,7 +33,9 @@ class ProcessCtl
 {
 public:
   ProcessCtl(std::string stack_unit, std::string ws_dir,
-    std::string save_script, bool restore_after_stop);
+    std::string save_script, bool restore_after_stop, bool sim_mode = false);
+
+  bool sim_mode() const {return sim_mode_;}
 
   // ---- systemd 整机栈 ----
   bool stack_active() const;
@@ -79,6 +81,10 @@ private:
   std::string ws_dir_;
   std::string save_script_;
   bool restore_after_ = true;
+  // 仿真模式（--sim）：full.launch.py 已经起完整个 slam + Nav2 栈，
+  // 没有 systemd 整机栈、也不能再拉一套 mapping.launch.py（会双底盘/双 TF）。
+  // 此时 /mapping/start 只负责在现有栈上启停 explore_node。
+  bool sim_mode_ = false;
 
   mutable std::mutex mutex_;
   pid_t mapping_pid_ = -1;          // 本进程拉起的建图（进程组 id）

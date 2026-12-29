@@ -79,6 +79,9 @@ def main():
     ap.add_argument('--mapping', action='store_true',
                     help='只启动 Gazebo + SLAM + RViz2（不启动 Nav2/网页/全链路）')
     ap.add_argument('--no-browser', action='store_true', help='不自动打开浏览器')
+    ap.add_argument('--explore', action='store_true',
+                    help='全链路模式启动 /map 与导航后预启动自主探索（frontier_explorer），'
+                         '并在网页「建图」页显示探索进度（也可在网页里勾选自主探索启停）')
     args = ap.parse_args()
 
     if args.mapping:
@@ -98,6 +101,8 @@ def main():
         launch_argv = [
             'ros2', 'launch', 'cerberus_sim', 'full.launch.py',
             f'gui:={gui}', f'rviz:={"true" if use_rviz else "false"}',
+            f'use_explore:={"true" if args.explore else "false"}',
+            f'ws_dir:={ROOT}',
         ]
         panel_url = 'http://127.0.0.1:8080/'
 

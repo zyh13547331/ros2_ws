@@ -551,9 +551,11 @@ tail -f /tmp/cerberus_mapping.log                # 建图整组（含探索节�
 curl -s http://127.0.0.1:8095/status | jq .explore
 ```
 
-`state` 含义：`wait_map` 等地图、`wait_nav` 等 Nav2 active、`paused_mode`
-模式不是 `waypoint`（此时不会动车）、`exploring`/`goal_sent` 正在去目标、
-`no_frontier` 本轮没有可用边界、`finished` 探索完成（请保存地图）。
+`state` 含义：`wait_map` 等地图/边界、`exploring` 正在探索、
+`goal_sent` Nav2 正在去目标、`finished` 探索完成（请保存地图）。
+算法来自上游 `frontier_exploration_ros2`，参数在
+`src/cerberus_explore_cpp/config/explore_params.yaml`，改完重启建图即可
+（`--symlink-install` 下不用重编）。
 
 车不动或原地打转时按顺序查：
 
@@ -561,15 +563,13 @@ curl -s http://127.0.0.1:8095/status | jq .explore
    `ros2 service call /cerberus/mode/set_mode cerberus_msgs/srv/SetMode "{mode: waypoint}"`。
 2. `ros2 action list | grep navigate_to_pose` 有输出才说明 Nav2 起来了。
 3. `/map` 在涨（`ros2 topic hz /map` 约 1 Hz），`state` 不是 `stale_map`。
-4. `ros2 topic echo /cerberus/explore/state` 里 `blacklist` 一直涨 =
-   老在同一个地方失败：门坎/玻璃/太窄。调 `blacklist_ttl` 或换场地，
-   别靠调大速度硬冲。
+4. `/cerberus/explore/state` 长时间停在同一个 `clusters` 且车不动 = 老在同一个
+   地方失败（门坎/玻璃/太窄/被家具挡）：上游用 frontier suppression 冷却后
+   换目标，可调 `explore_params.yaml` 里的 `frontier_suppression_*` 或换场地。
 5. 目标发得出来但车不动：看 `cmd_vel_mux` 有没有速度
    （`ros2 topic hz /cmd_vel_mux`），没有就是 Nav2 规划失败或控制器被卡。
-
-参数在 `src/cerberus_explore_cpp/config/explore_params.yaml`，改完重启建图即可
-（`--symlink-install` 下不用重编）。算法自检：`ros2 run cerberus_explore_cpp
-explore_node --selftest`（10 组合成地图用例，不需要机器人）。
+   上游节点日志在 `/tmp/cerberus_mapping.log`（或建图终端），可看到
+   `Sending frontier goal` / `No more frontiers found`。
 
 ## 4. Nav2 导航命令
 

@@ -18,6 +18,18 @@ import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
+from sensor_msgs.msg import LaserScan
+
+# 车体(base_footprint)坐标系下的三个超声波探头：x, y, 朝向 yaw(rad)
+# 与 car_v3 URDF 的 ultrasonic_{center,left,right}_link 一致。
+_US_PROBES = (
+    ('center', 0.186, 0.0, 0.0),
+    ('left', 0.123, 0.109, math.pi / 2.0),
+    ('right', 0.123, -0.109, -math.pi / 2.0),
+)
+_US_INVALID = 0xFFFF
+_US_MAX_RANGE = 4.0
+_US_HALF_FOV = 0.26 / 2.0   # 与 chassis_driver 发布的 Range.field_of_view 对齐
 
 from cerberus_sim.firmware_model import (
     FirmwareModel, load_firmware_config, FrameStreamParser, parse_down,
@@ -38,6 +50,17 @@ class SimChassisFirmware(Node):
         self.declare_parameter('track_mm', 324.0)
         self.declare_parameter('stall_left', False)
         self.declare_parameter('stall_right', False)
+        # 超声波近似：用 2D 雷达 /scan 在三个探头 FOV 内的最近点换算距离。
+        # 真车由底盘 MCU 的超声波测距上报；仿真里没有超声传感器插件，
+        # 不对 /scan 取样就只能给固定假读数（会在车前 1m 凭空造障碍）。
+        self.declare_parameter('scan_topic', '/scan')
+        self.declare_parameter('laser_x', 0.050)
+        self.declare_parameter('laser_y', 0.0)
+        self._laser_xy = (
+            float(self.get_parameter('laser_x').value),
+            float(self.get_parameter('laser_y').value),
+        )
+        self._us_cm = (_US_INVALID, _US_INVALID, _US_INVALID)
 
         self.pty_link = str(self.get_parameter('pty_link').value)
         self.profile = str(self.get_parameter('firmware_model').value or 'ideal')
@@ -66,6 +89,9 @@ class SimChassisFirmware(Node):
         cmd_topic = str(self.get_parameter('sim_cmd_topic').value)
         self.cmd_pub = self.create_publisher(Twist, cmd_topic, 10)
         self.create_subscription(Odometry, odom_topic, self._on_odom, 50)
+        self.create_subscription(
+            LaserScan, str(self.get_parameter('scan_topic').value),
+            self._on_scan, 10)
 
         self.io_timer = self.create_timer(0.01, self._io_tick)      # 100Hz
         self.cmd_timer = self.create_timer(0.02, self._publish_cmd)  # 50Hz
@@ -133,6 +159,40 @@ class SimChassisFirmware(Node):
             self.master_fd = -1
 
     # ------------------------------------------------------------------ 回调
+    def _on_scan(self, msg: LaserScan):
+        lx, ly = self._laser_xy
+        amin = float(msg.angle_min)
+        ainc = float(msg.angle_increment)
+        rmin = float(msg.range_min)
+        rmax = float(msg.range_max)
+        best = [float('inf')] * 3
+        for i, r in enumerate(msg.ranges):
+            if not math.isfinite(r) or r < rmin or r >= rmax:
+                continue
+            th = amin + i * ainc
+            xb = lx + r * math.cos(th)
+            yb = ly + r * math.sin(th)
+            for k, (_nm, px, py, yaw) in enumerate(_US_PROBES):
+                dx = xb - px
+                dy = yb - py
+                d = math.hypot(dx, dy)
+                if d < 0.02 or d > _US_MAX_RANGE or d >= best[k]:
+                    continue
+                bearing = math.atan2(dy, dx) - yaw
+                while bearing > math.pi:
+                    bearing -= 2.0 * math.pi
+                while bearing < -math.pi:
+                    bearing += 2.0 * math.pi
+                if abs(bearing) <= _US_HALF_FOV:
+                    best[k] = d
+        cm = []
+        for d in best:
+            if math.isinf(d):
+                cm.append(_US_INVALID)
+            else:
+                cm.append(max(2, min(400, int(round(d * 100.0)))))
+        self._us_cm = (cm[0], cm[1], cm[2])
+
     def _on_odom(self, msg: Odometry):
         q = msg.pose.pose.orientation
         siny = 2.0 * (q.w * q.z + q.x * q.y)
@@ -181,6 +241,8 @@ class SimChassisFirmware(Node):
         up = self.model.step(dt, now, self._enc_left, self._enc_right,
                              yaw_deg=self._yaw_deg,
                              batt_mv=11800, batt_pct=85)
+        # 用 /scan 换算出的真实障碍距离覆盖模型里的固定超声占位值
+        up.us_center, up.us_left, up.us_right = self._us_cm
         frame = self.model.build_up(up.seq, up)
 
         # 写上行遥测

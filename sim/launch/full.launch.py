@@ -34,6 +34,11 @@ ARG_DEFAULTS = [
     ('rviz', 'false'),
     ('use_task', 'true'),
     ('task_mode', 'idle'),
+    # 仿真自主探索：在已启动的 slam + Nav2 上额外拉起
+    # cerberus_explore_cpp/explore.launch.py（frontier_explorer + explore_bridge）。
+    # 打开时隐含 use_task=true、task_mode=waypoint（explore 只在 waypoint 模式发目标）。
+    ('use_explore', 'false'),
+    ('ws_dir', ''),
     ('task_params', ''),
     ('follow_force_nav2', 'false'),
     ('use_vision', 'true'),
@@ -81,6 +86,17 @@ def _launch(context):
     use_rviz = _b(context, 'rviz')
     use_task = _b(context, 'use_task')
     task_mode = _s(context, 'task_mode')
+    use_explore = _b(context, 'use_explore')
+    ws_dir = _s(context, 'ws_dir') or os.getcwd()
+    if use_explore:
+        if not (use_slam and use_nav):
+            raise RuntimeError(
+                'use_explore:=true 需要 use_slam:=true 且 use_nav:=true')
+        # 探索节点只在 waypoint 模式下发目标；没任务层/模式不是 waypoint 会一直
+        # 停在 paused_mode，车不动。
+        use_task = True
+        if task_mode in ('', 'idle'):
+            task_mode = 'waypoint'
     task_params = _s(context, 'task_params')
     follow_force_nav2 = _s(context, 'follow_force_nav2')
     use_chassis_driver = _b(context, 'use_chassis_driver')
@@ -225,6 +241,25 @@ def _launch(context):
             respawn_delay=2.0,
         )
         actions.append(TimerAction(period=2.0, actions=[chassis_driver]))
+
+        # 与实车 bringup 一致：把底盘发布的 ultrasonic/{left,center,right}
+        # 转成 /ultrasonic_points 点云，供 Nav2 local_costmap 的近距避障源。
+        ultrasonic_cloud = Node(
+            package='cerberus_chassis_cpp', executable='ultrasonic_cloud_node',
+            name='ultrasonic_cloud', output='screen', respawn=True,
+            respawn_delay=2.0,
+            parameters=[{
+                'use_sim_time': sim_time_flag,
+                'base_frame': 'base_footprint',
+                'output_topic': '/ultrasonic_points',
+                'arc_points': 5,
+                'max_range': 1.5,
+                'stale_timeout': 0.5,
+                'point_z': 0.12,
+                'publish_hz': 3.0,
+            }],
+        )
+        actions.append(TimerAction(period=4.0, actions=[ultrasonic_cloud]))
 
     if use_person:
         model_dir = 'person_ghost' if person_ghost else 'person_sim'
@@ -413,6 +448,20 @@ def _launch(context):
         )
         actions.append(TimerAction(period=12.0, actions=[navigation]))
 
+    if use_explore:
+        # 复用真实探索集成：frontier_exploration_ros2（算法）+ explore_bridge（状态）。
+        explore_launch = IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                os.path.join(
+                    get_package_share_directory('cerberus_explore_cpp'),
+                    'launch', 'explore.launch.py')
+            ),
+            launch_arguments={'use_sim_time': use_sim_time}.items(),
+        )
+        # Nav2 在 12s 才起、激活还要十几秒；探索节点自己会等 /map + action
+        # server + 足够大的地图，这里留足余量避免早期空图。
+        actions.append(TimerAction(period=20.0, actions=[explore_launch]))
+
     if use_rviz:
         rviz_node = Node(
             package='rviz2', executable='rviz2', name='rviz2',
@@ -427,7 +476,13 @@ def _launch(context):
     if use_probe:
         probe = Node(
             package='cerberus_probe_cpp', executable='ros_probe_cpp', name='ros_probe',
-            arguments=['--host', '127.0.0.1', '--port', '8095', '--read-only'],
+            # 与实车一致跑可写探针（不加 --read-only）：网页的地图保存/删除、
+            # POI、模块配置、建图/探索启停都要在仿真里真跑一遍；
+            # --sim 只改写仿真做不到的底层动作（systemd 启停、语音硬件）的返回文案，
+            # 并把模块配置文件指到 /tmp 可写位置。
+            arguments=['--host', '127.0.0.1', '--port', '8095',
+                       '--sim', '--ws-dir', ws_dir,
+                       '--modules-file', '/tmp/cerberus-sim-modules'],
             output='screen',
         )
         actions.append(TimerAction(period=5.0, actions=[probe]))

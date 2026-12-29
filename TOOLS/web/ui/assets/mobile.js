@@ -214,12 +214,13 @@
     if (mapTimer) return;
     mapTimer = setInterval(async () => {
       if (currentTab !== 'map') return;
-      await mapMobile.refreshMeta(0);
+      const meta = await mapMobile.refreshMeta(0);
       const st = await api.probe('/status').catch(() => null);
-      if (st && st.mapping_running) mapMobile.loadImage(true);
+      // 以 map_seq 是否有新帧为准，不依赖 mapping_running
+      mapMobile.reloadIfMapChanged(meta);
       mapMobile._paintRobot();
       renderMapStats(st);
-    }, 3000);
+    }, 1000);
   };
   mapMobile.stopAutoRefresh = function () {
     if (mapTimer) { clearInterval(mapTimer); mapTimer = null; }
@@ -268,7 +269,7 @@
 
   /* ------------------------------------------------------ 地图状态条 */
   const EXP_LABEL = {
-    wait_map: '等地图', stale_map: '地图超时', no_tf: '等 TF', wait_nav: '等 Nav2',
+    wait_map: '等地图', wait_map_ready: '等地图就绪', stale_map: '地图超时', no_tf: '等 TF', wait_nav: '等 Nav2',
     robot_off_map: '车不在图上', paused_mode: '已暂停', exploring: '探索中',
     goal_sent: '已下目标', retry_wait: '等导航', no_frontier: '无边界', finished: '已完成',
   };
@@ -354,10 +355,12 @@
   Teleop.bindEstop($('#m-map-estop'), { normalText: '急停', estopText: '长按解除' });
 
   $start.addEventListener('click', async () => {
+    const explore = !!($('#m-map-explore') && $('#m-map-explore').checked);
+    if (explore && !confirm('自主探索会自己开动车辆（Nav2 规划、任务层 waypoint）。\n请确认场地无障碍、急停在手，继续？')) return;
     $start.disabled = true;
     const j = await api.probePost('/mapping/start', {
-      backend: 'slam_toolbox', use_task: false, task_mode: 'teleop',
-      explore: false, restore_stack: false,
+      backend: 'slam_toolbox', use_task: explore, task_mode: explore ? 'waypoint' : 'teleop',
+      explore, restore_stack: false,
     });
     if (!j.ok) toast(j.message || '启动失败', 'bad');
     else toast(j.message || '建图已启动', 'ok');

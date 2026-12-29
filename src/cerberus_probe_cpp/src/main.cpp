@@ -35,6 +35,10 @@ std::atomic<bool> g_running{true};
 // 所有 POST 控制路由必须携带共享 token（--token 或 CERBERUS_PROBE_TOKEN）。
 std::string g_control_token;
 std::atomic<bool> g_require_token{false};
+// 仿真模式（--sim）：full.launch.py 直接起 slam + Nav2，没有 systemd 整机栈，
+// /mapping/start|stop 改为控制当前栈上的 explore_node。只放开这两个路由，
+// 其余写接口仍受 --read-only 限制（避免误改模块配置/写仓库 maps 目录）。
+std::atomic<bool> g_sim_mode{false};
 
 bool host_is_loopback(const std::string & h)
 {
@@ -63,9 +67,11 @@ int main(int argc, char ** argv)
   std::string host = "127.0.0.1";
   int port = 8095;
   bool read_only = false;
+  bool sim_mode = false;
   bool restore_stack = true;
   std::string stack_unit = "cerberus-stack.service";
   std::string modules_file = "/etc/default/cerberus-modules";
+  std::string ws_dir_arg;
 
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
@@ -78,6 +84,10 @@ int main(int argc, char ** argv)
       port = std::atoi(next("8095").c_str());
     } else if (a == "--read-only") {
       read_only = true;
+    } else if (a == "--sim") {
+      sim_mode = true;
+    } else if (a == "--ws-dir") {
+      ws_dir_arg = next("");
     } else if (a == "--stack-unit") {
       stack_unit = next("cerberus-stack.service");
     } else if (a == "--modules-file") {
@@ -102,17 +112,18 @@ int main(int argc, char ** argv)
       host.c_str());
   }
   g_allow_control.store(!read_only);
+  g_sim_mode.store(sim_mode);
 
-  // 路径都从 $HOME 派生，与 Python 版一致
+  // 路径都从 $HOME 派生，与 Python 版一致；仿真用 --ws-dir 指到仓库根
   const char * home = std::getenv("HOME");
   const std::string home_s = home ? home : "/root";
-  const std::string ws_dir = home_s + "/ros2_ws";
+  const std::string ws_dir = ws_dir_arg.empty() ? (home_s + "/ros2_ws") : ws_dir_arg;
   const std::string maps_dir = ws_dir + "/src/cerberus_mapping/maps";
   const std::string save_script = ws_dir + "/save_map.py";
 
   rclcpp::init(argc, argv);
   auto node = std::make_shared<ProbeNode>(
-    stack_unit, modules_file, restore_stack, ws_dir, maps_dir, save_script);
+    stack_unit, modules_file, restore_stack, ws_dir, maps_dir, save_script, sim_mode);
 
   // ROS 侧跑在独立线程：HTTP 服务是阻塞的，不能和 spin 抢同一个线程。
   // 必须用阻塞的 rclcpp::spin()：Python 版踩过 spin_once(timeout) 变忙等的坑，
@@ -295,9 +306,16 @@ int main(int argc, char ** argv)
       }
       return true;
     };
+  // 仿真模式只放开建图/探索启停这两个路由（见 g_sim_mode 注释）
+  auto guard_mapping = [&](const httplib::Request & req, httplib::Response & res) -> bool {
+      if (g_sim_mode.load()) {
+        return true;
+      }
+      return guard(req, res);
+    };
 
   srv.Post("/mapping/start", [&](const httplib::Request & req, httplib::Response & res) {
-      if (!guard(req, res)) {
+      if (!guard_mapping(req, res)) {
         return;
       }
       json body;
@@ -330,7 +348,7 @@ int main(int argc, char ** argv)
     });
 
   srv.Post("/mapping/stop", [&](const httplib::Request & req, httplib::Response & res) {
-      if (!guard(req, res)) {
+      if (!guard_mapping(req, res)) {
         return;
       }
       json body;
@@ -382,10 +400,9 @@ int main(int argc, char ** argv)
       const std::string name = body.value("name", "");
       std::vector<std::string> removed;
       std::string err;
-      const char * home2 = std::getenv("HOME");
-      const std::string maps = std::string(home2 ? home2 : "/root") +
-        "/ros2_ws/src/cerberus_mapping/maps";
-      const bool ok = cerberus_probe_cpp::delete_map(maps, name, removed, err);
+      // 与 /maps、/map/save 同源：用 --ws-dir 推导的 maps_dir，
+      // 否则仿真（ws_dir=仓库根）下会去删 ~/ros2_ws 的旧目录。
+      const bool ok = cerberus_probe_cpp::delete_map(maps_dir, name, removed, err);
       std::string msg;
       if (ok) {
         msg = "已删除：";

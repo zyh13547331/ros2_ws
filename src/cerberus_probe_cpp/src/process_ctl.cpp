@@ -39,18 +39,25 @@ void sleep_s(double s)
 // 全留成孤儿，占着雷达串口和 USB 相机，下一次建图直接起不来。
 // 把 pgid 存下来，重启后重新认领，就能对整组发信号收拾干净。
 constexpr const char * kMappingPidFile = "/run/cerberus-mapping.pid";
+// 仿真以普通用户运行，/run 不可写；改用 /tmp 下的固定路径。
+constexpr const char * kSimMappingPidFile = "/tmp/cerberus-mapping.pid";
 
-void write_mapping_pid(pid_t pgid)
+const char * mapping_pid_path(bool sim_mode)
 {
-  std::ofstream f(kMappingPidFile, std::ios::trunc);
+  return sim_mode ? kSimMappingPidFile : kMappingPidFile;
+}
+
+void write_mapping_pid(bool sim_mode, pid_t pgid)
+{
+  std::ofstream f(mapping_pid_path(sim_mode), std::ios::trunc);
   if (f) {
     f << static_cast<long>(pgid) << "\n";
   }
 }
 
-pid_t read_mapping_pid()
+pid_t read_mapping_pid(bool sim_mode)
 {
-  std::ifstream f(kMappingPidFile);
+  std::ifstream f(mapping_pid_path(sim_mode));
   long v = -1;
   if (f) {
     f >> v;
@@ -58,27 +65,61 @@ pid_t read_mapping_pid()
   return v > 0 ? static_cast<pid_t>(v) : static_cast<pid_t>(-1);
 }
 
-void clear_mapping_pid()
+void clear_mapping_pid(bool sim_mode)
 {
   std::error_code ec;
-  std::filesystem::remove(kMappingPidFile, ec);
+  std::filesystem::remove(mapping_pid_path(sim_mode), ec);
+}
+
+// 拉起一个不等结果的短命令（双 fork 去僵尸），输出追加到日志。
+void spawn_detached(const std::vector<std::string> & argv, const std::string & log_path)
+{
+  const pid_t pid = ::fork();
+  if (pid < 0) {
+    return;
+  }
+  if (pid > 0) {
+    int st = 0;
+    ::waitpid(pid, &st, 0);
+    return;
+  }
+  ::setsid();
+  const pid_t mid = ::fork();
+  if (mid != 0) {
+    _exit(mid < 0 ? 127 : 0);
+  }
+  const int fd = ::open(log_path.c_str(), O_WRONLY | O_CREAT | O_APPEND, 0644);
+  if (fd >= 0) {
+    ::dup2(fd, STDOUT_FILENO);
+    ::dup2(fd, STDERR_FILENO);
+    ::close(fd);
+  }
+  std::vector<char *> cargv;
+  cargv.reserve(argv.size() + 1);
+  for (const auto & a : argv) {
+    cargv.push_back(const_cast<char *>(a.c_str()));
+  }
+  cargv.push_back(nullptr);
+  ::execvp(argv[0].c_str(), cargv.data());
+  _exit(127);
 }
 }  // namespace
 
 ProcessCtl::ProcessCtl(
   std::string stack_unit, std::string ws_dir, std::string save_script,
-  bool restore_after_stop)
+  bool restore_after_stop, bool sim_mode)
 : stack_unit_(std::move(stack_unit)), ws_dir_(std::move(ws_dir)),
-  save_script_(std::move(save_script)), restore_after_(restore_after_stop)
+  save_script_(std::move(save_script)), restore_after_(restore_after_stop),
+  sim_mode_(sim_mode)
 {
   // 认领上一轮遗留的建图进程组（探针重启后内存句柄丢失的情况）
-  const pid_t prev = read_mapping_pid();
+  const pid_t prev = read_mapping_pid(sim_mode_);
   if (prev > 0) {
     if (::kill(-prev, 0) == 0) {
       mapping_pid_ = prev;
       mapping_args_ = "(探针重启前拉起的建图)";
     } else {
-      clear_mapping_pid();   // 组已经没了，文件是过期的
+      clear_mapping_pid(sim_mode_);   // 组已经没了，文件是过期的
     }
   }
 }
@@ -183,6 +224,11 @@ int ProcessCtl::systemctl(
 
 bool ProcessCtl::stack_active() const
 {
+  // 仿真没有 systemd 整机栈：full.launch.py 就是整机栈，probe 随它一起起，
+  // probe 活着就视为栈在运行（/health 才会按各模块真实数据判 ok/stale/down）。
+  if (sim_mode_) {
+    return true;
+  }
   return systemctl({"is-active", "--quiet", stack_unit_}, 8) == 0;
 }
 
@@ -217,6 +263,10 @@ bool ProcessCtl::control_stack(
   const bool is_restart = (action == "restart");
   if (!is_start && !is_stop && !is_restart) {
     message = "不支持的整机操作";
+    return false;
+  }
+  if (sim_mode_) {
+    message = "仿真中整机栈由 full.launch.py / run_demo 管理，不支持从网页启停";
     return false;
   }
   if (mapping_running()) {
@@ -288,7 +338,11 @@ std::vector<int> ProcessCtl::pgrep_mapping() const
         c = ' ';
       }
     }
-    if (cmd.find("mapping.launch.py") != std::string::npos) {
+    if (cmd.find("mapping.launch.py") != std::string::npos ||
+      (sim_mode_ && (cmd.find("explore.launch.py") != std::string::npos ||
+      cmd.find("frontier_exploration_ros2/frontier_explorer") != std::string::npos ||
+      cmd.find("cerberus_explore_cpp/explore_bridge") != std::string::npos)))
+    {
       pids.push_back(pid);
     }
   }
@@ -327,20 +381,41 @@ bool ProcessCtl::start_mapping(
               "（cartographer_ros 未安装，且需要 slam 的 /map）";
     return false;
   }
+  if (sim_mode_) {
+    // 仿真：slam_toolbox + Nav2 已经由 full.launch.py 起好；再拉一套
+    // mapping.launch.py 会双底盘/双 EKF TF。所以这里只启停 explore_node。
+    if (!explore) {
+      // full.launch 已经常驻运行 slam_toolbox + Nav2，仿真里没有独立的
+      // 建图会话可开；直接告知唯一需要网页启停的是自主探索。
+      message = "仿真中 SLAM/Nav2 随 full 栈常驻运行，无需再启动建图；"
+                "要验证自主探索请勾选「自主探索」再点开始";
+      return false;
+    }
+    std::error_code ec;
+    if (!std::filesystem::is_directory(ws_dir_, ec)) {
+      message = "仿真工作目录不存在：" + ws_dir_ + "（检查 probe --ws-dir）";
+      return false;
+    }
+  }
   {
     std::lock_guard<std::mutex> lk(mutex_);
     if (mapping_pid_ > 0 && ::kill(-mapping_pid_, 0) == 0) {
-      message = "建图已在运行（先停止再重开）";
+      message = sim_mode_ ? "探索节点已在运行（先停止再重开）" :
+        "建图已在运行（先停止再重开）";
       return false;
     }
   }
   if (!pgrep_mapping().empty()) {
-    message = "检测到已在运行的 mapping.launch.py"
-              "（可能是探针重启后的孤儿），先点\"停止建图\"清理";
+    message = sim_mode_ ?
+      "检测到已在运行的探索节点，先点\"停止建图\"清理" :
+      "检测到已在运行的 mapping.launch.py"
+      "（可能是探针重启后的孤儿），先点\"停止建图\"清理";
     return false;
   }
 
-  if (do_restore) {
+  if (sim_mode_) {
+    do_restore = false;
+  } else if (do_restore) {
     std::string why;
     if (!ensure_stack_stopped(why)) {
       message = why;
@@ -353,14 +428,32 @@ bool ProcessCtl::start_mapping(
   }
 
   const std::string log_path = "/tmp/cerberus_mapping.log";
-  std::vector<std::string> argv = {
-    "ros2", "launch", "cerberus_mapping", "mapping.launch.py",
-    "backend:=" + backend,
-    std::string("use_task:=") + (use_task ? "true" : "false"),
-    "task_mode:=" + task_mode,
-    std::string("rviz:=") + (rviz ? "true" : "false"),
-    std::string("explore:=") + (explore ? "true" : "false"),
-  };
+  std::vector<std::string> argv;
+  if (sim_mode_) {
+    argv = {
+      "ros2", "launch", "cerberus_explore_cpp", "explore.launch.py",
+      "use_sim_time:=true",
+    };
+  } else {
+    argv = {
+      "ros2", "launch", "cerberus_mapping", "mapping.launch.py",
+      "backend:=" + backend,
+      std::string("use_task:=") + (use_task ? "true" : "false"),
+      "task_mode:=" + task_mode,
+      std::string("rviz:=") + (rviz ? "true" : "false"),
+      std::string("explore:=") + (explore ? "true" : "false"),
+    };
+  }
+  if (sim_mode_) {
+    // 探索节点只发 NavigateToPose；Nav2 速度要经 mode_manager 的 waypoint
+    // 模式才放行。仿真 full.launch 默认 idle，由网页点「自主探索」启动时
+    // 这里先把 mode_manager 切到 waypoint。
+    // 异步执行，结果写进建图日志；已处于 waypoint 时是幂等操作。
+    spawn_detached(
+      {"ros2", "service", "call", "/cerberus/mode/set_mode",
+        "cerberus_msgs/srv/SetMode", "{mode: waypoint}"},
+      log_path);
+  }
 
   const pid_t pid = ::fork();
   if (pid < 0) {
@@ -420,7 +513,12 @@ bool ProcessCtl::start_mapping(
     }
     mapping_args_ = args;
   }
-  write_mapping_pid(pid);
+  write_mapping_pid(sim_mode_, pid);
+  if (sim_mode_) {
+    message = "仿真自主探索已启动（等待 /map、TF、Nav2 就绪后开始下发边界目标），"
+              "日志 /tmp/cerberus_mapping.log";
+    return true;
+  }
   char buf[320];
   const int wait_s = explore ? 46 : (rviz ? 30 : 24);
   std::snprintf(buf, sizeof(buf),
@@ -442,7 +540,7 @@ bool ProcessCtl::stop_mapping(int restore_flag, std::string & message)
   // 现在没表态一律不拉起：恢复整机栈是"让车重新上电运动"的动作，
   // 必须由调用方明确要求，不能靠默认值。
   // restore_after_（--no-restore-stack）仍是总开关：关掉后任何路径都不拉起。
-  const bool do_restore = restore_after_ && restore_flag > 0;
+  const bool do_restore = !sim_mode_ && restore_after_ && restore_flag > 0;
 
   pid_t pid = -1;
   {
@@ -461,20 +559,34 @@ bool ProcessCtl::stop_mapping(int restore_flag, std::string & message)
         message = "建图进程已不在；整机栈恢复中";
         return true;
       }
-      clear_mapping_pid();
-      message = "当前没有由控制台拉起的建图进程";
+      clear_mapping_pid(sim_mode_);
+      message = sim_mode_ ? "当前没有运行中的探索节点" :
+        "当前没有由控制台拉起的建图进程";
       return false;
     }
     for (int o : orphans) {
       ::kill(o, SIGINT);
     }
-    sleep_s(5.0);
-    for (int o : pgrep_mapping()) {     // SIGINT 没退干净的补刀
+    // 轮询等进程退出（最多 5s），不要固定睡满 5+2 秒：
+    // 探针 HTTP 是同步的，网页/反代 10s 超时会被固定 sleep 拖爆。
+    for (int i = 0; i < 20 && !pgrep_mapping().empty(); ++i) {
+      sleep_s(0.25);
+    }
+    const auto stubborn = pgrep_mapping();
+    for (int o : stubborn) {            // SIGINT 没退干净的补刀
       ::kill(o, SIGKILL);
     }
-    sleep_s(2.0);
-    clear_mapping_pid();
-    if (do_restore) {
+    if (!stubborn.empty()) {
+      sleep_s(0.5);
+    }
+    clear_mapping_pid(sim_mode_);
+    if (sim_mode_) {
+      message = "已清理遗留的探索节点（仿真栈保持运行）";
+    } else if (do_restore) {
+      // 与主路径一致：等雷达驱动自己释放串口再拉整机栈，
+      // 否则 stack 里的雷达节点 bind 失败（以前这里靠固定
+      // sleep 5+2s 兼顾，改成轮询后必须补回来）。
+      sleep_s(3.0);
       restore_stack();
       message = "已清理孤儿建图进程，整机栈恢复中";
     } else {
@@ -495,7 +607,11 @@ bool ProcessCtl::stop_mapping(int restore_flag, std::string & message)
     ::kill(-pid, SIGKILL);
     sleep_s(0.5);
   }
-  clear_mapping_pid();
+  clear_mapping_pid(sim_mode_);
+  if (sim_mode_) {
+    message = "仿真自主探索已停止（full 栈保持运行）";
+    return true;
+  }
   // 等雷达驱动自己释放串口再拉整机栈，否则 stack 里的底盘 bind 失败
   sleep_s(3.0);
   if (do_restore) {
@@ -651,6 +767,11 @@ pid_t ProcessCtl::voice_pid() const
 
 bool ProcessCtl::start_voice(std::string & message)
 {
+  if (sim_mode_) {
+    // 真实语音需要麦克风/ALSA，属底层硬件限制；仿真由 sim_voice_text 常驻替身
+    message = "仿真中语音由 sim_voice_text 替身常驻运行（无麦克风/扬声器），无需启停";
+    return false;
+  }
   // 幂等：已经在跑就直接返回成功，不报错。
   // 这很重要 —— 网页上点两次、或者栈里本来就带 use_voice:=true，
   // 都不该变成「启动失败」。
@@ -734,6 +855,10 @@ bool ProcessCtl::start_voice(std::string & message)
 
 bool ProcessCtl::stop_voice(std::string & message)
 {
+  if (sim_mode_) {
+    message = "仿真中语音由 sim_voice_text 替身常驻运行（无麦克风/扬声器），无需启停";
+    return false;
+  }
   std::vector<int> pids = find_voice_pids(::getpid());
   bool did = false;
   // 先按进程组杀（能一次收掉 launch + 子节点）

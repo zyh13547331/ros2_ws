@@ -288,17 +288,15 @@ def generate_launch_description():
             ])),
         )
 
-    # frontier 探索节点。只发 NavigateToPose，不发 cmd_vel。
+    # 自主探索：上游 frontier_exploration_ros2 + 状态桥接。
+    # 只发 NavigateToPose，不发 cmd_vel；真实算法参数在
+    # cerberus_explore_cpp/config/explore_params.yaml。
     if explore_dir:
-        explorer = Node(
-            package='cerberus_explore_cpp',
-            executable='explore_node',
-            name='explore_node',
-            output='screen',
-            parameters=[
-                os.path.join(explore_dir, 'config', 'explore_params.yaml'),
-                {'use_sim_time': False},
-            ],
+        explorer = IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                os.path.join(explore_dir, 'launch', 'explore.launch.py')
+            ),
+            launch_arguments={'use_sim_time': 'false'}.items(),
             condition=IfCondition(PythonExpression([
                 "'true' if ('", full_stack, "' == 'true' and '", want_explore,
                 "' == 'true') else 'false'",

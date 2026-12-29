@@ -386,7 +386,7 @@ controller_server:
       GoalDist.scale: 24.0
       # 自定义 critic（src/cerberus_navigation/src/goal_capture_critic.cpp）
       GoalCapture.goal_xy_tolerance: 0.20
-      GoalCapture.capture_radius: 0.40
+      GoalCapture.capture_radius: 0.20
       GoalCapture.trans_stopped_velocity: 0.05
       GoalCapture.creep_speed: 0.10
       GoalCapture.rotate_weight: 100.0

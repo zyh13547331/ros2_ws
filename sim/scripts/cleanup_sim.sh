@@ -57,10 +57,11 @@ for pat in ros_probe_cpp monitor_node remote_bridge cloud_gateway_node \
            mjpeg_relay chassis_driver byte_tracker_node semantic_projection_node \
            mode_manager follow_person mock_cloud_server mini_mqtt_broker \
            sim_chassis_firmware sim_camera_bridge sim_detector sim_voice_text \
-           sim_target_driver sim_console sim_panel; do
+           sim_target_driver sim_console sim_panel ultrasonic_cloud_node \
+           frontier_explorer explore_bridge; do
   kill_matching "$pat" 9
 done
-rm -f /tmp/cerberus_chassis_pty
+rm -f /tmp/cerberus_chassis_pty /tmp/cerberus-mapping.pid /tmp/cerberus-sim-modules /tmp/cerberus_mapping.log
 sleep 1
 n=$(pgrep -x gzserver | wc -l)
 echo "cleanup done: gzserver=$n"

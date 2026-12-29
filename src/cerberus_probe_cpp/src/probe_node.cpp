@@ -26,13 +26,15 @@ double mono_now()
 
 ProbeNode::ProbeNode(
   std::string stack_unit, std::string modules_file, bool restore_stack,
-  std::string ws_dir, std::string maps_dir, std::string save_script)
+  std::string ws_dir, std::string maps_dir, std::string save_script,
+  bool sim_mode)
 : rclcpp::Node("ros_probe")
 {
   modules_file_ = std::move(modules_file);
   maps_dir_ = std::move(maps_dir);
   proc_ = std::make_unique<ProcessCtl>(
-    std::move(stack_unit), std::move(ws_dir), std::move(save_script), restore_stack);
+    std::move(stack_unit), std::move(ws_dir), std::move(save_script),
+    restore_stack, sim_mode);
 
   stamps_[0].first = "/scan";
   stamps_[1].first = "/odom";
@@ -260,6 +262,7 @@ void ProbeNode::on_map(const nav_msgs::msg::OccupancyGrid::ConstSharedPtr & m)
   std::lock_guard<std::mutex> lk(mutex_);
   map_ = m;
   map_at_ = wall_now();
+  ++map_seq_;
 }
 
 void ProbeNode::on_odom(const nav_msgs::msg::Odometry::ConstSharedPtr & m)
@@ -382,6 +385,7 @@ Snapshot ProbeNode::snapshot() const
   Snapshot s;
   s.map = map_;
   s.map_at = map_at_;
+  s.map_seq = map_seq_;
   // 优先 /odometry/filtered：它和 TF odom->base_footprint 同源（含 IMU 航向），
   // 而 /odom 是轮式里程计，静止时航向恒 0 —— 混用会让位置和地图对不上。
   // 注意不能用时间戳比较：两个话题都在高频刷新，谁后到就用谁会让显示来回跳。
@@ -426,6 +430,12 @@ bool ProbeNode::set_modules_json(
   if (!write_module_state(modules_file_, st, err)) {
     message = "保存模块设置失败：" + err;
     return false;
+  }
+  if (proc_->sim_mode()) {
+    // 仿真整机栈是 run_demo 起的 full.launch.py，没法由 probe 自己重启；
+    // 配置写到 --modules-file 指定的仿真文件，重启 run_demo 后生效。
+    message = "配置已保存（仿真中需重启 run_demo 后生效）";
+    return true;
   }
   if (proc_->stack_active()) {
     // 必须把 control_stack 的结果传出去：以前这里是 (void) 丢弃返回值，
@@ -580,14 +590,30 @@ std::string ProbeNode::health_json() const
         {"key", "track"}, {"name", "目标跟踪"}, {"state", s},
         {"detail", msg}, {"age", age(h_track)}});
   }
-  // 里程计（EKF）
+  // 里程计：实车看 EKF 的 /odometry/filtered；仿真没有 robot_localization，
+  // full.launch 用 /odom（真值或轮式）直接喂 SLAM/Nav2，这里在仿真模式下
+  // 也认 /odom，避免健康页误报「里程计 down」。
+  if (proc_->sim_mode()) {
+    double odom_at = 0.0;
+    {
+      std::lock_guard<std::mutex> lk(mutex_);
+      odom_at = odom_at_;
+    }
+    if (odom_at > h_odom) {
+      h_odom = odom_at;
+    }
+  }
   {
     std::string s = "ok", msg = "";
     if (!stack) {s = "down"; msg = stack_down_msg;}
     else if (!fresh(h_odom, 3.0)) {
       s = (h_odom < 0.0) ? "down" : "stale";
-      msg = (h_odom < 0.0) ? "EKF 没输出 /odometry/filtered"
-                           : "超过 3 秒没有融合里程计";
+      if (proc_->sim_mode()) {
+        msg = (h_odom < 0.0) ? "没收到 /odom" : "超过 3 秒没有 /odom";
+      } else {
+        msg = (h_odom < 0.0) ? "EKF 没输出 /odometry/filtered"
+                             : "超过 3 秒没有融合里程计";
+      }
     }
     sensors.push_back(json{
         {"key", "odom"}, {"name", "里程计"}, {"state", s},
@@ -891,7 +917,7 @@ std::string ProbeNode::map_meta_json() const
 {
   const auto snap = snapshot();
   if (!snap.map) {
-    return json{{"ok", true}, {"has_map", false}}.dump();
+    return json{{"ok", true}, {"has_map", false}, {"map_seq", snap.map_seq}}.dump();
   }
   const auto & info = snap.map->info;
   // 点位分组要按"当前这张图"走，网页得知道图叫什么名字。
@@ -913,6 +939,8 @@ std::string ProbeNode::map_meta_json() const
     {"resolution", info.resolution},
     {"origin_x", info.origin.position.x},
     {"origin_y", info.origin.position.y},
+    // 前端靠它判断要不要重新拉 /map.png，不依赖 mapping_running 进程名
+    {"map_seq", snap.map_seq},
   };
 
   // 车位姿与 /map.png 用同一套取姿逻辑，否则前端画的标记会和 PNG 错开。
