@@ -400,6 +400,15 @@ install)
   echo ""
   echo "==> 停栈替换"
   cd "$CROSS/install"
+  # 【2026-12-29】新包识别。板端替换逻辑是「按文件名找已存在的同名文件再覆盖」，
+  # 全新出现的东西（explore_bridge、frontier_explorer、libgoal_capture_critic.so）
+  # 因为板上找不到同名文件会被整个跳过 → 装完还是旧行为。新包改走整目录新增。
+  NEW_PKGS=""
+  for p in $INSTALL_PKGS; do
+    if [ "$(ssh $BOARD "test -d $BOARD_WS/install/$p && echo yes || echo no")" != "yes" ]; then
+      NEW_PKGS="$NEW_PKGS $p"
+    fi
+  done
   # 待推清单：每行 “源目录|文件名|类型”。
   #   bin：install/<pkg>/lib/<pkg>/<exe>（colcon 的 libexec 约定）
   #   lib：install/<pkg>/lib/<name>.so*（colcon 把共享库放在 lib/ 根，
@@ -464,7 +473,7 @@ $p/lib|$(basename "$f")|lib"
   # 板端替换脚本若遍历 /tmp/*，会把无关文件（上次 deploy 的 /tmp/xbuild
   # 残留、其他进程的临时文件）也拿来做同名匹配，有误覆盖风险。
   STAGE_DIR="/tmp/.cerberus-stage"
-  ssh $BOARD "rm -rf $STAGE_DIR && mkdir -p $STAGE_DIR"
+  ssh $BOARD "rm -rf $STAGE_DIR && mkdir -p $STAGE_DIR/new_pkgs"
   printf '%s\n' "$ITEMS" | grep -v '^$' | while IFS='|' read -r dir name kind; do
     tar czf - --owner=0 --group=0 --numeric-owner -C "$dir" "$name" \
       | ssh $BOARD "tar xzf - --no-same-owner -C $STAGE_DIR"
@@ -479,6 +488,15 @@ $p/lib|$(basename "$f")|lib"
   #
   # 数据文件按包打包，板端整目录覆盖（先备份再 rm -rf 再解包），
   # 避免旧文件残留造成「配置里有两个同名 key」这类隐蔽问题。
+  # 新包整目录进暂存（含 share/ament_index 与 python 模块，缺了 ros2 launch 找不到包）
+  if [ -n "$NEW_PKGS" ]; then
+    for p in $NEW_PKGS; do
+      [ -d "$p" ] || continue
+      tar czf - --owner=0 --group=0 --numeric-owner -C "$CROSS/install" "$p" \
+        | ssh $BOARD "tar xzf - --no-same-owner -C $STAGE_DIR/new_pkgs"
+      echo "    新包  $p"
+    done
+  fi
   ssh $BOARD "mkdir -p $STAGE_DIR/share_tmp"
   for p in $INSTALL_PKGS; do
     [ -d "$p/share/$p" ] || continue
@@ -523,9 +541,12 @@ finish_install() {
             ;;
           dir)
             if ! rm -rf "$dst" || ! cp -a "$BACKUP_DIR/$key" "$dst"; then
-              echo "✗ 回滚目录失败: $dst" >&2
+              echo "! 回滚目录失败: $dst" >&2
               cleanup_failed=1
             fi
+            ;;
+          new)
+            rm -rf "$dst" || cleanup_failed=1
             ;;
         esac
       done < <(tac "$MANIFEST")
@@ -595,6 +616,20 @@ if [ -d "$STAGE_DIR/share_tmp" ]; then
       cp -a "$pkgdir" "$d"
       printf '    替换 share %s\n' "$p"
     done
+  done
+fi
+# 3) 新包：整目录新增（板上原本没有 install/<pkg>）
+if [ -d "$STAGE_DIR/new_pkgs" ]; then
+  for pkgdir in "$STAGE_DIR/new_pkgs"/*; do
+    [ -d "$pkgdir" ] || continue
+    p=$(basename "$pkgdir")
+    mkdir -p "$BOARD_WS/install"
+    index=$((index + 1))
+    printf 'new|%s|%s\n' "$index" "$BOARD_WS/install/$p" >> "$MANIFEST"
+    rm -rf "$BOARD_WS/install/$p"
+    cp -a "$pkgdir" "$BOARD_WS/install/$p"
+    CHANGED=1
+    printf '    新增包 %s\n' "$p"
   done
 fi
 if [ "$CHANGED" -eq 0 ]; then
