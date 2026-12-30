@@ -119,7 +119,8 @@ jobs:
           #
           # 例外：地图数据是刻意入库的（换机器/换人后可续用，不必重跑建图），
           # 见 .gitignore 里的说明。posegraph/data 单文件可到十几 MB。
-          ALLOW_RE='^src/cerberus_mapping/maps/'
+          # 例外 2：BPU 模型（vision 运行时必需，无法用脚本重建）
+          ALLOW_RE='^src/cerberus_mapping/maps/|^src/cerberus_vision_cpp/models/'
           rc=0
           while IFS= read -r f; do
             [ -f "$f" ] || continue
