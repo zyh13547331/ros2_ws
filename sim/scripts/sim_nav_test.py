@@ -175,8 +175,12 @@ def main():
         if not ready:
             print('[navtest] FAIL: stack not ready')
             return 1
+        # 【2026-12-30】60 -> 150：全量回归连跑 19 项后机器负载高，Nav2 的
+        # change_state 响应会变慢（实测偶发 "failed to send response to
+        # /bt_navigator/change_state (timeout)"，60s 内没激活完 → 假失败；
+        # 单独重跑同用例 3/3 PASS）。放宽等待避免时序抖动。
         active = wait_for(
-            lambda: all_nav_active(node), node, 60.0,
+            lambda: all_nav_active(node), node, 150.0,
             'Nav2 lifecycle nodes active')
         if not active:
             print('[navtest] FAIL: Nav2 lifecycle not active')
