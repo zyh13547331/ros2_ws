@@ -498,6 +498,29 @@ $p/lib|$(basename "$f")|lib"
     done
   fi
   ssh $BOARD "mkdir -p $STAGE_DIR/share_tmp"
+  # ---------------------------------------------------------------------
+  # 【2026-12-30】aux 同步：install 的「按文件名找板端已存在文件再覆盖」覆盖不到
+  # 的三类东西，长期一直没推 → 板端停在旧版：
+  #   ① TOOLS/（网页面板 ui、bench、check、ota 脚本；panel 直接读盘上的 ui）
+  #   ② 仓库根目录脚本（save_map.py / teleop.sh / mapping.sh / x5_protocol.py …）
+  #   ③ share/ament_index（pluginlib 注册表等。新增插件不更新它 → pluginlib 报
+  #      "class X does not exist"；本车 goal_capture_critic 就是这样让 Nav2 的
+  #      controller_server 起不来、自主探索卡在 wait_map 的）
+  # 用 rsync 覆盖（不加 --delete，避免删掉板端特有文件；排除 __pycache__）。
+  echo "    aux TOOLS/ 根脚本 share/ament_index"
+  if [ -d "$ROOT/TOOLS" ]; then
+    rsync -a --exclude=__pycache__ --exclude='*.pyc' \
+      "$ROOT/TOOLS/" "$BOARD:$BOARD_WS/TOOLS/"
+  fi
+  for f in "$ROOT"/*.py "$ROOT"/*.sh; do
+    [ -f "$f" ] || continue
+    rsync -a "$f" "$BOARD:$BOARD_WS/$(basename "$f")"
+  done
+  for p in $INSTALL_PKGS; do
+    if [ -d "$p/share/ament_index" ]; then
+      rsync -a "$p/share/ament_index/" "$BOARD:$BOARD_WS/install/$p/share/ament_index/"
+    fi
+  done
   for p in $INSTALL_PKGS; do
     [ -d "$p/share/$p" ] || continue
     tar czf - --owner=0 --group=0 --numeric-owner -C "$p/share" "$p" \
