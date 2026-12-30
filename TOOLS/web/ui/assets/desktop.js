@@ -548,6 +548,9 @@
     if (explore && !confirm('自主探索会自己开动车辆（Nav2 规划、任务层 waypoint）。\n请确认场地无障碍、急停在手，继续？')) return;
     const j = await api.probePost('/mapping/start', {
       backend,
+      // 【2026-12-30 修】跑任务层是网页遥控建图的必要条件（底盘要订
+      // cmd_vel_mux、要起 mode_manager），默认就勾上；保留勾选框只是允许
+      // 明确放弃遥控（纯手推建图）。
       use_task: explore || $('#map-task').checked,
       task_mode: explore ? 'waypoint' : 'teleop',
       explore,

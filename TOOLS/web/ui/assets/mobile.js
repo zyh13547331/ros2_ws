@@ -359,7 +359,12 @@
     if (explore && !confirm('自主探索会自己开动车辆（Nav2 规划、任务层 waypoint）。\n请确认场地无障碍、急停在手，继续？')) return;
     $start.disabled = true;
     const j = await api.probePost('/mapping/start', {
-      backend: 'slam_toolbox', use_task: explore, task_mode: explore ? 'waypoint' : 'teleop',
+      // 【2026-12-30 修】use_task 必须恒为 true：mapping.launch 里底盘只有在
+      // use_task（或 explore）为真时才订 cmd_vel_mux、并起 mode_manager。
+      // 之前这里传 use_task: explore（手动建图=false）→ mode_manager 没起，
+      // 网页遥控链路（remote_bridge -> cmd_vel_teleop -> mode_manager ->
+      // cmd_vel_mux -> 底盘）断掉，表现为“建图中控不了车”。
+      backend: 'slam_toolbox', use_task: true, task_mode: explore ? 'waypoint' : 'teleop',
       explore, restore_stack: false,
     });
     if (!j.ok) toast(j.message || '启动失败', 'bad');
