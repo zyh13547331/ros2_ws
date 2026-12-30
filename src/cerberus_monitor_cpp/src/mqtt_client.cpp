@@ -65,51 +65,29 @@ void MqttClient::connect()
     log(std::string("MQTT connect failed: ") + mosquitto_strerror(rc), true);
   }
   running_.store(true);
-  net_thread_ = std::thread([this]() {
-    // 【SV-9】mosquitto_loop() 不做自动重连（只有 loop_forever/loop_start
-    // 才吃 reconnect_delay_set）。断线后必须自己调 mosquitto_reconnect_async，
-    // 否则会永久停在 MOSQ_ERR_NO_CONN。
-    auto next_reconnect = std::chrono::steady_clock::now();
-    int backoff_ms = 1000;
-    while (running_.load()) {
-      int r = mosquitto_loop(mosq_, 500, 1);
-      if (r != MOSQ_ERR_SUCCESS && r != MOSQ_ERR_NO_CONN) {
-        if (!stopping_.load()) {
-          log(std::string("MQTT loop error: ") + mosquitto_strerror(r), true);
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(200));
-      }
-      if (connected_.load()) {
-        backoff_ms = 1000;   // 连上后重置退避
-        continue;
-      }
-      if (stopping_.load()) {
-        break;
-      }
-      const auto now = std::chrono::steady_clock::now();
-      if (now >= next_reconnect) {
-        const int rc = mosquitto_reconnect_async(mosq_);
-        if (rc != MOSQ_ERR_SUCCESS && rc != MOSQ_ERR_NO_CONN) {
-          log(std::string("MQTT reconnect failed: ") + mosquitto_strerror(rc),
-            true);
-        }
-        next_reconnect = now + std::chrono::milliseconds(backoff_ms);
-        backoff_ms = std::min(backoff_ms * 2, 30000);
-      }
-      // NO_CONN 时 loop 会立刻返回，这里睡一下避免空转烧 CPU
-      std::this_thread::sleep_for(std::chrono::milliseconds(200));
-    }
-  });
+  stopping_.store(false);
+  // 【R14 2026-12-30】改成 libmosquitto 自带的 loop_start（内部 = loop_forever）：
+  // 断线后按上面 reconnect_delay_set(1s..30s) 自动重连。
+  // 原来手写的 mosquitto_loop + mosquitto_reconnect_async 循环实测在
+  // broker 重启后**不再重连**（2026-12-30 板端：mosquitto restart 后
+  // monitor_node / remote_bridge 只打一条 disconnect，之后既无 connected
+  // 也无 reconnect failed，socket 也不再重建；同样的循环用最小 C 程序
+  // 却能重连，说明手写路径不可靠）。改用 loop_start 由库负责重连。
+  rc = mosquitto_loop_start(mosq_);
+  if (rc != MOSQ_ERR_SUCCESS) {
+    log(std::string("MQTT loop_start failed: ") + mosquitto_strerror(rc), true);
+  }
 }
 
 void MqttClient::stop()
 {
   stopping_.store(true);
-  // 先发 DISCONNECT 再 join：否则网络线程还在 loop 里，disconnect 发不出去
-  if (mosq_) {
-    mosquitto_disconnect(mosq_);
-  }
   running_.store(false);
+  if (mosq_) {
+    // 先发 DISCONNECT，再让 lib 的 loop 线程退出（force=true 阻塞等待）
+    mosquitto_disconnect(mosq_);
+    mosquitto_loop_stop(mosq_, true);
+  }
   if (net_thread_.joinable()) {
     net_thread_.join();
   }
